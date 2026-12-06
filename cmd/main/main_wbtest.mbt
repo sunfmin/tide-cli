@@ -25,11 +25,20 @@ async fn binary() -> String {
 }
 
 ///|
-/// What the real binary answers `args`: its exit code, stdout and stderr.
-async fn tide_cli(args : Array[String]) -> (Int32, String, String) {
-  let ran = @process.run(binary(), args, stdout=Collect, stderr=Collect, accepted_exit_code=_ => {
-    true
-  })
+/// What the real binary answers `args`, with `env` added: its exit code,
+/// stdout and stderr.
+async fn tide_cli(
+  args : Array[String],
+  env~ : Map[String, String] = Map([]),
+) -> (Int32, String, String) {
+  let ran = @process.run(
+    binary(),
+    args,
+    extra_env=env,
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=_ => true,
+  )
   (ran.exit_code, ran.stdout_text(), ran.stderr_text())
 }
 

@@ -169,13 +169,24 @@ pub fn findings(
   found.push_iter(binary_findings(files).iter())
   found.push_iter(document_findings(files).iter())
   found.push_iter(agent_cli_findings(files, newest_agent_cli).iter())
-  let order = Rule::all()
-  let ranked = found.map(f => {
-    let rank = order.search(f.rule).unwrap_or(order.length())
-    (rank, f)
+  let ordered = []
+  for group in grouped(found) {
+    ordered.push_iter(group.1.iter())
+  }
+  ordered
+}
+
+///|
+/// The findings of each rule that has any, in the order of `Rule::all`.
+fn grouped(findings : Array[Finding]) -> Array[(Rule, Array[Finding])] {
+  Rule::all().filter_map(rule => {
+    let of_rule = findings.filter(f => f.rule == rule)
+    if of_rule.is_empty() {
+      None
+    } else {
+      Some((rule, of_rule))
+    }
   })
-  ranked.sort_by((a, b) => a.0.compare(b.0))
-  ranked.map(r => r.1)
 }
 
 ///|
@@ -478,13 +489,10 @@ pub fn doctor(findings : Array[Finding], unchecked~ : Array[String]) -> Json {
 /// How many findings each rule has, keyed `<prefix><rule>`.
 fn counts(findings : Array[Finding], prefix~ : String) -> Json {
   let counts : Map[String, Json] = Map([])
-  for rule in Rule::all() {
-    let n = findings.filter(f => f.rule == rule).length()
-    if n > 0 {
-      counts["\{prefix}\{@help.Table::code(rule)}"] = Json::number(
-        n.to_double(),
-      )
-    }
+  for group in grouped(findings) {
+    counts["\{prefix}\{@help.Table::code(group.0)}"] = Json::number(
+      group.1.length().to_double(),
+    )
   }
   Json::object(counts)
 }
@@ -531,14 +539,7 @@ fn task(rule : Rule, findings : Array[Finding]) -> Json {
 /// runs file, one per rule; `by` names what read them. With `all` every
 /// task, else the first.
 pub fn next(findings : Array[Finding], by~ : String, all~ : Bool) -> Json {
-  let tasks = Rule::all().filter_map(rule => {
-    let of_rule = findings.filter(f => f.rule == rule)
-    if of_rule.is_empty() {
-      None
-    } else {
-      Some(task(rule, of_rule))
-    }
-  })
+  let tasks = grouped(findings).map(group => task(group.0, group.1))
   let answer : Map[String, Json] = {
     "by": Json::string(by),
     "counts": counts(findings, prefix="drift-"),

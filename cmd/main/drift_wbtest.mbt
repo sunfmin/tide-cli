@@ -31,16 +31,9 @@ async fn doctor(
   dir : String,
   env~ : Map[String, String] = Map([]),
 ) -> Map[String, Json] {
-  let ran = @process.run(
-    binary(),
-    ["doctor", "--dir", dir],
-    extra_env=env,
-    stdout=Collect,
-    stderr=Collect,
-    accepted_exit_code=_ => true,
-  )
-  assert_eq((ran.exit_code, ran.stderr_text()), (0, ""), msg=ran.stdout_text())
-  object(ran.stdout_text())
+  let (code, out, err) = tide_cli(["doctor", "--dir", dir], env~)
+  assert_eq((code, err), (0, ""), msg=out)
+  object(out)
 }
 
 ///|

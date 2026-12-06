@@ -76,8 +76,7 @@ pub fn files(name : String) -> Array[(String, String, Bool)] {
 /// `#!` line, else first. In a `.mbt` file a blank line follows it, as
 /// `moon fmt` writes a comment above a block.
 pub fn headed(path : String, body : String) -> String {
-  let comment = if path.has_suffix(".sh") { "#" } else { "//" }
-  let header = "\{comment} \{mark}\{VERSION}, \{hex(hash(body))}\n"
+  let header = "\{header_prefix(path)}\{VERSION}, \{hex(hash(body))}\n"
   let header = if path.has_suffix(".mbt") { header + "\n" } else { header }
   if body.has_prefix("#!") && body.contains("\n") {
     let (shebang, rest) = match body.split("\n").next() {
@@ -88,6 +87,14 @@ pub fn headed(path : String, body : String) -> String {
   } else {
     header + body
   }
+}
+
+///|
+/// The header of the file at `path` up to its version: the mark, in that
+/// file's comment.
+fn header_prefix(path : String) -> String {
+  let comment = if path.has_suffix(".sh") { "#" } else { "//" }
+  "\{comment} \{mark}"
 }
 
 ///|
@@ -243,8 +250,7 @@ pub(all) struct Header {
 /// A file headed as the skeleton's, read back: its header and the body
 /// under it, as `headed` was given it; `None` for a file not so headed.
 pub fn unheaded(path : String, text : String) -> (Header, String)? {
-  let comment = if path.has_suffix(".sh") { "#" } else { "//" }
-  let prefix = "\{comment} \{mark}"
+  let prefix = header_prefix(path)
   let (shebang, rest) = if text.has_prefix("#!") {
     guard text.find("\n") is Some(i) else { return None }
     (text[:i + 1].to_owned(), text[i + 1:].to_owned())
