@@ -264,19 +264,11 @@ pub fn Job::emit(self : Job, event : Json) -> Unit raise @db.StoreError {
 }
 
 ///|
-/// Runs the step `name` of the job, once: a step done is skipped, so the
-/// runner that takes a lost job on continues after the last step done. A
-/// step is repeated when it was lost before it was checkpointed, unless it
-/// is not `repeatable` (a payment, a message sent): then the job fails
-/// `Unrepeatable`. A canceled job stops here, `Canceled`.
-pub async fn Job::step(
-  self : Job,
-  name : String,
-  body : async () -> Unit,
-  repeatable~ : Bool = true,
-) -> Unit {
+/// What the store holds of the step `name`, read and marked in one
+/// transaction: `canceled` (the job was), `done`, `begun` (marked, never
+/// done) or `new`; a new step that is not `repeatable` is marked begun.
+fn Job::begin(self : Job, name : String, repeatable : Bool) -> String raise {
   let key = key(self.id)
-  // What the store holds of this step: whether it was done, or begun.
   let (seen, _) = self.store.write(dry_run=false, tx => {
     let status = tx.query("SELECT status FROM jobs WHERE id = ?", [Int64(key)])
     if status.get(0).map(row => row.text(0)) == Some("canceled") {
@@ -300,20 +292,41 @@ pub async fn Job::step(
       }
     }
   })
-  match seen {
+  seen
+}
+
+///|
+/// Checkpoints the step `name` done, so no runner runs it again.
+fn Job::checkpoint(self : Job, name : String) -> Unit raise {
+  self.store.write(dry_run=false, tx => {
+    tx.execute("INSERT OR REPLACE INTO job_steps VALUES (?, ?, 1)", [
+      Int64(key(self.id)),
+      Text(name),
+    ])
+  })
+  |> ignore
+}
+
+///|
+/// Runs the step `name` of the job, once: a step done is skipped, so the
+/// runner that takes a lost job on continues after the last step done. A
+/// step is repeated when it was lost before it was checkpointed, unless it
+/// is not `repeatable` (a payment, a message sent): then the job fails
+/// `Unrepeatable`. A canceled job stops here, `Canceled`.
+pub async fn Job::step(
+  self : Job,
+  name : String,
+  body : async () -> Unit,
+  repeatable~ : Bool = true,
+) -> Unit {
+  match self.begin(name, repeatable) {
     "canceled" => raise Canceled
     "done" => return
     "begun" if !repeatable => raise Unrepeatable(name)
     _ => ()
   }
   body()
-  self.store.write(dry_run=false, tx => {
-    tx.execute("INSERT OR REPLACE INTO job_steps VALUES (?, ?, 1)", [
-      Int64(key),
-      Text(name),
-    ])
-  })
-  |> ignore
+  self.checkpoint(name)
 }
 
 ///|

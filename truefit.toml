@@ -5,6 +5,34 @@ sources = ["CLAUDE.md", "docs/adr/*.md"]
 # moon test -v prints `[module] test <file>:<line> ("<name>") ok` for each test.
 tests = "PATH=$HOME/.moon/bin:$PATH moon test --target native -v 2>&1 | sed -n 's/.*(\"\\(.*\\)\") ok$/\\1/p'"
 
+# A job's lease, modelled; its simulation is the second half of `[sim]`.
+[[model]]
+name = "lease"
+spec = "models/Lease.tla"
+config = "models/Lease.cfg"
+limit = 120
+commit = "c9201a805f49b7037bd1a778c93bdb95520a0c12"
+covers = [
+  { action = "Claim", file = "jobs/jobs.mbt", function = "claim" },
+  { action = "Begin", file = "jobs/jobs.mbt", function = "Job::begin" },
+  { action = "Checkpoint", file = "jobs/jobs.mbt", function = "Job::checkpoint" },
+  { action = "Finish", file = "jobs/jobs.mbt", function = "finish" },
+  { action = "Beat", file = "jobs/jobs.mbt", function = "beat" },
+  { action = "Requeue", file = "jobs/jobs.mbt", function = "requeue" },
+]
+
+[model.trace]
+status = "r.state.status"
+runner = "r.state.runner"
+lease = "r.state.lease"
+done = "r.state.done"
+pc = "r.state.pc"
+at = "r.state.at"
+proc = "r.state.proc"
+beaten = "r.state.beaten"
+rerun = "r.state.rerun"
+quiet = "r.state.quiet"
+
 [[promise]]
 name = "the-binary-names-itself-tide-cli"
 says = "the binary names itself `tide-cli`"
@@ -99,7 +127,7 @@ check = ["test tide-cli add serve gives a new tool its server and client and the
 name = "a-job-past-its-lease-reads-lost"
 says = "a job past it reads `lost` with nothing running; each step checkpointed once done, so the runner that takes a lost job on skips what is done"
 source = "docs/adr/0013-a-job-is-a-row-its-runner-a-process-and-jobs-brings-db-and-stream.md:3"
-check = ["test a job past its lease reads lost with no runner to notice and is taken on after its last step done", "test tide-cli add jobs gives a tool with a store its jobs and the tool's gate stays green"]
+check = ["test a job past its lease reads lost with no runner to notice and is taken on after its last step done", "test tide-cli add jobs gives a tool with a store its jobs and the tool's gate stays green", "sim", "model lease"]
 
 [[promise]]
 name = "add-jobs-adds-what-it-needs"
@@ -215,12 +243,13 @@ says = "the core's `Request::users`, one exhaustive `match`, declares the comman
 source = "docs/adr/0017-support-keeps-tickets-and-the-inbox-in-db-and-puts-users-beside-operators.md:11"
 check = ["test tide-cli add support gives a tool with db and serve and session and operators its support and the tool's gate stays green; a command added to Request without saying whether users run it does not compile"]
 
-# The simulation: processes that open one fresh Postgres store at once,
-# running postgres/'s own `migrate` against a stand-in of the store, every
-# order and crash chosen from the seed.
+# The simulations, both under each seed (scripts/sim): processes that open
+# one fresh Postgres store at once, running postgres/'s own `migrate` against
+# a stand-in of the store; then two runners taking on one job (jobs/), its
+# lease expiring. Every order and crash chosen from the seed.
 [sim]
 run = ["scripts/sim"]
-code = ["postgres/postgres.mbt", "sim/sim.mbt"]
+code = ["postgres/postgres.mbt", "sim/sim.mbt", "jobs/jobs.mbt", "jobs/sim_wbtest.mbt"]
 
 # What runs at once in opening a store: its migration under the advisory
 # lock, each process crashing and opening it again.

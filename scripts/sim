@@ -1,6 +1,18 @@
 #!/bin/sh
-# The simulation truefit runs (truefit.toml `[sim]`): sim/ under the seed $1,
-# one JSON line per step on stdout.
+# The simulations truefit runs (truefit.toml `[sim]`) under the seed $1, one
+# JSON line per step on stdout, one verdict last: sim/ (a fresh store's
+# migration), then jobs/sim_wbtest.mbt (a job's lease), unless the first
+# fails.
 set -eu
 cd "$(dirname "$0")/.."
-PATH="$HOME/.moon/bin:$PATH" exec moon run --target native sim -- "$1"
+PATH="$HOME/.moon/bin:$PATH"
+export PATH
+migrate=$(moon run --target native sim -- "$1")
+printf '%s\n' "$migrate" | grep -v '^{"verdict"' || true
+verdict=$(printf '%s\n' "$migrate" | tail -n 1)
+case $verdict in
+'{"verdict":"pass"}') ;;
+*) printf '%s\n' "$verdict"; exit 0 ;;
+esac
+TIDE_CLI_SIM_SEED=$1 moon test --target native -p sunfmin/tide-cli/jobs \
+    -f "the simulation of a job's lease*" 2>&1 | grep '^{'

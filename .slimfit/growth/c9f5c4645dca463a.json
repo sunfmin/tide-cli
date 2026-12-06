@@ -1,0 +1,10 @@
+{
+  "tree": "86f4e6679684dd25a304a31ec0c3c2c8c6f9b44e+d1fba762150c532c",
+  "lines": 6,
+  "serves": "tide-cli#24",
+  "considered": "A why on the existing tests (refused: the promise is about leases expiring and runners crashing or stalling, which the ladder says needs sim and model); a sim that drives jobs::run end to end (it cannot pause a runner between a step's two transactions, so Job::step was split into Job::begin and Job::checkpoint instead); making jobs' private functions pub for a sim package (widens what jobs offers tools)",
+  "reviewer": "codex:01a24c9f-8c06-7b70-84bf-51aad17f2659:default",
+  "author": "claude-code:ce3ebb00-a25f-5f36-9fb7-9ea050fb8504:opus",
+  "cut": "In jobs/sim_wbtest.mbt, use the pre-event `s.done` snapshot to detect a rerun, since `job.begin` with `repeatable=true` leaves checkpoints untouched. In models/Lease.tla, share the process-state update and UNCHANGED clause across Stall, Resume, and Kill. In .truefit/traces/lease/reject/rerun-a-done-step.jsonl, shorten the replay to claim, begin, checkpoint, stall, expire, requeue, reclaim, and rerun the checkpointed step, then regenerate .truefit/models/lease.json.",
+  "answer": "Made all three cuts: the rerun check reads the pre-event snapshot; Stall, Resume and Kill share Become(r, p); the reject trace is 9 hand-written records (claim, begin, checkpoint, stall, two ticks, job resume, reclaim by r2, r2 begins the done step), disallowed at 9 and breaking AJobPastItsLeaseReadsLost; truefit model rerun and recorded."
+}
