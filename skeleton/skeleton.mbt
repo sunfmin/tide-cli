@@ -308,7 +308,7 @@ pub impl @help.Table for Refusal with fn help(self) {
     UnknownCapability =>
       "`add` names a capability tide-cli does not add yet: it adds {const:CAPABILITIES}; the others come each with its own layer (ADR 0001)."
     OneStore =>
-      "`add` would give a tool with one store, `db` or `postgres`, the other, as `postgres` or `jobs` (which brings `db`) would to a tool with the other: a tool has one store, its migrations in one SQL dialect (`tide-cli help database`)."
+      "A tool has one store, `db` or `postgres`: `add` refuses what would give it the other, `jobs` (which brings `db`) among them."
   }
 }
 

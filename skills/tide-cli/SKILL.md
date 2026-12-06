@@ -44,7 +44,7 @@ It may refuse, naming every fault at once, writing nothing, and exiting 1 with `
 - `no_skeleton`: `upgrade` and `add` found no tide-cli.toml recording a `skeleton`: they rewrite only what `tide-cli new` wrote, and `tide-cli doctor` answers what a tool made by hand lacks.
 - `newer_skeleton`: tide-cli.toml records a skeleton newer than this tide-cli's, 7: upgrade tide-cli first.
 - `unknown_capability`: `add` names a capability tide-cli does not add yet: it adds `db`, `postgres`, `serve`, `stream`, `jobs`; the others come each with its own layer (ADR 0001).
-- `one_store`: `add` would give a tool with one store, `db` or `postgres`, the other, as `postgres` or `jobs` (which brings `db`) would to a tool with the other: a tool has one store, its migrations in one SQL dialect (`tide-cli help database`).
+- `one_store`: A tool has one store, `db` or `postgres`: `add` refuses what would give it the other, `jobs` (which brings `db`) among them.
 
 ##### Usage
 
@@ -425,7 +425,7 @@ The schema is declared in code, and a `db` command answers the whole store as JS
 - `--db <URL>` or `<NAME>_DB` is its connection string; it has no default, and with neither it is refused `no_store_url`.
 - Its version is the one row of a table `store_version`; each migration step takes a transaction-scoped advisory lock (`pg_advisory_xact_lock`) and reads the version again, so servers that open it at once migrate it once.
 - A write that reads first locks what it decides from before it reads: `SELECT … FOR UPDATE` for rows that exist, `LOCK TABLE … IN SHARE ROW EXCLUSIVE MODE` when it decides from rows that may not.
-- `tide-cli add postgres` adds it as `add db` adds SQLite: the runtime `postgres/`, its tests, and the store's commands; with no default store it refuses `no_store_url` (exit 20), and a URL's password is never shown.
+- `tide-cli add postgres` adds it as `add db` adds SQLite; a refusal never shows the URL's password.
 - Its tests run on a throwaway cluster of their own, `initdb` into a temp directory and `pg_ctl` started there on a free loopback port, since `moonbit-community/postgres` connects over TCP only, stopped and removed when the test ends: no container, no account, no server shared between tests.
 
 ### `tide-cli help serve`
