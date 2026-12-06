@@ -468,7 +468,11 @@ async test "tide-cli add postgres gives a new tool its store on Postgres and the
   // none is left once its process ends.
   let probe = @fs.tmpdir(prefix="tide-cli-base-")
   @fs.remove(probe, recursive=true)
-  let base = probe[:probe.rev_find("/").unwrap_or(0) + 1].to_owned()
+  // Windows names the temp directory with `\`.
+  let slash = probe.rev_find("/").unwrap_or(-1)
+  let backslash = probe.rev_find("\\").unwrap_or(-1)
+  let cut = if slash > backslash { slash } else { backslash }
+  let base = probe[:cut + 1].to_owned()
   let before = clusters(base)
   tool_gate(dir)
   for name in clusters(base) {
@@ -652,7 +656,7 @@ async test "tide-cli add operators gives a tool with db and serve its operators 
   let said = checked.stdout_text() + checked.stderr_text()
   assert_true(checked.exit_code != 0, msg=said)
   // Its `match self {`, the line after its signature, counted from 1.
-  assert_true(said.contains("/core/core.mbt:\{role + 2}:3 ]"), msg=said)
+  assert_true(said.contains("core.mbt:\{role + 2}:3 ]"), msg=said)
   assert_true(said.contains("partial_match"), msg=said)
 }
 
@@ -769,6 +773,6 @@ async test "tide-cli add support gives a tool with db and serve and session and 
   )
   let said = checked.stdout_text() + checked.stderr_text()
   assert_true(checked.exit_code != 0, msg=said)
-  assert_true(said.contains("/core/core.mbt:\{users + 2}:3 ]"), msg=said)
+  assert_true(said.contains("core.mbt:\{users + 2}:3 ]"), msg=said)
   assert_true(said.contains("partial_match"), msg=said)
 }

@@ -267,6 +267,19 @@ async test "tide-cli doctor finds a tool's .agent-cli-rev not this tide-cli's pi
 }
 
 ///|
+/// Removes `root` and the git repositories it holds. git writes its objects
+/// read-only, and Windows deletes a read-only file only once it is made
+/// writable, which `@fs.remove` does not do and Git Bash's `rm -rf` does.
+async fn remove_repositories(root : String) -> Unit {
+  let ran = @process.run("rm", ["-rf", root], stderr=Collect, accepted_exit_code=_ => {
+    true
+  })
+  guard ran.exit_code == 0 else {
+    fail("`rm -rf \{root}` exited \{ran.exit_code}: \{ran.stderr_text()}")
+  }
+}
+
+///|
 /// Runs git in `dir`, kept from the user's config and any enclosing repo.
 async fn git(dir : String, args : Array[String]) -> String {
   let ran = @process.run(
@@ -287,7 +300,7 @@ async fn git(dir : String, args : Array[String]) -> String {
 ///|
 async test "tide-cli doctor finds agent-cli newer than tide-cli's own pin" {
   let root = scratch()
-  defer @fs.remove(root, recursive=true)
+  defer @async.protect_from_cancel(() => remove_repositories(root))
   // agent-cli's stand-in: a repository with one commit.
   let agent_cli = "\{root}/agent-cli"
   @fs.mkdir(agent_cli)

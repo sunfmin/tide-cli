@@ -7,7 +7,11 @@ On each runner it installs the moon `.moon-version` pins with `packaging/release
 The first run on `main`, 47686022170, passed on no platform. moon installed and compiled on each; every failure was in tide-cli's tests.
 
 - **Linux**: 19 of 138 tests failed, the same on both. Eight are `postgres/`'s, whose `initdb` is off `PATH`. Ten set up a new tool's fits or run its gate, and the fits ship for macOS only. One asks `lipo`. So the workflow puts postgresql on `PATH`, and where the fits do not run those tests stop short of them. The workflow's steps in an `ubuntu:24.04` container on Linux arm64 then pass: 142 of 142 tests in 9 s, build 11 s, the new tool's 9 tests in 2 s.
-- **Windows x86_64** is out of the matrix: 57 of 138 tests failed, as tide-cli's tests assume a POSIX host, though moon ran. Most fail with `@process.run(): The system cannot find the file specified.` Windows goes back in once they run there.
+- **Windows x86_64**: 57 of 138 tests failed, 58 of 142 in the second run, 47687944582, though moon ran. Whether the fixes below make them pass is the first `main` run after them.
+
+On Windows `@process.run` adds `.exe` and lets `CreateProcess` search `PATH`, reading no `PATHEXT`. So `GITHUB_PATH` gets moon's and `$PGBIN`'s directories in Windows' form, the tests start `sh` from `PATH`, not `/bin/sh`, and a test that cannot start a program names it and `PATH`. `pg_ctl start` writes to a file, as the server it starts inherits its handles.
+
+`.gitattributes` checks every text file out with LF, as the tests compare the committed skill and `moon.mod` with what the code writes. The tests write the version stamp to a file, not `/dev/stdout`, remove git's read-only objects with `rm -rf`, take `C:\` paths as absolute, and expect no SIGPIPE.
 
 Intel macOS has no moon: cli.moonbitlang.com answers 403 for `moonbit-darwin-x86_64.tar.gz` at the pinned moonc (`1.0.0-rc1+3c0520448`), `latest` and `nightly`, and its Unix installer refuses every Darwin but arm64.
 

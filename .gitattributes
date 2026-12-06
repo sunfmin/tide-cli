@@ -1,0 +1,4 @@
+# Every text file is checked out with LF on every host: the tests compare
+# committed files (the skill, moon.mod) with what the code writes, and a
+# Windows checkout would otherwise convert them to CRLF.
+* text=auto eol=lf
