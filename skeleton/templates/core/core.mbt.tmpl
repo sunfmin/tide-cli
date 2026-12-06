@@ -38,6 +38,10 @@ pub(all) enum Request {
   /// `{{name}} session <verb>`: the sessions a login starts.
   Session(SessionVerb)
 {{/session}}
+{{#operators}}
+  /// `{{name}} operator <verb>`: the operators' credentials.
+  Operator(OperatorVerb)
+{{/operators}}
 }
 
 {{#jobs}}
@@ -84,13 +88,163 @@ pub(all) enum SessionVerb {
 }
 
 {{/session}}
+{{#operators}}
+///|
+/// The verbs of `{{name}} operator`.
+#derive(Eq, Debug)
+pub(all) enum OperatorVerb {
+  /// `operator issue --operator <name> --role <role> [--contact <text>]
+  /// [--dry-run]`: a credential issued to one person, shown once.
+  Issue(operator~ : String, role~ : Role, contact~ : String, dry_run~ : Bool)
+  /// `operator revoke --operator <name> [--credential <id>] [--confirm
+  /// <plan-id>]`: every credential of the person ended, or the one named.
+  /// Irreversible: without `--confirm` it answers its plan.
+  Revoke(operator~ : String, credential~ : String?, confirm~ : String?)
+  /// `operator list [--reveal]`: every live credential, never a token.
+  List(reveal~ : Bool)
+}
+
+///|
+/// The operators' roles, least first: each admits every command the roles
+/// before it admit.
+#derive(Eq, Debug)
+pub(all) enum Role {
+  Viewer
+  Editor
+  Admin
+}
+
+///|
+/// Every role, least first, as the manual lists them.
+pub fn Role::all() -> Array[Role] {
+  [Viewer, Editor, Admin]
+}
+
+///|
+/// Where `self` stands among the roles: a role admits every command of a
+/// rank up to its own.
+pub fn Role::rank(self : Role) -> Int32 {
+  match self {
+    Viewer => 0
+    Editor => 1
+    Admin => 2
+  }
+}
+
+///|
+pub impl @help.Table for Role with fn code(self) {
+  match self {
+    Viewer => "viewer"
+    Editor => "editor"
+    Admin => "admin"
+  }
+}
+
+///|
+pub impl @help.Table for Role with fn help(self) {
+  match self {
+    Viewer =>
+      "Reads: every command that changes nothing, personal fields masked."
+    Editor => "Writes what the tool keeps, as well."
+    Admin =>
+      "Issues and revokes credentials, exports the store, and reveals personal fields, as well."
+  }
+}
+
+///|
+/// The role whose code is `code`, if one is.
+pub fn Role::parse(code : String) -> Role? {
+  Role::all().iter().find_first(role => @help.Table::code(role) == code)
+}
+
+///|
+/// The least role that may run `self`: one exhaustive `match`, so a command
+/// added to `Request` without its role does not compile. Revealing personal
+/// fields takes `Admin`.
+pub fn Request::role(self : Request) -> Role {
+  match self {
+    Doctor => Viewer
+    Changes(..) => Viewer
+    Db(Export) => Admin
+{{#stream}}
+    Count => Viewer
+{{/stream}}
+{{#jobs}}
+    Tick(..) => Editor
+    Job(List | Show(..) | Wait(..) | Follow(..)) => Viewer
+    Job(Cancel(..) | Resume(..)) => Editor
+{{/jobs}}
+    Operator(List(reveal=false)) => Viewer
+    Operator(List(reveal=true)) => Admin
+    Operator(Issue(..) | Revoke(..)) => Admin
+  }
+}
+
+///|
+/// Whether a call of `self` is a row of the audit, answered or refused: a
+/// write, or a read that reveals personal fields.
+pub fn Request::audited(self : Request) -> Bool {
+  match self {
+    Doctor | Changes(..) | Db(Export) => false
+{{#stream}}
+    Count => false
+{{/stream}}
+{{#jobs}}
+    Tick(..) | Job(Cancel(..) | Resume(..)) => true
+    Job(List | Show(..) | Wait(..) | Follow(..)) => false
+{{/jobs}}
+    Operator(Issue(..) | Revoke(..)) => true
+    Operator(List(reveal~)) => reveal
+  }
+}
+
+///|
+/// A field of an answer that holds personal information: its type marks it
+/// in the code, and it is written masked unless revealed.
+#derive(Eq, Debug)
+pub(all) struct Personal {
+  text : String
+  revealed : Bool
+}
+
+///|
+/// `text`, personal: masked until revealed.
+pub fn Personal::new(text : String) -> Personal {
+  { text, revealed: false, }
+}
+
+///|
+/// `self`, revealed when `reveal` is.
+pub fn Personal::reveal(self : Personal, reveal : Bool) -> Personal {
+  { text: self.text, revealed: self.revealed || reveal, }
+}
+
+///|
+/// A live credential, as `operator list` answers it: never its token.
+#derive(Eq, Debug)
+pub(all) struct Listed {
+  credential : String
+  operator : String
+  role : Role
+  contact : Personal
+  issued : Int64
+}
+
+{{/operators}}
 {{#serve}}
 ///|
 /// Who asks for a command, which `handle` decides from, never from the path
 {{^session}}
+{{^operators}}
 /// it was sent to. `serve` listens on loopback only, without an
 /// authenticator, so every caller is `Anyone`, and so is a local run.
+{{/operators}}
 {{/session}}
+{{#operators}}
+/// it was sent to: the `Operator` whose credential the authenticator
+/// verified, by name and role; `local` on a local run, which holds the
+/// store itself; `Anyone` when no credential was sent.
+{{/operators}}
 {{#session}}
 /// it was sent to: `Anyone` on an open path, the `User` whose access token
 /// the authenticator verified, and the `Operator` on a local run, which
@@ -103,6 +257,9 @@ pub(all) enum Caller {
   Operator
   User(String)
 {{/session}}
+{{#operators}}
+  Operator(name~ : String, role~ : Role)
+{{/operators}}
 }
 
 {{#session}}
@@ -128,6 +285,37 @@ pub fn Caller::refusal(self : Caller, request : Request) -> Refusal? {
 }
 
 {{/session}}
+{{#operators}}
+///|
+/// The caller of a local run: the operator who holds the store, every role
+/// theirs. `operator issue` refuses the name.
+pub let here : Caller = Operator(name="local", role=Admin)
+
+///|
+/// Who `self` is, as the audit and a plan record it.
+pub fn Caller::who(self : Caller) -> String {
+  match self {
+    Anyone => "anyone"
+    Operator(name~, ..) => name
+  }
+}
+
+///|
+/// Why `self` may not run `request`, or `None` when it may: an operator
+/// whose role admits the request's, as `Request::role` declares it.
+pub fn Caller::refusal(self : Caller, request : Request) -> Refusal? {
+  match self {
+    Anyone => Some(NoCredential)
+    Operator(role~, ..) =>
+      if role.rank() >= request.role().rank() {
+        None
+      } else {
+        Some(RoleNeeded)
+      }
+  }
+}
+
+{{/operators}}
 ///|
 /// The largest file a command takes, in bytes: one larger is refused
 /// `too_large`, before it is read locally, and once the server has read
@@ -152,6 +340,9 @@ pub fn Request::files(self : Request) -> Array[String] {
 {{#session}}
     Login | Session(_) => []
 {{/session}}
+{{#operators}}
+    Operator(_) => []
+{{/operators}}
   }
 }
 
@@ -240,6 +431,22 @@ pub(all) enum Refusal {
   /// No key to sign or verify a token with.
   NoSessionKeys
 {{/session}}
+{{#operators}}
+  /// No credential where one is needed.
+  NoCredential
+  /// A credential revoked, or never issued.
+  BadCredential
+  /// A caller whose role does not admit the command.
+  RoleNeeded
+  /// `--confirm` names no plan of the caller's for the request.
+  NoPlan
+  /// `--confirm` names a plan confirmed before.
+  PlanUsed
+  /// `--confirm` names a plan past its time.
+  PlanExpired
+  /// What the command would do is no longer what its plan said.
+  PlanChanged
+{{/operators}}
 }
 
 ///|
@@ -324,6 +531,15 @@ pub fn Refusal::all() -> Array[Refusal] {
     NoLogin,
     NoSessionKeys,
 {{/session}}
+{{#operators}}
+    NoCredential,
+    BadCredential,
+    RoleNeeded,
+    NoPlan,
+    PlanUsed,
+    PlanExpired,
+    PlanChanged,
+{{/operators}}
   ]
 {{/serve}}
 }
@@ -368,6 +584,15 @@ pub impl @help.Table for Refusal with fn code(self) {
     NoLogin => "no_login"
     NoSessionKeys => "no_session_keys"
 {{/session}}
+{{#operators}}
+    NoCredential => "no_credential"
+    BadCredential => "bad_credential"
+    RoleNeeded => "role_needed"
+    NoPlan => "no_plan"
+    PlanUsed => "plan_used"
+    PlanExpired => "plan_expired"
+    PlanChanged => "plan_changed"
+{{/operators}}
   }
 }
 
@@ -441,6 +666,22 @@ pub impl @help.Table for Refusal with fn help(self) {
     NoSessionKeys =>
       "`{{NAME}}_SESSION_KEYS` holds no key, or one shorter than 32 bytes: set it to keys of random bytes separated by commas, the signing key first."
 {{/session}}
+{{#operators}}
+    NoCredential =>
+      "The command takes an operator's credential and none was sent (401): send the token `operator issue` answered as `--token` or `{{NAME}}_TOKEN`."
+    BadCredential =>
+      "The credential was revoked, or never issued (401): ask an admin for a new one."
+    RoleNeeded =>
+      "The caller's role does not admit the command (403): the roles, least first, are listed above; ask an admin for a credential of the role it needs."
+    NoPlan =>
+      "`--confirm` names no plan of the caller's for the same command and arguments (404): run it without `--confirm` for its plan."
+    PlanUsed =>
+      "`--confirm` names a plan confirmed before (409): a plan runs once; run the command without `--confirm` for a new one."
+    PlanExpired =>
+      "`--confirm` names a plan past its time, 10 minutes (410): run the command without `--confirm` for a new one."
+    PlanChanged =>
+      "What the command would do is no longer what its plan said (409), and nothing ran: read the plan it would answer now, then confirm a new one."
+{{/operators}}
   }
 }
 
@@ -504,6 +745,29 @@ pub(all) enum Answer {
   /// and how many sessions it ended. Irreversible.
   Ended(changed~ : Bool, sessions~ : Int32)
 {{/session}}
+{{#operators}}
+  /// `operator issue`'s answer: the credential and its token, shown once,
+  /// none for a dry run.
+  Issued(
+    operator~ : String,
+    role~ : Role,
+    credential~ : String,
+    token~ : String?,
+  )
+  /// `operator list`'s answer: every live credential.
+  Credentials(credentials~ : FixedArray[Listed])
+  /// An irreversible command run without `--confirm`: what it would do, and
+  /// the plan that confirms it, until `plan_expires`. It changed nothing.
+  Planned(
+    plan~ : String,
+    plan_id~ : String,
+    plan_expires~ : Int64,
+    confirm~ : String,
+  )
+  /// `operator revoke`'s answer, confirmed: whether it changed something,
+  /// and how many credentials it ended. Irreversible.
+  Revoked(changed~ : Bool, credentials~ : Int32)
+{{/operators}}
   /// A refusal, naming every fault at once.
   Refused(error~ : String, faults~ : FixedArray[Fault])
 }
@@ -577,6 +841,15 @@ pub fn Refusal::exit_code(
     NoLogin => ExitCode::new(26)
     NoSessionKeys => ExitCode::new(27)
 {{/session}}
+{{#operators}}
+    NoCredential => ExitCode::new(21)
+    BadCredential => ExitCode::new(23)
+    RoleNeeded => ExitCode::new(28)
+    NoPlan => ExitCode::new(29)
+    PlanUsed => ExitCode::new(30)
+    PlanExpired => ExitCode::new(31)
+    PlanChanged => ExitCode::new(32)
+{{/operators}}
   }
 }
 {{#serve}}
@@ -619,6 +892,13 @@ pub fn Refusal::status(self : Refusal) -> Int32 {
     NoLogin => 501
     NoSessionKeys => 500
 {{/session}}
+{{#operators}}
+    NoCredential | BadCredential => 401
+    RoleNeeded => 403
+    NoPlan => 404
+    PlanUsed | PlanChanged => 409
+    PlanExpired => 410
+{{/operators}}
   }
 }
 

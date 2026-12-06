@@ -363,8 +363,8 @@ async fn follows(db : String, via : Array[String]) -> Unit {
     feed.close()
     changed(db, "a")
     let mut first = next_line(out)
-    // A session a test started is a change too, before it.
-    while first.contains("\"kind\":\"session\"") {
+    // A session or a credential a test started is a change too, before it.
+    while !first.contains("\"kind\":\"thing\"") {
       first = next_line(out)
     }
     assert_true(first.has_prefix("{\"event\":{"), msg=first)
@@ -534,10 +534,10 @@ struct Served {
   err : String
   /// The arguments that reach the store it serves, for a local run.
   here : Array[String]
-  /// The arguments that send a user's access token with a command, none
-  /// without sessions.
+  /// The arguments that send a caller's credential with a command: a
+  /// user's access token with sessions, an admin's with operators.
   access : Array[String]
-  /// The same token as a request's header line, empty without sessions.
+  /// The same token as a request's header line, empty without either.
   authorization : String
 }
 {{#session}}
@@ -556,6 +556,23 @@ async fn issued(db : String, user : String) -> @session.Pair {
   store.write(dry_run=false, tx => @session.issue(tx, user, keys)).0
 }
 {{/session}}
+{{#operators}}
+
+///|
+/// A credential of `role` issued to `operator` in the store at `db`, as
+/// `operator issue` issues one: its token.
+async fn credential(db : String, operator : String, role : String) -> String {
+  let store = @db.open(
+    db,
+    migrations=@core.migrations,
+    tables=@operators.tables,
+  )
+  defer store.close()
+  store.write(dry_run=false, tx => {
+    @operators.issue(tx, operator~, role~, contact="")
+  }).0.1
+}
+{{/operators}}
 
 ///|
 /// Runs `body` against a `{{name}} serve` of its own, started on a free
@@ -577,12 +594,20 @@ async fn with_served(body : async (Served) -> Unit) -> Unit {
 /// Its keys are the tests', and so are a local run's; `body` is given the
 /// access token of a session of the user `u1`.
 {{/session}}
+{{#operators}}
+/// `body` is given the token of the admin `op1`.
+{{/operators}}
 async fn served(here : Array[String], body : async (Served) -> Unit) -> Unit {
   let root = @fs.tmpdir(prefix="{{name}}-serve-")
   defer @fs.remove(root, recursive=true)
-{{^session}}
+{{^auth}}
   let (access, authorization) = ([], "")
-{{/session}}
+{{/auth}}
+{{#operators}}
+  let token = credential(here[1], "op1", "admin")
+  let access = ["--token", token]
+  let authorization = "Authorization: Bearer \{token}\r\n"
+{{/operators}}
 {{#session}}
   @env.set_env_var("{{NAME}}_SESSION_KEYS", test_keys)
   let token = issued(here[1], "u1").access
@@ -852,7 +877,7 @@ async test "through --server a job is queued, run by the runner the server spawn
 }
 {{/jobs}}
 {{/serve}}
-{{#session}}
+{{#auth}}
 
 ///|
 /// What the binary answers `args`: its exit code and its JSON.
@@ -860,6 +885,8 @@ async fn ran(args : Array[String]) -> (Int32, Json) {
   let (code, out, _) = run(args)
   (code, @json.parse(out))
 }
+{{/auth}}
+{{#session}}
 
 ///|
 /// Whether `answer` is a logout's or a revoke's, `changed` as given and
@@ -986,3 +1013,188 @@ async test "serve with no key is refused no_session_keys, exit 27, before it lis
   )
 }
 {{/session}}
+{{#operators}}
+
+///|
+/// The field `key` of `answer`, a string, or empty.
+fn field(answer : Json, key : String) -> String {
+  guard answer is Object(fields) && fields.get(key) is Some(String(text)) else {
+    return ""
+  }
+  text
+}
+
+///|
+/// Every row of the audit of the store at `db`: who, the command and verb,
+/// and the outcome.
+async fn audit_of(db : String) -> Array[(String, String, String)] {
+  let store = @db.open(
+    db,
+    migrations=@core.migrations,
+    tables=@operators.tables,
+  )
+  defer store.close()
+  @operators.audited(store).map(row => {
+    let request = @json.parse(row.request) catch { _ => Json::null() }
+    let named = "\{field(request, "command")} \{field(request, "verb")}"
+    (row.who, named.trim().to_owned(), row.outcome)
+  })
+}
+
+///|
+async test "a caller below a command's role is refused role_needed, 403, and the audit keeps the call; one with no credential, no_credential" {
+  with_served(served => {
+    let db = served.here[1]
+    let viewer = [
+      "--server",
+      served.url,
+      "--token",
+      credential(db, "vi", "viewer"),
+    ]
+    assert_eq(ran([..viewer, "doctor"]), (0, { "findings": [] }))
+    let issue = ["operator", "issue", "--operator", "x", "--role", "viewer"]
+    let (code, answer) = ran([..viewer, ..issue])
+    assert_eq((code, fault_code(answer)), (28, "role_needed"))
+    let (code, answer) = ran(["--server", served.url, ..issue])
+    assert_eq((code, fault_code(answer)), (21, "no_credential"))
+    let (head, body) = @http.post_json(
+      served.url + "/operator/issue",
+      {
+        "command": "operator",
+        "verb": "issue",
+        "operator": "x",
+        "role": "viewer",
+      },
+      headers={ "Authorization": "Bearer \{viewer[3]}" },
+    )
+    assert_eq((head.code, fault_code(body.json())), (403, "role_needed"))
+    // A credential revoked or never issued is bad_credential, 401.
+    let (code, answer) = ran([
+      "--server",
+      served.url,
+      "--token",
+      "op_x",
+      "doctor",
+    ])
+    assert_eq((code, fault_code(answer)), (23, "bad_credential"))
+    // Every call of a write is a row, refused or answered; a read is none.
+    let rows = audit_of(db)
+    assert_eq(rows, [
+      ("vi", "operator issue", "role_needed"),
+      ("anyone", "operator issue", "no_credential"),
+      ("vi", "operator issue", "role_needed"),
+    ])
+    let (code, _) = ran([..served.access, "--server", served.url, ..issue])
+    assert_eq(code, 0)
+    assert_eq(audit_of(db).last(), Some(("op1", "operator issue", "answered")))
+  })
+}
+
+///|
+async test "an irreversible command without --confirm answers its plan and changes nothing; a plan unknown, another's, used or changed is refused and nothing runs; its plan runs it once" {
+  with_served(served => {
+    let db = served.here[1]
+    let admin = ["--server", served.url, ..served.access]
+    let ana = [
+      "--server",
+      served.url,
+      "--token",
+      credential(db, "ana", "viewer"),
+    ]
+    let revoke = ["operator", "revoke", "--operator", "ana"]
+    let (code, plan) = ran([..admin, ..revoke])
+    assert_eq(code, 0, msg=plan.stringify())
+    assert_true(
+      plan.stringify().has_suffix("\"changed\":false}"),
+      msg=plan.stringify(),
+    )
+    let id = field(plan, "plan_id")
+    assert_true(field(plan, "plan").has_prefix("ends 1 credential of `ana`"))
+    assert_eq(
+      field(plan, "confirm"),
+      "\{@core.binary} operator revoke --operator ana --confirm \{id}",
+    )
+    // Nothing changed: ana's credential still serves.
+    assert_eq(ran([..ana, "doctor"]).0, 0)
+    let (code, answer) = ran([..admin, ..revoke, "--confirm", "nosuch"])
+    assert_eq((code, fault_code(answer)), (29, "no_plan"))
+    // Another operator, the local one, may not confirm op1's plan.
+    let (code, answer) = ran([..revoke, "--confirm", id, ..served.here])
+    assert_eq((code, fault_code(answer)), (29, "no_plan"))
+    assert_eq(ran([..ana, "doctor"]).0, 0)
+    // Its plan runs it, once.
+    let (code, answer) = ran([..admin, ..revoke, "--confirm", id])
+    assert_eq(code, 0, msg=answer.stringify())
+    assert_true(
+      answer
+      .stringify()
+      .has_prefix(
+        "{\"changed\":true,\"credentials\":1,\"undo\":null,\"irreversible\":",
+      ),
+      msg=answer.stringify(),
+    )
+    let (code, answer) = ran([..ana, "doctor"])
+    assert_eq((code, fault_code(answer)), (23, "bad_credential"))
+    let (code, answer) = ran([..admin, ..revoke, "--confirm", id])
+    assert_eq((code, fault_code(answer)), (30, "plan_used"))
+    // The world moved after its plan: refused, and nothing ends.
+    let bo = ["--server", served.url, "--token", credential(db, "bo", "viewer")]
+    let revoke = ["operator", "revoke", "--operator", "bo"]
+    let id = field(ran([..admin, ..revoke]).1, "plan_id")
+    credential(db, "bo", "viewer") |> ignore
+    let (code, answer) = ran([..admin, ..revoke, "--confirm", id])
+    assert_eq((code, fault_code(answer)), (32, "plan_changed"))
+    assert_eq(ran([..bo, "doctor"]).0, 0)
+    // Each call was a row of the audit.
+    let outcomes = audit_of(db)
+      .filter(row => row.1 == "operator revoke")
+      .map(row => row.2)
+    assert_eq(outcomes, [
+      "answered", "no_plan", "no_plan", "answered", "plan_used", "answered", "plan_changed",
+    ])
+  })
+}
+
+///|
+async test "operator issue shows its token once and list never; a contact is masked unless an admin reveals it, and the reveal is audited" {
+  with_served(served => {
+    let db = served.here[1]
+    let admin = ["--server", served.url, ..served.access]
+    let issue = [
+      "operator", "issue", "--operator", "cy", "--role", "editor", "--contact", "cy@example.com",
+    ]
+    let (code, dry) = ran([..issue, "--dry-run", ..served.here])
+    assert_eq(code, 0, msg=dry.stringify())
+    assert_true(dry.stringify().contains("\"token\":null"), msg=dry.stringify())
+    let (code, issued) = ran([..issue, ..served.here])
+    assert_eq(code, 0, msg=issued.stringify())
+    let token = field(issued, "token")
+    assert_true(token.has_prefix("op_"), msg=issued.stringify())
+    let (_, listed) = ran([..admin, "operator", "list"])
+    let text = listed.stringify()
+    assert_true(
+      !text.contains(token) && !text.contains("cy@example.com"),
+      msg=text,
+    )
+    assert_true(text.contains("\"contact\":\"c***\""), msg=text)
+    // The dry run issued none: op1's and cy's.
+    guard listed is Object(fields) &&
+      fields.get("credentials") is Some(Array(all)) else {
+      fail(text)
+    }
+    assert_eq(all.length(), 2)
+    let (code, revealed) = ran([..admin, "operator", "list", "--reveal"])
+    assert_eq(code, 0)
+    assert_true(revealed.stringify().contains("\"cy@example.com\""))
+    let editor = ["--server", served.url, "--token", token]
+    let (code, answer) = ran([..editor, "operator", "list", "--reveal"])
+    assert_eq((code, fault_code(answer)), (28, "role_needed"))
+    assert_eq(ran([..editor, "operator", "list"]).0, 0)
+    let reveals = audit_of(db).filter(row => row.1 == "operator list")
+    assert_eq(reveals, [
+      ("op1", "operator list", "answered"),
+      ("cy", "operator list", "role_needed"),
+    ])
+  })
+}
+{{/operators}}

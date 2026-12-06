@@ -21,6 +21,9 @@ enum Command {
   Login
   Session
 {{/session}}
+{{#operators}}
+  Operator
+{{/operators}}
 {{#serve}}
   Serve
 {{/serve}}
@@ -208,6 +211,63 @@ impl @help.Command for Command with fn help(self) {
         ],
       )
 {{/session}}
+{{#operators}}
+    Operator =>
+      @help.CommandHelp::new(
+        "operator",
+        group="Run by the operator",
+        text=(
+          #|The operators' credentials (`tide-cli help operators`): each person's own, with a role.
+          #|
+          #|`issue --operator <name> --role <role>` issues one, answering `{"operator": "…", "role": "…", "credential": "<id>", "token": "…", "changed": true, "undo": ["…"]}`: the token is shown once, and the store keeps only its hash; send it with each command as `--token`. `--contact` is kept beside it, personal, and `--dry-run` issues none (`"token": null`). `list` answers every live credential, `{"credentials": [{"credential", "operator", "role", "contact", "issued"}]}`, never a token, the contact masked unless `--reveal`, which only an admin may send and the audit keeps.
+          #|
+          #|`revoke --operator <name>` ends every credential of the person, or the one `--credential` names, on every server sharing the store: irreversible. Without `--confirm` it answers its plan and changes nothing, `{"plan": "…", "plan_id": "…", "plan_expires": <ms>, "confirm": "<the command line that runs it>", "changed": false}`; with `--confirm <plan-id>` beside the same arguments it runs, once, if the same operator planned it and it still holds, answering `{"changed": true|false, "credentials": <n>, "undo": null, "irreversible": "…"}`. Else it is refused `no_plan`, `plan_used`, `plan_expired` or `plan_changed`, and nothing runs.
+        ),
+        args=[
+          @help.Arg::positional("verb", help="What of the credentials.", values=[
+            ("issue", "Issue one person a credential."),
+            ("revoke", "End a person's credentials."),
+            ("list", "Every live credential."),
+          ]),
+          @help.Arg::option(
+            "operator",
+            help="For `issue` and `revoke`, the person's name.",
+            value_name="NAME",
+          ),
+          @help.Arg::option(
+            "role",
+            help="For `issue`, the credential's role.",
+            value_name="ROLE",
+            values=@core.Role::all().map(role => {
+              (@help.Table::code(role), @help.Table::help(role))
+            }),
+          ),
+          @help.Arg::option(
+            "contact",
+            help="For `issue`, how to reach the person: personal, masked unless revealed.",
+            value_name="TEXT",
+          ),
+          @help.Arg::option(
+            "credential",
+            help="For `revoke`, the one credential to end.",
+            value_name="ID",
+          ),
+          @help.Arg::option(
+            "confirm",
+            help="For `revoke`, the plan to run, as its plan answered it.",
+            value_name="PLAN-ID",
+          ),
+          @help.Arg::flag(
+            "reveal",
+            help="For `list`, each contact whole: an admin's, and audited.",
+          ),
+          @help.Arg::flag(
+            "dry-run",
+            help="For `issue`, answer what it would issue, and issue nothing.",
+          ),
+        ],
+      )
+{{/operators}}
 {{#serve}}
     Serve =>
       @help.CommandHelp::new(
@@ -216,7 +276,12 @@ impl @help.Command for Command with fn help(self) {
         text=(
           #|Serves every command over HTTP until sent SIGTERM: a client runs `{{name}} --server <url> <command>` and gets what a local run answers, the same JSON and exit code.
           #|
+{{^operators}}
           #|It listens on loopback only, with no authenticator, so every caller is `Anyone`; another address is refused `not_loopback`. Once it listens it prints `{"serving": "<url>"}` at once, then one JSON line per request on stderr; `{{name}} help api` lists its paths. Sent SIGTERM, it takes no new connection, answers `/readyz` `not_ready`, and ends once every request it is answering is answered, within 20 s.
+{{/operators}}
+{{#operators}}
+          #|It listens on loopback only; each caller sends an operator's credential, `--token`, and is refused `role_needed` for a command its role does not admit. Another address is refused `not_loopback`. Once it listens it prints `{"serving": "<url>"}` at once, then one JSON line per request on stderr; `{{name}} help api` lists its paths. Sent SIGTERM, it takes no new connection, answers `/readyz` `not_ready`, and ends once every request it is answering is answered, within 20 s.
+{{/operators}}
         ),
         args=[
           @help.Arg::option(
@@ -272,6 +337,14 @@ fn manual() -> @help.Help[Command] {
       #|Its users log in with `{{name}} login`, and send the access token it answers with each command to a server, as `--access` or `{{NAME}}_ACCESS`; run here, a command's caller is the operator, who holds the store. The keys that sign and verify the tokens are `{{NAME}}_SESSION_KEYS`, separated by commas: the first signs, every one verifies, so a key is rotated by putting the new one first.
       #|
 {{/session}}
+{{#operators}}
+      #|Its operators each hold a credential of their own, issued by `{{name}} operator issue` and sent with each command to a server as `--token` or `{{NAME}}_TOKEN`; run here, a command's caller is `local`, who holds the store, every role theirs. Each command takes a least role, declared in the core's `Request::role`, and a caller below it is refused `role_needed`, naming it. The roles, least first, each admitting what those before it admit:
+      #|
+      #|{table:role}
+      #|
+      #|Every write, and every read that reveals a personal field (`--reveal`), is a row of the store's audit, answered or refused, which refuses every update and delete. An irreversible command answers its plan until it is run again with `--confirm <plan-id>`.
+      #|
+{{/operators}}
 {{/serve}}
       #|Every command answers one JSON object on stdout. A refusal is `{"error": "…", "faults": [{"code": "…", "message": "…", "fix": "…"}]}`, its exit code the first fault's; each code is one of:
       #|
@@ -354,6 +427,14 @@ fn manual() -> @help.Help[Command] {
         value_name="URL",
         env="{{NAME}}_SERVER",
       ),
+{{#operators}}
+      @help.Arg::option(
+        "token",
+        help="The operator's credential `operator issue` answered, sent with each command to `--server`.",
+        value_name="TOKEN",
+        env="{{NAME}}_TOKEN",
+      ),
+{{/operators}}
 {{#session}}
       @help.Arg::option(
         "access",
@@ -364,7 +445,7 @@ fn manual() -> @help.Help[Command] {
 {{/session}}
     ],
 {{#store}}
-{{^session}}
+{{^auth}}
 {{^stream}}
     commands=[Doctor, Changes, Db, Serve, Help],
 {{/stream}}
@@ -376,7 +457,20 @@ fn manual() -> @help.Help[Command] {
     commands=[Doctor, Changes, Db, Count, Tick, Job, Serve, Help],
 {{/jobs}}
 {{/stream}}
-{{/session}}
+{{/auth}}
+{{#operators}}
+{{^stream}}
+    commands=[Doctor, Changes, Db, Operator, Serve, Help],
+{{/stream}}
+{{#stream}}
+{{^jobs}}
+    commands=[Doctor, Changes, Db, Count, Operator, Serve, Help],
+{{/jobs}}
+{{#jobs}}
+    commands=[Doctor, Changes, Db, Count, Tick, Job, Operator, Serve, Help],
+{{/jobs}}
+{{/stream}}
+{{/operators}}
 {{#session}}
 {{^stream}}
     commands=[Doctor, Changes, Db, Login, Session, Serve, Help],
@@ -418,6 +512,9 @@ fn manual() -> @help.Help[Command] {
 {{#serve}}
   manual
   .table("refusal", @core.Refusal::all())
+{{#operators}}
+  .table("role", @core.Role::all())
+{{/operators}}
   .constant("MAX_FILE", @core.MAX_FILE)
   .topic(
     @help.Topic::new(
@@ -586,6 +683,9 @@ async fn main {
     Run(Login, args) => finish(carry(Login, args))
     Run(Session, args) => session(args)
 {{/session}}
+{{#operators}}
+    Run(Operator, args) => operator(args)
+{{/operators}}
     Run(Serve, args) => serve(manual, args)
 {{/serve}}
     Run(Help, args) => help(manual, args)
@@ -633,8 +733,8 @@ fn store(args : @argparse.Matches) -> String {
 
 ///|
 /// Carries `request` to `handle`: to the server `--server` names when it
-/// names one, else in this process, its caller `Anyone`, or the
-/// operator with sessions.
+/// names one, else in this process, its caller `Anyone`, the operator with
+/// sessions, or `local` with operators.
 async fn carry(
   request : @core.Request,
   args : @argparse.Matches,
@@ -644,16 +744,22 @@ async fn carry(
     "" => @service.handle(request, caller=Anyone)
 {{/store}}
 {{#store}}
-{{^session}}
+{{^auth}}
     "" => @service.handle(request, caller=Anyone, db=store(args))
-{{/session}}
+{{/auth}}
+{{#operators}}
+    "" => @service.handle(request, caller=@core.here, db=store(args))
+{{/operators}}
 {{#session}}
     "" => @service.handle(request, caller=Operator, db=store(args), keys=keys())
 {{/session}}
 {{/store}}
-{{^session}}
+{{^auth}}
     server => @service.call(server, request)
-{{/session}}
+{{/auth}}
+{{#operators}}
+    server => @service.call(server, request, token=value(args, "token"))
+{{/operators}}
 {{#session}}
     server => @service.call(server, request, access=value(args, "access"))
 {{/session}}
@@ -718,9 +824,18 @@ async fn stream(request : @core.Request, args : @argparse.Matches) -> Unit {
         @service.handle(request, caller=Anyone, input~, events~)
 {{/store}}
 {{#store}}
-{{^session}}
+{{^auth}}
         @service.handle(request, caller=Anyone, db=store(args), input~, events~)
-{{/session}}
+{{/auth}}
+{{#operators}}
+        @service.handle(
+          request,
+          caller=@core.here,
+          db=store(args),
+          input~,
+          events~,
+        )
+{{/operators}}
 {{#session}}
         @service.handle(
           request,
@@ -733,9 +848,12 @@ async fn stream(request : @core.Request, args : @argparse.Matches) -> Unit {
 {{/session}}
 {{/store}}
       })
-{{^session}}
+{{^auth}}
     server => @service.call_stream(server, request)
-{{/session}}
+{{/auth}}
+{{#operators}}
+    server => @service.call_stream(server, request, token=value(args, "token"))
+{{/operators}}
 {{#session}}
     server =>
       @service.call_stream(server, request, access=value(args, "access"))
@@ -888,3 +1006,47 @@ async fn session(args : @argparse.Matches) -> Unit {
   finish(carry(Session(verb), args))
 }
 {{/session}}
+{{#operators}}
+
+///|
+/// `operator <verb>`: `issue` takes `--operator` and `--role`, `revoke`
+/// `--operator`; here or on the server `--server` names.
+async fn operator(args : @argparse.Matches) -> Unit {
+  let given = (name : String) => {
+    match value(args, name) {
+      "" => None
+      text => Some(text)
+    }
+  }
+  let operator = value(args, "operator")
+  let verb : @core.OperatorVerb = match (value(args, "verb"), operator) {
+    ("list", _) => List(reveal=args.flags.get("reveal") is Some(true))
+    (verb, "") =>
+      return finish(
+        @core.Answer::usage("`operator \{verb}` takes `--operator <name>`"),
+      )
+    ("issue", _) => {
+      guard @core.Role::parse(value(args, "role")) is Some(role) else {
+        return finish(
+          @core.Answer::usage(
+            "`operator issue` takes `--role`, one of the roles",
+          ),
+        )
+      }
+      Issue(
+        operator~,
+        role~,
+        contact=value(args, "contact"),
+        dry_run=args.flags.get("dry-run") is Some(true),
+      )
+    }
+    _ =>
+      Revoke(
+        operator~,
+        credential=given("credential"),
+        confirm=given("confirm"),
+      )
+  }
+  finish(carry(Operator(verb), args))
+}
+{{/operators}}

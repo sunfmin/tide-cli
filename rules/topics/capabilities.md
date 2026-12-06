@@ -14,8 +14,8 @@ On MoonBit's native target each capability rests on one library, pinned in the t
 - `serve`: `moonbitlang/async`'s `http` server and client, which the moon `.moon-version` pins ships in its core: no module to pin.
 - `jobs`: a row in the store, its runner a process of `moonbitlang/async`'s `process`.
 - `stream`: one JSON line per event over `moonbitlang/async`'s HTTP and stdout.
-- `session`: `moonbitlang/x`'s `jwt` and `crypto`, and core's `env.rand`.
-- `operators`, `support`: deferred.
+- `session`, `operators`: `moonbitlang/x`'s `jwt` and `crypto`, and core's `env.rand`.
+- `support`: deferred.
 
 That runtime is async throughout: `handle` is an `async fn`, the binary's `main` too.
 
