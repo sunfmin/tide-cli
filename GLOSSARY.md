@@ -14,10 +14,14 @@
 - **Drift**: where a tool's repository departs from the rules, as `tide-cli doctor` reads it from the tool's files: a finding of one rule, with its fix; `tide-cli next` answers each rule's findings as one task.
 - **Capability**: what a tool chooses beyond the core (`db`, `serve`, …); `tide-cli add` adds it, and tide-cli.toml's `capabilities` records it.
 - **Runtime**: a capability's code, kept in tide-cli as a package and copied into a tool that chose it, headed as the skeleton's.
-- **Caller**: who asks a tool for a command, an enum of the tool's core that `handle` takes beside the `Request` and decides from; without an authenticator every caller, and a local run, is `Anyone`; with `session`, an open path's caller is `Anyone`, a verified token's a `User`, and a local run's the `Operator`.
+- **Caller**: who asks a tool for a command, an enum of the tool's core that `handle` takes beside the `Request` and decides from; without an authenticator every caller, and a local run, is `Anyone`; with `session`, an open path's caller is `Anyone`, a verified token's a `User`, and a local run's the `Operator`; with `operators`, a verified credential's is an `Operator` by name and role, and a local run's `here`, `local` with every role.
 - **Stream**: a command whose output is one JSON event per line, `{"event": …}`, then its answer as the last line; its help declares it one.
 - **Path**: the `POST /<command>[/<verb>]` a served command answers on, derived from the manual each time, never listed by hand.
 - **Job**: a command answered at once and run later, a row of the tool's store; its pure package declares the command one.
 - **Runner**: the process that runs jobs, `<name> job run <id>`, spawned detached; it beats its job's lease, and a job past its lease is lost.
 - **Session**: a chain of refresh tokens a login starts, each traded once for the next, ended whole by a logout, a revoke or a token used again; its access tokens name it, and are refused once it ends.
 - **Open path**: a path any caller may call, never authenticated: a health check, the login, the refresh token's own commands.
+- **Role**: what an operator's credential admits, one of an ordered enum of the tool's core, each admitting all those before it; each command declares the least it needs.
+- **Audit**: the store's table of every call of a write, or of a read that reveals, answered or refused: who, the request whole, the outcome; the store refuses every update and delete of it.
+- **Plan**: what an irreversible command would do, in words, answered and kept when it runs without `--confirm`; confirming its id runs it once, if the same operator asks the same request and the plan still holds.
+- **Personal field**: a field of an answer holding personal information, typed `Personal` in the core, masked unless `--reveal`.

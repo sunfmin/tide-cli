@@ -199,7 +199,7 @@ async test "tide-cli add refuses a capability it does not add, writing nothing" 
   let dir = fresh(root)
   older(dir)
   let before = snapshot(dir)
-  let (code, out, _) = tide_cli(["add", "operators", "--dir", dir])
+  let (code, out, _) = tide_cli(["add", "support", "--dir", dir])
   assert_eq(code, 1)
   let answer = object(out)
   assert_eq(codes(answer), ["unknown_capability"])
@@ -207,13 +207,13 @@ async test "tide-cli add refuses a capability it does not add, writing nothing" 
     answer.get("error"),
     Some(
       Json::string(
-        "`operators` is no capability tide-cli adds: it adds `db`, `postgres`, `serve`, `stream`, `jobs`, `session`",
+        "`support` is no capability tide-cli adds: it adds `db`, `postgres`, `serve`, `stream`, `jobs`, `session`, `operators`",
       ),
     ),
   )
   assert_eq(snapshot(dir), before)
   // Every fault at once: no record, and no such capability.
-  let (code, out, _) = tide_cli(["add", "operators", "--dir", "\{root}/none"])
+  let (code, out, _) = tide_cli(["add", "support", "--dir", "\{root}/none"])
   assert_eq(code, 1)
   assert_eq(codes(object(out)), ["no_skeleton", "unknown_capability"])
 }
@@ -613,4 +613,114 @@ async test "tide-cli add session refuses a tool without a store or serve: it nam
     )
     assert_eq(snapshot(dir), before)
   }
+}
+
+///|
+async test "tide-cli add operators gives a tool with db and serve its operators and the tool's gate stays green; a command added to Request without its role does not compile" {
+  let root = scratch()
+  defer @fs.remove(root, recursive=true)
+  let dir = "\{root}/x"
+  let (code, out, _) = tide_cli(["new", "x", "--dir", dir])
+  assert_eq(code, 0, msg=out)
+  for capability in ["db", "serve"] {
+    let (code, out, _) = tide_cli(["add", capability, "--dir", dir])
+    assert_eq(code, 0, msg=out)
+  }
+  let written = listed(answered(["add", "operators", "--dir", dir]), "written")
+  assert_true(
+    written.contains(
+      (
+        "\{dir}/operators/operators.mbt",
+        "missing: this skeleton writes it with `db`, `serve`, `operators`",
+      ),
+    ),
+  )
+  assert_eq(written.last().map(w => w.0), Some("\{dir}/tide-cli.toml"))
+  for file in @skeleton.files("x", chosen=["db", "serve", "operators"]) {
+    if file.0 != "moon.mod" && file.0 != @skeleton.record_path {
+      assert_eq(@fs.read_text("\{dir}/\{file.0}"), file.1, msg=file.0)
+    }
+  }
+  // The runtime imports the tool's own `db`, and `moonbitlang/x` as
+  // tide-cli pins it.
+  assert_true(@fs.read_text("\{dir}/operators/moon.pkg").contains("\"x/db\""))
+  assert_true(
+    @fs.read_text("\{dir}/moon.mod").contains("\"moonbitlang/x@0.5.10\""),
+  )
+  assert_true(
+    @fs.read_text("\{dir}/tide-cli.toml").contains(
+      "\ncapabilities = [\"db\", \"serve\", \"operators\"]\n",
+    ),
+  )
+  assert_eq(listed(answered(["add", "operators", "--dir", dir]), "written"), [])
+  assert_eq(rules(doctor(dir)), [])
+  // The runtime's tests, and the binary's: a caller below a command's role
+  // refused role_needed and audited; an update or delete of the audit
+  // refused by the store; an irreversible command answering its plan and
+  // changing nothing, refused with a plan used or changed, run once with
+  // its plan; a contact masked unless an admin reveals it.
+  tool_gate(dir)
+  // A command added to `Request` with no role is a partial match in
+  // `Request::rule`, which the gate's `moon check --deny-warn` refuses.
+  let core = @fs.read_text("\{dir}/core/core.mbt").replace(
+    old="  Operator(OperatorVerb)\n}",
+    new="  Operator(OperatorVerb)\n  Ping\n}",
+  )
+  let lines = core.split("\n").map(line => line.to_owned()).collect()
+  guard lines.search("pub fn Request::rule(self : Request) -> (Role, Bool) {")
+    is Some(role) else {
+    fail("core/core.mbt has no Request::rule")
+  }
+  @fs.write_text("\{dir}/core/core.mbt", core, create_mode=CreateOrTruncate)
+  let checked = @process.run(
+    "moon",
+    ["check", "--deny-warn", "--target", "native"],
+    cwd=dir,
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=_ => true,
+  )
+  let said = checked.stdout_text() + checked.stderr_text()
+  assert_true(checked.exit_code != 0, msg=said)
+  // Its `match self {`, the line after its signature, counted from 1.
+  assert_true(said.contains("/core/core.mbt:\{role + 2}:3 ]"), msg=said)
+  assert_true(said.contains("partial_match"), msg=said)
+}
+
+///|
+async test "tide-cli add operators refuses a tool without a store or serve, and one with session: it names why and writes nothing" {
+  let root = scratch()
+  defer @fs.remove(root, recursive=true)
+  let dir = "\{root}/x"
+  let (code, out, _) = tide_cli(["new", "x", "--dir", dir])
+  assert_eq(code, 0, msg=out)
+  for step in [("", "`db` and `serve`"), ("db", "`serve`")] {
+    if step.0 != "" {
+      let (code, out, _) = tide_cli(["add", step.0, "--dir", dir])
+      assert_eq(code, 0, msg=out)
+    }
+    let before = snapshot(dir)
+    let (code, out, _) = tide_cli(["add", "operators", "--dir", dir])
+    assert_eq(code, 1)
+    let answer = object(out)
+    assert_eq(codes(answer), ["needs_capability"])
+    assert_eq(
+      answer.get("error"),
+      Some(
+        Json::string(
+          "`add operators` needs \{step.1}, which `\{dir}` has not chosen",
+        ),
+      ),
+    )
+    assert_eq(snapshot(dir), before)
+  }
+  for capability in ["serve", "session"] {
+    let (code, out, _) = tide_cli(["add", capability, "--dir", dir])
+    assert_eq(code, 0, msg=out)
+  }
+  let before = snapshot(dir)
+  let (code, out, _) = tide_cli(["add", "operators", "--dir", dir])
+  assert_eq(code, 1)
+  assert_eq(codes(object(out)), ["not_with"])
+  assert_eq(snapshot(dir), before)
 }

@@ -64,6 +64,27 @@ pub impl ToJson for Request with fn to_json(self) {
         "dry_run": Json::boolean(dry_run),
       }
 {{/session}}
+{{#operators}}
+    Operator(Issue(operator~, role~, contact~, dry_run~)) =>
+      {
+        "command": "operator",
+        "verb": "issue",
+        "operator": Json::string(operator),
+        "role": ToJson::to_json(role),
+        "contact": Json::string(contact),
+        "dry_run": Json::boolean(dry_run),
+      }
+    Operator(Revoke(operator~, credential~, confirm~)) =>
+      {
+        "command": "operator",
+        "verb": "revoke",
+        "operator": Json::string(operator),
+        "credential": optional_json(credential),
+        "confirm": optional_json(confirm),
+      }
+    Operator(List(reveal~)) =>
+      { "command": "operator", "verb": "list", "reveal": Json::boolean(reveal) }
+{{/operators}}
   }
 }
 
@@ -101,6 +122,10 @@ pub impl @json.FromJson for Request with fn from_json(json, path) {
     "session" if object.get("verb") is Some(String(verb)) =>
       Session(session_verb(verb, object, path))
 {{/session}}
+{{#operators}}
+    "operator" if object.get("verb") is Some(String(verb)) =>
+      Operator(operator_verb(verb, object, path))
+{{/operators}}
     _ => raise path.error("no command `\{command}`")
   }
 }
@@ -151,6 +176,110 @@ fn session_verb(
   }
 }
 {{/session}}
+{{#operators}}
+
+///|
+/// The verb `verb` of `operator`, its fields read from `object`; a flag left
+/// out is false, an optional field left out `None`.
+fn operator_verb(
+  verb : String,
+  object : Map[String, Json],
+  path : @json.JsonPath,
+) -> OperatorVerb raise @json.JsonDecodeError {
+  if verb == "list" {
+    return List(reveal=object.get("reveal") is Some(True))
+  }
+  guard object.get("operator") is Some(String(operator)) else {
+    raise path.error("`operator \{verb}` names its `operator`")
+  }
+  match (verb, object.get("role"), object.get("contact")) {
+    ("issue", Some(role), contact) =>
+      Issue(
+        operator~,
+        role=@json.from_json(role, path~),
+        contact=match contact {
+          Some(String(contact)) => contact
+          _ => ""
+        },
+        dry_run=object.get("dry_run") is Some(True),
+      )
+    ("revoke", _, _) =>
+      Revoke(
+        operator~,
+        credential=optional_from(object.get("credential"), path),
+        confirm=optional_from(object.get("confirm"), path),
+      )
+    _ =>
+      raise path.error(
+        "`operator \{verb}` is no verb, or `issue` names no `role`",
+      )
+  }
+}
+
+///|
+pub impl ToJson for Role with fn to_json(self) {
+  Json::string(@help.Table::code(self))
+}
+
+///|
+pub impl @json.FromJson for Role with fn from_json(json, path) {
+  guard json is String(code) && Role::parse(code) is Some(role) else {
+    raise path.error(
+      "a role is one of \{Role::all().map(role => @help.Table::code(role)).join(", ")}",
+    )
+  }
+  role
+}
+
+///|
+/// Masked, a personal field keeps its first character alone; revealed, it
+/// is whole. Read back, it is what was sent.
+pub impl ToJson for Personal with fn to_json(self) {
+  if self.revealed || self.text == "" {
+    Json::string(self.text)
+  } else {
+    Json::string(self.text[:1].to_owned() + "***")
+  }
+}
+
+///|
+pub impl @json.FromJson for Personal with fn from_json(json, path) {
+  guard json is String(text) else { raise path.error("a field is a string") }
+  { text, revealed: true, }
+}
+
+///|
+pub impl ToJson for Listed with fn to_json(self) {
+  {
+    "credential": Json::string(self.credential),
+    "operator": Json::string(self.operator),
+    "role": ToJson::to_json(self.role),
+    "contact": ToJson::to_json(self.contact),
+    "issued": Json::number(self.issued.to_double()),
+  }
+}
+
+///|
+pub impl @json.FromJson for Listed with fn from_json(json, path) {
+  guard json is Object(object) &&
+    object.get("credential") is Some(String(credential)) &&
+    object.get("operator") is Some(String(operator)) &&
+    object.get("role") is Some(role) &&
+    object.get("contact") is Some(contact) &&
+    object.get("issued") is Some(Number(issued, ..)) else {
+    raise path.error(
+      "a credential is `{\"credential\", \"operator\", \"role\", \"contact\", \"issued\"}`",
+    )
+  }
+  {
+    credential,
+    operator,
+    role: @json.from_json(role, path~),
+    contact: @json.from_json(contact, path~),
+    issued: issued.to_int64(),
+  }
+}
+{{/operators}}
 
 ///|
 pub impl ToJson for Finding with fn to_json(self) {
@@ -256,6 +385,37 @@ pub impl ToJson for Answer with fn to_json(self) {
         "irreversible": Json::string(irreversible),
       }
 {{/session}}
+{{#operators}}
+    Issued(operator~, role~, credential~, token~) =>
+      {
+        "operator": Json::string(operator),
+        "role": ToJson::to_json(role),
+        "credential": Json::string(credential),
+        "token": optional_json(token),
+        "changed": Json::boolean(true),
+        "undo": [
+          Json::string(
+            "\{binary} operator revoke --operator \{operator} --credential \{credential}",
+          ),
+        ],
+      }
+    Credentials(credentials~) => { "credentials": ToJson::to_json(credentials) }
+    Planned(plan~, plan_id~, plan_expires~, confirm~) =>
+      {
+        "plan": Json::string(plan),
+        "plan_id": Json::string(plan_id),
+        "plan_expires": Json::number(plan_expires.to_double()),
+        "confirm": Json::string(confirm),
+        "changed": Json::boolean(false),
+      }
+    Revoked(changed~, credentials~) =>
+      {
+        "changed": Json::boolean(changed),
+        "credentials": Json::number(credentials.to_double()),
+        "undo": Json::null(),
+        "irreversible": Json::string(irreversible),
+      }
+{{/operators}}
     Refused(error~, faults~) =>
       { "error": ToJson::to_json(error), "faults": ToJson::to_json(faults) }
   }
@@ -324,6 +484,29 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
     object.get("sessions") is Some(Number(sessions, ..)) {
     Ended(changed=changed is True, sessions=sessions.to_int())
 {{/session}}
+{{#operators}}
+  } else if object.get("token") is Some(token) &&
+    object.get("credential") is Some(String(credential)) &&
+    object.get("operator") is Some(String(operator)) &&
+    object.get("role") is Some(role) {
+    Issued(
+      operator~,
+      role=@json.from_json(role, path~),
+      credential~,
+      token=optional_from(Some(token), path),
+    )
+  } else if object.get("credentials") is Some(Array(_) as credentials) {
+    Credentials(credentials=@json.from_json(credentials, path~))
+  } else if object.get("plan_id") is Some(String(plan_id)) &&
+    object.get("plan") is Some(String(plan)) &&
+    object.get("plan_expires") is Some(Number(plan_expires, ..)) &&
+    object.get("confirm") is Some(String(confirm)) {
+    Planned(plan~, plan_id~, plan_expires=plan_expires.to_int64(), confirm~)
+  } else if object.get("irreversible") is Some(String(_)) &&
+    object.get("changed") is Some(changed) &&
+    object.get("credentials") is Some(Number(credentials, ..)) {
+    Revoked(changed=changed is True, credentials=credentials.to_int())
+{{/operators}}
   } else if object.get("error") is Some(String(error)) &&
     object.get("faults") is Some(faults) {
     Refused(error~, faults=@json.from_json(faults, path~))
@@ -362,6 +545,13 @@ pub fn[T : @json.FromJson] optional_from(
 /// `revoke` answer.
 let irreversible : String = "a session ended cannot be started again: its user logs in again"
 {{/session}}
+{{#operators}}
+
+///|
+/// Why a credential ended cannot be taken back, which `operator revoke`
+/// answers.
+let irreversible : String = "a credential ended cannot be used again: its operator is issued a new one"
+{{/operators}}
 {{#store}}
 
 ///|

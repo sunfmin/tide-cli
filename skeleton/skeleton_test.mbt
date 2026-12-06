@@ -402,3 +402,53 @@ test "add session needs db and serve: refused naming those the tool lacks; then 
   }
   assert_true(w.text.contains("\"moonbitlang/x@0.5.10\""), msg=w.text)
 }
+
+///|
+test "add operators needs db and serve, and goes neither beside session nor session beside it; then written with its module" {
+  let files = (capabilities : String) => {
+    let files : Map[String, String] = Map([])
+    files[@skeleton.record_path] = "name = \"x\"\nskeleton = 9\ncapabilities = [\{capabilities}]\n"
+    files["moon.mod"] = "name = \"x\"\n"
+    files
+  }
+  guard @skeleton.add(files("\"db\""), "operators", dir="d") is Err([fault]) else {
+    fail("not refused")
+  }
+  assert_eq(ToJson::to_json(fault), {
+    "code": "needs_capability",
+    "message": "`add operators` needs `serve`, which `d` has not chosen",
+    "fix": "run `tide-cli add serve`, then `tide-cli add operators` again",
+  })
+  for
+    pair in [
+      ("\"db\", \"serve\", \"session\"", "operators", "session"),
+      ("\"db\", \"serve\", \"operators\"", "session", "operators"),
+    ] {
+    guard @skeleton.add(files(pair.0), pair.1, dir="d") is Err([fault]) else {
+      fail("\{pair.1} beside \{pair.2} was not refused")
+    }
+    assert_eq(ToJson::to_json(fault), {
+      "code": "not_with",
+      "message": "`d` has `\{pair.2}`, and `add \{pair.1}` does not go with it yet",
+      "fix": "keep `\{pair.2}`, or make a new tool with `tide-cli new` and add `\{pair.1}` there; the two come together with `support`",
+    })
+  }
+  guard @skeleton.add(files("\"db\", \"serve\""), "operators", dir="d")
+    is Ok(plan) else {
+    fail("refused")
+  }
+  let paths = plan.written.map(w => w.path)
+  assert_true(paths.contains("operators/operators.mbt"))
+  assert_true(paths.contains("operators/operators_test.mbt"))
+  guard plan.written.iter().find_first(w => w.path == "core/core.mbt")
+    is Some(core) else {
+    fail("core not written")
+  }
+  assert_true(
+    core.text.contains("pub fn Request::rule(self : Request) -> (Role, Bool)"),
+  )
+  guard plan.written.iter().find_first(w => w.path == "moon.mod") is Some(w) else {
+    fail("moon.mod not written")
+  }
+  assert_true(w.text.contains("\"moonbitlang/x@0.5.10\""), msg=w.text)
+}

@@ -3,7 +3,12 @@
 /// The tables the runtimes keep beside the tool's own, which opening the
 /// store makes.
 {{^session}}
+{{^operators}}
 let tables : String = @jobs.tables
+{{/operators}}
+{{#operators}}
+let tables : String = @jobs.tables + @operators.tables
+{{/operators}}
 {{/session}}
 {{#session}}
 let tables : String = @jobs.tables + @session.tables
@@ -18,6 +23,13 @@ let tables : String = @jobs.tables + @session.tables
 let tables : String = @session.tables
 
 {{/session}}
+{{#operators}}
+///|
+/// The tables the runtime keeps beside the tool's own, which opening the
+/// store makes.
+let tables : String = @operators.tables
+
+{{/operators}}
 {{/jobs}}
 ///|
 /// Answers every command: the one function the binary carries a `Request` to.
@@ -46,9 +58,16 @@ let tables : String = @session.tables
 {{/stream}}
 {{#serve}}
 {{^session}}
+{{^operators}}
 /// `caller` says who asked, which it decides from: every caller may run
 /// every command.
+{{/operators}}
 {{/session}}
+{{#operators}}
+/// `caller` says who asked: one whose role does not admit the request's,
+/// as `Request::rule` declares it, is refused `role_needed` before anything
+/// runs. `handle` audits what this answers.
+{{/operators}}
 {{#session}}
 /// `caller` says who asked, which it decides from as `Caller::refusal`
 /// says; `keys`, `{{NAME}}_SESSION_KEYS`, sign and verify its sessions'
@@ -69,7 +88,12 @@ pub fn handle(request : @core.Request, caller~ : @core.Caller) -> @core.Answer {
 pub async fn handle(request : @core.Request, db~ : String) -> @core.Answer {
 {{/serve}}
 {{#serve}}
+{{^operators}}
 pub async fn handle(
+{{/operators}}
+{{#operators}}
+async fn answered(
+{{/operators}}
   request : @core.Request,
   caller~ : @core.Caller,
   db~ : String,
@@ -81,7 +105,12 @@ pub async fn handle(
 {{/store}}
 {{/stream}}
 {{#stream}}
+{{^operators}}
 pub async fn handle(
+{{/operators}}
+{{#operators}}
+async fn answered(
+{{/operators}}
   request : @core.Request,
 {{#serve}}
   caller~ : @core.Caller,
@@ -97,14 +126,14 @@ pub async fn handle(
 ) -> @core.Answer {
 {{/stream}}
 {{#serve}}
-{{^session}}
+{{^auth}}
   guard caller is Anyone
-{{/session}}
-{{#session}}
+{{/auth}}
+{{#auth}}
   if caller.refusal(request) is Some(refusal) {
     return denied(refusal, request)
   }
-{{/session}}
+{{/auth}}
 {{/serve}}
 {{^store}}
   match request {
@@ -118,12 +147,12 @@ pub async fn handle(
 {{#store}}
   try {
 {{^jobs}}
-{{^session}}
+{{^auth}}
     let store = @db.open(db, migrations=@core.migrations)
-{{/session}}
-{{#session}}
+{{/auth}}
+{{#auth}}
     let store = @db.open(db, migrations=@core.migrations, tables~)
-{{/session}}
+{{/auth}}
 {{/jobs}}
 {{#jobs}}
     let store = @db.open(db, migrations=@core.migrations, tables~)
@@ -160,6 +189,9 @@ pub async fn handle(
       Login => login()
       Session(verb) => session(store, verb, keys)
 {{/session}}
+{{#operators}}
+      Operator(verb) => operator(store, verb, caller)
+{{/operators}}
     }
   } catch {
     error => refused(error, db)
@@ -196,15 +228,71 @@ async fn follow(
 }
 {{/stream}}
 
+{{#operators}}
+///|
+/// Answers every command, the one function the binary carries a `Request`
+/// to, as `answered` does; then a write, or a read that reveals, is one row
+/// of the audit, answered or refused.
+pub async fn handle(
+  request : @core.Request,
+  caller~ : @core.Caller,
+  db~ : String,
+{{#stream}}
+  input~ : &@io.BinaryReader = @stream.nothing(),
+  events~ : @stream.Events = @stream.Events::discard(),
+{{/stream}}
+) -> @core.Answer {
+{{^stream}}
+  let answer = answered(request, caller~, db~)
+{{/stream}}
+{{#stream}}
+  let answer = answered(request, caller~, db~, input~, events~)
+{{/stream}}
+  audit(db, caller, request, answer)
+  answer
+}
+
+///|
+/// Appends the call of `request` by `caller`, answered `answer`, to the
+/// audit of the store at `db` when the request is a write or reveals: its
+/// outcome `answered`, or its refusal's code. A store that cannot be opened
+/// keeps no row, and the call was refused for it.
+async fn audit(
+  db : String,
+  caller : @core.Caller,
+  request : @core.Request,
+  answer : @core.Answer,
+) -> Unit {
+  guard request.rule().1 else { return }
+  let outcome = match answer {
+    Refused(faults~, ..) if faults.length() > 0 =>
+      @help.Table::code(faults[0].code)
+    _ => "answered"
+  }
+  try {
+    let store = @db.open(db, migrations=@core.migrations, tables~)
+    defer store.close()
+    @operators.audit(
+      store,
+      who=caller.who(),
+      request=ToJson::to_json(request),
+      outcome~,
+    )
+  } catch {
+    _ => ()
+  }
+}
+
+{{/operators}}
 ///|
 /// The answer refusing for `error`, the store at `db`.
 {{^jobs}}
-{{^session}}
+{{^auth}}
 fn refused(error : @db.StoreError, db : String) -> @core.Answer {
-{{/session}}
-{{#session}}
+{{/auth}}
+{{#auth}}
 fn refused(error : Error, db : String) -> @core.Answer {
-{{/session}}
+{{/auth}}
 {{/jobs}}
 {{#jobs}}
 fn refused(error : Error, db : String) -> @core.Answer {
@@ -240,6 +328,38 @@ fn refused(error : Error, db : String) -> @core.Answer {
         "log in again",
       )
 {{/session}}
+{{#operators}}
+    @operators.Bad(why) =>
+      @core.Answer::refuse(
+        BadCredential,
+        "the credential is refused: \{why}",
+        "ask an admin for a new one",
+      )
+    @operators.NoPlan(why) =>
+      @core.Answer::refuse(
+        NoPlan,
+        why,
+        "run the command without `--confirm` for its plan, then confirm the id it answers",
+      )
+    @operators.PlanUsed =>
+      @core.Answer::refuse(
+        PlanUsed,
+        "the plan was confirmed before: a plan runs once",
+        "run the command without `--confirm` for a new plan",
+      )
+    @operators.PlanExpired =>
+      @core.Answer::refuse(
+        PlanExpired,
+        "the plan is past its time",
+        "run the command without `--confirm` for a new plan",
+      )
+    @operators.PlanChanged(plan) =>
+      @core.Answer::refuse(
+        PlanChanged,
+        "what the command would do is no longer its plan: now it \{plan}",
+        "run it without `--confirm` for the new plan, read it, then confirm that",
+      )
+{{/operators}}
 {{#jobs}}
     @jobs.NoJob(id) =>
       @core.Answer::refuse(
@@ -301,14 +421,14 @@ fn refused(error : Error, db : String) -> @core.Answer {
       )
 {{/jobs}}
 {{^jobs}}
-{{#session}}
+{{#auth}}
     error =>
       @core.Answer::refuse(
         BadStore,
         "the store `\{db}` cannot be read or written: \{error}",
         "check its directory is writable, or point `--db` at another file",
       )
-{{/session}}
+{{/auth}}
 {{/jobs}}
   }
 }
@@ -317,16 +437,7 @@ fn refused(error : Error, db : String) -> @core.Answer {
 ///|
 /// The answer refusing `request` to a caller who may not run it.
 fn denied(refusal : @core.Refusal, request : @core.Request) -> @core.Answer {
-  let command = ToJson::to_json(request)
-  let named = match command {
-    Object(fields) =>
-      match (fields.get("command"), fields.get("verb")) {
-        (Some(String(command)), Some(String(verb))) => "\{command} \{verb}"
-        (Some(String(command)), _) => command
-        _ => "it"
-      }
-    _ => "it"
-  }
+  let named = named(request)
   match refusal {
     Forbidden =>
       @core.Answer::refuse(
@@ -391,6 +502,145 @@ fn paired(pair : @session.Pair) -> @core.Answer {
   )
 }
 {{/session}}
+{{#auth}}
+
+///|
+/// The command `request` names, with its verb: `session revoke`.
+fn named(request : @core.Request) -> String {
+  match ToJson::to_json(request) {
+    Object(fields) =>
+      match (fields.get("command"), fields.get("verb")) {
+        (Some(String(command)), Some(String(verb))) => "\{command} \{verb}"
+        (Some(String(command)), _) => command
+        _ => "it"
+      }
+    _ => "it"
+  }
+}
+{{/auth}}
+{{#operators}}
+
+///|
+/// The answer refusing `request` to a caller who may not run it.
+fn denied(refusal : @core.Refusal, request : @core.Request) -> @core.Answer {
+  let named = named(request)
+  match refusal {
+    RoleNeeded =>
+      @core.Answer::refuse(
+        RoleNeeded,
+        "the caller's role does not admit `\{@core.binary} \{named}`, which takes `\{@help.Table::code(request.rule().0)}`",
+        "ask an admin for a credential of that role, and send it as `--token`",
+      )
+    _ =>
+      @core.Answer::refuse(
+        refusal,
+        "`\{@core.binary} \{named}` takes an operator's credential, and none was sent",
+        "send the token `operator issue` answered: `--token <token>` or `{{NAME}}_TOKEN`",
+      )
+  }
+}
+
+///|
+/// Answers `operator <verb>` from the store, for `caller`, whose plans a
+/// revoke records and confirms.
+fn operator(
+  store : @db.Store,
+  verb : @core.OperatorVerb,
+  caller : @core.Caller,
+) -> @core.Answer raise {
+  match verb {
+    Issue(operator~, ..) if operator == "" || operator == @core.here.who() =>
+      @core.Answer::usage(
+        "`--operator` names a person, and not `\{@core.here.who()}`, a local run's caller",
+      )
+    Issue(operator~, role~, contact~, dry_run~) => {
+      let ((credential, token), _) = store.write(dry_run~, tx => {
+        @operators.issue(tx, operator~, role=@help.Table::code(role), contact~)
+      })
+      Issued(
+        operator~,
+        role~,
+        credential=credential.id,
+        token=if dry_run { None } else { Some(token) },
+      )
+    }
+    List(reveal~) => {
+      let live = store.read(tx => @operators.live(tx))
+      Credentials(
+        credentials=FixedArray::from_array(
+          live.filter_map(held => {
+            @core.Role::parse(held.role).map(role => {
+              credential: held.id,
+              operator: held.operator,
+              role,
+              contact: @core.Personal::new(held.contact).reveal(reveal),
+              issued: held.issued,
+            })
+          }),
+        ),
+      )
+    }
+    Revoke(operator~, credential~, confirm~) => {
+      let request = ToJson::to_json(
+        @core.Request::Operator(Revoke(operator~, credential~, confirm=None)),
+      )
+      let who = caller.who()
+      let decide = tx => revoking(ending(tx, operator, credential), operator)
+      match confirm {
+        None => {
+          let plan = @operators.plan(store, who~, request~, decide)
+          let one = match credential {
+            Some(id) => " --credential \{id}"
+            None => ""
+          }
+          Planned(
+            plan=plan.plan,
+            plan_id=plan.id,
+            plan_expires=plan.expires,
+            confirm="\{@core.binary} operator revoke --operator \{operator}\{one} --confirm \{plan.id}",
+          )
+        }
+        Some(id) => {
+          let ended = @operators.confirmed(store, id~, who~, request~, decide, tx => {
+            let ending = ending(tx, operator, credential)
+            @operators.revoke(tx, ending)
+            ending.length()
+          })
+          Revoked(changed=ended > 0, credentials=ended)
+        }
+      }
+    }
+  }
+}
+
+///|
+/// The live credentials `operator revoke` ends: every one of `operator`, or
+/// the one `credential` names.
+fn ending(
+  tx : @db.Tx,
+  operator : String,
+  credential : String?,
+) -> Array[@operators.Credential] raise {
+  @operators.live(tx, operator~).filter(held => {
+    credential is None || credential == Some(held.id)
+  })
+}
+
+///|
+/// What a revoke ending `credentials` of `operator` does, in words, each
+/// by its id: its plan, which must still hold when it is confirmed.
+fn revoking(
+  credentials : Array[@operators.Credential],
+  operator : String,
+) -> String {
+  let ids = credentials.map(held => "`\{held.id}`").join(", ")
+  match credentials.length() {
+    0 => "ends no credential of `\{operator}`: none is live"
+    1 => "ends 1 credential of `\{operator}`: \{ids}"
+    n => "ends \{n} credentials of `\{operator}`: \{ids}"
+  }
+}
+{{/operators}}
 {{#jobs}}
 
 ///|
@@ -657,7 +907,7 @@ pub async fn serve(
   @serve.serve(
     listen,
     paths~,
-{{^session}}
+{{^auth}}
     answer=(body, _) => {
       match requested(body) {
 {{^store}}
@@ -669,22 +919,28 @@ pub async fn serve(
         Err(refused) => replied(refused)
       }
     },
-{{/session}}
-{{#session}}
+{{/auth}}
+{{#auth}}
     answer=(body, asked) => {
+{{#session}}
       let answer = match authenticated(body, asked, db, keys) {
         Ok((request, caller)) => handle(request, caller~, db~, keys~)
+{{/session}}
+{{#operators}}
+      let answer = match authenticated(body, asked, db) {
+        Ok((request, caller)) => handle(request, caller~, db~)
+{{/operators}}
         Err(refused) => refused
       }
       replied(answer)
     },
-{{/session}}
+{{/auth}}
     refused=refusal => replied(turned(refusal)),
     listening=url => @serve.say(ToJson::to_json(@core.Answer::Serving(url~))),
     max_file=@core.MAX_FILE,
 {{#stream}}
     streams~,
-{{^session}}
+{{^auth}}
     streamed=(body, _, input, output) => {
       let events = @stream.Events::to(output)
       let answer = match requested(body) {
@@ -696,16 +952,22 @@ pub async fn serve(
 {{/store}}
         Err(refused) => refused
       }
-{{/session}}
-{{#session}}
+{{/auth}}
+{{#auth}}
     streamed=(body, asked, input, output) => {
       let events = @stream.Events::to(output)
+{{#session}}
       let answer = match authenticated(body, asked, db, keys) {
         Ok((request, caller)) =>
           handle(request, caller~, db~, keys~, input~, events~)
+{{/session}}
+{{#operators}}
+      let answer = match authenticated(body, asked, db) {
+        Ok((request, caller)) => handle(request, caller~, db~, input~, events~)
+{{/operators}}
         Err(refused) => refused
       }
-{{/session}}
+{{/auth}}
       events.line(ToJson::to_json(answer)) catch {
         Closed => ()
       }
@@ -721,9 +983,9 @@ pub async fn serve(
 /// Sends `request` to the `serve` at `server`, its files with it, and
 /// answers what that answered: the same JSON, and so the same exit code, as
 /// a local run.
-{{^session}}
+{{^auth}}
 pub async fn call(server : String, request : @core.Request) -> @core.Answer {
-{{/session}}
+{{/auth}}
 {{#session}}
 /// `access`, the caller's access token, goes with it, unless empty.
 pub async fn call(
@@ -732,6 +994,14 @@ pub async fn call(
   access~ : String,
 ) -> @core.Answer {
 {{/session}}
+{{#operators}}
+/// `token`, the operator's credential, goes with it, unless empty.
+pub async fn call(
+  server : String,
+  request : @core.Request,
+  token~ : String,
+) -> @core.Answer {
+{{/operators}}
   let answer = @serve.call(
     server,
     ToJson::to_json(request),
@@ -740,6 +1010,9 @@ pub async fn call(
 {{#session}}
     bearer?=bearer(access),
 {{/session}}
+{{#operators}}
+    bearer?=bearer(token),
+{{/operators}}
   ) catch {
     error => return failed(error)
   }
@@ -757,12 +1030,18 @@ pub async fn call(
 {{#session}}
 /// `access` goes with it as `call` sends it.
 {{/session}}
+{{#operators}}
+/// `token` goes with it as `call` sends it.
+{{/operators}}
 pub async fn call_stream(
   server : String,
   request : @core.Request,
 {{#session}}
   access~ : String,
 {{/session}}
+{{#operators}}
+  token~ : String,
+{{/operators}}
 ) -> @core.Answer {
   let answer = @serve.call_stream(
     server,
@@ -772,6 +1051,9 @@ pub async fn call_stream(
 {{#session}}
     bearer?=bearer(access),
 {{/session}}
+{{#operators}}
+    bearer?=bearer(token),
+{{/operators}}
   ) catch {
     error => return said(failed(error))
   }
@@ -788,17 +1070,19 @@ async fn said(answer : @core.Answer) -> @core.Answer {
   answer
 }
 {{/stream}}
-{{#session}}
+{{#auth}}
 
 ///|
-/// The token `access` as a bearer to send: none when it is empty.
-fn bearer(access : String) -> String? {
-  if access == "" {
+/// The token `token` as a bearer to send: none when it is empty.
+fn bearer(token : String) -> String? {
+  if token == "" {
     None
   } else {
-    Some(access)
+    Some(token)
   }
 }
+{{/auth}}
+{{#session}}
 
 ///|
 /// The request `body` holds and who asked for it, as the authenticator
@@ -839,6 +1123,56 @@ async fn authenticated(
   }
 }
 {{/session}}
+{{#operators}}
+
+///|
+/// The request `body` holds and who asked for it, as the authenticator
+/// reads what it `asked`: the operator whose credential it sent, verified
+/// against the store at `db`, so a credential revoked on any server sharing
+/// it is refused here; else the refusal, which the audit keeps for a write.
+/// The body is read first: one that is no request is refused `bad_request`.
+async fn authenticated(
+  body : Json,
+  asked : @serve.Asked,
+  db : String,
+) -> Result[(@core.Request, @core.Caller), @core.Answer] {
+  let request = match requested(body) {
+    Ok(request) => request
+    Err(refused) => return Err(refused)
+  }
+  let caller : Result[@core.Caller, @core.Answer] = match asked.bearer {
+    None =>
+      Err(
+        @core.Answer::refuse(
+          NoCredential,
+          "`\{asked.path}` takes an operator's credential, and none was sent",
+          "send the token `operator issue` answered: `--token <token>` or `{{NAME}}_TOKEN`",
+        ),
+      )
+    Some(token) =>
+      try {
+        let store = @db.open(db, migrations=@core.migrations, tables~)
+        defer store.close()
+        let held = @operators.verify(store, token)
+        guard @core.Role::parse(held.role) is Some(role) else {
+          raise @operators.Bad(
+            "its role `\{held.role}` is no role of this tool's",
+          )
+        }
+        Ok(@core.Caller::Operator(name=held.operator, role~))
+      } catch {
+        error => Err(refused(error, db))
+      }
+  }
+  match caller {
+    Ok(caller) => Ok((request, caller))
+    Err(refused) => {
+      audit(db, Anyone, request, refused)
+      Err(refused)
+    }
+  }
+}
+{{/operators}}
 
 ///|
 /// The answer refusing what `server` answered, which is not an answer.

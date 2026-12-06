@@ -148,3 +148,33 @@ name = "add-session-refuses-what-it-lacks"
 says = "`add` refuses a tool without them `needs_capability`, naming what it lacks"
 source = "docs/adr/0015-a-session-is-a-chain-of-refresh-tokens-in-db-verified-by-every-request.md:9"
 check = ["test add session needs db and serve: refused naming those the tool lacks; then written with its module", "test tide-cli add session refuses a tool without a store or serve: it names what it lacks and writes nothing"]
+
+[[promise]]
+name = "a-credential-is-kept-as-its-hash"
+says = "kept as its SHA-256 and found by that hash's index, so no token is compared and a revoke on one server is refused on every server sharing the store"
+source = "docs/adr/0016-operators-hold-hashed-credentials-an-audit-the-store-keeps-and-plans-confirmed-once.md:3"
+check = ["test a credential is shown once and kept as its hash; it verifies to its operator and role until revoked", "test tide-cli add operators gives a tool with db and serve its operators and the tool's gate stays green; a command added to Request without its role does not compile"]
+
+[[promise]]
+name = "a-command-without-a-role-does-not-compile"
+says = "a command added to `Request` without them does not compile under the gate's `--deny-warn`"
+source = "docs/adr/0016-operators-hold-hashed-credentials-an-audit-the-store-keeps-and-plans-confirmed-once.md:5"
+check = ["test tide-cli add operators gives a tool with db and serve its operators and the tool's gate stays green; a command added to Request without its role does not compile"]
+
+[[promise]]
+name = "the-store-refuses-to-change-the-audit"
+says = "The audit is a table whose triggers raise on every `UPDATE` and `DELETE`: the store refuses them, not the runtime."
+source = "docs/adr/0016-operators-hold-hashed-credentials-an-audit-the-store-keeps-and-plans-confirmed-once.md:7"
+check = ["test the audit is appended to, and the store refuses every update and delete of it"]
+
+[[promise]]
+name = "a-plan-runs-once-while-it-holds"
+says = "Confirming reads it, decides the words again and compares them in the same write that runs the command, once; a refusal leaves that write before anything is written."
+source = "docs/adr/0016-operators-hold-hashed-credentials-an-audit-the-store-keeps-and-plans-confirmed-once.md:9"
+check = ["test a plan is confirmed once, by its operator, for its request, in its time, while it still holds; refused, nothing runs"]
+
+[[promise]]
+name = "operators-needs-db-and-serve-and-not-session"
+says = "`operators` requires `db` and `serve`, refused `needs_capability`, and `session` and `operators` refuse each other `not_with`"
+source = "docs/adr/0016-operators-hold-hashed-credentials-an-audit-the-store-keeps-and-plans-confirmed-once.md:11"
+check = ["test add operators needs db and serve, and goes neither beside session nor session beside it; then written with its module", "test tide-cli add operators refuses a tool without a store or serve, and one with session: it names why and writes nothing"]
