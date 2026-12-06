@@ -645,7 +645,7 @@ async fn[T] guarded(body : async () -> T) -> T raise StoreError {
 /// `pg_ctl` are found on `PATH`.
 pub async fn with_cluster(body : async (String) -> Unit) -> Unit {
   let root = @fs.tmpdir(prefix="tide-cli-pg-")
-  defer @fs.remove(root, recursive=true)
+  defer @async.protect_from_cancel(() => removed(root))
   let data = "\{root}/data"
   ran("initdb", [
     "-D", data, "-U", "postgres", "-A", "trust", "-E", "UTF8", "--no-sync",
@@ -708,6 +708,31 @@ async fn stop(data : String) -> Unit {
     accepted_exit_code=_ => true,
   )
   |> ignore
+}
+
+///|
+/// Removes the cluster's `root`, retried for up to 30 s. `pg_ctl stop -w`
+/// waits only until `postmaster.pid` is gone, which the server removes
+/// before it exits; on Windows it holds `data` until then (its working
+/// directory), as does the shell `pg_ctl` started it through `data/log`, and
+/// a removal raises `being used by another process`. Past the bound, the
+/// last removal's error, naming what is still held, is raised.
+async fn removed(root : String) -> Unit {
+  let bound = 30_000L
+  let deadline = @async.now() + bound
+  while true {
+    try @fs.remove(root, recursive=true) catch {
+      error =>
+        if @async.now() >= deadline {
+          fail(
+            "`\{root}` still held \{bound / 1000L} s after its cluster stopped: \{error}",
+          )
+        }
+    } noraise {
+      _ => return
+    }
+    @async.sleep(100)
+  }
 }
 
 ///|
