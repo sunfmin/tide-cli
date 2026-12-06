@@ -1,8 +1,19 @@
 ///|
 /// The store's migration steps, in order: step `n` takes it from
+{{#db}}
 /// `user_version` `n - 1` to `n`, each in a transaction of its own, run as
+{{/db}}
+{{#postgres}}
+/// `store_version` `n - 1` to `n`, each in a transaction of its own, run as
+{{/postgres}}
 /// the store is opened (`tide-cli help database`). Only ever appended: a
 /// released step is never edited, since stores past it never run it again.
+{{#db}}
 /// The runtime keeps its own tables, `changes` and `store_config`, beside
 /// these.
+{{/db}}
+{{#postgres}}
+/// Each is Postgres SQL. The runtime keeps its own tables, `store_version`,
+/// `changes` and `store_config`, beside these.
+{{/postgres}}
 pub let migrations : Array[String] = []

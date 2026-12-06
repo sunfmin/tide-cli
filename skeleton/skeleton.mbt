@@ -1,7 +1,7 @@
 ///|
 /// The skeleton's version: what a file's header records, so `upgrade` can
 /// tell which skeleton wrote it.
-pub const VERSION : Int32 = 6
+pub const VERSION : Int32 = 7
 
 ///|
 /// The header's words, before the version and the hash.
@@ -38,7 +38,7 @@ let t_record : String =
 ///|
 /// Every file `new` writes, by its path in the new tool: its template, with
 /// `{{name}}` the tool's name, who writes it, and the capability that needs
-/// it, empty for every tool. A capability's files are written by `add`. tide-cli's own help and
+/// it, empty for every tool, `store` for either store. A capability's files are written by `add`. tide-cli's own help and
 /// output packages, its `scripts/version.sh` and its `.moon-version` are
 /// copied as they are: the new tool's binary is built and stamped as
 /// tide-cli's is, at the moon tide-cli is.
@@ -68,10 +68,18 @@ let files_table : Array[(String, String, Kind, String)] = [
   ("truefit.toml", t_truefit_toml, Seed, ""),
   ("README.md", t_README_md, Seed, ""),
   ("skills/{{name}}/SKILL.md", t_SKILL_md, Seed, ""),
-  ("core/migrations.mbt", t_core_migrations_mbt, Seed, "db"),
+  ("core/migrations.mbt", t_core_migrations_mbt, Seed, "store"),
   ("db/moon.pkg", v_db_moon_pkg, Skeleton, "db"),
   ("db/db.mbt", v_db_db_mbt, Skeleton, "db"),
   ("db/db_test.mbt", v_db_db_test_mbt, Skeleton, "db"),
+  ("postgres/moon.pkg", v_postgres_moon_pkg, Skeleton, "postgres"),
+  ("postgres/postgres.mbt", v_postgres_postgres_mbt, Skeleton, "postgres"),
+  (
+    "postgres/postgres_test.mbt",
+    v_postgres_postgres_test_mbt,
+    Skeleton,
+    "postgres",
+  ),
   ("serve/moon.pkg", v_serve_moon_pkg, Skeleton, "serve"),
   ("serve/serve.mbt", v_serve_serve_mbt, Skeleton, "serve"),
   ("serve/serve_test.mbt", v_serve_serve_test_mbt, Skeleton, "serve"),
@@ -107,6 +115,7 @@ fn filled(
   chosen : Array[String],
 ) -> Array[(String, String, Kind)] {
   let upper = name.to_upper().replace_all(old="-", new="_")
+  let chosen = marks(chosen)
   files_table.filter_map(file => {
     guard file.3 == "" || chosen.contains(file.3) else { return None }
     let path = file.0.replace_all(old="{{name}}", new=name)
@@ -121,6 +130,22 @@ fn filled(
     }
     Some((path, text, file.2))
   })
+}
+
+///|
+/// The stores: a tool chooses one, and the templates' `store` sections
+/// hold what either keeps.
+let stores : Array[String] = ["db", "postgres"]
+
+///|
+/// `chosen` with `store` among them when one of them is a store: what the
+/// templates' sections and the files' capabilities are read against.
+fn marks(chosen : Array[String]) -> Array[String] {
+  if chosen.iter().any(c => stores.contains(c)) {
+    [..chosen, "store"]
+  } else {
+    chosen
+  }
 }
 
 ///|
@@ -238,6 +263,7 @@ pub(all) enum Refusal {
   NoSkeleton
   NewerSkeleton
   UnknownCapability
+  OneStore
 }
 
 ///|
@@ -250,6 +276,7 @@ pub fn Refusal::all() -> Array[Refusal] {
     NoSkeleton,
     NewerSkeleton,
     UnknownCapability,
+    OneStore,
   ]
 }
 
@@ -262,6 +289,7 @@ pub impl @help.Table for Refusal with fn code(self) {
     NoSkeleton => "no_skeleton"
     NewerSkeleton => "newer_skeleton"
     UnknownCapability => "unknown_capability"
+    OneStore => "one_store"
   }
 }
 
@@ -279,6 +307,8 @@ pub impl @help.Table for Refusal with fn help(self) {
       "tide-cli.toml records a skeleton newer than this tide-cli's, {const:SKELETON}: upgrade tide-cli first."
     UnknownCapability =>
       "`add` names a capability tide-cli does not add yet: it adds {const:CAPABILITIES}; the others come each with its own layer (ADR 0001)."
+    OneStore =>
+      "A tool has one store, `db` or `postgres`: `add` refuses what would give it the other, `jobs` (which brings `db`) among them."
   }
 }
 
@@ -299,13 +329,16 @@ pub struct Fault {
 ///|
 /// The fault of `refusal`, for the tool `name` at `dir`: whose record names
 /// the skeleton `recorded`, for `newer_skeleton`; to which `add` adds
-/// `capability`, for `unknown_capability`.
+/// `capability`, for `unknown_capability`; which has the store `store` and
+/// would be given the store `other`, for `one_store`.
 pub fn Fault::new(
   refusal : Refusal,
   name~ : String,
   dir~ : String,
   recorded~ : Int32 = 0,
   capability~ : String = "",
+  store~ : String = "",
+  other~ : String = "",
 ) -> Fault {
   let (message, fix) = match refusal {
     BadName =>
@@ -337,6 +370,11 @@ pub fn Fault::new(
       (
         "`\{capability}` is no capability tide-cli adds: it adds \{added()}",
         "build the tool's own code for it until tide-cli's capabilities come, each with its layer (`tide-cli help capabilities`)",
+      )
+    OneStore =>
+      (
+        "`\{dir}` keeps its data in `\{store}`; `add \{capability}` would give it `\{other}` as well, and a tool has one store",
+        "keep `\{store}`, or make a new tool with `tide-cli new` and `tide-cli add \{other}` there",
       )
   }
   { code: refusal, message, fix, }

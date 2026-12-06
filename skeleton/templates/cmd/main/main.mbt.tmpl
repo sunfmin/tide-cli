@@ -6,10 +6,10 @@ let by_the_agent : String = "Run by the agent"
 /// The binary's commands, each answering its help.
 enum Command {
   Doctor
-{{#db}}
+{{#store}}
   Changes
   Db
-{{/db}}
+{{/store}}
 {{#stream}}
   Count
 {{/stream}}
@@ -31,17 +31,17 @@ impl @help.Command for Command with fn help(self) {
         "doctor",
         group=by_the_agent,
         text=(
-{{^db}}
+{{^store}}
           #|Says whether this machine can run `{{name}}`: reads everything, changes nothing.
-{{/db}}
-{{#db}}
+{{/store}}
+{{#store}}
           #|Says whether this machine can run `{{name}}`: opens the store, migrating it, and changes nothing else.
-{{/db}}
+{{/store}}
           #|
           #|Answers `{"findings": [{"finding": "…", "fix": "…"}]}`, empty when there is nothing to fix.
         ),
       )
-{{#db}}
+{{#store}}
     Changes =>
       @help.CommandHelp::new(
         "changes",
@@ -89,7 +89,7 @@ impl @help.Command for Command with fn help(self) {
           ]),
         ],
       )
-{{/db}}
+{{/store}}
 {{#stream}}
     Count =>
       @help.CommandHelp::new(
@@ -214,6 +214,10 @@ fn manual() -> @help.Help[Command] {
       #|It keeps its data in its own SQLite store, `$XDG_DATA_HOME/{{name}}/{{name}}.db` (`~/.local/share` when unset), or `--db`, or `{{NAME}}_DB`; opening it migrates it. Every write is one `BEGIN IMMEDIATE` transaction, and its `--dry-run` runs it and rolls it back. A read answers the store's cursor, which `{{name}} changes --since` follows on from.
       #|
 {{/db}}
+{{#postgres}}
+      #|It keeps its data in its own Postgres store, whose URL `--db` or `{{NAME}}_DB` gives, with no default; opening it migrates it, once however many open it at once. Every write is one transaction that locks what it decides from before it reads, and its `--dry-run` runs it and rolls it back. A read answers the store's cursor, which `{{name}} changes --since` follows on from.
+      #|
+{{/postgres}}
 {{#serve}}
       #|Every command runs here, or on the `{{name}} serve` that `--server` or `{{NAME}}_SERVER` names, with the same answer.
       #|
@@ -224,7 +228,7 @@ fn manual() -> @help.Help[Command] {
       #|
       #|Run `{{name}} doctor` first on a new host.
     ),
-{{^db}}
+{{^store}}
 {{^serve}}
 {{^stream}}
     commands=[Doctor, Help],
@@ -233,13 +237,18 @@ fn manual() -> @help.Help[Command] {
     commands=[Doctor, Count, Help],
 {{/stream}}
 {{/serve}}
-{{/db}}
-{{#db}}
+{{/store}}
+{{#store}}
 {{^serve}}
     args=[
       @help.Arg::option(
         "db",
+{{#db}}
         help="The SQLite store; made, with its directory, when first opened. `$XDG_DATA_HOME/{{name}}/{{name}}.db` when not given.",
+{{/db}}
+{{#postgres}}
+        help="The Postgres store's URL, `postgres://<user>[:<password>]@<host>[:<port>]/<database>[?sslmode=disable]`; migrated when opened. Required: there is no default.",
+{{/postgres}}
         value_name="PATH",
         env="{{NAME}}_DB",
       ),
@@ -264,13 +273,18 @@ fn manual() -> @help.Help[Command] {
 {{/jobs}}
 {{/stream}}
 {{/serve}}
-{{/db}}
+{{/store}}
 {{#serve}}
     args=[
-{{#db}}
+{{#store}}
       @help.Arg::option(
         "db",
+{{#db}}
         help="The SQLite store; made, with its directory, when first opened. `$XDG_DATA_HOME/{{name}}/{{name}}.db` when not given. With `--server`, the server's.",
+{{/db}}
+{{#postgres}}
+        help="The Postgres store's URL, `postgres://<user>[:<password>]@<host>[:<port>]/<database>[?sslmode=disable]`; migrated when opened. Required: there is no default. With `--server`, the server's.",
+{{/postgres}}
         value_name="PATH",
         env="{{NAME}}_DB",
       ),
@@ -282,7 +296,7 @@ fn manual() -> @help.Help[Command] {
         env="{{NAME}}_JOBS",
       ),
 {{/jobs}}
-{{/db}}
+{{/store}}
       @help.Arg::option(
         "server",
         help="A `{{name}} serve` to send each command to, in place of running it here.",
@@ -290,7 +304,7 @@ fn manual() -> @help.Help[Command] {
         env="{{NAME}}_SERVER",
       ),
     ],
-{{#db}}
+{{#store}}
 {{^stream}}
     commands=[Doctor, Changes, Db, Serve, Help],
 {{/stream}}
@@ -302,15 +316,15 @@ fn manual() -> @help.Help[Command] {
     commands=[Doctor, Changes, Db, Count, Tick, Job, Serve, Help],
 {{/jobs}}
 {{/stream}}
-{{/db}}
-{{^db}}
+{{/store}}
+{{^store}}
 {{^stream}}
     commands=[Doctor, Serve, Help],
 {{/stream}}
 {{#stream}}
     commands=[Doctor, Count, Serve, Help],
 {{/stream}}
-{{/db}}
+{{/store}}
   )
 {{/serve}}
 {{^serve}}
@@ -401,7 +415,7 @@ fn help(manual : @help.Help[Command], args : @argparse.Matches) -> Unit {
 ///|
 /// Entry point: parse argv into a `Request`, carry it to `handle`, print its
 /// `Answer` with the exit code it derives.
-{{^db}}
+{{^store}}
 {{^serve}}
 {{^stream}}
 fn main {
@@ -413,10 +427,10 @@ async fn main {
 {{#serve}}
 async fn main {
 {{/serve}}
-{{/db}}
-{{#db}}
+{{/store}}
+{{#store}}
 async fn main {
-{{/db}}
+{{/store}}
   let argv = @env.args()[1:].to_owned()
   if argv == ["--version"] {
     @output.markdown("\{@core.binary} \{version}")
@@ -426,12 +440,12 @@ async fn main {
   match manual.parse(argv, env=@env.get_env_vars()) {
     Answer(text) => @output.markdown(text)
     Refused(why) => finish(@core.Answer::usage(why))
-{{^db}}
+{{^store}}
 {{^serve}}
     Run(Doctor, _) => finish(@service.handle(Doctor))
 {{/serve}}
-{{/db}}
-{{#db}}
+{{/store}}
+{{#store}}
     Run(Doctor, args) => finish(carry(Doctor, args))
     Run(Changes, args) => {
       let since = match value(args, "since") {
@@ -447,30 +461,30 @@ async fn main {
 {{/stream}}
     }
     Run(Db, args) => finish(carry(Db(Export), args))
-{{/db}}
+{{/store}}
 {{#stream}}
-{{^db}}
+{{^store}}
 {{^serve}}
     Run(Count, _) => stream(Count)
 {{/serve}}
-{{/db}}
-{{#db}}
+{{/store}}
+{{#store}}
     Run(Count, args) => stream(Count, args)
-{{/db}}
+{{/store}}
 {{#jobs}}
     Run(Tick, args) => tick(args)
     Run(Job, args) => job(args)
 {{/jobs}}
-{{^db}}
+{{^store}}
 {{#serve}}
     Run(Count, args) => stream(Count, args)
 {{/serve}}
-{{/db}}
+{{/store}}
 {{/stream}}
 {{#serve}}
-{{^db}}
+{{^store}}
     Run(Doctor, args) => finish(carry(Doctor, args))
-{{/db}}
+{{/store}}
     Run(Serve, args) => serve(manual, args)
 {{/serve}}
     Run(Help, args) => help(manual, args)
@@ -485,7 +499,7 @@ fn value(args : @argparse.Matches, name : String) -> String {
     _ => ""
   }
 }
-{{#db}}
+{{#store}}
 {{^serve}}
 
 ///|
@@ -500,11 +514,20 @@ async fn carry(
 {{/serve}}
 
 ///|
+{{#db}}
 /// The store's path: `--db` or `{{NAME}}_DB`, else in the XDG data directory.
 fn store(args : @argparse.Matches) -> String {
   @db.path(value(args, "db"), name=@core.binary, env=@env.get_env_vars())
 }
 {{/db}}
+{{#postgres}}
+/// The store's URL: `--db` or `{{NAME}}_DB`, empty when neither gives one,
+/// which opening the store refuses `no_store_url`.
+fn store(args : @argparse.Matches) -> String {
+  value(args, "db")
+}
+{{/postgres}}
+{{/store}}
 {{#serve}}
 
 ///|
@@ -515,12 +538,12 @@ async fn carry(
   args : @argparse.Matches,
 ) -> @core.Answer {
   match value(args, "server") {
-{{^db}}
+{{^store}}
     "" => @service.handle(request, caller=Anyone)
-{{/db}}
-{{#db}}
+{{/store}}
+{{#store}}
     "" => @service.handle(request, caller=Anyone, db=store(args))
-{{/db}}
+{{/store}}
     server => @service.call(server, request)
   }
 }
@@ -537,9 +560,9 @@ async fn serve(manual : @help.Help[Command], args : @argparse.Matches) -> Unit {
 {{#stream}}
     streams=streams(manual),
 {{/stream}}
-{{#db}}
+{{#store}}
     db=store(args),
-{{/db}}
+{{/store}}
   )
   if refused is Some(answer) {
     finish(answer)
@@ -555,33 +578,33 @@ async fn serve(manual : @help.Help[Command], args : @argparse.Matches) -> Unit {
 {{/serve}}
 /// each event printed as it happens, then its answer; exits with the
 /// answer's code.
-{{^db}}
+{{^store}}
 {{^serve}}
 async fn stream(request : @core.Request) -> Unit {
   let answer = @stream.here((input, events) => {
     @service.handle(request, input~, events~)
   })
 {{/serve}}
-{{/db}}
-{{#db}}
+{{/store}}
+{{#store}}
 {{^serve}}
 async fn stream(request : @core.Request, args : @argparse.Matches) -> Unit {
   let answer = @stream.here((input, events) => {
     @service.handle(request, db=store(args), input~, events~)
   })
 {{/serve}}
-{{/db}}
+{{/store}}
 {{#serve}}
 async fn stream(request : @core.Request, args : @argparse.Matches) -> Unit {
   let answer = match value(args, "server") {
     "" =>
       @stream.here((input, events) => {
-{{^db}}
+{{^store}}
         @service.handle(request, caller=Anyone, input~, events~)
-{{/db}}
-{{#db}}
+{{/store}}
+{{#store}}
         @service.handle(request, caller=Anyone, db=store(args), input~, events~)
-{{/db}}
+{{/store}}
       })
     server => @service.call_stream(server, request)
   }

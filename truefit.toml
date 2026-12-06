@@ -106,3 +106,21 @@ name = "add-jobs-adds-what-it-needs"
 says = "`jobs` needs a store and a stream, and `add jobs` adds `db` and `stream` with it"
 source = "docs/adr/0013-a-job-is-a-row-its-runner-a-process-and-jobs-brings-db-and-stream.md:11"
 check = ["test tide-cli add jobs to a tool without a store adds db and stream with it, their seed and modules"]
+
+[[promise]]
+name = "a-fresh-store-is-migrated-once"
+says = "Opening takes `pg_advisory_xact_lock` for each step and reads `store_version` again under it, so processes that open a fresh store at once migrate it once."
+source = "docs/adr/0014-postgres-is-db-s-interface-on-a-connection-per-transaction.md:7"
+check = ["test sessions that open one fresh database at once migrate it once", "test tide-cli add postgres gives a new tool its store on Postgres and the tool's gate stays green, each test on a cluster of its own, removed after"]
+
+[[promise]]
+name = "changes-cursors-commit-in-order"
+says = "The first change of a write locks `changes` `IN SHARE ROW EXCLUSIVE MODE` until it commits, so cursors commit in the order they are handed out and `changes --since` misses none."
+source = "docs/adr/0014-postgres-is-db-s-interface-on-a-connection-per-transaction.md:7"
+check = ["test changes --since a read's cursor misses none and repeats none", "test a write that locks before it reads decides from what the other committed"]
+
+[[promise]]
+name = "a-tool-has-one-store"
+says = "A tool has one store: `add` refuses `one_store` when it would give a tool with one the other"
+source = "docs/adr/0014-postgres-is-db-s-interface-on-a-connection-per-transaction.md:11"
+check = ["test a tool has one store: add refuses the other store, naming the one it has", "test tide-cli add refuses a tool's second store, naming the one it has, writing nothing"]

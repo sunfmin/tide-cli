@@ -1,8 +1,9 @@
-{{#db}}
-// SQLite is linked from its C amalgamation: native only.
+{{#store}}
+// The store's driver, SQLite's C amalgamation or Postgres's sockets, is
+// native only.
 supported_targets = "+native"
 
-{{/db}}
+{{/store}}
 import {
   "{{name}}/core",
 {{#db}}
@@ -28,6 +29,9 @@ import {
 }
 
 import {
+{{#postgres}}
+  "{{name}}/postgres" @db,
+{{/postgres}}
   "moonbitlang/core/async",
 {{#db}}
   "moonbitlang/core/async/fs",

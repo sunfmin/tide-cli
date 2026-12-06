@@ -207,7 +207,7 @@ async test "tide-cli add refuses a capability it does not add, writing nothing" 
     answer.get("error"),
     Some(
       Json::string(
-        "`session` is no capability tide-cli adds: it adds `db`, `serve`, `stream`, `jobs`",
+        "`session` is no capability tide-cli adds: it adds `db`, `postgres`, `serve`, `stream`, `jobs`",
       ),
     ),
   )
@@ -437,4 +437,106 @@ async test "tide-cli add jobs to a tool without a store adds db and stream with 
     ),
   )
   assert_eq(rules(doctor(dir)), [])
+}
+
+///|
+/// The clusters' directories under the temp directory, each
+/// `tide-cli-pg-.<pid>.<n>`, by name.
+async fn clusters(base : String) -> Array[String] {
+  @fs.readdir(base, include_hidden=true).filter(name => {
+    name.has_prefix("tide-cli-pg-.")
+  })
+}
+
+///|
+/// Whether the process `pid` is running.
+async fn alive(pid : String) -> Bool {
+  @process.run("kill", ["-0", pid], stderr=Discard, accepted_exit_code=_ => true).exit_code ==
+  0
+}
+
+///|
+async test "tide-cli add postgres gives a new tool its store on Postgres and the tool's gate stays green, each test on a cluster of its own, removed after" {
+  let root = scratch()
+  defer @fs.remove(root, recursive=true)
+  let dir = "\{root}/x"
+  let (code, out, _) = tide_cli(["new", "x", "--dir", dir])
+  assert_eq(code, 0, msg=out)
+  let written = listed(answered(["add", "postgres", "--dir", dir]), "written")
+  assert_true(
+    written.contains(
+      (
+        "\{dir}/postgres/postgres.mbt",
+        "missing: this skeleton writes it with `postgres`",
+      ),
+    ),
+  )
+  assert_true(
+    written.contains(
+      (
+        "\{dir}/core/migrations.mbt",
+        "missing: the tool's own from here, which `postgres` starts",
+      ),
+    ),
+  )
+  assert_eq(written.last().map(w => w.0), Some("\{dir}/tide-cli.toml"))
+  for file in @skeleton.files("x", chosen=["postgres"]) {
+    if file.0 != "moon.mod" && file.0 != @skeleton.record_path {
+      assert_eq(@fs.read_text("\{dir}/\{file.0}"), file.1, msg=file.0)
+    }
+  }
+  let moon_mod = @fs.read_text("\{dir}/moon.mod")
+  assert_true(moon_mod.contains("\"moonbit-community/postgres@0.1.4\""))
+  assert_true(moon_mod.contains("\"moonbitlang/async@0.22.11\""))
+  assert_true(
+    @fs.read_text("\{dir}/tide-cli.toml").contains(
+      "\ncapabilities = [\"postgres\"]\n",
+    ),
+  )
+  assert_eq(listed(answered(["add", "postgres", "--dir", dir]), "written"), [])
+  assert_eq(rules(doctor(dir)), [])
+  // The runtime's tests and the binary's each start a cluster of their own:
+  // none is left once its process ends.
+  let probe = @fs.tmpdir(prefix="tide-cli-base-")
+  @fs.remove(probe, recursive=true)
+  let base = probe[:probe.rev_find("/").unwrap_or(0) + 1].to_owned()
+  let before = clusters(base)
+  tool_gate(dir)
+  for name in clusters(base) {
+    let pid = name
+      .split(".")
+      .drop(1)
+      .next()
+      .map(p => p.to_owned())
+      .unwrap_or("")
+    assert_true(
+      before.contains(name) || alive(pid),
+      msg="\{base}\{name} left by \{pid}",
+    )
+  }
+}
+
+///|
+async test "tide-cli add refuses a tool's second store, naming the one it has, writing nothing" {
+  let root = scratch()
+  defer @fs.remove(root, recursive=true)
+  let dir = "\{root}/x"
+  let (code, out, _) = tide_cli(["new", "x", "--dir", dir])
+  assert_eq(code, 0, msg=out)
+  let (code, out, _) = tide_cli(["add", "db", "--dir", dir])
+  assert_eq(code, 0, msg=out)
+  let before = snapshot(dir)
+  let (code, out, _) = tide_cli(["add", "postgres", "--dir", dir])
+  assert_eq(code, 1)
+  let answer = object(out)
+  assert_eq(codes(answer), ["one_store"])
+  assert_eq(
+    answer.get("error"),
+    Some(
+      Json::string(
+        "`\{dir}` keeps its data in `db`; `add postgres` would give it `postgres` as well, and a tool has one store",
+      ),
+    ),
+  )
+  assert_eq(snapshot(dir), before)
 }

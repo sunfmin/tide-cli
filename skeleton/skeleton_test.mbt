@@ -291,3 +291,66 @@ test "add serve after db writes the runtime, both capabilities' sections nested,
     msg=service,
   )
 }
+
+///|
+test "add postgres writes its runtime, the migrations seed and its modules, and the store's sections" {
+  guard @skeleton.add(plans(), "postgres", dir="plans") is Ok(plan) else {
+    fail("refused")
+  }
+  let paths = plan.written.map(w => w.path)
+  for
+    path in [
+      "postgres/postgres.mbt", "postgres/postgres_test.mbt", "postgres/moon.pkg",
+      "core/migrations.mbt", "core/core.mbt", "service/service.mbt", "moon.mod",
+    ] {
+    assert_true(paths.contains(path), msg=path)
+  }
+  assert_true(!paths.contains("db/db.mbt"))
+  assert_eq(paths.last(), Some(@skeleton.record_path))
+  assert_eq(
+    written(plan, "moon.mod"),
+    plans()["moon.mod"] +
+    "\nimport {\n  \"moonbit-community/postgres@0.1.4\",\n  \"moonbitlang/async@0.22.11\",\n}\n",
+  )
+  // The store's sections, the Postgres way: no default, no SQLite.
+  let main = written(plan, "cmd/main/main.mbt")
+  assert_true(main.contains("Changes"), msg="no changes command")
+  assert_true(!main.contains("SQLite"), msg="SQLite named")
+  assert_true(
+    written(plan, "service/moon.pkg").contains("\"plans/postgres\" @db"),
+  )
+  assert_true(written(plan, "core/core.mbt").contains("\"no_store_url\""))
+}
+
+///|
+test "a tool has one store: add refuses the other store, naming the one it has" {
+  for
+    case in [
+      ("db", "postgres", "postgres"),
+      ("postgres", "db", "db"),
+      ("postgres", "jobs", "db"),
+    ] {
+    let (has, adding, other) = case
+    let files = plans()
+    guard @skeleton.add(files, has, dir="plans") is Ok(first) else {
+      fail("refused \{has}")
+    }
+    for w in first.written {
+      files[w.path] = w.text
+    }
+    guard @skeleton.add(files, adding, dir="plans") is Err(faults) else {
+      fail("\{adding} added beside \{has}")
+    }
+    let json = Json::array(faults.map(f => ToJson::to_json(f)))
+    assert_eq(
+      json,
+      Json::array([
+        {
+          "code": "one_store",
+          "message": "`plans` keeps its data in `\{has}`; `add \{adding}` would give it `\{other}` as well, and a tool has one store",
+          "fix": "keep `\{has}`, or make a new tool with `tide-cli new` and `tide-cli add \{other}` there",
+        },
+      ]),
+    )
+  }
+}

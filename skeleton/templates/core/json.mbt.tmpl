@@ -4,7 +4,7 @@
 pub impl ToJson for Request with fn to_json(self) {
   match self {
     Doctor => { "command": "doctor" }
-{{#db}}
+{{#store}}
 {{^stream}}
     Changes(since~) => { "command": "changes", "since": optional_json(since) }
 {{/stream}}
@@ -17,7 +17,7 @@ pub impl ToJson for Request with fn to_json(self) {
       }
 {{/stream}}
     Db(Export) => { "command": "db", "verb": "export" }
-{{/db}}
+{{/store}}
 {{#stream}}
     Count => { "command": "count" }
 {{/stream}}
@@ -51,7 +51,7 @@ pub impl @json.FromJson for Request with fn from_json(json, path) {
   }
   match command {
     "doctor" => Doctor
-{{#db}}
+{{#store}}
 {{^stream}}
     "changes" => Changes(since=optional_from(object.get("since"), path))
 {{/stream}}
@@ -63,7 +63,7 @@ pub impl @json.FromJson for Request with fn from_json(json, path) {
       )
 {{/stream}}
     "db" if object.get("verb") is Some(String("export")) => Db(Export)
-{{/db}}
+{{/store}}
 {{#stream}}
     "count" => Count
 {{/stream}}
@@ -160,14 +160,14 @@ pub impl ToJson for Answer with fn to_json(self) {
 {{#serve}}
     Serving(url~) => { "serving": ToJson::to_json(url) }
 {{/serve}}
-{{#db}}
+{{#store}}
     Changes(changes~, cursor~) =>
       {
         "changes": ToJson::to_json(changes.map(parsed)),
         "cursor": ToJson::to_json(cursor),
       }
     Exported(store~) => parsed(store)
-{{/db}}
+{{/store}}
 {{#stream}}
     Counted(lines~, bytes~) =>
       {
@@ -206,7 +206,7 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
   } else if object.get("serving") is Some(String(url)) {
     Serving(url~)
 {{/serve}}
-{{#db}}
+{{#store}}
   } else if object.get("changes") is Some(Array(changes)) &&
     object.get("cursor") is Some(String(cursor)) {
     Changes(
@@ -215,7 +215,7 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
     )
   } else if object.get("version") is Some(_) && object.get("tables") is Some(_) {
     Exported(store=json.stringify())
-{{/db}}
+{{/store}}
 {{#stream}}
   } else if object.get("lines") is Some(Number(lines, ..)) &&
     object.get("bytes") is Some(Number(bytes, ..)) {
@@ -270,7 +270,7 @@ pub fn[T : @json.FromJson] optional_from(
     Some(json) => Some(@json.from_json(json, path~))
   }
 }
-{{#db}}
+{{#store}}
 
 ///|
 /// A JSON text the store answered, as JSON again; a text that is not JSON
@@ -280,4 +280,4 @@ fn parsed(text : String) -> Json {
     _ => Json::string(text)
   }
 }
-{{/db}}
+{{/store}}

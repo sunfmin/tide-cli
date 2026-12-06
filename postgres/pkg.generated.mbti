@@ -1,0 +1,45 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "sunfmin/tide-cli/postgres"
+
+import {
+  "moonbit-community/postgres/client",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub const RETENTION : Int32 = 2592000
+
+pub async fn open(String, migrations~ : Array[String]) -> Store raise StoreError
+
+pub fn redacted(String) -> String
+
+pub async fn with_cluster(async (String) -> Unit) -> Unit
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror StoreError {
+  Newer(version~ : Int32, known~ : Int32)
+  Expired(since~ : String)
+  NotACursor(String)
+  Failed(String)
+  NoUrl
+}
+
+// Types and methods
+type Store
+pub async fn Store::changes(Self, String?) -> (Array[@json.Json], String) raise StoreError
+pub async fn Store::dump(Self) -> @json.Json raise StoreError
+pub async fn[T] Store::read(Self, async (Tx) -> T) -> T raise StoreError
+pub async fn[T] Store::write(Self, async (Tx) -> T, dry_run~ : Bool) -> (T, Bool) raise StoreError
+
+type Tx
+pub async fn Tx::change(Self, kind~ : String, id~ : String, from~ : @json.Json?, to~ : @json.Json?) -> Unit
+pub async fn Tx::cursor(Self) -> String
+pub async fn Tx::execute(Self, String, Array[&@client.ToSql]) -> Unit
+pub async fn Tx::lock(Self, String) -> Unit
+pub async fn Tx::query(Self, String, Array[&@client.ToSql]) -> Array[@client.Row]
+
+// Type aliases
+
+// Traits

@@ -10,7 +10,7 @@ agent-cli's MoonBit version. agent-cli (`sunfmin/agent-cli`) is the rules, and t
 - the runtime of the capabilities (database, server, jobs, streams, sessions, operators, support);
 - release.
 
-What each agent-cli rule and part becomes, and the order the layers are built in, is decided in `docs/adr/`, starting at ADR 0001. Built so far: layer 1, the help library and the output contract; layer 2, tide-cli's own manual and the skill generated from it; layer 3, `new`; layer 4, `doctor` and `next`; layer 5, `upgrade` and `add`; and of layer 6, the capabilities `db`, `serve`, `stream` and `jobs`.
+What each agent-cli rule and part becomes, and the order the layers are built in, is decided in `docs/adr/`, starting at ADR 0001. Built so far: layer 1, the help library and the output contract; layer 2, tide-cli's own manual and the skill generated from it; layer 3, `new`; layer 4, `doctor` and `next`; layer 5, `upgrade` and `add`; and of layer 6, the capabilities `db`, `postgres`, `serve`, `stream` and `jobs`.
 
 ## Where things are
 
@@ -19,7 +19,7 @@ What each agent-cli rule and part becomes, and the order the layers are built in
 - `rules/`: the rules, tide-cli's manual: each topic's Markdown, agent-cli's read whole in `rules/agent-cli/` at the commit `.agent-cli-rev` pins, the rest tide-cli's own in `rules/topics/`. Its tests hold the copies to that commit and `skills/tide-cli/SKILL.md` to the manual, each naming the command that rewrites it.
 - `skeleton/`: what `tide-cli new` writes: each file's template under `skeleton/templates/`, `{{name}}` the tool's name, with tide-cli's own `help/` and `output/` copied as they are; the header that marks a file the skeleton's; the name's rule and the refusal codes.
 - `skeleton/` also plans `upgrade` and `add`, pure: a tool's files and its tide-cli.toml in, the files to write and those to leave out, each with why.
-- `db/`: the runtime of the capability `db`, a tool's own SQLite store: opened and migrated, each read and write one transaction, the `changes` and their cursor, the export. `tide-cli add db` copies it into the tool, its tests with it.
+- `db/`, `postgres/`: the runtimes of the store, `db` on SQLite, `postgres` on Postgres: opened and migrated, each read and write one transaction, the `changes` and their cursor, the export. `add` copies each with its tests.
 - `serve/`: the runtime of the capability `serve`, a tool's `handle` over HTTP: the server on loopback, each path derived from the manual, `/healthz` and `/readyz`, the drain on SIGTERM, the request id and the line logged for each request, files as `multipart/form-data`, and the client `--server` uses. `tide-cli add serve` copies it into the tool, its tests with it.
 - `stream/`, `jobs/`: the runtimes of `stream` (events, `closed`, the run here) and `jobs` (the queue, the lease, the steps); `add` copies each.
 - `drift/`: `doctor` and `next`, pure: a tool's files in, each rule's findings with their fixes out, and the same as factorium's idle tasks.

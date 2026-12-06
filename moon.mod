@@ -24,6 +24,8 @@ preferred_target = "native"
 import {
   "moonbitstack/moonsqlite@0.4.3",
   "moonbitstack/moondb@0.3.3",
+  "moonbit-community/postgres@0.1.4",
+  "moonbitlang/async@0.22.11",
 }
 
 description = "tide-cli: agent-cli for MoonBit, the rules and the generator of command-line tools read first by an AI agent"
