@@ -1,7 +1,7 @@
 ///|
 /// The skeleton's version: what a file's header records, so `upgrade` can
 /// tell which skeleton wrote it.
-pub const VERSION : Int32 = 7
+pub const VERSION : Int32 = 8
 
 ///|
 /// The header's words, before the version and the hash.
@@ -89,6 +89,9 @@ let files_table : Array[(String, String, Kind, String)] = [
   ("jobs/moon.pkg", v_jobs_moon_pkg, Skeleton, "jobs"),
   ("jobs/jobs.mbt", v_jobs_jobs_mbt, Skeleton, "jobs"),
   ("jobs/jobs_wbtest.mbt", v_jobs_jobs_wbtest_mbt, Skeleton, "jobs"),
+  ("session/moon.pkg", v_session_moon_pkg, Skeleton, "session"),
+  ("session/session.mbt", v_session_session_mbt, Skeleton, "session"),
+  ("session/session_test.mbt", v_session_session_test_mbt, Skeleton, "session"),
   (record_path, t_record, Record, ""),
 ]
 
@@ -264,6 +267,7 @@ pub(all) enum Refusal {
   NewerSkeleton
   UnknownCapability
   OneStore
+  NeedsCapability
 }
 
 ///|
@@ -277,6 +281,7 @@ pub fn Refusal::all() -> Array[Refusal] {
     NewerSkeleton,
     UnknownCapability,
     OneStore,
+    NeedsCapability,
   ]
 }
 
@@ -290,6 +295,7 @@ pub impl @help.Table for Refusal with fn code(self) {
     NewerSkeleton => "newer_skeleton"
     UnknownCapability => "unknown_capability"
     OneStore => "one_store"
+    NeedsCapability => "needs_capability"
   }
 }
 
@@ -309,6 +315,8 @@ pub impl @help.Table for Refusal with fn help(self) {
       "`add` names a capability tide-cli does not add yet: it adds {const:CAPABILITIES}; the others come each with its own layer (ADR 0001)."
     OneStore =>
       "A tool has one store, `db` or `postgres`: `add` refuses what would give it the other, `jobs` (which brings `db`) among them."
+    NeedsCapability =>
+      "`session` needs `db` and `serve`, added first; it runs on `db`, not yet on `postgres`."
   }
 }
 
@@ -330,7 +338,8 @@ pub struct Fault {
 /// The fault of `refusal`, for the tool `name` at `dir`: whose record names
 /// the skeleton `recorded`, for `newer_skeleton`; to which `add` adds
 /// `capability`, for `unknown_capability`; which has the store `store` and
-/// would be given the store `other`, for `one_store`.
+/// would be given the store `other`, for `one_store`; which lacks `lacks`,
+/// that `capability` needs, for `needs_capability`.
 pub fn Fault::new(
   refusal : Refusal,
   name~ : String,
@@ -339,6 +348,7 @@ pub fn Fault::new(
   capability~ : String = "",
   store~ : String = "",
   other~ : String = "",
+  lacks~ : Array[String] = [],
 ) -> Fault {
   let (message, fix) = match refusal {
     BadName =>
@@ -375,6 +385,11 @@ pub fn Fault::new(
       (
         "`\{dir}` keeps its data in `\{store}`; `add \{capability}` would give it `\{other}` as well, and a tool has one store",
         "keep `\{store}`, or make a new tool with `tide-cli new` and `tide-cli add \{other}` there",
+      )
+    NeedsCapability =>
+      (
+        "`add \{capability}` needs \{lacks.map(c => "`\{c}`").join(" and ")}, which `\{dir}` has not chosen",
+        "run \{lacks.map(c => "`tide-cli add \{c}`").join(", then ")}, then `tide-cli add \{capability}` again",
       )
   }
   { code: refusal, message, fix, }

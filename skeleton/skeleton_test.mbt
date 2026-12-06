@@ -354,3 +354,51 @@ test "a tool has one store: add refuses the other store, naming the one it has" 
     )
   }
 }
+
+///|
+test "add session needs db and serve: refused naming those the tool lacks; then written with its module" {
+  let files = (record : String) => {
+    let files : Map[String, String] = Map([])
+    files[@skeleton.record_path] = record
+    files["moon.mod"] = "name = \"x\"\n"
+    files
+  }
+  guard @skeleton.add(
+      files("name = \"x\"\nskeleton = 8\ncapabilities = [\"db\"]\n"),
+      "session",
+      dir="d",
+    )
+    is Err([fault]) else {
+    fail("not refused")
+  }
+  assert_eq(ToJson::to_json(fault), {
+    "code": "needs_capability",
+    "message": "`add session` needs `serve`, which `d` has not chosen",
+    "fix": "run `tide-cli add serve`, then `tide-cli add session` again",
+  })
+  guard @skeleton.add(
+      files(
+        "name = \"x\"\nskeleton = 8\ncapabilities = [\"postgres\", \"serve\"]\n",
+      ),
+      "session",
+      dir="d",
+    )
+    is Err([fault]) else {
+    fail("a tool on postgres was not refused")
+  }
+  assert_true(ToJson::to_json(fault).stringify().contains("needs `db`"))
+  guard @skeleton.add(
+      files("name = \"x\"\nskeleton = 8\ncapabilities = [\"db\", \"serve\"]\n"),
+      "session",
+      dir="d",
+    )
+    is Ok(plan) else {
+    fail("refused")
+  }
+  let paths = plan.written.map(w => w.path)
+  assert_true(paths.contains("session/session.mbt"))
+  guard plan.written.iter().find_first(w => w.path == "moon.mod") is Some(w) else {
+    fail("moon.mod not written")
+  }
+  assert_true(w.text.contains("\"moonbitlang/x@0.5.10\""), msg=w.text)
+}

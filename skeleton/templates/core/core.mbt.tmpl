@@ -31,6 +31,13 @@ pub(all) enum Request {
   /// `{{name}} job <verb> [<id>]`: the jobs, each by its id.
   Job(JobVerb)
 {{/jobs}}
+{{#session}}
+  /// `{{name}} login`: the tool's own, decided in its own auth record; a
+  /// stub until it is written.
+  Login
+  /// `{{name}} session <verb>`: the sessions a login starts.
+  Session(SessionVerb)
+{{/session}}
 }
 
 {{#jobs}}
@@ -61,8 +68,26 @@ pub fn Request::job(self : Request) -> Bool {
 }
 
 {{/jobs}}
-{{#serve}}
+{{#session}}
 ///|
+/// The verbs of `{{name}} session`, each taking the token or user it acts
+/// on.
+#derive(Eq, Debug)
+pub(all) enum SessionVerb {
+  /// `session refresh --refresh <token>`: the token traded for the next pair.
+  Refresh(refresh~ : String)
+  /// `session logout --refresh <token> [--dry-run]`: its session ended.
+  Logout(refresh~ : String, dry_run~ : Bool)
+  /// `session revoke --user <id> [--dry-run]`: every session of the user
+  /// ended.
+  Revoke(user~ : String, dry_run~ : Bool)
+}
+
+{{/session}}
+{{#serve}}
+{{^session}}
+///|
+/// Who asks for a command|
 /// Who asks for a command, which `handle` decides from, never from the path
 /// it was sent to. `serve` listens on loopback only, without an
 /// authenticator, so every caller is `Anyone`, and so is a local run.
@@ -71,6 +96,42 @@ pub(all) enum Caller {
   Anyone
 }
 
+{{/session}}
+{{#session}}
+///|
+/// Who asks for a command, which `handle` decides from, never from the path
+/// it was sent to: `Anyone` on an open path, the `User` whose access token
+/// the authenticator verified, and the `Operator` on a local run, which
+/// holds the store itself.
+#derive(Eq, Debug)
+pub(all) enum Caller {
+  Anyone
+  Operator
+  User(String)
+}
+
+///|
+/// The paths any caller may call, never authenticated: the login, and the
+/// refresh token's own commands, whose token is their credential.
+pub let open_paths : Array[String] = [
+  "/login", "/session/refresh", "/session/logout",
+]
+
+///|
+/// Why `self` may not run `request`, or `None` when it may: `Anyone` only
+/// the open commands, a user every command but revoking another user's
+/// sessions, the operator every command.
+pub fn Caller::refusal(self : Caller, request : Request) -> Refusal? {
+  match (self, request) {
+    (Operator, _) => None
+    (_, Login | Session(Refresh(..) | Logout(..))) => None
+    (Anyone, _) => Some(NoCredential)
+    (User(id), Session(Revoke(user~, ..))) if id != user => Some(Forbidden)
+    (User(_), _) => None
+  }
+}
+
+{{/session}}
 ///|
 /// The largest file a command takes, in bytes: one larger is refused
 /// `too_large`, before it is read locally, and once the server has read
@@ -92,6 +153,9 @@ pub fn Request::files(self : Request) -> Array[String] {
 {{#jobs}}
     Tick(..) | Job(_) => []
 {{/jobs}}
+{{#session}}
+    Login | Session(_) => []
+{{/session}}
   }
 }
 
@@ -164,6 +228,22 @@ pub(all) enum Refusal {
   /// The job failed.
   JobFailed
 {{/jobs}}
+{{#session}}
+  /// No access token where one is needed.
+  NoCredential
+  /// A token past its time.
+  CredentialExpired
+  /// A token forged, ended, or never issued.
+  BadCredential
+  /// A refresh token traded before.
+  RefreshReused
+  /// A caller who may not run the command.
+  Forbidden
+  /// The login is not written yet.
+  NoLogin
+  /// No key to sign or verify a token with.
+  NoSessionKeys
+{{/session}}
 }
 
 ///|
@@ -239,6 +319,15 @@ pub fn Refusal::all() -> Array[Refusal] {
     Canceled,
     JobFailed,
 {{/jobs}}
+{{#session}}
+    NoCredential,
+    CredentialExpired,
+    BadCredential,
+    RefreshReused,
+    Forbidden,
+    NoLogin,
+    NoSessionKeys,
+{{/session}}
   ]
 {{/serve}}
 }
@@ -274,6 +363,15 @@ pub impl @help.Table for Refusal with fn code(self) {
     Canceled => "canceled"
     JobFailed => "job_failed"
 {{/jobs}}
+{{#session}}
+    NoCredential => "no_credential"
+    CredentialExpired => "credential_expired"
+    BadCredential => "bad_credential"
+    RefreshReused => "refresh_reused"
+    Forbidden => "forbidden"
+    NoLogin => "no_login"
+    NoSessionKeys => "no_session_keys"
+{{/session}}
   }
 }
 
@@ -331,6 +429,22 @@ pub impl @help.Table for Refusal with fn help(self) {
     JobFailed =>
       "The job failed, and the message says why: one lost in a step that cannot be repeated (a payment, a message sent) fails, its fix to run its command again."
 {{/jobs}}
+{{#session}}
+    NoCredential =>
+      "The path takes an access token and none was sent (401): log in, then send it as `--access` or `{{NAME}}_ACCESS`."
+    CredentialExpired =>
+      "The token is past its time (401): trade the refresh token for a new pair with `session refresh`, or log in again once it too is past."
+    BadCredential =>
+      "The token is forged, or its session ended by a logout, a revoke or a refresh token reused, or it was never issued (401): log in again."
+    RefreshReused =>
+      "The refresh token was traded before: a stolen copy, so its whole session is ended (401). Log in again."
+    Forbidden =>
+      "The caller may not run the command (403): a user revokes only their own sessions."
+    NoLogin =>
+      "`login` is the tool's own, not written yet (501): how a user proves who they are is decided in the tool's auth record."
+    NoSessionKeys =>
+      "`{{NAME}}_SESSION_KEYS` holds no key, or one shorter than 32 bytes: set it to keys of random bytes separated by commas, the signing key first."
+{{/session}}
   }
 }
 
@@ -380,6 +494,20 @@ pub(all) enum Answer {
   /// `tick`'s answer: the steps it ran.
   Ticked(steps~ : Int32)
 {{/jobs}}
+{{#session}}
+  /// A login's or a refresh's answer: the user and the session's pair, each
+  /// token with when it expires, in milliseconds since the epoch.
+  Session(
+    user~ : String,
+    access~ : String,
+    access_expires~ : Int64,
+    refresh~ : String,
+    refresh_expires~ : Int64,
+  )
+  /// `session logout`'s and `revoke`'s answer: whether it changed something,
+  /// and how many sessions it ended. Irreversible.
+  Ended(changed~ : Bool, sessions~ : Int32)
+{{/session}}
   /// A refusal, naming every fault at once.
   Refused(error~ : String, faults~ : FixedArray[Fault])
 }
@@ -444,6 +572,15 @@ pub fn Refusal::exit_code(
     Canceled => ExitCode::new(17)
     JobFailed => ExitCode::new(18)
 {{/jobs}}
+{{#session}}
+    NoCredential => ExitCode::new(21)
+    CredentialExpired => ExitCode::new(22)
+    BadCredential => ExitCode::new(23)
+    RefreshReused => ExitCode::new(24)
+    Forbidden => ExitCode::new(25)
+    NoLogin => ExitCode::new(26)
+    NoSessionKeys => ExitCode::new(27)
+{{/session}}
   }
 }
 {{#serve}}
@@ -480,6 +617,15 @@ pub fn Refusal::status(self : Refusal) -> Int32 {
     Canceled => 409
     JobFailed => 500
 {{/jobs}}
+{{#session}}
+    NoCredential => 401
+    CredentialExpired => 401
+    BadCredential => 401
+    RefreshReused => 401
+    Forbidden => 403
+    NoLogin => 501
+    NoSessionKeys => 500
+{{/session}}
   }
 }
 

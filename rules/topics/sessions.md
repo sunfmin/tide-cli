@@ -1,6 +1,6 @@
 A tool with `session` keeps its users' sessions: its login issues a short access token and a refresh token, any of its servers verifies the access token, and the refresh token is traded once for the next pair.
 
-It is deferred: built once its signing library has been tried. It needs a store and `serve`.
+`tide-cli add session` adds it to a tool with `db` and `serve` (else `needs_capability`): the runtime `session/`, every rule below but the login, left a stub refusing `no_login`.
 
 - How a user proves who they are is the tool's own login command, decided in its own decision record on auth. Once it has verified the user, it issues a session and answers `{"user", "access", "access_expires", "refresh", "refresh_expires"}`, times in milliseconds since the epoch.
 - The access token is signed and short-lived; the refresh token is random bytes, and the store keeps only its hash, never the token.

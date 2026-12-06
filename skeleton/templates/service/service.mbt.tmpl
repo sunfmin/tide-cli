@@ -1,3 +1,24 @@
+{{#jobs}}
+///|
+/// The tables the runtimes keep beside the tool's own, which opening the
+/// store makes.
+{{^session}}
+let tables : String = @jobs.tables
+{{/session}}
+{{#session}}
+let tables : String = @jobs.tables + @session.tables
+{{/session}}
+
+{{/jobs}}
+{{^jobs}}
+{{#session}}
+///|
+/// The tables the runtime keeps beside the tool's own, which opening the
+/// store makes.
+let tables : String = @session.tables
+
+{{/session}}
+{{/jobs}}
 ///|
 /// Answers every command: the one function the binary carries a `Request` to.
 {{^store}}
@@ -24,8 +45,15 @@
 /// the others do neither.
 {{/stream}}
 {{#serve}}
+{{^session}}
 /// `caller` says who asked, which it decides from: every caller may run
 /// every command.
+{{/session}}
+{{#session}}
+/// `caller` says who asked, which it decides from as `Caller::refusal`
+/// says; `keys`, `{{NAME}}_SESSION_KEYS`, sign and verify its sessions'
+/// tokens.
+{{/session}}
 {{/serve}}
 {{^stream}}
 {{^store}}
@@ -45,6 +73,9 @@ pub async fn handle(
   request : @core.Request,
   caller~ : @core.Caller,
   db~ : String,
+{{#session}}
+  keys~ : String,
+{{/session}}
 ) -> @core.Answer {
 {{/serve}}
 {{/store}}
@@ -58,12 +89,22 @@ pub async fn handle(
 {{#store}}
   db~ : String,
 {{/store}}
+{{#session}}
+  keys~ : String,
+{{/session}}
   input~ : &@io.BinaryReader = @stream.nothing(),
   events~ : @stream.Events = @stream.Events::discard(),
 ) -> @core.Answer {
 {{/stream}}
 {{#serve}}
+{{^session}}
   guard caller is Anyone
+{{/session}}
+{{#session}}
+  if caller.refusal(request) is Some(refusal) {
+    return denied(refusal, request)
+  }
+{{/session}}
 {{/serve}}
 {{^store}}
   match request {
@@ -77,10 +118,15 @@ pub async fn handle(
 {{#store}}
   try {
 {{^jobs}}
+{{^session}}
     let store = @db.open(db, migrations=@core.migrations)
+{{/session}}
+{{#session}}
+    let store = @db.open(db, migrations=@core.migrations, tables~)
+{{/session}}
 {{/jobs}}
 {{#jobs}}
-    let store = @db.open(db, migrations=@core.migrations, tables=@jobs.tables)
+    let store = @db.open(db, migrations=@core.migrations, tables~)
 {{/jobs}}
 {{#db}}
     defer store.close()
@@ -110,6 +156,10 @@ pub async fn handle(
       Tick(..) => queued(store, request, db)
       Job(verb) => job(store, verb, events, db)
 {{/jobs}}
+{{#session}}
+      Login => login()
+      Session(verb) => session(store, verb, keys)
+{{/session}}
     }
   } catch {
     error => refused(error, db)
@@ -149,7 +199,12 @@ async fn follow(
 ///|
 /// The answer refusing for `error`, the store at `db`.
 {{^jobs}}
+{{^session}}
 fn refused(error : @db.StoreError, db : String) -> @core.Answer {
+{{/session}}
+{{#session}}
+fn refused(error : Error, db : String) -> @core.Answer {
+{{/session}}
 {{/jobs}}
 {{#jobs}}
 fn refused(error : Error, db : String) -> @core.Answer {
@@ -159,6 +214,32 @@ fn refused(error : Error, db : String) -> @core.Answer {
   let db = @db.redacted(db)
 {{/postgres}}
   match error {
+{{#session}}
+    @session.NoKeys(why) =>
+      @core.Answer::refuse(
+        NoSessionKeys,
+        "`{{NAME}}_SESSION_KEYS` cannot sign or verify a token: \{why}",
+        "set it to keys of at least 32 random bytes, separated by commas, the signing key first",
+      )
+    @session.Expired =>
+      @core.Answer::refuse(
+        CredentialExpired,
+        "the token is past its time",
+        "trade the refresh token for a new pair, `\{@core.binary} session refresh --refresh <token>`, or log in again once it too is past",
+      )
+    @session.Bad(why) =>
+      @core.Answer::refuse(
+        BadCredential,
+        "the token is refused: \{why}",
+        "log in again",
+      )
+    @session.Reused =>
+      @core.Answer::refuse(
+        RefreshReused,
+        "the refresh token was traded before: a stolen copy, so its session is ended",
+        "log in again",
+      )
+{{/session}}
 {{#jobs}}
     @jobs.NoJob(id) =>
       @core.Answer::refuse(
@@ -219,8 +300,97 @@ fn refused(error : Error, db : String) -> @core.Answer {
         "check its directory is writable, or point `--db` at another file",
       )
 {{/jobs}}
+{{^jobs}}
+{{#session}}
+    error =>
+      @core.Answer::refuse(
+        BadStore,
+        "the store `\{db}` cannot be read or written: \{error}",
+        "check its directory is writable, or point `--db` at another file",
+      )
+{{/session}}
+{{/jobs}}
   }
 }
+{{#session}}
+
+///|
+/// The answer refusing `request` to a caller who may not run it.
+fn denied(refusal : @core.Refusal, request : @core.Request) -> @core.Answer {
+  let command = ToJson::to_json(request)
+  let named = match command {
+    Object(fields) =>
+      match (fields.get("command"), fields.get("verb")) {
+        (Some(String(command)), Some(String(verb))) => "\{command} \{verb}"
+        (Some(String(command)), _) => command
+        _ => "it"
+      }
+    _ => "it"
+  }
+  match refusal {
+    Forbidden =>
+      @core.Answer::refuse(
+        Forbidden,
+        "the caller may not run `\{@core.binary} \{named}`",
+        "a user revokes only their own sessions: ask the operator, who runs it on the server's machine",
+      )
+    _ =>
+      @core.Answer::refuse(
+        refusal,
+        "`\{@core.binary} \{named}` takes an access token, and none was sent",
+        "log in, then send its access token: `--access <token>` or `{{NAME}}_ACCESS`",
+      )
+  }
+}
+
+///|
+/// `login`: the tool's own. How a user proves who they are is decided in
+/// the tool's own decision record on auth; once this verifies them, it
+/// starts their session in its own write, `@session.issue(tx, user,
+/// @session.Keys::parse(keys))`, and answers its pair with `paired`. Until
+/// it is written, it refuses `no_login`.
+fn login() -> @core.Answer {
+  @core.Answer::refuse(
+    NoLogin,
+    "`\{@core.binary} login` is not written yet: how a user proves who they are is the tool's own to decide",
+    "decide it in an ADR on auth, then verify the user in `login` (service/service.mbt) and answer `paired` of `@session.issue` in a write",
+  )
+}
+
+///|
+/// Answers `session <verb>` from the store: `refresh` signs with `keys`,
+/// `logout` and `revoke` read none.
+fn session(
+  store : @db.Store,
+  verb : @core.SessionVerb,
+  keys : String,
+) -> @core.Answer raise {
+  match verb {
+    Refresh(refresh~) =>
+      paired(@session.refresh(store, refresh, @session.Keys::parse(keys)))
+    Logout(refresh~, dry_run~) => {
+      let changed = @session.logout(store, refresh, dry_run~)
+      Ended(changed~, sessions=if changed { 1 } else { 0 })
+    }
+    Revoke(user~, dry_run~) => {
+      let sessions = @session.revoke(store, user, dry_run~)
+      Ended(changed=sessions > 0, sessions~)
+    }
+  }
+}
+
+///|
+/// A session's `pair` as the answer of a login or a refresh.
+fn paired(pair : @session.Pair) -> @core.Answer {
+  Session(
+    user=pair.user,
+    access=pair.access,
+    access_expires=pair.access_expires,
+    refresh=pair.refresh,
+    refresh_expires=pair.refresh_expires,
+  )
+}
+{{/session}}
 {{#jobs}}
 
 ///|
@@ -349,7 +519,7 @@ async fn watch(
 /// opened.
 pub async fn run(id : String?, db~ : String) -> @core.Answer? {
   try {
-    let store = @db.open(db, migrations=@core.migrations, tables=@jobs.tables)
+    let store = @db.open(db, migrations=@core.migrations, tables~)
     defer store.close()
     @jobs.run(store, id, pid=@jobs.pid(), (job, command) => {
       perform(job, @json.from_json(command))
@@ -385,7 +555,7 @@ async fn perform(job : @jobs.Job, request : @core.Request) -> Json {
 /// or `{{NAME}}_JOBS`.
 pub async fn limit(n : Int32, db~ : String) -> @core.Answer? {
   try {
-    let store = @db.open(db, migrations=@core.migrations, tables=@jobs.tables)
+    let store = @db.open(db, migrations=@core.migrations, tables~)
     defer store.close()
     @jobs.limit(store, n)
     None
@@ -470,14 +640,24 @@ pub async fn serve(
   streams~ : Array[String],
 {{/stream}}
   db~ : String,
+{{#session}}
+  keys~ : String,
+{{/session}}
 ) -> @core.Answer? {
 {{/store}}
 {{#jobs}}
   resume_lost(db)
 {{/jobs}}
+{{#session}}
+  // With no key it could verify no caller: refused before it listens.
+  let _ = @session.Keys::parse(keys) catch {
+    error => return Some(refused(error, db))
+  }
+{{/session}}
   @serve.serve(
     listen,
     paths~,
+{{^session}}
     answer=(body, _) => {
       match requested(body) {
 {{^store}}
@@ -489,11 +669,26 @@ pub async fn serve(
         Err(refused) => replied(refused)
       }
     },
+{{/session}}
+{{#session}}
+    answer=(body, asked) => {
+      let answer = match requested(body) {
+        Ok(request) =>
+          match authenticated(asked, db, keys) {
+            Ok(caller) => handle(request, caller~, db~, keys~)
+            Err(refused) => refused
+          }
+        Err(refused) => refused
+      }
+      replied(answer)
+    },
+{{/session}}
     refused=refusal => replied(turned(refusal)),
     listening=url => @serve.say(ToJson::to_json(@core.Answer::Serving(url~))),
     max_file=@core.MAX_FILE,
 {{#stream}}
     streams~,
+{{^session}}
     streamed=(body, _, input, output) => {
       let events = @stream.Events::to(output)
       let answer = match requested(body) {
@@ -505,6 +700,19 @@ pub async fn serve(
 {{/store}}
         Err(refused) => refused
       }
+{{/session}}
+{{#session}}
+    streamed=(body, asked, input, output) => {
+      let events = @stream.Events::to(output)
+      let answer = match requested(body) {
+        Ok(request) =>
+          match authenticated(asked, db, keys) {
+            Ok(caller) => handle(request, caller~, db~, keys~, input~, events~)
+            Err(refused) => refused
+          }
+        Err(refused) => refused
+      }
+{{/session}}
       events.line(ToJson::to_json(answer)) catch {
         Closed => ()
       }
@@ -520,12 +728,25 @@ pub async fn serve(
 /// Sends `request` to the `serve` at `server`, its files with it, and
 /// answers what that answered: the same JSON, and so the same exit code, as
 /// a local run.
+{{^session}}
 pub async fn call(server : String, request : @core.Request) -> @core.Answer {
+{{/session}}
+{{#session}}
+/// `access`, the caller's access token, goes with it, unless empty.
+pub async fn call(
+  server : String,
+  request : @core.Request,
+  access~ : String,
+) -> @core.Answer {
+{{/session}}
   let answer = @serve.call(
     server,
     ToJson::to_json(request),
     files=request.files(),
     max_file=@core.MAX_FILE,
+{{#session}}
+    bearer?=bearer(access),
+{{/session}}
   ) catch {
     error => return failed(error)
   }
@@ -540,15 +761,24 @@ pub async fn call(server : String, request : @core.Request) -> @core.Answer {
 /// sent as it is read, each line the server answers printed as it arrives.
 /// Answers the last, its answer, for the exit code; a refusal of its own
 /// is printed here.
+{{#session}}
+/// `access` goes with it as `call` sends it.
+{{/session}}
 pub async fn call_stream(
   server : String,
   request : @core.Request,
+{{#session}}
+  access~ : String,
+{{/session}}
 ) -> @core.Answer {
   let answer = @serve.call_stream(
     server,
     ToJson::to_json(request),
     @stdio.stdin,
     @stdio.stdout,
+{{#session}}
+    bearer?=bearer(access),
+{{/session}}
   ) catch {
     error => return said(failed(error))
   }
@@ -565,6 +795,50 @@ async fn said(answer : @core.Answer) -> @core.Answer {
   answer
 }
 {{/stream}}
+{{#session}}
+
+///|
+/// The token `access` as a bearer to send: none when it is empty.
+fn bearer(access : String) -> String? {
+  if access == "" {
+    None
+  } else {
+    Some(access)
+  }
+}
+
+///|
+/// Who asked for a request, as the authenticator reads what it `asked`:
+/// `Anyone` on an open path; else the user whose access token it sent,
+/// verified by `keys` and against the store at `db`, so a session ended on
+/// any server sharing it is refused here; else the refusal.
+async fn authenticated(
+  asked : @serve.Asked,
+  db : String,
+  keys : String,
+) -> Result[@core.Caller, @core.Answer] {
+  if @core.open_paths.contains(asked.path) {
+    return Ok(Anyone)
+  }
+  guard asked.bearer is Some(token) else {
+    return Err(
+      @core.Answer::refuse(
+        NoCredential,
+        "`\{asked.path}` takes an access token, and none was sent",
+        "log in, then send its access token: `--access <token>` or `{{NAME}}_ACCESS`",
+      ),
+    )
+  }
+  try {
+    let store = @db.open(db, migrations=@core.migrations, tables~)
+    defer store.close()
+    let verified = @session.verify(store, token, @session.Keys::parse(keys))
+    Ok(User(verified.user))
+  } catch {
+    error => Err(refused(error, db))
+  }
+}
+{{/session}}
 
 ///|
 /// The answer refusing what `server` answered, which is not an answer.
@@ -663,7 +937,7 @@ fn failed(error : @serve.ServeError) -> @core.Answer {
 /// first request that opens it.
 async fn resume_lost(db : String) -> Unit {
   let ids = try {
-    let store = @db.open(db, migrations=@core.migrations, tables=@jobs.tables)
+    let store = @db.open(db, migrations=@core.migrations, tables~)
     defer store.close()
     @jobs.requeue_lost(store)
   } catch {

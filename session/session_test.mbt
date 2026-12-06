@@ -63,7 +63,7 @@ async test "a login's pair: its access token verifies to its user, its refresh t
 }
 
 ///|
-async test "a refresh token used twice is refused refresh_reused, and the pair it was traded for is refused after" {
+async test "a refresh token used twice is refused refresh_reused and the pair it was traded for is refused after" {
   with_sessions((store, _) => {
     let keys = @session.Keys::parse(keys_text)
     let pair = login(store, "u1")
@@ -110,7 +110,7 @@ async test "logout ends the session's chain; again it changes nothing; its dry r
 }
 
 ///|
-async test "revoke ends every session of the user, its access tokens refused by another process's store; its dry run ends nothing" {
+async test "revoke ends every session of the user and its access tokens are refused by another process's store; its dry run ends nothing" {
   with_sessions((store, path) => {
     let keys = @session.Keys::parse(keys_text)
     let first = login(store, "u1")
@@ -139,7 +139,7 @@ async test "revoke ends every session of the user, its access tokens refused by 
 }
 
 ///|
-async test "a key is rotated by putting the new one first: old tokens verify, new ones are signed by it" {
+async test "a key is rotated by putting the new one first: old tokens verify and new ones are signed by it" {
   with_sessions((store, _) => {
     let old = "old-key-0123456789abcdef0123456789abc"
     let new = "new-key-0123456789abcdef0123456789abc"
@@ -163,7 +163,7 @@ async test "a key is rotated by putting the new one first: old tokens verify, ne
 }
 
 ///|
-async test "a token forged or tampered with is bad_credential; one past its time, credential_expired" {
+async test "a token forged or tampered with is bad_credential; one past its time is credential_expired" {
   with_sessions((store, _) => {
     let keys = @session.Keys::parse(keys_text)
     let pair = login(store, "u1")
