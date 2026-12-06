@@ -403,6 +403,14 @@ pub fn Caller::refusal(self : Caller, request : Request) -> Refusal? {
 
 {{/operators}}
 {{/session}}
+{{#session}}
+{{^operators}}
+///|
+/// The caller of a local run: the operator, who holds the store.
+pub let here : Caller = Operator
+
+{{/operators}}
+{{/session}}
 {{#operators}}
 ///|
 /// The caller of a local run: the operator who holds the store, every role
@@ -421,35 +429,27 @@ pub fn Caller::who(self : Caller) -> String {
   }
 }
 
-{{^session}}
 ///|
+{{^session}}
 /// Why `self` may not run `request`, or `None` when it may: an operator
 /// whose role admits the request's, as `Request::rule` declares it.
-pub fn Caller::refusal(self : Caller, request : Request) -> Refusal? {
-  match self {
-    Anyone => Some(NoCredential)
-    Operator(role~, ..) =>
-      if role.rank() >= request.rule().0.rank() {
-        None
-      } else {
-        Some(RoleNeeded)
-      }
-  }
-}
-
 {{/session}}
 {{#session}}
-///|
 /// Why `self` may not run `request`, or `None` when it may: `Anyone` only
 /// the open commands; a user their own, as `Request::users` declares them,
 /// revoking only their own sessions; an operator whose role admits the
 /// request's, as `Request::rule` declares it, but a user's own.
+{{/session}}
 pub fn Caller::refusal(self : Caller, request : Request) -> Refusal? {
   match (self, request) {
+{{#session}}
     (_, Login | Session(Refresh(..) | Logout(..))) => None
+{{/session}}
     (Anyone, _) => Some(NoCredential)
+{{#session}}
     (User(id), Session(Revoke(user~, ..))) if id != user => Some(Forbidden)
     (User(_), _) => if request.users() { None } else { Some(Forbidden) }
+{{/session}}
 {{#support}}
     (Operator(..), Support(Feedback(..) | Inbox | Read(..))) => Some(Forbidden)
 {{/support}}
@@ -462,7 +462,6 @@ pub fn Caller::refusal(self : Caller, request : Request) -> Refusal? {
   }
 }
 
-{{/session}}
 {{/operators}}
 ///|
 /// The largest file a command takes, in bytes: one larger is refused

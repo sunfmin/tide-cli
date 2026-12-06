@@ -372,12 +372,45 @@ pub fn attachment(
 ///|
 /// The ticket `id`, which a reply may go to: `NoTicket` when none has the
 /// id, `TicketClosed` once closed.
-pub fn answerable(store : @db.Store, id : String) -> Ticket raise {
-  let (ticket, _) = ticket(store, id)
-  if ticket.status == "closed" {
-    raise TicketClosed(id)
+pub fn answerable(store : @db.Store, id : String) -> Unit raise {
+  match store.read(tx => held(tx, id)) {
+    None => raise NoTicket("no ticket has the id `\{id}`")
+    Some(held) if held.status == "closed" => raise TicketClosed(id)
+    Some(_) => ()
   }
-  ticket
+}
+
+///|
+/// What the store holds of a ticket a reply or a close changes.
+priv struct Held {
+  user : String
+  status : String
+  opened : Int64
+  answered : Int64?
+}
+
+///|
+/// The ticket `id` as a reply or a close reads it in `tx`, if one has the
+/// id.
+fn held(tx : @db.Tx, id : String) -> Held? raise {
+  match
+    tx.query(
+      "SELECT user, status, opened, answered FROM support_tickets WHERE id = ?",
+      [Text(id)],
+    ) {
+    [row] =>
+      Some({
+        user: row.text(0),
+        status: row.text(1),
+        opened: row.int64(2),
+        answered: if row.is_null(3) {
+          None
+        } else {
+          Some(row.int64(3))
+        },
+      })
+    _ => None
+  }
 }
 
 ///|
@@ -385,12 +418,12 @@ pub fn answerable(store : @db.Store, id : String) -> Ticket raise {
 /// plan, which must still hold when it is confirmed, so a ticket answered
 /// or closed in between changes it.
 pub fn replying(tx : @db.Tx, id : String) -> String raise {
-  match found(tx, Some(id)) {
-    [ticket] if ticket.status == "closed" =>
+  match held(tx, id) {
+    Some(ticket) if ticket.status == "closed" =>
       "replies to nothing: the ticket `\{id}` is closed"
-    [ticket] =>
+    Some(ticket) =>
       "replies to the ticket `\{id}`, \{ticket.status}, landing in its user's inbox, and queues its push"
-    _ => "replies to nothing: no ticket has the id `\{id}`"
+    None => "replies to nothing: no ticket has the id `\{id}`"
   }
 }
 
@@ -417,7 +450,7 @@ pub fn reply(
   now~ : Int64 = now(),
 ) -> Replied raise {
   limits.text("reply", text)
-  guard found(tx, Some(ticket)) is [held] else {
+  guard held(tx, ticket) is Some(held) else {
     raise NoTicket("no ticket has the id `\{ticket}`")
   }
   if held.status == "closed" {
@@ -584,17 +617,9 @@ pub fn close(
   now~ : Int64 = now(),
 ) -> Bool raise {
   let (closed, _) = store.write(dry_run~, tx => {
-    guard found(tx, Some(id)) is [held] else { return None }
+    guard held(tx, id) is Some(held) else { return None }
     if held.status == "closed" {
       return Some(false)
-    }
-    let answered = tx.query(
-      "SELECT answered FROM support_tickets WHERE id = ?",
-      [Text(id)],
-    )
-    let answered = match answered {
-      [row] if !row.is_null(0) => Some(row.int64(0))
-      _ => None
     }
     tx.execute(
       "UPDATE support_tickets SET status = 'closed', closed = ? WHERE id = ?",
@@ -603,8 +628,8 @@ pub fn close(
     tx.change(
       kind="ticket",
       id~,
-      from=Some(state(held.status, held.opened, answered, None)),
-      to=Some(state("closed", held.opened, answered, Some(now))),
+      from=Some(state(held.status, held.opened, held.answered, None)),
+      to=Some(state("closed", held.opened, held.answered, Some(now))),
     )
     Some(true)
   })

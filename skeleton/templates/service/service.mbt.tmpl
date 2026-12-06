@@ -11,45 +11,22 @@ let tables : String = @jobs.tables
 ///|
 /// The tables the runtimes keep beside the tool's own, which opening the
 /// store makes.
-{{^jobs}}
-{{^operators}}
-let tables : String = @session.tables
-{{/operators}}
-{{#operators}}
-{{^session}}
-let tables : String = @operators.tables
-{{/session}}
-{{#session}}
-{{^support}}
-let tables : String = @session.tables + @operators.tables
-{{/support}}
-{{#support}}
-let tables : String = @session.tables + @operators.tables + @support.tables
-{{/support}}
-{{/session}}
-{{/operators}}
-{{/jobs}}
+let tables : String = {
+  let tables = []
 {{#jobs}}
-{{^operators}}
-let tables : String = @jobs.tables + @session.tables
-{{/operators}}
-{{#operators}}
-{{^session}}
-let tables : String = @jobs.tables + @operators.tables
-{{/session}}
-{{#session}}
-{{^support}}
-let tables : String = @jobs.tables + @session.tables + @operators.tables
-{{/support}}
-{{#support}}
-let tables : String = @jobs.tables +
-  @session.tables +
-  @operators.tables +
-  @support.tables
-{{/support}}
-{{/session}}
-{{/operators}}
+  tables.push(@jobs.tables)
 {{/jobs}}
+{{#session}}
+  tables.push(@session.tables)
+{{/session}}
+{{#operators}}
+  tables.push(@operators.tables)
+{{/operators}}
+{{#support}}
+  tables.push(@support.tables)
+{{/support}}
+  tables.join("")
+}
 
 {{/auth}}
 ///|
@@ -512,56 +489,6 @@ fn refused(error : Error, db : String) -> @core.Answer {
   }
 }
 {{#session}}
-{{^operators}}
-
-///|
-/// The answer refusing `request` to a caller who may not run it.
-fn denied(refusal : @core.Refusal, request : @core.Request) -> @core.Answer {
-  let named = named(request)
-  match refusal {
-    Forbidden =>
-      @core.Answer::refuse(
-        Forbidden,
-        "the caller may not run `\{@core.binary} \{named}`",
-        "a user revokes only their own sessions: ask the operator, who runs it on the server's machine",
-      )
-    _ =>
-      @core.Answer::refuse(
-        refusal,
-        "`\{@core.binary} \{named}` takes an access token, and none was sent",
-        "log in, then send its access token: `--access <token>` or `{{NAME}}_ACCESS`",
-      )
-  }
-}
-{{/operators}}
-{{#operators}}
-
-///|
-/// The answer refusing `request` to a caller who may not run it.
-fn denied(refusal : @core.Refusal, request : @core.Request) -> @core.Answer {
-  let named = named(request)
-  match refusal {
-    Forbidden =>
-      @core.Answer::refuse(
-        Forbidden,
-        "the caller may not run `\{@core.binary} \{named}`",
-        "a user runs only their own commands, and revokes only their own sessions; an operator runs every other, as their role admits",
-      )
-    RoleNeeded =>
-      @core.Answer::refuse(
-        RoleNeeded,
-        "the caller's role does not admit `\{@core.binary} \{named}`, which takes `\{@help.Table::code(request.rule().0)}`",
-        "ask an admin for a credential of that role, and send it as `--token`",
-      )
-    _ =>
-      @core.Answer::refuse(
-        refusal,
-        "`\{@core.binary} \{named}` takes a credential, and none was sent",
-        "log in and send the access token, `--access <token>`, or send an operator's, `--token <token>`",
-      )
-  }
-}
-{{/operators}}
 
 ///|
 /// `login`: the tool's own. How a user proves who they are is decided in
@@ -626,30 +553,38 @@ fn named(request : @core.Request) -> String {
     _ => "it"
   }
 }
-{{/auth}}
-{{#operators}}
-{{^session}}
 
 ///|
 /// The answer refusing `request` to a caller who may not run it.
 fn denied(refusal : @core.Refusal, request : @core.Request) -> @core.Answer {
   let named = named(request)
   match refusal {
+{{#session}}
+    Forbidden =>
+      @core.Answer::refuse(
+        Forbidden,
+        "the caller may not run `\{@core.binary} \{named}`",
+{{^operators}}
+        "a user revokes only their own sessions: ask the operator, who runs it on the server's machine",
+{{/operators}}
+{{#operators}}
+        "a user runs only their own commands, and revokes only their own sessions; an operator runs every other, as their role admits",
+{{/operators}}
+      )
+{{/session}}
+{{#operators}}
     RoleNeeded =>
       @core.Answer::refuse(
         RoleNeeded,
         "the caller's role does not admit `\{@core.binary} \{named}`, which takes `\{@help.Table::code(request.rule().0)}`",
         "ask an admin for a credential of that role, and send it as `--token`",
       )
-    _ =>
-      @core.Answer::refuse(
-        refusal,
-        "`\{@core.binary} \{named}` takes an operator's credential, and none was sent",
-        "send the token `operator issue` answered: `--token <token>` or `{{NAME}}_TOKEN`",
-      )
+{{/operators}}
+    _ => uncredentialed(refusal, "\{@core.binary} \{named}")
   }
 }
-{{/session}}
+{{/auth}}
+{{#operators}}
 
 ///|
 /// Answers `operator <verb>` from the store, for `caller`, whose plans a
@@ -1301,54 +1236,22 @@ pub async fn serve(
 {{^auth}}
 pub async fn call(server : String, request : @core.Request) -> @core.Answer {
 {{/auth}}
-{{#session}}
-{{^operators}}
-/// `access`, the caller's access token, goes with it, unless empty.
+{{#auth}}
+/// `bearer`, the caller's credential, goes with it when given.
 pub async fn call(
   server : String,
   request : @core.Request,
-  access~ : String,
+  bearer? : String,
 ) -> @core.Answer {
-{{/operators}}
-{{/session}}
-{{#operators}}
-{{^session}}
-/// `token`, the operator's credential, goes with it, unless empty.
-pub async fn call(
-  server : String,
-  request : @core.Request,
-  token~ : String,
-) -> @core.Answer {
-{{/session}}
-{{#session}}
-/// `token`, an operator's credential, or else `access`, a user's access
-/// token, goes with it, unless both are empty.
-pub async fn call(
-  server : String,
-  request : @core.Request,
-  access~ : String,
-  token~ : String,
-) -> @core.Answer {
-{{/session}}
-{{/operators}}
+{{/auth}}
   let answer = @serve.call(
     server,
     ToJson::to_json(request),
     files=request.files(),
     max_file=@core.MAX_FILE,
-{{#session}}
-{{^operators}}
-    bearer?=bearer(access),
-{{/operators}}
-{{#operators}}
-    bearer?=bearer(either(token, access)),
-{{/operators}}
-{{/session}}
-{{#operators}}
-{{^session}}
-    bearer?=bearer(token),
-{{/session}}
-{{/operators}}
+{{#auth}}
+    bearer?,
+{{/auth}}
   ) catch {
     error => return failed(error)
   }
@@ -1363,47 +1266,24 @@ pub async fn call(
 /// sent as it is read, each line the server answers printed as it arrives.
 /// Answers the last, its answer, for the exit code; a refusal of its own
 /// is printed here.
-{{#session}}
-{{^operators}}
-/// `access` goes with it as `call` sends it.
-{{/operators}}
-{{/session}}
-{{#operators}}
-{{^session}}
-/// `token` goes with it as `call` sends it.
-{{/session}}
-{{#session}}
-/// `token`, or else `access`, goes with it as `call` sends it.
-{{/session}}
-{{/operators}}
+{{#auth}}
+/// `bearer` goes with it as `call` sends it.
+{{/auth}}
 pub async fn call_stream(
   server : String,
   request : @core.Request,
-{{#session}}
-  access~ : String,
-{{/session}}
-{{#operators}}
-  token~ : String,
-{{/operators}}
+{{#auth}}
+  bearer? : String,
+{{/auth}}
 ) -> @core.Answer {
   let answer = @serve.call_stream(
     server,
     ToJson::to_json(request),
     @stdio.stdin,
     @stdio.stdout,
-{{#session}}
-{{^operators}}
-    bearer?=bearer(access),
-{{/operators}}
-{{#operators}}
-    bearer?=bearer(either(token, access)),
-{{/operators}}
-{{/session}}
-{{#operators}}
-{{^session}}
-    bearer?=bearer(token),
-{{/session}}
-{{/operators}}
+{{#auth}}
+    bearer?,
+{{/auth}}
   ) catch {
     error => return said(failed(error))
   }
@@ -1423,189 +1303,133 @@ async fn said(answer : @core.Answer) -> @core.Answer {
 {{#auth}}
 
 ///|
-/// The token `token` as a bearer to send: none when it is empty.
-fn bearer(token : String) -> String? {
-  if token == "" {
-    None
-  } else {
-    Some(token)
-  }
-}
-{{/auth}}
+/// The request `body` holds and who asked for it, as the authenticator
 {{#session}}
+/// reads what it `asked`: `Anyone` on an open path; else
+{{/session}}
+{{^session}}
+/// reads what it `asked`:
+{{/session}}
 {{#operators}}
-
-///|
-/// `token` when it is given, else `access`.
-fn either(token : String, access : String) -> String {
-  if token == "" {
-    access
-  } else {
-    token
-  }
-}
+/// the operator whose credential it sent,
+{{#session}}
+/// told by its prefix, or
+{{/session}}
 {{/operators}}
+{{#session}}
+/// the user whose access token it sent, verified by `keys`;
+{{/session}}
+/// verified against the store at `db`, so one ended on any server sharing
+/// it is refused here; else the refusal.
+{{#operators}}
+/// The audit keeps a refusal of a write.
+{{/operators}}
+/// The body is read first: one that is no request is refused `bad_request`
+/// on any path.
+async fn authenticated(
+  body : Json,
+  asked : @serve.Asked,
+  db : String,
+{{#session}}
+  keys : String,
+{{/session}}
+) -> Result[(@core.Request, @core.Caller), @core.Answer] {
+  let request = match requested(body) {
+    Ok(request) => request
+    Err(refused) => return Err(refused)
+  }
+{{#session}}
+  if @core.open_paths.contains(asked.path) {
+    return Ok((request, Anyone))
+  }
+{{/session}}
+  let caller : Result[@core.Caller, @core.Answer] = match asked.bearer {
+    None => Err(uncredentialed(NoCredential, asked.path))
+    Some(token) =>
+      try {
+        let store = @db.open(db, migrations=@core.migrations, tables~)
+        defer store.close()
+{{^session}}
+        Ok(operator_of(store, token))
 {{/session}}
 {{#session}}
 {{^operators}}
-
-///|
-/// The request `body` holds and who asked for it, as the authenticator
-/// reads what it `asked`: `Anyone` on an open path; else the user whose
-/// access token it sent, verified by `keys` and against the store at `db`,
-/// so a session ended on any server sharing it is refused here; else the
-/// refusal. The body is read first: one that is no request is refused
-/// `bad_request` on any path.
-async fn authenticated(
-  body : Json,
-  asked : @serve.Asked,
-  db : String,
-  keys : String,
-) -> Result[(@core.Request, @core.Caller), @core.Answer] {
-  let request = match requested(body) {
-    Ok(request) => request
-    Err(refused) => return Err(refused)
-  }
-  if @core.open_paths.contains(asked.path) {
-    return Ok((request, Anyone))
-  }
-  guard asked.bearer is Some(token) else {
-    return Err(
-      @core.Answer::refuse(
-        NoCredential,
-        "`\{asked.path}` takes an access token, and none was sent",
-        "log in, then send its access token: `--access <token>` or `{{NAME}}_ACCESS`",
-      ),
-    )
-  }
-  try {
-    let store = @db.open(db, migrations=@core.migrations, tables~)
-    defer store.close()
-    let verified = @session.verify(store, token, @session.Keys::parse(keys))
-    Ok((request, User(verified.user)))
-  } catch {
-    error => Err(refused(error, db))
-  }
-}
+        Ok(user_of(store, token, keys))
 {{/operators}}
 {{#operators}}
-
-///|
-/// The request `body` holds and who asked for it, as the authenticator
-/// reads what it `asked`: `Anyone` on an open path; else the operator whose
-/// credential it sent, told by its prefix, or the user whose access token
-/// it sent, verified by `keys`; each against the store at `db`, so one
-/// ended on any server sharing it is refused here; else the refusal, which
-/// the audit keeps for a write. The body is read first: one that is no
-/// request is refused `bad_request` on any path.
-async fn authenticated(
-  body : Json,
-  asked : @serve.Asked,
-  db : String,
-  keys : String,
-) -> Result[(@core.Request, @core.Caller), @core.Answer] {
-  let request = match requested(body) {
-    Ok(request) => request
-    Err(refused) => return Err(refused)
-  }
-  if @core.open_paths.contains(asked.path) {
-    return Ok((request, Anyone))
-  }
-  let caller : Result[@core.Caller, @core.Answer] = match asked.bearer {
-    None =>
-      Err(
-        @core.Answer::refuse(
-          NoCredential,
-          "`\{asked.path}` takes a credential, and none was sent",
-          "log in and send the access token, `--access <token>`, or send an operator's, `--token <token>`",
-        ),
-      )
-    Some(token) =>
-      try {
-        let store = @db.open(db, migrations=@core.migrations, tables~)
-        defer store.close()
         if token.has_prefix(@operators.prefix) {
-          let held = @operators.verify(store, token)
-          guard @core.Role::parse(held.role) is Some(role) else {
-            raise @operators.Bad(
-              "its role `\{held.role}` is no role of this tool's",
-            )
-          }
-          Ok(@core.Caller::Operator(name=held.operator, role~))
+          Ok(operator_of(store, token))
         } else {
-          let verified = @session.verify(
-            store,
-            token,
-            @session.Keys::parse(keys),
-          )
-          Ok(@core.Caller::User(verified.user))
+          Ok(user_of(store, token, keys))
         }
+{{/operators}}
+{{/session}}
       } catch {
         error => Err(refused(error, db))
       }
   }
   match caller {
     Ok(caller) => Ok((request, caller))
+{{^operators}}
+    Err(refused) => Err(refused)
+{{/operators}}
+{{#operators}}
     Err(refused) => {
       audit(db, Anyone, request, refused)
       Err(refused)
     }
+{{/operators}}
   }
 }
+{{#operators}}
+
+///|
+/// The operator whose credential `token` is, as the store holds it.
+fn operator_of(store : @db.Store, token : String) -> @core.Caller raise {
+  let held = @operators.verify(store, token)
+  guard @core.Role::parse(held.role) is Some(role) else {
+    raise @operators.Bad("its role `\{held.role}` is no role of this tool's")
+  }
+  Operator(name=held.operator, role~)
+}
 {{/operators}}
+{{#session}}
+
+///|
+/// The user whose access token `token` is, verified by `keys` and against
+/// the store.
+fn user_of(
+  store : @db.Store,
+  token : String,
+  keys : String,
+) -> @core.Caller raise {
+  User(@session.verify(store, token, @session.Keys::parse(keys)).user)
+}
 {{/session}}
+
+///|
+/// The answer refusing `refusal` to a call of `what` that sent no
+/// credential.
+fn uncredentialed(refusal : @core.Refusal, what : String) -> @core.Answer {
+  @core.Answer::refuse(
+    refusal,
+{{^operators}}
+    "`\{what}` takes an access token, and none was sent",
+    "log in, then send its access token: `--access <token>` or `{{NAME}}_ACCESS`",
+{{/operators}}
 {{#operators}}
 {{^session}}
-
-///|
-/// The request `body` holds and who asked for it, as the authenticator
-/// reads what it `asked`: the operator whose credential it sent, verified
-/// against the store at `db`, so a credential revoked on any server sharing
-/// it is refused here; else the refusal, which the audit keeps for a write.
-/// The body is read first: one that is no request is refused `bad_request`.
-async fn authenticated(
-  body : Json,
-  asked : @serve.Asked,
-  db : String,
-) -> Result[(@core.Request, @core.Caller), @core.Answer] {
-  let request = match requested(body) {
-    Ok(request) => request
-    Err(refused) => return Err(refused)
-  }
-  let caller : Result[@core.Caller, @core.Answer] = match asked.bearer {
-    None =>
-      Err(
-        @core.Answer::refuse(
-          NoCredential,
-          "`\{asked.path}` takes an operator's credential, and none was sent",
-          "send the token `operator issue` answered: `--token <token>` or `{{NAME}}_TOKEN`",
-        ),
-      )
-    Some(token) =>
-      try {
-        let store = @db.open(db, migrations=@core.migrations, tables~)
-        defer store.close()
-        let held = @operators.verify(store, token)
-        guard @core.Role::parse(held.role) is Some(role) else {
-          raise @operators.Bad(
-            "its role `\{held.role}` is no role of this tool's",
-          )
-        }
-        Ok(@core.Caller::Operator(name=held.operator, role~))
-      } catch {
-        error => Err(refused(error, db))
-      }
-  }
-  match caller {
-    Ok(caller) => Ok((request, caller))
-    Err(refused) => {
-      audit(db, Anyone, request, refused)
-      Err(refused)
-    }
-  }
-}
+    "`\{what}` takes an operator's credential, and none was sent",
+    "send the token `operator issue` answered: `--token <token>` or `{{NAME}}_TOKEN`",
+{{/session}}
+{{#session}}
+    "`\{what}` takes a credential, and none was sent",
+    "log in and send the access token, `--access <token>`, or send an operator's, `--token <token>`",
 {{/session}}
 {{/operators}}
+  )
+}
+{{/auth}}
 
 ///|
 /// The answer refusing what `server` answered, which is not an answer.

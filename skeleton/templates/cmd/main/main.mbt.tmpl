@@ -524,110 +524,33 @@ fn manual() -> @help.Help[Command] {
       ),
 {{/session}}
     ],
+    commands=[
+      // in the order `help` lists them
+      Doctor,
 {{#store}}
-{{^auth}}
-{{^stream}}
-    commands=[Doctor, Changes, Db, Serve, Help],
-{{/stream}}
+      Changes,
+      Db,
+{{/store}}
 {{#stream}}
-{{^jobs}}
-    commands=[Doctor, Changes, Db, Count, Serve, Help],
-{{/jobs}}
-{{#jobs}}
-    commands=[Doctor, Changes, Db, Count, Tick, Job, Serve, Help],
-{{/jobs}}
+      Count,
 {{/stream}}
-{{/auth}}
+{{#jobs}}
+      Tick,
+      Job,
+{{/jobs}}
+{{#session}}
+      Login,
+      Session,
+{{/session}}
 {{#operators}}
-{{^session}}
-{{^stream}}
-    commands=[Doctor, Changes, Db, Operator, Serve, Help],
-{{/stream}}
-{{#stream}}
-{{^jobs}}
-    commands=[Doctor, Changes, Db, Count, Operator, Serve, Help],
-{{/jobs}}
-{{#jobs}}
-    commands=[Doctor, Changes, Db, Count, Tick, Job, Operator, Serve, Help],
-{{/jobs}}
-{{/stream}}
-{{/session}}
-{{#session}}
-{{^stream}}
-{{^support}}
-    commands=[Doctor, Changes, Db, Login, Session, Operator, Serve, Help],
-{{/support}}
-{{#support}}
-    commands=[
-      Doctor,
-      Changes,
-      Db,
-      Login,
-      Session,
       Operator,
-      Support,
-      Serve,
-      Help,
-    ],
-{{/support}}
-{{/stream}}
-{{#stream}}
-    commands=[
-      Doctor,
-      Changes,
-      Db,
-      Count,
-{{#jobs}}
-      Tick,
-      Job,
-{{/jobs}}
-      Login,
-      Session,
-      Operator,
+{{/operators}}
 {{#support}}
       Support,
 {{/support}}
       Serve,
       Help,
     ],
-{{/stream}}
-{{/session}}
-{{/operators}}
-{{#session}}
-{{^operators}}
-{{^stream}}
-    commands=[Doctor, Changes, Db, Login, Session, Serve, Help],
-{{/stream}}
-{{#stream}}
-{{^jobs}}
-    commands=[Doctor, Changes, Db, Count, Login, Session, Serve, Help],
-{{/jobs}}
-{{#jobs}}
-    commands=[
-      Doctor,
-      Changes,
-      Db,
-      Count,
-      Tick,
-      Job,
-      Login,
-      Session,
-      Serve,
-      Help,
-    ],
-{{/jobs}}
-{{/stream}}
-{{/operators}}
-{{/session}}
-{{/store}}
-{{^store}}
-{{^stream}}
-    commands=[Doctor, Serve, Help],
-{{/stream}}
-{{#stream}}
-    commands=[Doctor, Count, Serve, Help],
-{{/stream}}
-{{/store}}
   )
 {{/serve}}
 {{^serve}}
@@ -879,43 +802,22 @@ async fn carry(
 {{^auth}}
     "" => @service.handle(request, caller=Anyone, db=store(args))
 {{/auth}}
-{{#operators}}
 {{^session}}
+{{#operators}}
     "" => @service.handle(request, caller=@core.here, db=store(args))
+{{/operators}}
 {{/session}}
 {{#session}}
     "" =>
       @service.handle(request, caller=@core.here, db=store(args), keys=keys())
 {{/session}}
-{{/operators}}
-{{#session}}
-{{^operators}}
-    "" => @service.handle(request, caller=Operator, db=store(args), keys=keys())
-{{/operators}}
-{{/session}}
 {{/store}}
 {{^auth}}
     server => @service.call(server, request)
 {{/auth}}
-{{#operators}}
-{{^session}}
-    server => @service.call(server, request, token=value(args, "token"))
-{{/session}}
-{{#session}}
-    server =>
-      @service.call(
-        server,
-        request,
-        access=value(args, "access"),
-        token=value(args, "token"),
-      )
-{{/session}}
-{{/operators}}
-{{#session}}
-{{^operators}}
-    server => @service.call(server, request, access=value(args, "access"))
-{{/operators}}
-{{/session}}
+{{#auth}}
+    server => @service.call(server, request, bearer?=bearer(args))
+{{/auth}}
   }
 }
 
@@ -980,64 +882,26 @@ async fn stream(request : @core.Request, args : @argparse.Matches) -> Unit {
 {{^auth}}
         @service.handle(request, caller=Anyone, db=store(args), input~, events~)
 {{/auth}}
-{{#operators}}
-{{^session}}
+{{#auth}}
         @service.handle(
           request,
           caller=@core.here,
           db=store(args),
-          input~,
-          events~,
-        )
-{{/session}}
 {{#session}}
-        @service.handle(
-          request,
-          caller=@core.here,
-          db=store(args),
           keys=keys(),
+{{/session}}
           input~,
           events~,
         )
-{{/session}}
-{{/operators}}
-{{#session}}
-{{^operators}}
-        @service.handle(
-          request,
-          caller=Operator,
-          db=store(args),
-          keys=keys(),
-          input~,
-          events~,
-        )
-{{/operators}}
-{{/session}}
+{{/auth}}
 {{/store}}
       })
 {{^auth}}
     server => @service.call_stream(server, request)
 {{/auth}}
-{{#operators}}
-{{^session}}
-    server => @service.call_stream(server, request, token=value(args, "token"))
-{{/session}}
-{{#session}}
-    server =>
-      @service.call_stream(
-        server,
-        request,
-        access=value(args, "access"),
-        token=value(args, "token"),
-      )
-{{/session}}
-{{/operators}}
-{{#session}}
-{{^operators}}
-    server =>
-      @service.call_stream(server, request, access=value(args, "access"))
-{{/operators}}
-{{/session}}
+{{#auth}}
+    server => @service.call_stream(server, request, bearer?=bearer(args))
+{{/auth}}
   }
 {{/serve}}
   exit(answer)
@@ -1157,6 +1021,28 @@ fn whole(text : String) -> Int32? {
   }
 }
 {{/jobs}}
+{{#auth}}
+
+///|
+/// The credential a call to the server `--server` names sends as its
+/// bearer: `--token`, an operator's, else `--access`, a user's access
+/// token, whichever the tool takes; none when neither is given.
+fn bearer(args : @argparse.Matches) -> String? {
+{{#operators}}
+  let token = value(args, "token")
+  if token != "" {
+    return Some(token)
+  }
+{{/operators}}
+{{#session}}
+  let access = value(args, "access")
+  if access != "" {
+    return Some(access)
+  }
+{{/session}}
+  None
+}
+{{/auth}}
 {{#session}}
 
 ///|

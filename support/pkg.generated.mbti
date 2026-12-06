@@ -7,7 +7,7 @@ import {
 }
 
 // Values
-pub fn answerable(@db.Store, String) -> Ticket raise
+pub fn answerable(@db.Store, String) -> Unit raise
 
 pub fn attachment(@db.Store, String, Attachment) -> Bytes raise
 

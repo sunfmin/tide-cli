@@ -277,7 +277,9 @@ test "add serve after db writes the runtime, both capabilities' sections nested,
   let main = written(plan, "cmd/main/main.mbt")
   assert_true(main.contains("env=\"PLANS_SERVER\""), msg=main)
   assert_true(
-    main.contains("commands=[Doctor, Changes, Db, Serve, Help]"),
+    main.contains(
+      "      Doctor,\n      Changes,\n      Db,\n      Serve,\n      Help,\n    ],",
+    ),
     msg=main,
   )
   assert_true(!main.contains("{{"), msg=main)
