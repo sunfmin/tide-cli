@@ -10,6 +10,8 @@ import {
 // Values
 pub const RETENTION : Int32 = 2592000
 
+pub async fn[S : Migrating] migrate(S, Array[String]) -> Int32
+
 pub async fn open(String, migrations~ : Array[String]) -> Store raise StoreError
 
 pub fn redacted(String) -> String
@@ -43,3 +45,12 @@ pub async fn Tx::query(Self, String, Array[&@client.ToSql]) -> Array[@client.Row
 // Type aliases
 
 // Traits
+pub(open) trait Migrating {
+  async fn current(Self) -> Int32?
+  async fn transaction(Self, async (Self) -> Int32) -> Int32
+  async fn lock(Self) -> Unit
+  async fn prepare(Self) -> Unit
+  async fn version(Self) -> Int32
+  async fn run(Self, String) -> Unit
+  async fn set_version(Self, Int32) -> Unit
+}

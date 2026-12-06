@@ -1,0 +1,6 @@
+#!/bin/sh
+# The simulation truefit runs (truefit.toml `[sim]`): sim/ under the seed $1,
+# one JSON line per step on stdout.
+set -eu
+cd "$(dirname "$0")/.."
+PATH="$HOME/.moon/bin:$PATH" exec moon run --target native sim -- "$1"

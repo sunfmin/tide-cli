@@ -63,10 +63,7 @@ struct Store {
 ///|
 /// Opens the store the connection string `url` names
 /// (`postgres://<user>[:<password>]@<host>[:<port>]/<database>[?sslmode=…]`)
-/// and migrates it: step `n` of `migrations` takes it from `store_version`
-/// `n - 1` to `n`, each step in a transaction of its own that takes an
-/// advisory lock and reads the version again, so servers that open it at
-/// once migrate it once. A store newer than `migrations` is refused
+/// and migrates it (`migrate`). A store newer than `migrations` is refused
 /// `Newer`, never written; an empty `url`, `NoUrl`.
 pub async fn open(
   url : String,
@@ -75,36 +72,7 @@ pub async fn open(
   let store = { config: config(url), }
   let known = migrations.length()
   let reached = guarded(() => {
-    session(store.config, client => {
-      let mut at = current(client)
-      while !(at is Some(version) && version >= known) {
-        // Each transaction answers the version it leaves the store at.
-        at = Some(
-          transaction(client, tx => {
-            tx.execute("SELECT pg_advisory_xact_lock($1)", params=[MIGRATING])
-            |> ignore
-            tx.batch_execute(runtime_tables)
-            tx.execute(
-              "INSERT INTO store_config VALUES ('retention_seconds', $1), ('pruned_through', 0) ON CONFLICT DO NOTHING",
-              params=[RETENTION.to_int64()],
-            )
-            |> ignore
-            let at : Int32 = tx
-              .query("SELECT version FROM store_version")
-              .one()
-              .get(0)
-            if at >= known {
-              return at
-            }
-            tx.batch_execute(migrations[at])
-            tx.execute("UPDATE store_version SET version = $1", params=[at + 1])
-            |> ignore
-            at + 1
-          }),
-        )
-      }
-      at.unwrap_or(0)
-    })
+    session(store.config, client => migrate({ client, tx: None, }, migrations))
   })
   if reached > known {
     raise Newer(version=reached, known~)
@@ -113,16 +81,119 @@ pub async fn open(
 }
 
 ///|
-/// The store's version, read without a lock: `None` while it has no
-/// `store_version`, so it is opened under the lock.
-async fn current(client : @client.Client) -> Int32? {
-  let made : Bool = client
+/// Where `migrate` runs: Postgres, or the simulation's stand-in of it
+/// (`sim/`), which chooses the order of every process's steps and where
+/// one crashes.
+pub(open) trait Migrating {
+  /// The store's version, read without a lock: `None` while it has no
+  /// `store_version`.
+  async fn current(Self) -> Int32?
+  /// `body` in one transaction: committed when it returns, rolled back
+  /// when it raises.
+  async fn transaction(Self, async (Self) -> Int32) -> Int32
+  /// Waits for the advisory lock every migration step takes, held until
+  /// the transaction ends.
+  async fn lock(Self) -> Unit
+  /// Makes the runtime's tables where they are not, `store_version` at 0.
+  async fn prepare(Self) -> Unit
+  /// The store's version, read in the transaction.
+  async fn version(Self) -> Int32
+  /// Runs one step of the tool's migrations.
+  async fn run(Self, String) -> Unit
+  /// Sets the store's version.
+  async fn set_version(Self, Int32) -> Unit
+}
+
+///|
+/// Migrates the store: step `n` of `migrations` takes it from
+/// `store_version` `n - 1` to `n`, each step in a transaction of its own
+/// that takes the advisory lock and reads the version again under it, so
+/// processes that open it at once migrate it once. Answers the version it
+/// leaves the store at, which is newer than `migrations` only when the
+/// store was.
+pub async fn[S : Migrating] migrate(
+  store : S,
+  migrations : Array[String],
+) -> Int32 {
+  let known = migrations.length()
+  let mut at = store.current()
+  while !(at is Some(version) && version >= known) {
+    // Each transaction answers the version it leaves the store at.
+    at = Some(
+      store.transaction(tx => {
+        tx.lock()
+        tx.prepare()
+        let at = tx.version()
+        if at >= known {
+          return at
+        }
+        tx.run(migrations[at])
+        tx.set_version(at + 1)
+        at + 1
+      }),
+    )
+  }
+  at.unwrap_or(0)
+}
+
+///|
+/// Postgres's session, and in a transaction, the transaction.
+priv struct Migrated {
+  client : @client.Client
+  tx : @client.Transaction?
+}
+
+///|
+impl Migrating for Migrated with fn current(self) {
+  let made : Bool = self.client
     .query_one("SELECT to_regclass('store_version') IS NOT NULL")
     .get(0)
   if !made {
     return None
   }
-  Some(client.query_one("SELECT version FROM store_version").get(0))
+  Some(self.client.query_one("SELECT version FROM store_version").get(0))
+}
+
+///|
+impl Migrating for Migrated with fn transaction(self, body) {
+  transaction(self.client, tx => body({ client: self.client, tx: Some(tx), }))
+}
+
+///|
+impl Migrating for Migrated with fn lock(self) {
+  self.tx
+  .unwrap()
+  .execute("SELECT pg_advisory_xact_lock($1)", params=[MIGRATING])
+  |> ignore
+}
+
+///|
+impl Migrating for Migrated with fn prepare(self) {
+  let tx = self.tx.unwrap()
+  tx.batch_execute(runtime_tables)
+  tx.execute(
+    "INSERT INTO store_config VALUES ('retention_seconds', $1), ('pruned_through', 0) ON CONFLICT DO NOTHING",
+    params=[RETENTION.to_int64()],
+  )
+  |> ignore
+}
+
+///|
+impl Migrating for Migrated with fn version(self) {
+  self.tx.unwrap().query("SELECT version FROM store_version").one().get(0)
+}
+
+///|
+impl Migrating for Migrated with fn run(self, step) {
+  self.tx.unwrap().batch_execute(step)
+}
+
+///|
+impl Migrating for Migrated with fn set_version(self, version) {
+  self.tx
+  .unwrap()
+  .execute("UPDATE store_version SET version = $1", params=[version])
+  |> ignore
 }
 
 ///|
