@@ -113,19 +113,7 @@ async test "tide-cli upgrade brings a tool of an older skeleton to this one, its
   let again = answered(["upgrade", "--dir", dir])
   assert_eq(listed(again, "written"), [])
   assert_eq(rules(doctor(dir)), [])
-  let gate = @process.run(
-    "\{dir}/gate.sh",
-    [],
-    cwd=dir,
-    stdout=Collect,
-    stderr=Collect,
-    accepted_exit_code=_ => true,
-  )
-  assert_eq(
-    gate.exit_code,
-    0,
-    msg="\{gate.stdout_text()}\n\{gate.stderr_text()}",
-  )
+  tool_gate(dir)
 }
 
 ///|
@@ -251,19 +239,7 @@ async test "tide-cli add db gives a new tool its store and the tool's gate stays
   assert_eq(listed(answered(["add", "db", "--dir", dir]), "written"), [])
   assert_eq(rules(doctor(dir)), [])
   // The tests `add` wrote run in the gate: the store's own, and the binary's.
-  let gate = @process.run(
-    "\{dir}/gate.sh",
-    [],
-    cwd=dir,
-    stdout=Collect,
-    stderr=Collect,
-    accepted_exit_code=_ => true,
-  )
-  assert_eq(
-    gate.exit_code,
-    0,
-    msg="\{gate.stdout_text()}\n\{gate.stderr_text()}",
-  )
+  tool_gate(dir)
 }
 
 ///|
@@ -300,24 +276,17 @@ async test "tide-cli add serve gives a new tool its server and client and the to
   assert_eq(rules(doctor(dir)), [])
   // The tests `add` wrote run in the gate: the runtime's own, and the
   // binary's, which start its server and stop it.
-  let gate = @process.run(
-    "\{dir}/gate.sh",
-    [],
-    cwd=dir,
-    stdout=Collect,
-    stderr=Collect,
-    accepted_exit_code=_ => true,
-  )
-  assert_eq(
-    gate.exit_code,
-    0,
-    msg="\{gate.stdout_text()}\n\{gate.stderr_text()}",
-  )
+  tool_gate(dir)
 }
 
 ///|
-/// The gate of the tool at `dir`, run whole: green, or its output.
+/// The gate of the tool at `dir`, run whole: green, or its output. Not run
+/// on a host without the fits it runs (`fits_here`).
 async fn tool_gate(dir : String) -> Unit {
+  if !fits_here() {
+    println("not run: the gate of \{dir}, this host has no fits")
+    return
+  }
   let gate = @process.run(
     "\{dir}/gate.sh",
     [],

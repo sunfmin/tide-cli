@@ -1,6 +1,7 @@
 # Which platforms beyond macOS arm64 build and run tide-cli, each on a GitHub
 # runner of its own, since a Mac builds no other (ADR 0006, ADR 0018). It
 # publishes nothing: the binary is kept as a workflow artifact for 7 days.
+# Windows is out of the matrix until tide-cli's tests run there (ADR 0018).
 name: platforms
 
 on:
@@ -21,7 +22,6 @@ jobs:
         include:
           - { platform: linux-x86_64, runner: ubuntu-24.04 }
           - { platform: linux-arm64, runner: ubuntu-24.04-arm }
-          - { platform: windows-x86_64, runner: windows-2025 }
     defaults:
       run:
         shell: bash
@@ -34,6 +34,12 @@ jobs:
         run: |
           packaging/release.sh moon
           echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - name: postgres
+        # postgres/'s tests start a throwaway cluster with the `initdb` and
+        # `pg_ctl` found on PATH, which Ubuntu keeps off it.
+        run: |
+          sudo apt-get install -y --no-install-recommends postgresql
+          ls -d /usr/lib/postgresql/*/bin | tail -n1 >> "$GITHUB_PATH"
       - name: test
         run: moon test --target native
       - name: build
