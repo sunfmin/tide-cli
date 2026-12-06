@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "When it is decided, a Mac builds only macOS arm64.",
+  "source": "docs/adr/0006-release-waits-for-felix-and-builds-each-platform-on-its-own-host.md:5",
+  "why": "what MoonBit, moon prove or agent-cli is today, the evidence a decision rests on, not a behaviour of tide-cli"
+}

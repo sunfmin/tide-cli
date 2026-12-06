@@ -9,7 +9,7 @@
 //   "moonbitlang/x@0.4.6",
 // }
 
-name = "sunfmin/tide"
+name = "sunfmin/tide-cli"
 
 version = "0.1.0"
 
@@ -21,4 +21,4 @@ keywords = [ ]
 
 preferred_target = "native"
 
-description = "tide: an agent CLI in MoonBit"
+description = "tide-cli: agent-cli for MoonBit, the rules and the generator of command-line tools read first by an AI agent"

@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "every-tool",
+  "source": "docs/adr/0002-each-agent-cli-topic-holds-is-adapted-or-does-not-apply.md:19",
+  "why": "a topic's name in a table, no sentence"
+}

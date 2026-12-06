@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**agent-cli is read, never changed here.**",
+  "source": "CLAUDE.md:8",
+  "why": "a rule for whoever works in this repo, not a behaviour of tide-cli"
+}

@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "A bound is a type whose only constructor checks it: a struct whose fields are private to its package.",
+  "source": "docs/adr/0002-each-agent-cli-topic-holds-is-adapted-or-does-not-apply.md:36",
+  "why": "what MoonBit, moon prove or agent-cli is today, the evidence a decision rests on, not a behaviour of tide-cli"
+}
