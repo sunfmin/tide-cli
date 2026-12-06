@@ -27,8 +27,11 @@ pub(all) struct Plan {
 }
 
 ///|
-/// The capabilities `add` adds: none until the layer of each (ADR 0001).
-let capabilities : Array[String] = []
+/// The capabilities `add` adds, each with the modules it imports into the
+/// tool's `moon.mod`, at the versions tide-cli's own `moon.mod` pins.
+let capabilities : Array[(String, Array[String])] = [
+  ("db", ["moonbitstack/moonsqlite", "moonbitstack/moondb"]),
+]
 
 ///|
 /// The value of `key` in the record `text`, a line `<key> = <value>`.
@@ -43,11 +46,87 @@ fn recorded(text : StringView, key : String) -> String? {
 }
 
 ///|
-/// The tool's name and the skeleton its record names, or every fault.
+/// The capabilities the tool whose files are `files` chose, as its record
+/// holds them: its line `capabilities = ["<capability>", …]`, none without
+/// one.
+pub fn chosen(files : Map[String, String]) -> Array[String] {
+  chosen_in(files.get(record_path).unwrap_or(""))
+}
+
+///|
+/// The capabilities the record `text` holds.
+fn chosen_in(text : String) -> Array[String] {
+  recorded(text, "capabilities")
+  .unwrap_or("")
+  .trim(chars="[]")
+  .split(",")
+  .map(item => item.trim().trim(chars="\"").to_owned())
+  .filter(item => item != "")
+  .collect()
+}
+
+///|
+/// The record `text` at this skeleton, holding `chosen`: its `skeleton`
+/// and `capabilities` lines rewritten, the latter added when it has none.
+fn rerecorded(text : String, chosen : Array[String]) -> String {
+  let list = chosen.map(c => "\"\{c}\"").join(", ")
+  let mut listed = chosen.is_empty()
+  let lines = text
+    .split("\n")
+    .map(line => {
+      if recorded(line, "skeleton") is Some(_) {
+        "skeleton = \{VERSION}"
+      } else if recorded(line, "capabilities") is Some(_) {
+        listed = true
+        "capabilities = [\{list}]"
+      } else {
+        line.to_owned()
+      }
+    })
+    .collect()
+    .join("\n")
+  if listed {
+    lines
+  } else {
+    lines.trim_end(chars="\n").to_owned() + "\ncapabilities = [\{list}]\n"
+  }
+}
+
+///|
+/// `moon_mod` importing each of `modules` it does not import yet, at the
+/// version tide-cli's own `moon.mod` pins: into its `import` block, or a
+/// block of its own when it has none.
+fn importing(moon_mod : String, modules : Array[String]) -> String {
+  let lines = modules
+    .filter(m => !moon_mod.contains("\"\{m}@"))
+    .map(m => {
+      let from = v_moon_mod.find("\"\{m}@").unwrap_or(0)
+      let pin = v_moon_mod[from:].split(",").next().unwrap_or("")
+      "  \{pin},\n"
+    })
+    .join("")
+  if lines == "" {
+    moon_mod
+  } else {
+    match moon_mod.find("import {\n") {
+      Some(i) =>
+        moon_mod[:i + 9].to_owned() + lines + moon_mod[i + 9:].to_owned()
+      None =>
+        moon_mod.trim_end(chars="\n").to_owned() +
+        "\n\nimport {\n" +
+        lines +
+        "}\n"
+    }
+  }
+}
+
+///|
+/// The tool's name, the skeleton its record names and the capabilities it
+/// chose, or every fault.
 fn tool(
   files : Map[String, String],
   dir~ : String,
-) -> Result[(String, Int32), Array[Fault]] {
+) -> Result[(String, Int32, Array[String]), Array[Fault]] {
   let record = files.get(record_path).unwrap_or("")
   let name = recorded(record, "name").unwrap_or("")
   let skeleton = recorded(record, "skeleton").bind(decimal)
@@ -62,7 +141,7 @@ fn tool(
     faults.push(Fault::new(BadName, name~, dir~))
   }
   match skeleton {
-    Some(n) if faults.is_empty() => Ok((name, n))
+    Some(n) if faults.is_empty() => Ok((name, n, chosen(files)))
     _ => Err(faults)
   }
 }
@@ -71,27 +150,48 @@ fn tool(
 /// What `tide-cli upgrade` does to the tool at `dir`, whose files are
 /// `files` by their paths in it: each skeleton file missing, or headed with
 /// its hash holding but not what this skeleton writes, written as this
-/// skeleton writes it; one whose header the tool deleted, or that was
-/// edited under its header, left; no seed written; and the record's
-/// `skeleton` raised to this skeleton's, last. Or every fault it refuses
-/// for.
+/// skeleton writes it with the capabilities the tool chose; one whose
+/// header the tool deleted, or that was edited under its header, left; no
+/// seed written; and the record's `skeleton` raised to this skeleton's,
+/// last. Or every fault it refuses for.
 pub fn upgrade(
   files : Map[String, String],
   dir~ : String,
 ) -> Result[Plan, Array[Fault]] {
-  let (name, skeleton) = match tool(files, dir~) {
-    Ok(tool) => tool
-    Err(faults) => return Err(faults)
+  match tool(files, dir~) {
+    Ok((name, _, chosen)) => Ok(plan(files, name, chosen, adding=None))
+    Err(faults) => Err(faults)
   }
+}
+
+///|
+/// What `upgrade` and `add` write to the tool `name` whose files are
+/// `files`, with the capabilities `chosen`, `adding` among them when `add`
+/// adds it, with the modules it imports: also that capability's seeds where
+/// missing, and its modules in `moon.mod`.
+fn plan(
+  files : Map[String, String],
+  name : String,
+  chosen : Array[String],
+  adding~ : (String, Array[String])?,
+) -> Plan {
   let written = []
   let left = []
-  for file in filled(name) {
+  let naming = if chosen.is_empty() {
+    ""
+  } else {
+    " with \{chosen.map(c => "`\{c}`").join(", ")}"
+  }
+  for file in filled(name, chosen) {
     let (path, fresh, kind) = file
-    guard kind is Skeleton else { continue }
-    let why = match files.get(path) {
-      None => "missing: this skeleton writes it"
-      Some(text) if text == fresh => continue
-      Some(text) =>
+    let why = match (kind, files.get(path)) {
+      (Seed, None) if adding is Some((capability, _)) &&
+        files_table.iter().any(f => f.0 == path && f.3 == capability) =>
+        "missing: the tool's own from here, which `\{capability}` starts"
+      (Seed | Record, _) => continue
+      (Skeleton, None) => "missing: this skeleton writes it\{naming}"
+      (Skeleton, Some(text)) if text == fresh => continue
+      (Skeleton, Some(text)) =>
         match unheaded(path, text) {
           None => {
             left.push({
@@ -110,50 +210,71 @@ pub fn upgrade(
             continue
           }
           Some((header, _)) =>
-            "as skeleton \{header.version} wrote it, its hash holding: written as this tide-cli's skeleton \{VERSION} writes it"
+            "as skeleton \{header.version} wrote it, its hash holding: written as this tide-cli's skeleton \{VERSION} writes it\{naming}"
         }
     }
     written.push({ path, text: fresh, why, })
   }
-  if skeleton < VERSION {
-    let record = files[record_path]
-      .split("\n")
-      .map(line => {
-        if recorded(line, "skeleton") is Some(_) {
-          "skeleton = \{VERSION}"
-        } else {
-          line.to_owned()
-        }
+  if adding is Some((capability, modules)) {
+    let moon_mod = files.get("moon.mod").unwrap_or("")
+    let text = importing(moon_mod, modules)
+    if text != moon_mod {
+      written.push({
+        path: "moon.mod",
+        text,
+        why: "`\{capability}` imports \{modules.map(m => "`\{m}`").join(" and ")}, pinned as tide-cli pins them",
       })
-      .collect()
-      .join("\n")
+    }
+  }
+  let record = files[record_path]
+  let text = rerecorded(record, chosen)
+  if text != record {
     written.push({
       path: record_path,
-      text: record,
-      why: "records skeleton \{skeleton}; this tide-cli's is \{VERSION}",
+      text,
+      why: "records skeleton \{recorded(record, "skeleton").unwrap_or("")} and \{chosen_list(chosen_in(record))}; this tide-cli's is \{VERSION}, \{chosen_list(chosen)}",
     })
   }
-  Ok({ written, left, })
+  { written, left, }
+}
+
+///|
+/// `chosen`, as a record's `why` names them.
+fn chosen_list(chosen : Array[String]) -> String {
+  if chosen.is_empty() {
+    "no capability"
+  } else {
+    chosen.map(c => "`\{c}`").join(", ")
+  }
 }
 
 ///|
 /// What `tide-cli add <capability>` does: what `upgrade` does, with the
-/// capability added; or every fault, `unknown_capability` among them.
+/// capability added, its seeds written where missing and its modules
+/// imported; or every fault, `unknown_capability` among them. Adding one
+/// the tool has is an upgrade.
 pub fn add(
   files : Map[String, String],
   capability : String,
   dir~ : String,
 ) -> Result[Plan, Array[Fault]] {
-  let faults = match tool(files, dir~) {
-    Ok(_) => []
-    Err(faults) => faults
+  let (tool, faults) = match tool(files, dir~) {
+    Ok(tool) => (Some(tool), [])
+    Err(faults) => (None, faults)
   }
-  if !capabilities.contains(capability) {
+  let modules = capabilities.iter().find_first(c => c.0 == capability)
+  if modules is None {
     faults.push(Fault::new(UnknownCapability, name="", dir~, capability~))
   }
-  if faults.is_empty() {
-    upgrade(files, dir~)
-  } else {
-    Err(faults)
+  match (tool, modules) {
+    (Some((name, _, chosen)), Some(adding)) if faults.is_empty() => {
+      let chosen = if chosen.contains(capability) {
+        chosen
+      } else {
+        [..chosen, capability]
+      }
+      Ok(plan(files, name, chosen, adding=Some(adding)))
+    }
+    _ => Err(faults)
   }
 }

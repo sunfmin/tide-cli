@@ -8,11 +8,15 @@ import {
 }
 
 // Values
-pub const VERSION : Int32 = 2
+pub const VERSION : Int32 = 3
 
 pub fn add(Map[String, String], String, dir~ : String) -> Result[Plan, Array[Fault]]
 
-pub fn files(String) -> Array[(String, String, Bool)]
+pub fn added() -> String
+
+pub fn chosen(Map[String, String]) -> Array[String]
+
+pub fn files(String, chosen? : Array[String]) -> Array[(String, String, Bool)]
 
 pub fn findings(String) -> Array[(String, String)]
 

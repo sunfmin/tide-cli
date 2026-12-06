@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "It is tide-cli's package `db/`, built and tested in tide-cli, and `add db` copies it into the tool as it is, its tests with it, each file headed as the skeleton's, as `new` copies `help/` and `output/` (ADR 0007): tide-cli is on no registry, and the header keeps the copy tide-cli's, rewritten by `upgrade`, never edited in the tool.",
+  "source": "docs/adr/0010-a-capability-s-runtime-is-a-package-copied-into-the-tool.md:3",
+  "why": "2acc7672ff2f summarises the two sentences after it, each registered; 15c1dc0ce225 is a considered option, not what the tool does"
+}

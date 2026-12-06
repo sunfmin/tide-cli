@@ -102,7 +102,7 @@ impl @help.Command for Command with fn help(self) {
       @help.CommandHelp::new("add", group="Run by the agent", text=add_text, args=[
         @help.Arg::positional(
           "capability",
-          help="The capability; tide-cli has none yet, so every one is refused.",
+          help="The capability: one of {const:CAPABILITIES}.",
         ),
         dir_arg,
         dry_run_arg,
@@ -170,6 +170,7 @@ pub fn manual() -> @help.Help[Command] {
     .table("rule", @drift.Rule::all())
     .constant("MAX_NAME", @skeleton.max_name())
     .constant("SKELETON", @skeleton.VERSION)
+    .constant("CAPABILITIES", @skeleton.added())
   for topic in topics() {
     help.topic(@help.Topic::new(topic.0, topic.2)) |> ignore
   }
@@ -239,7 +240,11 @@ let upgrade_text : String =
 let add_text : String =
   #|Adds one capability to a tool `tide-cli new` made: what `upgrade` does, with the capability chosen too.
   #|
-  #|tide-cli has no capability yet: each comes with its own layer, and until then `add` refuses every one with `unknown_capability`, writing nothing, and a tool builds what it needs by the rules of [capabilities](help:capabilities). It answers as `upgrade` does, and refuses as it does or with `unknown_capability`, every fault at once.
+  #|tide-cli adds {const:CAPABILITIES}; the others come each with its own layer, and until then `add` refuses them with `unknown_capability`, writing nothing, and a tool builds what it needs by the rules of [capabilities](help:capabilities).
+  #|
+  #|It records the capability in tide-cli.toml's `capabilities`, which `upgrade` reads after, and writes the skeleton's files as they are with it: `db` ([database](help:database)) writes `db/`, the runtime, tide-cli's own package copied as it is, which opens and migrates the store, runs each read and write in one transaction, keeps the `changes` and answers `db export`; it gives `core` the store's requests, answers and refusals, `service` a `handle` that opens the store at `--db`, and `cmd/main` `--db`, `changes --since` and `db export`. It also writes the capability's seeds where missing, for `db` `core/migrations.mbt`, the tool's own list of migration steps, and imports its modules in `moon.mod`, pinned as tide-cli pins them. Adding a capability the tool has is an upgrade.
+  #|
+  #|It answers as `upgrade` does, and refuses as it does or with `unknown_capability`, every fault at once.
 
 ///|
 /// What `tide-cli doctor` does, for its help.

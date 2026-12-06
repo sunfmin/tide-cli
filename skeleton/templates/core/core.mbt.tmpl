@@ -8,8 +8,24 @@ pub let binary : String = "{{name}}"
 pub(all) enum Request {
   /// `{{name}} doctor`.
   Doctor
+{{#db}}
+  /// `{{name}} changes [--since <cursor>]`.
+  Changes(since~ : String?)
+  /// `{{name}} db <verb>`.
+  Db(DbVerb)
+{{/db}}
 }
 
+{{#db}}
+///|
+/// The verbs of `{{name}} db`.
+#derive(Eq, Debug)
+pub(all) enum DbVerb {
+  /// `{{name}} db export`: the whole store, as JSON.
+  Export
+}
+
+{{/db}}
 ///|
 /// What `doctor` found, and the line that fixes it.
 #derive(Eq, Debug)
@@ -24,18 +40,36 @@ pub(all) struct Finding {
 pub(all) enum Refusal {
   /// The arguments do not parse.
   Usage
+{{#db}}
+  /// The store cannot be opened, read or written.
+  BadStore
+  /// The store is at a version newer than this binary knows.
+  StoreNewer
+  /// `changes --since` names a cursor older than the changes kept.
+  CursorExpired
+{{/db}}
 }
 
 ///|
 /// Every refusal, in the order the manual lists them.
 pub fn Refusal::all() -> Array[Refusal] {
+{{^db}}
   [Usage]
+{{/db}}
+{{#db}}
+  [Usage, BadStore, StoreNewer, CursorExpired]
+{{/db}}
 }
 
 ///|
 pub impl @help.Table for Refusal with fn code(self) {
   match self {
     Usage => "usage"
+{{#db}}
+    BadStore => "bad_store"
+    StoreNewer => "store_newer"
+    CursorExpired => "cursor_expired"
+{{/db}}
   }
 }
 
@@ -44,6 +78,14 @@ pub impl @help.Table for Refusal with fn help(self) {
   match self {
     Usage =>
       "The arguments do not parse: the message names what is wrong, and the command's `--help` says what it takes."
+{{#db}}
+    BadStore =>
+      "The store (`--db`, `{{NAME}}_DB`) cannot be opened, read or written: the message names the file and SQLite's reason."
+    StoreNewer =>
+      "The store is at a version newer than this binary knows: upgrade `{{name}}`; an older binary never writes it."
+    CursorExpired =>
+      "`changes --since` names a cursor older than the changes the store keeps: read the store whole again, then follow on from the cursor it answers."
+{{/db}}
   }
 }
 
@@ -64,6 +106,14 @@ pub(all) struct Fault {
 pub(all) enum Answer {
   /// `doctor`'s answer: each finding with its fix.
   Doctor(findings~ : FixedArray[Finding])
+{{#db}}
+  /// `changes`' answer: each change after `--since`, and the store's cursor
+  /// to follow on from. Each change is its JSON as text: `moon prove`
+  /// cannot read a `Json`.
+  Changes(changes~ : FixedArray[String], cursor~ : String)
+  /// `db export`'s answer: the whole store, its JSON as text.
+  Exported(store~ : String)
+{{/db}}
   /// A refusal, naming every fault at once.
   Refused(error~ : String, faults~ : FixedArray[Fault])
 }
@@ -101,18 +151,29 @@ pub fn Refusal::exit_code(
 } {
   match self {
     Usage => ExitCode::new(2)
+{{#db}}
+    BadStore => ExitCode::new(3)
+    StoreNewer => ExitCode::new(4)
+    CursorExpired => ExitCode::new(5)
+{{/db}}
   }
 }
 
 ///|
 /// The answer when the arguments did not parse: `message` says why.
 pub fn Answer::usage(message : String) -> Answer {
-  let fault = {
-    code: Usage,
+  Answer::refuse(
+    Usage,
     message,
-    fix: "run `\{binary} --help`, then the command with what it takes",
-  }
-  Refused(error=message, faults=[fault])
+    "run `\{binary} --help`, then the command with what it takes",
+  )
+}
+
+///|
+/// The answer refusing for `code`: `message` says what happened, `fix` what
+/// to do.
+pub fn Answer::refuse(code : Refusal, message : String, fix : String) -> Answer {
+  Refused(error=message, faults=[{ code, message, fix, }])
 }
 
 ///|
@@ -129,6 +190,6 @@ pub fn Answer::exit_code(
       } else {
         ExitCode::new(1)
       }
-    Doctor(..) => ExitCode::new(0)
+    _ => ExitCode::new(0)
   }
 }

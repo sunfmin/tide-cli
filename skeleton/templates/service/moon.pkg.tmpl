@@ -1,5 +1,13 @@
 // The effect package: `handle` reads the world, asks the core what to do,
 // and does it.
+{{#db}}
+// SQLite is linked from its C amalgamation: native only.
+supported_targets = "+native"
+
+{{/db}}
 import {
   "{{name}}/core",
+{{#db}}
+  "{{name}}/db",
+{{/db}}
 }

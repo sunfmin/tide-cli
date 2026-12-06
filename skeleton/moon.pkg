@@ -10,7 +10,9 @@ import {
 
 // What `tide-cli new` writes, embedded when the package is built: each
 // template under templates/, tide-cli's own help and output packages, which
-// the new tool's binary is built on, and the moon .moon-version pins.
+// the new tool's binary is built on, its runtime of `db`, the moon
+// .moon-version pins, and moon.mod, whose imports pin each capability's
+// modules.
 
 options(
   "pre-build": [
@@ -138,6 +140,31 @@ options(
       "input": "../.moon-version",
       "output": "embedded_v__moon_version.mbt",
       "command": ":embed -i $input -o $output --name v__moon_version",
+    },
+    {
+      "input": "templates/core/migrations.mbt.tmpl",
+      "output": "embedded_t_core_migrations_mbt.mbt",
+      "command": ":embed -i $input -o $output --name t_core_migrations_mbt",
+    },
+    {
+      "input": "../db/db.mbt",
+      "output": "embedded_v_db_db_mbt.mbt",
+      "command": ":embed -i $input -o $output --name v_db_db_mbt",
+    },
+    {
+      "input": "../db/db_test.mbt",
+      "output": "embedded_v_db_db_test_mbt.mbt",
+      "command": ":embed -i $input -o $output --name v_db_db_test_mbt",
+    },
+    {
+      "input": "../db/moon.pkg",
+      "output": "embedded_v_db_moon_pkg.mbt",
+      "command": ":embed -i $input -o $output --name v_db_moon_pkg",
+    },
+    {
+      "input": "../moon.mod",
+      "output": "embedded_v_moon_mod.mbt",
+      "command": ":embed -i $input -o $output --name v_moon_mod",
     },
   ],
 )

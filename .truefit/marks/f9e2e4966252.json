@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "What a capability changes in the files every tool has (`core`, `service`, `cmd/main`) is in their templates, as sections: lines between `{{#db}}` and `{{/db}}` kept only with the capability, after `{{^db}}` only without it.",
+  "source": "docs/adr/0010-a-capability-s-runtime-is-a-package-copied-into-the-tool.md:9",
+  "why": "2acc7672ff2f summarises the two sentences after it, each registered; 15c1dc0ce225 is a considered option, not what the tool does"
+}

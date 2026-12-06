@@ -64,3 +64,21 @@ name = "upgrade-never-writes-a-seed"
 says = "`moon.mod` is a seed, the tool's own, which `upgrade` never writes."
 source = "docs/adr/0008-a-tool-records-its-skeleton-in-tide-cli-toml.md:8"
 check = ["test tide-cli upgrade leaves a file whose header was deleted, and one edited under it"]
+
+[[promise]]
+name = "add-db-copies-the-runtime-with-its-tests"
+says = "It is tide-cli's package `db/`, built and tested in tide-cli, and `add db` copies it into the tool as it is, its tests with it, each file headed as the skeleton's"
+source = "docs/adr/0010-a-capability-s-runtime-is-a-package-copied-into-the-tool.md:3"
+check = ["test tide-cli add db gives a new tool its store and the tool's gate stays green", "test add db writes the capability's files and seed and modules and then the record"]
+
+[[promise]]
+name = "the-runtime-holds-the-store-s-rules"
+says = "a newer store refused unwritten), a read and a write each one transaction with a dry run rolled back, the `changes` table and its cursor, the retention its table `store_config` holds, pruned on write"
+source = "docs/adr/0010-a-capability-s-runtime-is-a-package-copied-into-the-tool.md:5"
+check = ["test a write run twice appends one change", "test changes --since a read's cursor misses none and repeats none", "test a --since older than the retention is refused cursor_expired", "test a store at a newer user_version is refused store_newer and not written", "test a dry run answers as the write would and writes nothing"]
+
+[[promise]]
+name = "capability-sections-kept-only-with-the-capability"
+says = "lines between `{{#db}}` and `{{/db}}` kept only with the capability, after `{{^db}}` only without it"
+source = "docs/adr/0010-a-capability-s-runtime-is-a-package-copied-into-the-tool.md:9"
+check = ["test the name fills every template and seeds and the record are not headed"]

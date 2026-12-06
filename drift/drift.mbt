@@ -201,7 +201,7 @@ fn fresh(name : String, path : String) -> String {
 fn skeleton_findings(files : Map[String, String]) -> Array[Finding] {
   let name = tool_name(files)
   let current : Map[String, String] = Map([])
-  for file in @skeleton.files(name) {
+  for file in @skeleton.files(name, chosen=@skeleton.chosen(files)) {
     current[file.0] = file.1
   }
   let found = []
