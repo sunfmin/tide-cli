@@ -116,24 +116,26 @@ pub async fn[S : Migrating] migrate(
   migrations : Array[String],
 ) -> Int32 {
   let known = migrations.length()
-  let mut at = store.current()
-  while !(at is Some(version) && version >= known) {
-    // Each transaction answers the version it leaves the store at.
-    at = Some(
-      store.transaction(tx => {
-        tx.lock()
-        tx.prepare()
-        let at = tx.version()
-        if at >= known {
-          return at
-        }
-        tx.run(migrations[at])
-        tx.set_version(at + 1)
-        at + 1
-      }),
-    )
+  if store.current() is Some(version) && version >= known {
+    return version
   }
-  at.unwrap_or(0)
+  for ;; {
+    // Each transaction answers the version it leaves the store at.
+    let at = store.transaction(tx => {
+      tx.lock()
+      tx.prepare()
+      let at = tx.version()
+      if at >= known {
+        return at
+      }
+      tx.run(migrations[at])
+      tx.set_version(at + 1)
+      at + 1
+    })
+    if at >= known {
+      return at
+    }
+  }
 }
 
 ///|
