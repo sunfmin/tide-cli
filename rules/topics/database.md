@@ -35,4 +35,5 @@ The schema is declared in code, and a `db` command answers the whole store as JS
 - `--db <URL>` or `<NAME>_DB` is its connection string; it has no default, and with neither it is refused `no_store_url`.
 - Its version is the one row of a table `store_version`; each migration step takes a transaction-scoped advisory lock (`pg_advisory_xact_lock`) and reads the version again, so servers that open it at once migrate it once.
 - A write that reads first locks what it decides from before it reads: `SELECT … FOR UPDATE` for rows that exist, `LOCK TABLE … IN SHARE ROW EXCLUSIVE MODE` when it decides from rows that may not.
-- Its tests run on a throwaway cluster of their own, `initdb` into a temp directory and `pg_ctl` on a unix socket there, stopped and removed when the test ends: no container, no account, no server shared between tests.
+- `tide-cli add postgres` adds it as `add db` adds SQLite: the runtime `postgres/`, its tests, and the store's commands; with no default store it refuses `no_store_url` (exit 20), and a URL's password is never shown.
+- Its tests run on a throwaway cluster of their own, `initdb` into a temp directory and `pg_ctl` started there on a free loopback port, since `moonbit-community/postgres` connects over TCP only, stopped and removed when the test ends: no container, no account, no server shared between tests.

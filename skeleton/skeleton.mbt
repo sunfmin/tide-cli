@@ -1,7 +1,7 @@
 ///|
 /// The skeleton's version: what a file's header records, so `upgrade` can
 /// tell which skeleton wrote it.
-pub const VERSION : Int32 = 6
+pub const VERSION : Int32 = 7
 
 ///|
 /// The header's words, before the version and the hash.
