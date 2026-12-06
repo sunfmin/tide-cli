@@ -5,11 +5,19 @@
 supported_targets = "+native"
 
 {{/db}}
+{{#postgres}}
+// The Postgres driver runs on the native target's sockets: native only.
+supported_targets = "+native"
+
+{{/postgres}}
 import {
   "{{name}}/core",
 {{#db}}
   "{{name}}/db",
 {{/db}}
+{{#postgres}}
+  "{{name}}/postgres" @db,
+{{/postgres}}
 {{#jobs}}
   "{{name}}/jobs",
 {{/jobs}}
@@ -18,9 +26,9 @@ import {
 {{/serve}}
 {{#stream}}
   "{{name}}/stream",
-{{#db}}
+{{#store}}
   "moonbitlang/core/async",
-{{/db}}
+{{/store}}
   "moonbitlang/core/async/io",
 {{#serve}}
   "moonbitlang/core/async/stdio",

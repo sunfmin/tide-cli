@@ -8,7 +8,7 @@ pub let binary : String = "{{name}}"
 pub(all) enum Request {
   /// `{{name}} doctor`.
   Doctor
-{{#db}}
+{{#store}}
 {{^stream}}
   /// `{{name}} changes [--since <cursor>]`.
   Changes(since~ : String?)
@@ -20,7 +20,7 @@ pub(all) enum Request {
 {{/stream}}
   /// `{{name}} db <verb>`.
   Db(DbVerb)
-{{/db}}
+{{/store}}
 {{#stream}}
   /// `{{name}} count`: a stream, of stdin's lines.
   Count
@@ -83,9 +83,9 @@ pub const MAX_FILE : Int64 = 10485760L
 pub fn Request::files(self : Request) -> Array[String] {
   match self {
     Doctor => []
-{{#db}}
+{{#store}}
     Changes(..) | Db(_) => []
-{{/db}}
+{{/store}}
 {{#stream}}
     Count => []
 {{/stream}}
@@ -96,7 +96,7 @@ pub fn Request::files(self : Request) -> Array[String] {
 }
 
 {{/serve}}
-{{#db}}
+{{#store}}
 ///|
 /// The verbs of `{{name}} db`.
 #derive(Eq, Debug)
@@ -105,7 +105,7 @@ pub(all) enum DbVerb {
   Export
 }
 
-{{/db}}
+{{/store}}
 ///|
 /// What `doctor` found, and the line that fixes it.
 #derive(Eq, Debug)
@@ -120,14 +120,18 @@ pub(all) struct Finding {
 pub(all) enum Refusal {
   /// The arguments do not parse.
   Usage
-{{#db}}
+{{#store}}
   /// The store cannot be opened, read or written.
   BadStore
   /// The store is at a version newer than this binary knows.
   StoreNewer
   /// `changes --since` names a cursor older than the changes kept.
   CursorExpired
-{{/db}}
+{{/store}}
+{{#postgres}}
+  /// Neither `--db` nor its environment variable names the store.
+  NoStoreUrl
+{{/postgres}}
 {{#serve}}
   /// A method and path `serve` does not answer.
   UnknownPath
@@ -167,20 +171,28 @@ pub(all) enum Refusal {
 pub fn Refusal::all() -> Array[Refusal] {
 {{^serve}}
 {{^stream}}
-{{^db}}
+{{^store}}
   [Usage]
-{{/db}}
+{{/store}}
 {{#db}}
   [Usage, BadStore, StoreNewer, CursorExpired]
 {{/db}}
+{{#postgres}}
+  [Usage, BadStore, StoreNewer, CursorExpired, NoStoreUrl]
+{{/postgres}}
 {{/stream}}
 {{#stream}}
-{{^db}}
+{{^store}}
   [Usage, Closed, BadInput]
-{{/db}}
-{{#db}}
+{{/store}}
+{{#store}}
 {{^jobs}}
+{{#db}}
   [Usage, BadStore, StoreNewer, CursorExpired, Closed, BadInput]
+{{/db}}
+{{#postgres}}
+  [Usage, BadStore, StoreNewer, CursorExpired, NoStoreUrl, Closed, BadInput]
+{{/postgres}}
 {{/jobs}}
 {{#jobs}}
   [
@@ -196,17 +208,20 @@ pub fn Refusal::all() -> Array[Refusal] {
     JobFailed,
   ]
 {{/jobs}}
-{{/db}}
+{{/store}}
 {{/stream}}
 {{/serve}}
 {{#serve}}
   [
     Usage,
-{{#db}}
+{{#store}}
     BadStore,
     StoreNewer,
     CursorExpired,
-{{/db}}
+{{/store}}
+{{#postgres}}
+    NoStoreUrl,
+{{/postgres}}
     UnknownPath,
     BadRequest,
     NotLoopback,
@@ -232,11 +247,14 @@ pub fn Refusal::all() -> Array[Refusal] {
 pub impl @help.Table for Refusal with fn code(self) {
   match self {
     Usage => "usage"
-{{#db}}
+{{#store}}
     BadStore => "bad_store"
     StoreNewer => "store_newer"
     CursorExpired => "cursor_expired"
-{{/db}}
+{{/store}}
+{{#postgres}}
+    NoStoreUrl => "no_store_url"
+{{/postgres}}
 {{#serve}}
     UnknownPath => "unknown_path"
     BadRequest => "bad_request"
@@ -264,14 +282,24 @@ pub impl @help.Table for Refusal with fn help(self) {
   match self {
     Usage =>
       "The arguments do not parse: the message names what is wrong, and the command's `--help` says what it takes."
+{{#store}}
 {{#db}}
     BadStore =>
       "The store (`--db`, `{{NAME}}_DB`) cannot be opened, read or written: the message names the file and SQLite's reason."
+{{/db}}
+{{#postgres}}
+    BadStore =>
+      "The store (`--db`, `{{NAME}}_DB`) cannot be reached, read or written: the message names its URL, its password hidden, and the reason."
+{{/postgres}}
     StoreNewer =>
       "The store is at a version newer than this binary knows: upgrade `{{name}}`; an older binary never writes it."
     CursorExpired =>
       "`changes --since` names a cursor older than the changes the store keeps: read the store whole again, then follow on from the cursor it answers."
-{{/db}}
+{{/store}}
+{{#postgres}}
+    NoStoreUrl =>
+      "Neither `--db` nor `{{NAME}}_DB` names the store: a Postgres store has no default, so give its URL."
+{{/postgres}}
 {{#serve}}
     UnknownPath =>
       "A method and path `serve` does not answer (404): `{{name}} help api` lists those it does."
@@ -327,14 +355,14 @@ pub(all) enum Answer {
   /// `serve`'s first line, once it listens: its URL.
   Serving(url~ : String)
 {{/serve}}
-{{#db}}
+{{#store}}
   /// `changes`' answer: each change after `--since`, and the store's cursor
   /// to follow on from. Each change is its JSON as text: `moon prove`
   /// cannot read a `Json`.
   Changes(changes~ : FixedArray[String], cursor~ : String)
   /// `db export`'s answer: the whole store, its JSON as text.
   Exported(store~ : String)
-{{/db}}
+{{/store}}
 {{#stream}}
   /// `count`'s answer: the lines and bytes it read.
   Counted(lines~ : Int64, bytes~ : Int64)
@@ -389,11 +417,14 @@ pub fn Refusal::exit_code(
 } {
   match self {
     Usage => ExitCode::new(2)
-{{#db}}
+{{#store}}
     BadStore => ExitCode::new(3)
     StoreNewer => ExitCode::new(4)
     CursorExpired => ExitCode::new(5)
-{{/db}}
+{{/store}}
+{{#postgres}}
+    NoStoreUrl => ExitCode::new(20)
+{{/postgres}}
 {{#serve}}
     UnknownPath => ExitCode::new(6)
     BadRequest => ExitCode::new(7)
@@ -423,11 +454,14 @@ pub fn Refusal::exit_code(
 pub fn Refusal::status(self : Refusal) -> Int32 {
   match self {
     Usage => 400
-{{#db}}
+{{#store}}
     BadStore => 500
     StoreNewer => 409
     CursorExpired => 410
-{{/db}}
+{{/store}}
+{{#postgres}}
+    NoStoreUrl => 500
+{{/postgres}}
     UnknownPath => 404
     BadRequest => 400
     NotLoopback => 400

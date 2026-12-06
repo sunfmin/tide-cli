@@ -67,7 +67,7 @@ test "an optional field is its value or null, never MoonBit's array" {
   assert_eq(ToJson::to_json(unset).stringify(), "{\"text\":\"t\",\"id\":null}")
   assert_eq(round_trip(unset), unset)
 }
-{{#db}}
+{{#store}}
 
 ///|
 test "the store's requests and answers read back" {
@@ -102,7 +102,7 @@ test "the store's requests and answers read back" {
   assert_eq(round_trip(exported), exported)
   assert_eq(exported.exit_code().get(), 0)
 }
-{{/db}}
+{{/store}}
 {{#stream}}
 
 ///|

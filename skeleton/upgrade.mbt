@@ -30,9 +30,12 @@ pub(all) struct Plan {
 /// The capabilities `add` adds, each with the modules it imports into the
 /// tool's `moon.mod`, at the versions tide-cli's own `moon.mod` pins, and
 /// the capabilities it needs, which `add` adds with it: `jobs` keeps its
-/// jobs in the store, and `job follow` is a stream.
+/// jobs in the store, and `job follow` is a stream. `postgres` imports
+/// `moonbitlang/async` for its driver's sake: at the version pinned here,
+/// the driver runs on `moonbitlang/core/async`, as the tool does.
 let capabilities : Array[(String, Array[String], Array[String])] = [
   ("db", ["moonbitstack/moonsqlite", "moonbitstack/moondb"], []),
+  ("postgres", ["moonbit-community/postgres", "moonbitlang/async"], []),
   ("serve", [], []),
   ("stream", [], []),
   ("jobs", [], ["db", "stream"]),
@@ -192,9 +195,14 @@ fn plan(
     let why = match (kind, files.get(path)) {
       (Seed, None) if files_table
         .iter()
-        .find_first(f => f.0 == path && adding.contains(f.3))
-        is Some((_, _, _, capability)) =>
+        .find_first(f => f.0 == path && marks(adding).contains(f.3))
+        is Some((_, _, _, mark)) => {
+        let capability = adding
+          .iter()
+          .find_first(c => c == mark || (mark == "store" && stores.contains(c)))
+          .unwrap_or(mark)
         "missing: the tool's own from here, which `\{capability}` starts"
+      }
       (Seed | Record, _) => continue
       (Skeleton, None) => "missing: this skeleton writes it\{naming}"
       (Skeleton, Some(text)) if text == fresh => continue
@@ -265,7 +273,8 @@ fn chosen_list(chosen : Array[String]) -> String {
 /// What `tide-cli add <capability>` does: what `upgrade` does, with the
 /// capability added, and each it needs that the tool has not chosen before
 /// it, their seeds written where missing and their modules imported; or
-/// every fault, `unknown_capability` among them. Adding one the tool has is
+/// every fault, `unknown_capability` among them, and `one_store` when it
+/// would give a tool with one store the other. Adding one the tool has is
 /// an upgrade.
 pub fn add(
   files : Map[String, String],
@@ -283,7 +292,15 @@ pub fn add(
   match (tool, known) {
     (Some((name, _, chosen)), Some((_, _, needs))) if faults.is_empty() => {
       let adding = [..needs, capability].filter(c => !chosen.contains(c))
-      Ok(plan(files, name, [..chosen, ..adding], adding~))
+      let has = chosen.filter(c => stores.contains(c))
+      match
+        adding.iter().find_first(c => stores.contains(c) && !has.is_empty()) {
+        Some(other) =>
+          Err([
+            Fault::new(OneStore, name~, dir~, capability~, store=has[0], other~),
+          ])
+        None => Ok(plan(files, name, [..chosen, ..adding], adding~))
+      }
     }
     _ => Err(faults)
   }

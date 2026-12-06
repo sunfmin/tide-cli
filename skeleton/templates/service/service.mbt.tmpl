@@ -1,17 +1,24 @@
 ///|
 /// Answers every command: the one function the binary carries a `Request` to.
-{{^db}}
+{{^store}}
 {{^stream}}
 /// It reads nothing yet, so it is not `async`; it becomes so with the first
 /// command that reads the world, and its callers stay as they are.
 {{/stream}}
-{{/db}}
+{{/store}}
 {{#db}}
 /// It opens the store at `db` on this machine, migrating it, answers the
 /// request from it, and holds nothing after. A read answers in one
 /// transaction (`store.read`), a write in one `BEGIN IMMEDIATE` transaction
 /// that records each change (`store.write`).
 {{/db}}
+{{#postgres}}
+/// It opens the Postgres store the URL `db` names, migrating it, answers
+/// the request from it, and holds nothing after. A read answers in one
+/// `REPEATABLE READ` transaction (`store.read`), a write in one transaction
+/// that locks what it decides from before it reads and records each change
+/// (`store.write`).
+{{/postgres}}
 {{#stream}}
 /// A stream command reads `input` a chunk at a time and emits on `events`;
 /// the others do neither.
@@ -21,15 +28,15 @@
 /// every command.
 {{/serve}}
 {{^stream}}
-{{^db}}
+{{^store}}
 {{^serve}}
 pub fn handle(request : @core.Request) -> @core.Answer {
 {{/serve}}
 {{#serve}}
 pub fn handle(request : @core.Request, caller~ : @core.Caller) -> @core.Answer {
 {{/serve}}
-{{/db}}
-{{#db}}
+{{/store}}
+{{#store}}
 {{^serve}}
 pub async fn handle(request : @core.Request, db~ : String) -> @core.Answer {
 {{/serve}}
@@ -40,7 +47,7 @@ pub async fn handle(
   db~ : String,
 ) -> @core.Answer {
 {{/serve}}
-{{/db}}
+{{/store}}
 {{/stream}}
 {{#stream}}
 pub async fn handle(
@@ -48,9 +55,9 @@ pub async fn handle(
 {{#serve}}
   caller~ : @core.Caller,
 {{/serve}}
-{{#db}}
+{{#store}}
   db~ : String,
-{{/db}}
+{{/store}}
   input~ : &@io.BinaryReader = @stream.nothing(),
   events~ : @stream.Events = @stream.Events::discard(),
 ) -> @core.Answer {
@@ -58,7 +65,7 @@ pub async fn handle(
 {{#serve}}
   guard caller is Anyone
 {{/serve}}
-{{^db}}
+{{^store}}
   match request {
     Doctor => Doctor(findings=[])
 {{#stream}}
@@ -66,8 +73,8 @@ pub async fn handle(
 {{/stream}}
   }
 }
-{{/db}}
-{{#db}}
+{{/store}}
+{{#store}}
   try {
 {{^jobs}}
     let store = @db.open(db, migrations=@core.migrations)
@@ -75,7 +82,9 @@ pub async fn handle(
 {{#jobs}}
     let store = @db.open(db, migrations=@core.migrations, tables=@jobs.tables)
 {{/jobs}}
+{{#db}}
     defer store.close()
+{{/db}}
     match request {
       Doctor => Doctor(findings=[])
 {{^stream}}
@@ -145,6 +154,10 @@ fn refused(error : @db.StoreError, db : String) -> @core.Answer {
 {{#jobs}}
 fn refused(error : Error, db : String) -> @core.Answer {
 {{/jobs}}
+{{#postgres}}
+  // Its URL as a refusal shows it, its password hidden.
+  let db = @db.redacted(db)
+{{/postgres}}
   match error {
 {{#jobs}}
     @jobs.NoJob(id) =>
@@ -176,12 +189,28 @@ fn refused(error : Error, db : String) -> @core.Answer {
       @core.Answer::usage(
         "`\{since}` is not a cursor `\{@core.binary}` handed out",
       )
+{{#db}}
     @db.Failed(why) =>
       @core.Answer::refuse(
         BadStore,
         "the store `\{db}` cannot be opened, read or written: \{why}",
         "check its directory is writable, or point `--db` at another file",
       )
+{{/db}}
+{{#postgres}}
+    @db.Failed(why) =>
+      @core.Answer::refuse(
+        BadStore,
+        "the store `\{db}` cannot be reached, read or written: \{why}",
+        "check its server is up and takes the URL's user, or point `--db` at another",
+      )
+    @db.NoUrl =>
+      @core.Answer::refuse(
+        NoStoreUrl,
+        "no store is named: `--db` and `{{NAME}}_DB` are both empty",
+        "give `--db` the store's URL, `postgres://<user>@<host>:<port>/<database>`",
+      )
+{{/postgres}}
 {{#jobs}}
     error =>
       @core.Answer::refuse(
@@ -365,7 +394,7 @@ pub async fn limit(n : Int32, db~ : String) -> @core.Answer? {
   }
 }
 {{/jobs}}
-{{/db}}
+{{/store}}
 {{#stream}}
 
 ///|
@@ -421,7 +450,7 @@ fn closed() -> @core.Answer {
 /// Each of `streams` is a stream's path: its events are written as they are
 /// emitted, then its answer as the last line.
 {{/stream}}
-{{^db}}
+{{^store}}
 {{^stream}}
 pub async fn serve(listen : String, paths~ : Array[String]) -> @core.Answer? {
 {{/stream}}
@@ -432,8 +461,8 @@ pub async fn serve(
   streams~ : Array[String],
 ) -> @core.Answer? {
 {{/stream}}
-{{/db}}
-{{#db}}
+{{/store}}
+{{#store}}
 pub async fn serve(
   listen : String,
   paths~ : Array[String],
@@ -442,7 +471,7 @@ pub async fn serve(
 {{/stream}}
   db~ : String,
 ) -> @core.Answer? {
-{{/db}}
+{{/store}}
 {{#jobs}}
   resume_lost(db)
 {{/jobs}}
@@ -451,12 +480,12 @@ pub async fn serve(
     paths~,
     answer=body => {
       match requested(body) {
-{{^db}}
+{{^store}}
         Ok(request) => replied(handle(request, caller=Anyone))
-{{/db}}
-{{#db}}
+{{/store}}
+{{#store}}
         Ok(request) => replied(handle(request, caller=Anyone, db~))
-{{/db}}
+{{/store}}
         Err(refused) => replied(refused)
       }
     },
@@ -468,12 +497,12 @@ pub async fn serve(
     streamed=(body, input, output) => {
       let events = @stream.Events::to(output)
       let answer = match requested(body) {
-{{^db}}
+{{^store}}
         Ok(request) => handle(request, caller=Anyone, input~, events~)
-{{/db}}
-{{#db}}
+{{/store}}
+{{#store}}
         Ok(request) => handle(request, caller=Anyone, db~, input~, events~)
-{{/db}}
+{{/store}}
         Err(refused) => refused
       }
       events.line(ToJson::to_json(answer)) catch {

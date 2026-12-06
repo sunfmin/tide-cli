@@ -40,17 +40,26 @@ async fn run(args : Array[String]) -> (Int32, String, String) {
 
 ///|
 async test "doctor answers its findings, exit 0" {
-{{^db}}
+{{^store}}
   let (code, out, err) = run(["doctor"])
-{{/db}}
+{{/store}}
 {{#db}}
   let root = @fs.tmpdir(prefix="{{name}}-db-")
   defer @fs.remove(root, recursive=true)
   // The store's directory is made.
   let (code, out, err) = run(["doctor", "--db", "\{root}/data/{{name}}.db"])
 {{/db}}
+{{^postgres}}
   assert_eq((code, err), (0, ""))
   assert_eq(@json.parse(out), { "findings": [] })
+{{/postgres}}
+{{#postgres}}
+  with_store(db => {
+    let (code, out, err) = run(["doctor", "--db", db])
+    assert_eq((code, err), (0, ""))
+    assert_eq(@json.parse(out), { "findings": [] })
+  })
+{{/postgres}}
 }
 
 ///|
@@ -86,8 +95,9 @@ async test "a command there is not is refused: usage, exit 2" {
 test "the manual is whole" {
   @help.check(manual())
 }
-{{#db}}
+{{#store}}
 
+{{#db}}
 ///|
 /// A directory of its own for one test, which `body` uses and the test then
 /// removes, given the path of a store in it.
@@ -107,6 +117,25 @@ async fn changed(db : String, id : String) -> Unit {
   })
   |> ignore
 }
+{{/db}}
+{{#postgres}}
+///|
+/// A Postgres cluster of its own for one test, which `body` uses and the
+/// test then throws away, given the URL of a store on it.
+async fn with_store(body : async (String) -> Unit) -> Unit {
+  @db.with_cluster(body)
+}
+
+///|
+/// A write of the thing `id` to the store at `db`, recording its change.
+async fn changed(db : String, id : String) -> Unit {
+  let store = @db.open(db, migrations=@core.migrations)
+  store.write(dry_run=false, tx => {
+    tx.change(kind="thing", id~, from=None, to=Some(Json::string(id)))
+  })
+  |> ignore
+}
+{{/postgres}}
 
 ///|
 async test "changes --since a cursor answers each change after it once, and db export the store" {
@@ -135,14 +164,25 @@ async test "changes --since a cursor answers each change after it once, and db e
 ///|
 async test "a store at a newer version is refused store_newer, exit 4, and not written" {
   with_store(db => {
+{{#db}}
     @db.open(db, migrations=[..@core.migrations, "SELECT 1"]).close()
     let before = @fs.read_binary(db)
+{{/db}}
+{{#postgres}}
+    let newer = @db.open(db, migrations=[..@core.migrations, "SELECT 1"])
+    let before = newer.dump()
+{{/postgres}}
     let (code, out, _) = run(["changes", "--db", db])
     assert_eq(code, 4)
     let answer : @core.Answer = @json.from_json(@json.parse(out))
     guard answer is Refused(faults~, ..) else { fail(out) }
     assert_eq(faults[0].code, StoreNewer)
+{{#db}}
     assert_eq(@fs.read_binary(db), before)
+{{/db}}
+{{#postgres}}
+    assert_eq(newer.dump(), before)
+{{/postgres}}
   })
 }
 
@@ -158,7 +198,9 @@ async test "a --since older than the retention is refused cursor_expired, exit 5
       )
     })
     |> ignore
+{{#db}}
     store.close()
+{{/db}}
     // This write prunes the change before it.
     changed(db, "b")
     let (code, out, _) = run(["changes", "--db", db, "--since", "0"])
@@ -169,7 +211,16 @@ async test "a --since older than the retention is refused cursor_expired, exit 5
 
 ///|
 async test "a store that cannot be opened is refused bad_store; a cursor not handed out, usage" {
+{{#db}}
   let (code, out, _) = run(["doctor", "--db", "/dev/null/{{name}}.db"])
+{{/db}}
+{{#postgres}}
+  // Nothing listens on port 1; the password is never shown.
+  let (code, out, _) = run([
+    "doctor", "--db", "postgres://u:secret@127.0.0.1:1/d?sslmode=disable",
+  ])
+  assert_true(!out.contains("secret"), msg=out)
+{{/postgres}}
   assert_eq(code, 3)
   assert_true(out.contains("\"code\":\"bad_store\""), msg=out)
   with_store(db => {
@@ -177,7 +228,53 @@ async test "a store that cannot be opened is refused bad_store; a cursor not han
     assert_eq(run(["db", "nosuch", "--db", db]).0, 2)
   })
 }
-{{/db}}
+{{#postgres}}
+
+///|
+async test "a store no URL names is refused no_store_url, exit 20" {
+  let ran = @process.run(
+    binary(),
+    ["doctor"],
+    extra_env={ "{{NAME}}_DB": "" },
+    stdin=Empty,
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=_ => true,
+  )
+  assert_eq(ran.exit_code, 20)
+  assert_true(
+    ran.stdout_text().contains("\"code\":\"no_store_url\""),
+    msg=ran.stdout_text(),
+  )
+}
+
+///|
+async test "two processes that open one fresh store at once migrate it once" {
+  with_store(db => {
+    let exe = binary()
+    let codes = @async.all([
+      async fn() { run_with(exe, ["doctor", "--db", db]) },
+      async fn() { run_with(exe, ["changes", "--db", db]) },
+    ])
+    assert_eq(codes, [0, 0])
+    let store = @db.open(db, migrations=@core.migrations)
+    guard store.dump() is Object(dumped) else { fail("not an export") }
+    assert_eq(
+      dumped.get("version"),
+      Some(Json::number(@core.migrations.length().to_double())),
+    )
+  })
+}
+
+///|
+/// The exit code of the binary at `exe` run with `args`.
+async fn run_with(exe : String, args : Array[String]) -> Int32 {
+  @process.run(exe, args, stdin=Empty, stdout=Collect, stderr=Collect, accepted_exit_code=_ => {
+    true
+  }).exit_code
+}
+{{/postgres}}
+{{/store}}
 {{#stream}}
 
 ///|
@@ -257,15 +354,15 @@ async fn counts(via : Array[String]) -> Unit {
 
 ///|
 async test "count prints each event as its line is read, then its answer; a refusal mid-stream is its last line" {
-{{^db}}
+{{^store}}
   counts([])
-{{/db}}
-{{#db}}
+{{/store}}
+{{#store}}
   with_store(db => counts(["--db", db]))
-{{/db}}
+{{/store}}
 }
 {{/stream}}
-{{#db}}
+{{#store}}
 {{#stream}}
 
 ///|
@@ -432,7 +529,7 @@ async test "a runner killed mid-job leaves it lost, and the next run finishes it
   })
 }
 {{/jobs}}
-{{/db}}
+{{/store}}
 {{#serve}}
 
 ///|
@@ -451,14 +548,23 @@ struct Served {
 /// loopback port, and stops it after. Its first line, `{"serving": "<url>"}`,
 /// is read as the process prints it: a caller waits for it.
 async fn with_served(body : async (Served) -> Unit) -> Unit {
+{{#postgres}}
+  with_store(db => served(["--db", db], body))
+}
+
+///|
+/// Runs `body` against a `{{name}} serve` given `here`, the arguments that
+/// reach its store, and stops it after.
+async fn served(here : Array[String], body : async (Served) -> Unit) -> Unit {
+{{/postgres}}
   let root = @fs.tmpdir(prefix="{{name}}-serve-")
   defer @fs.remove(root, recursive=true)
 {{#db}}
   let here = ["--db", "\{root}/{{name}}.db"]
 {{/db}}
-{{^db}}
+{{^store}}
   let here = []
-{{/db}}
+{{/store}}
   let exe = binary()
   let (out, written) = @process.read_from_process()
   @async.with_task_group(group => {
@@ -682,7 +788,7 @@ async test "sent SIGTERM, serve answers readyz not_ready and the request in flig
 async test "through --server a stream's lines arrive as on a local run, stdin sent as it is read" {
   with_served(served => counts(["--server", served.url]))
 }
-{{#db}}
+{{#store}}
 
 ///|
 async test "through --server changes --follow prints each change as it commits, and the server's stream ends once its client left" {
@@ -698,7 +804,7 @@ async test "through --server changes --follow prints each change as it commits, 
     assert_true(ended())
   })
 }
-{{/db}}
+{{/store}}
 {{/stream}}
 {{#jobs}}
 

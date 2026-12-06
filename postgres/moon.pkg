@@ -1,0 +1,20 @@
+// The runtime of the capability `postgres`: a tool's own store on
+// Postgres, every rule of `tide-cli help database` held the Postgres way,
+// so a tool writes only its migrations and its writes. `tide-cli add
+// postgres` copies this package into the tool as it is, each file headed as
+// the skeleton's. The driver runs on the native target's sockets: native
+// only, as every tool is.
+supported_targets = "+native"
+
+import {
+  "moonbit-community/postgres/client",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/json",
+}
+
+import {
+  "moonbitlang/core/string",
+} for "test"
