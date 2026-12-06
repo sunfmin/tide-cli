@@ -12,6 +12,7 @@ A command is data: argv is parsed into a `Request`, one function `handle` answer
 
 - A `Request` is one object, the command's name in snake case under `command` and its fields beside it. `doctor` is `{"command": "doctor"}`; `add` is `{"command": "add", "text": "…", "id": null, "dry_run": false}`.
 - A command with verbs holds an enum of its own in one variant, its verb under `verb` in the same object: `{"command": "session", "verb": "refresh", "refresh": "<token>"}`. The key is `verb` whatever the tool calls its verbs. Fields common to every verb are kept once, beside the verb, in the same object.
+- An optional field is its value or `null`, never MoonBit's array: `ToJson::to_json` on an `Option` writes `Some(4)` as `[4]` and `None` as `[]`, in a `Request` and an `Answer` alike. `core/json.mbt` writes one with `optional_json` and reads it back with `optional_from`, which reads `null` or no field as `None`.
 - An `Answer` prints its fields alone, `{"findings": […]}` for `doctor`, with no tag naming it. Its `FromJson` reads the first variant whose fields fit, so a variant whose JSON another would also read goes ahead of that other.
 - A refusal is the variant `Refused`, `{"error": "<summary>", "faults": [{"code", "message", "fix"}]}` ([output](help:output)), each `code` a refusal's code in snake case, `"usage"`.
 
