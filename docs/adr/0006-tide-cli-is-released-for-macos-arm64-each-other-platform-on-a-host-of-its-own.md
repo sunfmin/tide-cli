@@ -4,6 +4,8 @@ Felix decided on 2026-12-06 to release tide-cli, its repository now public (`gh 
 
 A Mac builds no other platform. moon links each native binary with `$MOON_HOME/lib/libmoonbitrun.o`, which ships prebuilt (`file` answers `Mach-O 64-bit object arm64`), and its source is not in the toolchain. Linking moon's C output for `x86_64-linux-musl`, `aarch64-linux-musl`, `x86_64-windows-gnu` and `x86_64-macos` with `zig cc` failed on each, `undefined symbol: moonbit_runtime_init`. So Linux, Windows and Intel macOS each wait for a host of their own with moon installed there, unlike agent-cli's five platforms from one Mac.
 
+Those hosts are GitHub's runners, for the platforms beside macOS arm64: which build and pass there, and which wait and why, is ADR 0018.
+
 A release's binary says its tag's version: `release.sh build` sets `RELEASE_VERSION`, which `scripts/version.sh` stamps in place of the development form; `moon.mod` is not edited. The tap's runner has no moon, so `build` installs the one `.moon-version` pins. The gate runs `release.sh dry`, the same build, so it checks what a cut releases.
 
 ## Considered Options

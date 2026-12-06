@@ -25,6 +25,28 @@ async fn binary() -> String {
 }
 
 ///|
+/// The fits a tool's gate runs, which `tide-cli new` sets up.
+let fits : Array[String] = ["slimfit", "docfit", "truefit"]
+
+///|
+/// Whether every one of `fits` runs on this host. They ship for macOS only
+/// (sunfmin/homebrew-tap), so the Linux runners of
+/// `.github/workflows/platforms.yml` have none (ADR 0018), and the tests
+/// that set them up or run a tool's gate check up to that and no further.
+/// tide-cli's own gate runs all three, so wherever it runs nothing is left
+/// out.
+async fn fits_here() -> Bool {
+  for fit in fits {
+    let _ = @process.run(fit, ["--help"], stdout=Collect, stderr=Collect, accepted_exit_code=_ => {
+      true
+    }) catch {
+      _ => return false
+    }
+  }
+  true
+}
+
+///|
 /// What the real binary answers `args`, with `env` added: its exit code,
 /// stdout and stderr.
 async fn tide_cli(
@@ -147,17 +169,25 @@ async test "tide-cli new sets a tool up whose gate is green as written" {
     guard path is String(path) else { fail(out) }
     assert_true(@fs.exists(path), msg=path)
   }
-  // Nothing it ran failed, and slimfit is set up: its gate runs
-  // `slimfit check`.
+  // Nothing it ran failed, and its gate runs `slimfit check`.
   guard answer.get("findings") is Some(Array(findings)) else { fail(out) }
   let said = findings.map(finding => finding.stringify()).join("\n")
-  assert_true(!said.contains("slimfit"), msg=said)
-  assert_true(@fs.exists("\{dir}/.slimfit/baseline.json"), msg=said)
   let gate_sh = @fs.read_text("\{dir}/gate.sh")
   assert_true(gate_sh.contains("\nslimfit check\n"), msg=gate_sh)
   assert_true(!gate_sh.contains("\nmoon test"), msg=gate_sh)
   assert_true(!said.contains("exited"), msg=said)
   assert_true(@fs.exists("\{dir}/.git"), msg=said)
+  // Where the fits do not run, it names each to install, and the gate,
+  // which runs them, is not run.
+  if !fits_here() {
+    for fit in fits {
+      assert_true(said.contains("`\{fit}` could not be run"), msg=said)
+    }
+    return
+  }
+  // slimfit and docfit are set up.
+  assert_true(!said.contains("slimfit"), msg=said)
+  assert_true(@fs.exists("\{dir}/.slimfit/baseline.json"), msg=said)
   assert_true(@fs.exists("\{dir}/docfit.toml"), msg=said)
   let gate = @process.run(
     "\{dir}/gate.sh",
@@ -258,6 +288,12 @@ async test "a release's binary says its tag's version" {
 
 ///|
 async test "the binary moon builds on this Mac is arm64 only" {
-  let ran = @process.run("lipo", ["-archs", binary()], stdout=Collect)
+  // `lipo` is the Mac's: on another host there is no Mac binary to ask.
+  let ran = @process.run("lipo", ["-archs", binary()], stdout=Collect) catch {
+    _ => {
+      println("not run: this host has no lipo, so it is no Mac")
+      return
+    }
+  }
   assert_eq(ran.stdout_text(), "arm64\n")
 }
