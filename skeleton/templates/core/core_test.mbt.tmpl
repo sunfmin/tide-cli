@@ -1,0 +1,34 @@
+///|
+/// `value` written as JSON, then read back.
+fn[T : ToJson + @json.FromJson] round_trip(value : T) -> T raise {
+  @json.from_json(@json.parse(ToJson::to_json(value).stringify()))
+}
+
+///|
+test "a request is its command under `command`" {
+  let doctor = @core.Request::Doctor
+  assert_eq(ToJson::to_json(doctor).stringify(), "{\"command\":\"doctor\"}")
+  assert_eq(round_trip(doctor), doctor)
+}
+
+///|
+test "an answer is its fields alone, and reads back" {
+  let found = @core.Answer::Doctor(findings=[{ finding: "f", fix: "x", }])
+  assert_eq(
+    ToJson::to_json(found).stringify(),
+    "{\"findings\":[{\"finding\":\"f\",\"fix\":\"x\"}]}",
+  )
+  assert_eq(round_trip(found), found)
+  let refused = @core.Answer::usage("no command `x`")
+  assert_eq(
+    ToJson::to_json(refused).stringify(),
+    "{\"error\":\"no command `x`\",\"faults\":[{\"code\":\"usage\",\"message\":\"no command `x`\",\"fix\":\"run `{{name}} --help`, then the command with what it takes\"}]}",
+  )
+  assert_eq(round_trip(refused), refused)
+}
+
+///|
+test "a refusal exits with its code, an answer 0" {
+  assert_eq(@core.Answer::usage("x").exit_code().get(), 2)
+  assert_eq(@core.Answer::Doctor(findings=[]).exit_code().get(), 0)
+}

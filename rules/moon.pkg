@@ -1,5 +1,6 @@
 import {
   "sunfmin/tide-cli/help",
+  "sunfmin/tide-cli/skeleton",
 }
 
 import {

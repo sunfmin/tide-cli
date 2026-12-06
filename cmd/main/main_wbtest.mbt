@@ -95,3 +95,127 @@ async test "tide-cli help refuses a topic that does not exist" {
     msg=out,
   )
 }
+
+///|
+/// A directory of its own for one test, which the test removes.
+async fn scratch() -> String {
+  @fs.tmpdir(prefix="tide-cli-new-")
+}
+
+///|
+/// The one JSON object `out` holds.
+fn object(out : String) -> Map[String, Json] raise {
+  match @json.parse(out) {
+    Object(object) => object
+    _ => fail("not one JSON object: \{out}")
+  }
+}
+
+///|
+/// The codes of the faults a refusal names.
+fn codes(answer : Map[String, Json]) -> Array[String] {
+  guard answer.get("faults") is Some(Array(faults)) else { return [] }
+  faults.filter_map(fault => {
+    if fault is Object(fault) && fault.get("code") is Some(String(code)) {
+      Some(code)
+    } else {
+      None
+    }
+  })
+}
+
+///|
+async test "tide-cli new sets a tool up whose gate is green as written" {
+  let root = scratch()
+  defer @fs.remove(root, recursive=true)
+  let dir = "\{root}/plans"
+  let (code, out, err) = tide_cli(["new", "plans", "--dir", dir])
+  assert_eq((code, err), (0, ""), msg=out)
+  let answer = object(out)
+  guard answer.get("written") is Some(Array(written)) else { fail(out) }
+  assert_true(written.contains(Json::string("\{dir}/gate.sh")), msg=out)
+  for path in written {
+    guard path is String(path) else { fail(out) }
+    assert_true(@fs.exists(path), msg=path)
+  }
+  // slimfit's absence is said, with its fix; nothing it ran failed.
+  guard answer.get("findings") is Some(Array(findings)) else { fail(out) }
+  let said = findings.map(finding => finding.stringify()).join("\n")
+  assert_true(said.contains("slimfit has no MoonBit preset yet"), msg=said)
+  assert_true(!said.contains("exited"), msg=said)
+  assert_true(@fs.exists("\{dir}/.git"), msg=said)
+  assert_true(@fs.exists("\{dir}/docfit.toml"), msg=said)
+  let gate = @process.run(
+    "\{dir}/gate.sh",
+    [],
+    cwd=dir,
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=_ => true,
+  )
+  assert_eq(
+    gate.exit_code,
+    0,
+    msg="\{gate.stdout_text()}\n\{gate.stderr_text()}",
+  )
+  // Its time, for the issue: the new tool's gate from an empty _build.
+  println(
+    gate
+    .stderr_text()
+    .split("\n")
+    .filter(l => l.has_prefix("gate: green"))
+    .collect()
+    .join(""),
+  )
+}
+
+///|
+async test "tide-cli new --dry-run writes nothing" {
+  let root = scratch()
+  defer @fs.remove(root, recursive=true)
+  let dir = "\{root}/plans"
+  let (code, out, err) = tide_cli(["new", "plans", "--dir", dir, "--dry-run"])
+  assert_eq((code, err), (0, ""), msg=out)
+  guard object(out).get("written") is Some(Array(written)) else { fail(out) }
+  assert_true(written.contains(Json::string("\{dir}/moon.mod")), msg=out)
+  assert_true(!@fs.exists(dir))
+  assert_eq(@fs.readdir(root, include_hidden=true), [])
+}
+
+///|
+async test "tide-cli new refuses each fault at once, writing nothing" {
+  let root = scratch()
+  defer @fs.remove(root, recursive=true)
+  // bad_name
+  let (code, out, _) = tide_cli(["new", "Plans", "--dir", "\{root}/a"])
+  assert_eq(code, 1)
+  let answer = object(out)
+  assert_eq(codes(answer), ["bad_name"])
+  assert_true(
+    answer
+    .get("faults")
+    .unwrap()
+    .stringify()
+    .contains("\"fix\":\"give a name of lowercase ASCII letters"),
+    msg=out,
+  )
+  assert_true(!@fs.exists("\{root}/a"))
+  // not_empty, and bad_name with it
+  @fs.mkdir("\{root}/full")
+  @fs.write_text("\{root}/full/.keep", "")
+  let (code, out, _) = tide_cli(["new", "my--tool", "--dir", "\{root}/full"])
+  assert_eq(code, 1)
+  assert_eq(codes(object(out)), ["bad_name", "not_empty"])
+  assert_eq(@fs.readdir("\{root}/full", include_hidden=true), [".keep"])
+  // not_a_directory
+  @fs.write_text("\{root}/file", "x")
+  let (code, out, _) = tide_cli(["new", "plans", "--dir", "\{root}/file"])
+  assert_eq(code, 1)
+  let answer = object(out)
+  assert_eq(codes(answer), ["not_a_directory"])
+  assert_eq(
+    answer.get("faults").unwrap().stringify(),
+    "[{\"code\":\"not_a_directory\",\"message\":\"`\{root}/file` is a file\",\"fix\":\"give `--dir` a directory that is missing or empty\"}]",
+  )
+  assert_eq(@fs.read_text("\{root}/file"), "x")
+}

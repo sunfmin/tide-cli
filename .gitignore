@@ -4,3 +4,4 @@ target/
 .mooncakes/
 .moonagent/
 /rules/embedded_*.mbt
+/skeleton/embedded_*.mbt

@@ -19,6 +19,7 @@ pub fn topics() -> Array[(String, Source, String)]
 
 // Types and methods
 pub enum Command {
+  New
   Help
 }
 

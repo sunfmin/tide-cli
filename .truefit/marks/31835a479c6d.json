@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**A path dependency on tide-cli's checkout**: the tool's gate would pass only where that checkout is.",
+  "source": "docs/adr/0007-a-new-tool-carries-copies-of-tide-cli-s-help-and-output-packages.md:9",
+  "why": "a rejected option's consequence, not something tide-cli promises"
+}

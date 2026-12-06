@@ -1,0 +1,138 @@
+import {
+  "sunfmin/tide-cli/help",
+  "moonbitlang/core/encoding/utf8",
+}
+
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+} for "test"
+
+// What `tide-cli new` writes, embedded when the package is built: each
+// template under templates/, tide-cli's own help and output packages, which
+// the new tool's binary is built on, and the moon .moon-version pins.
+
+options(
+  "pre-build": [
+    {
+      "input": "templates/cmd/main/main_wbtest.mbt.tmpl",
+      "output": "embedded_t_cmd_main_main_wbtest_mbt.mbt",
+      "command": ":embed -i $input -o $output --name t_cmd_main_main_wbtest_mbt",
+    },
+    {
+      "input": "templates/cmd/main/main.mbt.tmpl",
+      "output": "embedded_t_cmd_main_main_mbt.mbt",
+      "command": ":embed -i $input -o $output --name t_cmd_main_main_mbt",
+    },
+    {
+      "input": "templates/cmd/main/moon.pkg.tmpl",
+      "output": "embedded_t_cmd_main_moon_pkg.mbt",
+      "command": ":embed -i $input -o $output --name t_cmd_main_moon_pkg",
+    },
+    {
+      "input": "templates/core/core_test.mbt.tmpl",
+      "output": "embedded_t_core_core_test_mbt.mbt",
+      "command": ":embed -i $input -o $output --name t_core_core_test_mbt",
+    },
+    {
+      "input": "templates/core/core.mbt.tmpl",
+      "output": "embedded_t_core_core_mbt.mbt",
+      "command": ":embed -i $input -o $output --name t_core_core_mbt",
+    },
+    {
+      "input": "templates/core/json.mbt.tmpl",
+      "output": "embedded_t_core_json_mbt.mbt",
+      "command": ":embed -i $input -o $output --name t_core_json_mbt",
+    },
+    {
+      "input": "templates/core/moon.pkg.tmpl",
+      "output": "embedded_t_core_moon_pkg.mbt",
+      "command": ":embed -i $input -o $output --name t_core_moon_pkg",
+    },
+    {
+      "input": "templates/factorium.toml.tmpl",
+      "output": "embedded_t_factorium_toml.mbt",
+      "command": ":embed -i $input -o $output --name t_factorium_toml",
+    },
+    {
+      "input": "templates/gate.sh.tmpl",
+      "output": "embedded_t_gate_sh.mbt",
+      "command": ":embed -i $input -o $output --name t_gate_sh",
+    },
+    {
+      "input": "templates/gitignore.tmpl",
+      "output": "embedded_t_gitignore.mbt",
+      "command": ":embed -i $input -o $output --name t_gitignore",
+    },
+    {
+      "input": "templates/moon.mod.tmpl",
+      "output": "embedded_t_moon_mod.mbt",
+      "command": ":embed -i $input -o $output --name t_moon_mod",
+    },
+    {
+      "input": "templates/README.md.tmpl",
+      "output": "embedded_t_README_md.mbt",
+      "command": ":embed -i $input -o $output --name t_README_md",
+    },
+    {
+      "input": "templates/scripts/version.sh.tmpl",
+      "output": "embedded_t_scripts_version_sh.mbt",
+      "command": ":embed -i $input -o $output --name t_scripts_version_sh",
+    },
+    {
+      "input": "templates/service/moon.pkg.tmpl",
+      "output": "embedded_t_service_moon_pkg.mbt",
+      "command": ":embed -i $input -o $output --name t_service_moon_pkg",
+    },
+    {
+      "input": "templates/service/service.mbt.tmpl",
+      "output": "embedded_t_service_service_mbt.mbt",
+      "command": ":embed -i $input -o $output --name t_service_service_mbt",
+    },
+    {
+      "input": "templates/SKILL.md.tmpl",
+      "output": "embedded_t_SKILL_md.mbt",
+      "command": ":embed -i $input -o $output --name t_SKILL_md",
+    },
+    {
+      "input": "templates/truefit.toml.tmpl",
+      "output": "embedded_t_truefit_toml.mbt",
+      "command": ":embed -i $input -o $output --name t_truefit_toml",
+    },
+    {
+      "input": "../help/help.mbt",
+      "output": "embedded_v_help_help_mbt.mbt",
+      "command": ":embed -i $input -o $output --name v_help_help_mbt",
+    },
+    {
+      "input": "../help/markdown.mbt",
+      "output": "embedded_v_help_markdown_mbt.mbt",
+      "command": ":embed -i $input -o $output --name v_help_markdown_mbt",
+    },
+    {
+      "input": "../help/parse.mbt",
+      "output": "embedded_v_help_parse_mbt.mbt",
+      "command": ":embed -i $input -o $output --name v_help_parse_mbt",
+    },
+    {
+      "input": "../help/moon.pkg",
+      "output": "embedded_v_help_moon_pkg.mbt",
+      "command": ":embed -i $input -o $output --name v_help_moon_pkg",
+    },
+    {
+      "input": "../output/output.mbt",
+      "output": "embedded_v_output_output_mbt.mbt",
+      "command": ":embed -i $input -o $output --name v_output_output_mbt",
+    },
+    {
+      "input": "../output/moon.pkg",
+      "output": "embedded_v_output_moon_pkg.mbt",
+      "command": ":embed -i $input -o $output --name v_output_moon_pkg",
+    },
+    {
+      "input": "../.moon-version",
+      "output": "embedded_v__moon_version.mbt",
+      "command": ":embed -i $input -o $output --name v__moon_version",
+    },
+  ],
+)

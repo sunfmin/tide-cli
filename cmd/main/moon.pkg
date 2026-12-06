@@ -1,5 +1,6 @@
 import {
   "sunfmin/tide-cli/help",
+  "sunfmin/tide-cli/setup",
   "sunfmin/tide-cli/output",
   "sunfmin/tide-cli/rules",
   "moonbitlang/core/argparse",
@@ -8,7 +9,9 @@ import {
 
 import {
   "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
   "moonbitlang/core/async/process",
+  "moonbitlang/core/json",
 } for "wbtest"
 
 pkgtype(kind: "executable")
