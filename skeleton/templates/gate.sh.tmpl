@@ -18,7 +18,7 @@ moon check --deny-warn --target native
 # The pure packages' contracts, alone, before the tests.
 moon prove
 # The tests, the real binary's among them. slimfit has no MoonBit preset
-# yet (slimfit#229): `slimfit check` takes this line's place once it has.
+# yet: `slimfit check` takes this line's place once it has.
 moon test --target native
 moon build --target native --release
 # The documents, each under its kind and within its budget.

@@ -215,7 +215,7 @@ pub impl ToJson for Fault with fn to_json(self) {
 pub fn findings(name : String) -> Array[(String, String)] {
   [
     (
-      "slimfit has no MoonBit preset yet (slimfit#229): the gate runs `moon test` in place of `slimfit check`, and `[idle]` runs no `slimfit next`",
+      "slimfit has no MoonBit preset yet: the gate runs `moon test` in place of `slimfit check`, and `[idle]` runs no `slimfit next`",
       "once slimfit has one, run `slimfit init` in the tool and put `slimfit check` in gate.sh in place of `moon test --target native`",
     ),
     (
