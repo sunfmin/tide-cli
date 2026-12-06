@@ -111,7 +111,7 @@ check = ["test tide-cli add jobs to a tool without a store adds db and stream wi
 name = "a-fresh-store-is-migrated-once"
 says = "Opening takes `pg_advisory_xact_lock` for each step and reads `store_version` again under it, so processes that open a fresh store at once migrate it once."
 source = "docs/adr/0014-postgres-is-db-s-interface-on-a-connection-per-transaction.md:7"
-check = ["test sessions that open one fresh database at once migrate it once", "test tide-cli add postgres gives a new tool its store on Postgres and the tool's gate stays green; each test on a cluster of its own removed after"]
+check = ["test sessions that open one fresh database at once migrate it once", "test tide-cli add postgres gives a new tool its store on Postgres and the tool's gate stays green; each test on a cluster of its own removed after", "sim", "model migrate"]
 
 [[promise]]
 name = "changes-cursors-commit-in-order"
@@ -214,3 +214,43 @@ name = "a-command-without-its-users-does-not-compile"
 says = "the core's `Request::users`, one exhaustive `match`, declares the commands a user runs"
 source = "docs/adr/0017-support-keeps-tickets-and-the-inbox-in-db-and-puts-users-beside-operators.md:11"
 check = ["test tide-cli add support gives a tool with db and serve and session and operators its support and the tool's gate stays green; a command added to Request without saying whether users run it does not compile"]
+
+# The simulation: processes that open one fresh Postgres store at once,
+# running postgres/'s own `migrate` against a stand-in of the store, every
+# order and crash chosen from the seed.
+[sim]
+run = ["scripts/sim"]
+code = ["postgres/postgres.mbt", "sim/sim.mbt"]
+
+# What runs at once in opening a store: its migration under the advisory
+# lock, each process crashing and opening it again.
+[[model]]
+name = "migrate"
+spec = "models/Migrate.tla"
+config = "models/Migrate.cfg"
+limit = 120
+commit = "f6a7380cd0f64edc571d8c104cdb3e40fb9e27e8"
+covers = [
+  { action = "Current", file = "postgres/postgres.mbt", function = "migrate" },
+  { action = "Begin", file = "postgres/postgres.mbt", function = "migrate" },
+  { action = "Lock", file = "postgres/postgres.mbt", function = "migrate" },
+  { action = "Prepare", file = "postgres/postgres.mbt", function = "migrate" },
+  { action = "Version", file = "postgres/postgres.mbt", function = "migrate" },
+  { action = "Run", file = "postgres/postgres.mbt", function = "migrate" },
+  { action = "SetVersion", file = "postgres/postgres.mbt", function = "migrate" },
+  { action = "Commit", file = "postgres/postgres.mbt", function = "migrate" },
+  { action = "Crash", file = "postgres/postgres.mbt", function = "transaction" },
+  { action = "Restart", file = "postgres/postgres.mbt", function = "open" },
+]
+
+[model.trace]
+made = "r.state.made"
+version = "r.state.version"
+applied = "r.state.applied"
+holder = "r.state.holder"
+pc = "r.state.pc"
+txmade = "r.state.txmade"
+txat = "r.state.txat"
+txran = "r.state.txran"
+txset = "r.state.txset"
+crashes = "r.state.crashes"

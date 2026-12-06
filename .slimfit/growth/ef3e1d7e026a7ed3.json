@@ -1,0 +1,10 @@
+{
+  "tree": "ec132dba4cd9d2b78deb25643364b9d6e86848d1+d1fba762150c532c",
+  "lines": 256,
+  "serves": "tide-cli#25",
+  "considered": "postgres/'s open loop (made generic as migrate, not copied), db/'s stand-in-free tests, truefit's testdata/sim scheduler shape; no existing simulation or model in the repo to reuse",
+  "reviewer": "codex:01a24c90-e06e-7723-b5a8-4c800cc6ddb0:default",
+  "author": "claude-code:a048d9f6-62c5-586d-aee9-7a47140e692e:opus",
+  "cut": "In sim/sim.mbt, derive ToJson for the model state and keep the scheduler queues outside it to delete World::state’s field-by-field encoder, delete the restart branch’s rollback because the crash branch already cleared the transaction and released its lock, and use pc.contains(\"done\") to check the completion condition once. In postgres/postgres.mbt, return early when current() reports a sufficient version, then loop on the Int32 returned by each transaction to remove the mutable Option, the Some wrapping, and the final unwrap_or.",
+  "answer": "Made all four cuts (f6a7380): State derives ToJson with the queues on Process, the restart rollback deleted, pc.contains(\"done\") checked once, migrate returns early and loops on the transaction's Int32; the simulation's lines are byte-identical to before"
+}
