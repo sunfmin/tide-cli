@@ -101,5 +101,5 @@ async test "every template under templates/ is written" {
     }
   })
   assert_eq(missing, [])
-  assert_eq(seen, 18)
+  assert_eq(seen, 17)
 }

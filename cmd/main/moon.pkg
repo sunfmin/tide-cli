@@ -15,3 +15,15 @@ import {
 } for "wbtest"
 
 pkgtype(kind: "executable")
+
+// `--version`, stamped from moon.mod and git into version.mbt.
+
+options(
+  "pre-build": [
+    {
+      "input": "../../moon.mod",
+      "output": "version.mbt",
+      "command": "sh scripts/version.sh $input $output",
+    },
+  ],
+)

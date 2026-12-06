@@ -224,3 +224,31 @@ async test "tide-cli new refuses each fault at once, writing nothing" {
   )
   assert_eq(@fs.read_text("\{root}/file"), "x")
 }
+
+///|
+async test "tide-cli --version names the binary and its stamped version" {
+  let (code, out, err) = tide_cli(["--version"])
+  assert_eq((code, err), (0, ""))
+  assert_true(out.has_prefix("tide-cli 0.1.0"), msg=out)
+}
+
+///|
+async test "a release's binary says its tag's version" {
+  let ran = @process.run(
+    "sh",
+    ["scripts/version.sh", "moon.mod", "/dev/stdout"],
+    extra_env={ "RELEASE_VERSION": "2.3.4" },
+    stdout=Collect,
+    stderr=Collect,
+  )
+  assert_eq(
+    ran.stdout_text(),
+    "///|\n/// The version, stamped when the binary was built.\nlet version : String = \"2.3.4\"\n",
+  )
+}
+
+///|
+async test "the binary moon builds on this Mac is arm64 only" {
+  let ran = @process.run("lipo", ["-archs", binary()], stdout=Collect)
+  assert_eq(ran.stdout_text(), "arm64\n")
+}

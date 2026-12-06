@@ -17,6 +17,8 @@ moon check --deny-warn --target native
 # (`slimfit help factorium`).
 slimfit check
 moon build --target native --release
+# What the cut releases, built into a temporary directory (ADR 0006).
+packaging/release.sh dry
 docfit check
 truefit contract >/dev/null
 echo "gate: green in $(( $(date +%s) - start ))s" >&2

@@ -75,11 +75,6 @@ options(
       "command": ":embed -i $input -o $output --name t_README_md",
     },
     {
-      "input": "templates/scripts/version.sh.tmpl",
-      "output": "embedded_t_scripts_version_sh.mbt",
-      "command": ":embed -i $input -o $output --name t_scripts_version_sh",
-    },
-    {
       "input": "templates/service/moon.pkg.tmpl",
       "output": "embedded_t_service_moon_pkg.mbt",
       "command": ":embed -i $input -o $output --name t_service_moon_pkg",
@@ -133,6 +128,11 @@ options(
       "input": "../output/moon.pkg",
       "output": "embedded_v_output_moon_pkg.mbt",
       "command": ":embed -i $input -o $output --name v_output_moon_pkg",
+    },
+    {
+      "input": "../scripts/version.sh",
+      "output": "embedded_v_scripts_version_sh.mbt",
+      "command": ":embed -i $input -o $output --name v_scripts_version_sh",
     },
     {
       "input": "../.moon-version",

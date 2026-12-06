@@ -34,3 +34,15 @@ name = "a-new-tool-s-gate-runs-its-tests-under-slimfit"
 says = "A tool's one `gate.sh` runs its tests under `slimfit check` in place of `moon test`."
 source = "docs/adr/0002-each-agent-cli-topic-holds-is-adapted-or-does-not-apply.md:29"
 check = ["test tide-cli new sets a tool up whose gate is green as written"]
+
+[[promise]]
+name = "released-for-macos-arm64-only"
+says = "tide-cli is released for macOS arm64 only."
+source = "docs/adr/0006-tide-cli-is-released-for-macos-arm64-each-other-platform-on-a-host-of-its-own.md:3"
+check = ["test the binary moon builds on this Mac is arm64 only"]
+
+[[promise]]
+name = "a-release-says-its-tag-s-version"
+says = "A release's binary says its tag's version"
+source = "docs/adr/0006-tide-cli-is-released-for-macos-arm64-each-other-platform-on-a-host-of-its-own.md:7"
+check = ["test a release's binary says its tag's version"]

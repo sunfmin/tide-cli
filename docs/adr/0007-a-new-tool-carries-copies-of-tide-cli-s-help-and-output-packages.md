@@ -7,4 +7,4 @@ The tool's pure package holds its `Answer`'s lists as `FixedArray`: `moon prove`
 ## Considered Options
 
 - **A path dependency on tide-cli's checkout**: the tool's gate would pass only where that checkout is.
-- **Publishing tide-cli's help package to mooncakes.io**: a release, which waits for Felix (ADR 0006).
+- **Publishing tide-cli's help package to mooncakes.io**: a release of the library, which no decision has made: ADR 0006 releases the binary, not the library.

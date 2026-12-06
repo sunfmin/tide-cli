@@ -45,8 +45,12 @@ async fn new(args : @argparse.Matches) -> Unit {
 /// Entry point of the tide-cli binary: its manual parses argv and answers.
 async fn main {
   let manual = @rules.manual()
-  let argv = @env.args()
-  match manual.parse(argv[1:].to_owned(), env=@env.get_env_vars()) {
+  let argv = @env.args()[1:].to_owned()
+  if argv == ["--version"] {
+    @output.markdown("tide-cli \{version}")
+    return
+  }
+  match manual.parse(argv, env=@env.get_env_vars()) {
     Answer(text) => @output.markdown(text)
     Refused(why) => @output.refuse(why)
     Run(Help, args) => help(manual, args)
