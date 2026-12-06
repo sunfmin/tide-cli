@@ -65,10 +65,12 @@ pub fn path(
 /// `user_version` `n - 1` to `n`, each step in a `BEGIN IMMEDIATE`
 /// transaction of its own with its `user_version`, so processes that open
 /// it at once migrate it once. A store newer than `migrations` is refused
-/// `Newer`, never written.
+/// `Newer`, never written. `tables` is another runtime's own tables, made
+/// beside `changes` and `store_config` when missing, whatever the version.
 pub async fn open(
   path : String,
   migrations~ : Array[String],
+  tables~ : String = "",
 ) -> Store raise StoreError {
   if path.rev_find("/") is Some(i) && i > 0 {
     @fs.mkdir(path[:i].to_owned(), recursive=true, allow_existing=true) catch {
@@ -93,6 +95,9 @@ pub async fn open(
             return at
           }
           conn.exec_script(runtime_tables)
+          if tables != "" {
+            conn.exec_script(tables)
+          }
           conn.execute(
             "INSERT OR IGNORE INTO store_config VALUES ('retention_seconds', ?), ('pruned_through', 0)",
             [Int(RETENTION)],
