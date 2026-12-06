@@ -1,5 +1,7 @@
 A tool with `jobs` runs a long command as a job: a row of its database, run by a process of its own, answered at once and followed later.
 
+`tide-cli add jobs` adds the capability to a tool `tide-cli new` made, with `db` and `stream`, which it needs: the runtime `jobs/`, the queue, the runner, its lease and its steps, with its tests; and `tick`, the example job, for the tool's own to replace. A job command's code runs each step through `job.step` and emits through `job.emit`.
+
 - Each command declares itself quick or a job, in its pure package; its help says which.
 - A job command answers at once `{"job": "<id>", "status": "queued"}` with exit 0. With `--wait` it waits and answers the job's final `Answer`; `--timeout <seconds>` bounds the wait, and a timeout answers the job's state, `"timed_out": true`, under an exit code of its own.
 - A job is a row of the tool's database, run by `<name> job run <id>` in its own process, spawned detached with `moonbitlang/async`'s `process` by the CLI or by `serve`, with the same code.

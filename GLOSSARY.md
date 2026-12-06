@@ -17,3 +17,5 @@
 - **Caller**: who asks a tool for a command, an enum of the tool's core that `handle` takes beside the `Request` and decides from; without an authenticator every caller, and a local run, is `Anyone`.
 - **Stream**: a command whose output is one JSON event per line, `{"event": …}`, then its answer as the last line; its help declares it one.
 - **Path**: the `POST /<command>[/<verb>]` a served command answers on, derived from the manual each time, never listed by hand.
+- **Job**: a command answered at once and run later, a row of the tool's store; its pure package declares the command one.
+- **Runner**: the process that runs jobs, `<name> job run <id>`, spawned detached; it beats its job's lease, and a job past its lease is lost.

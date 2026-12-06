@@ -1,7 +1,7 @@
 ///|
 /// The skeleton's version: what a file's header records, so `upgrade` can
 /// tell which skeleton wrote it.
-pub const VERSION : Int32 = 5
+pub const VERSION : Int32 = 6
 
 ///|
 /// The header's words, before the version and the hash.
@@ -78,6 +78,9 @@ let files_table : Array[(String, String, Kind, String)] = [
   ("stream/moon.pkg", v_stream_moon_pkg, Skeleton, "stream"),
   ("stream/stream.mbt", v_stream_stream_mbt, Skeleton, "stream"),
   ("stream/stream_test.mbt", v_stream_stream_test_mbt, Skeleton, "stream"),
+  ("jobs/moon.pkg", v_jobs_moon_pkg, Skeleton, "jobs"),
+  ("jobs/jobs.mbt", v_jobs_jobs_mbt, Skeleton, "jobs"),
+  ("jobs/jobs_wbtest.mbt", v_jobs_jobs_wbtest_mbt, Skeleton, "jobs"),
   (record_path, t_record, Record, ""),
 ]
 
@@ -97,7 +100,8 @@ pub fn files(
 /// Each file of the tool `name` with the capabilities `chosen`, by its
 /// path, and who writes it: `{{name}}` the name, `{{NAME}}` it as an
 /// environment variable's prefix, and each template's sections kept or
-/// dropped as `sections` says.
+/// dropped as `sections` says. A runtime that imports another names it in
+/// tide-cli's module, renamed to the tool's.
 fn filled(
   name : String,
   chosen : Array[String],
@@ -110,6 +114,7 @@ fn filled(
       .replace_all(old="{{name}}", new=name)
       .replace_all(old="{{NAME}}", new=upper)
       .replace_all(old="{{skeleton}}", new=VERSION.to_string())
+      .replace_all(old="\"sunfmin/tide-cli/", new="\"\{name}/")
     let text = match file.2 {
       Skeleton => headed(path, body)
       Seed | Record => body

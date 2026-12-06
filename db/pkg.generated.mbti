@@ -10,7 +10,7 @@ import {
 // Values
 pub const RETENTION : Int32 = 2592000
 
-pub async fn open(String, migrations~ : Array[String]) -> Store raise StoreError
+pub async fn open(String, migrations~ : Array[String], tables? : String) -> Store raise StoreError
 
 pub fn path(String, name~ : String, env~ : Map[String, String]) -> String
 

@@ -1,0 +1,10 @@
+{
+  "tree": "6aca36e44c836377a24dcf0ad82af516c694a002+d1fba762150c532c",
+  "lines": 384,
+  "serves": "tide-cli#16",
+  "considered": "jobs/ reusing db/'s Store::read and write for every query, rather than SQL of its own; the stream's Events for job follow; one poll for wait and follow; Refusal::all and the commands lists built entry by entry; job states kept as Json in Answer",
+  "reviewer": "codex:01a24bc6-e7b2-7283-b945-8c42b98114d6:default",
+  "author": "claude-code:ad3a5cb9-7b52-5751-8e4b-67395cfa4634:opus",
+  "cut": "In skeleton/templates/cmd/main/main.mbt.tmpl, build the manual’s option and command arrays once using capability sections for individual entries, and apply the jobs-only path filter to the existing manual.paths call. In skeleton/templates/core/core.mbt.tmpl, build Refusal::all the same way, preserving entry order. In skeleton/templates/core/core.mbt.tmpl, skeleton/templates/core/json.mbt.tmpl, and skeleton/templates/service/service.mbt.tmpl, keep job states as Json through the Answer variants and remove the stringify/parse round trips while retaining the wire format. In skeleton/templates/service/service.mbt.tmpl, share one polling loop for wait and follow, draining events before returning the final answer when following and checking the timeout only when waiting.",
+  "answer": "Made: wait and follow are one function, watch, its events discarded for wait and its timeout None for follow. Not made: the arrays and Refusal::all stay whole lines per combination because moon fmt --check writes a short array on one line and a long one an entry per line, so entry-by-entry sections fail the tool's fmt gate for the short ones (the same reason the existing db/serve/stream sections are whole lines); the paths filter needs the chained multi-line form only with jobs, for the same reason. Job states stay JSON text in Answer because moon prove 0.1.20261126 cannot read a Json in core (core.mbt's Answer says so; Changes and Exported hold text for the same reason)."
+}
