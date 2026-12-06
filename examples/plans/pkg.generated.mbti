@@ -1,0 +1,15 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "sunfmin/tide-cli/examples/plans"
+
+// Values
+
+// Errors
+
+// Types and methods
+type Command
+
+type Refusal
+
+// Type aliases
+
+// Traits
