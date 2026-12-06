@@ -1,0 +1,10 @@
+{
+  "tree": "b8b1398f2018e083661b1a425fc9bed3d3b122a4+8e09f0eacff4a088",
+  "lines": 293,
+  "serves": "tide-cli#10",
+  "considered": "skeleton.unheaded/hash/filled and setup.read, reused for the survey; drift's skeleton_findings, not merged (doctor reports, upgrade plans)",
+  "reviewer": "codex:01a24b05-0df5-7260-b417-3dc2ee32e5eb:default",
+  "author": "claude-code:45e50fa9-1f2b-552f-969b-77041113dc23:opus",
+  "cut": "In skeleton/upgrade.mbt, have add append unknown_capability to any record faults and return them directly, deleting the empty capability table and unreachable upgrade call. In the same file, have the missing-file and intact-header branches yield their reason and share one Write construction. In cmd/main/upgrade_wbtest.mbt, reuse fresh(root) in the older-skeleton gate test to create the tool and check that new succeeded.",
+  "answer": "Made the second cut: one Write construction, each branch yielding its why. Kept the capability table and add's upgrade call: the issue asks that layer 6 only add entries, so add's path through upgrade is written now. Kept new in the gate test: fresh(root) writes files alone, and the gate needs what new runs there (git init, slimfit init, docfit init)."
+}

@@ -88,37 +88,32 @@ pub fn upgrade(
   for file in filled(name) {
     let (path, fresh, kind) = file
     guard kind is Skeleton else { continue }
-    guard files.get(path) is Some(text) else {
-      written.push({
-        path,
-        text: fresh,
-        why: "missing: this skeleton writes it",
-      })
-      continue
+    let why = match files.get(path) {
+      None => "missing: this skeleton writes it"
+      Some(text) if text == fresh => continue
+      Some(text) =>
+        match unheaded(path, text) {
+          None => {
+            left.push({
+              path,
+              why: "its header line was deleted: it is the tool's own, never written",
+              fix: "to take the skeleton's back, delete it and run `tide-cli upgrade`",
+            })
+            continue
+          }
+          Some((header, body)) if hash(body) != header.hash => {
+            left.push({
+              path,
+              why: "edited under its header: the hash it records no longer holds",
+              fix: "make it the tool's own by deleting its header line, or delete it and run `tide-cli upgrade` to take the skeleton's",
+            })
+            continue
+          }
+          Some((header, _)) =>
+            "as skeleton \{header.version} wrote it, its hash holding: written as this tide-cli's skeleton \{VERSION} writes it"
+        }
     }
-    if text == fresh {
-      continue
-    }
-    match unheaded(path, text) {
-      None =>
-        left.push({
-          path,
-          why: "its header line was deleted: it is the tool's own, never written",
-          fix: "to take the skeleton's back, delete it and run `tide-cli upgrade`",
-        })
-      Some((header, body)) if hash(body) != header.hash =>
-        left.push({
-          path,
-          why: "edited under its header: the hash it records no longer holds",
-          fix: "make it the tool's own by deleting its header line, or delete it and run `tide-cli upgrade` to take the skeleton's",
-        })
-      Some((header, _)) =>
-        written.push({
-          path,
-          text: fresh,
-          why: "as skeleton \{header.version} wrote it, its hash holding: written as this tide-cli's skeleton \{VERSION} writes it",
-        })
-    }
+    written.push({ path, text: fresh, why, })
   }
   if skeleton < VERSION {
     let record = files[record_path]
