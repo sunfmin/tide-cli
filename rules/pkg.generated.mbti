@@ -1,0 +1,33 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "sunfmin/tide-cli/rules"
+
+import {
+  "moonbitlang/core/debug",
+  "sunfmin/tide-cli/help",
+}
+
+// Values
+pub fn manual() -> @help.Help[Command]
+
+pub fn rust_named(String) -> Array[String]
+
+pub fn skill() -> String raise @help.Faults
+
+pub fn topics() -> Array[(String, Source, String)]
+
+// Errors
+
+// Types and methods
+pub enum Command {
+  Help
+}
+
+#derive(Eq, @debug.Debug)
+pub enum Source {
+  AgentCli
+  TideCli
+}
+
+// Type aliases
+
+// Traits

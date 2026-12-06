@@ -1,0 +1,133 @@
+import {
+  "sunfmin/tide-cli/help",
+}
+
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+} for "test"
+
+// Each topic's Markdown, embedded when the package is built. Those under
+// agent-cli/ are agent-cli's, at the commit .agent-cli-rev pins.
+
+options(
+  "pre-build": [
+    {
+      "input": "agent-cli/beliefs.md",
+      "output": "embedded_beliefs.mbt",
+      "command": ":embed -i $input -o $output --name md_beliefs",
+    },
+    {
+      "input": "agent-cli/words.md",
+      "output": "embedded_words.mbt",
+      "command": ":embed -i $input -o $output --name md_words",
+    },
+    {
+      "input": "topics/alignment.md",
+      "output": "embedded_alignment.mbt",
+      "command": ":embed -i $input -o $output --name md_alignment",
+    },
+    {
+      "input": "topics/capabilities.md",
+      "output": "embedded_capabilities.mbt",
+      "command": ":embed -i $input -o $output --name md_capabilities",
+    },
+    {
+      "input": "topics/checklist.md",
+      "output": "embedded_checklist.mbt",
+      "command": ":embed -i $input -o $output --name md_checklist",
+    },
+    {
+      "input": "topics/compose.md",
+      "output": "embedded_compose.mbt",
+      "command": ":embed -i $input -o $output --name md_compose",
+    },
+    {
+      "input": "topics/database.md",
+      "output": "embedded_database.mbt",
+      "command": ":embed -i $input -o $output --name md_database",
+    },
+    {
+      "input": "topics/diagnose.md",
+      "output": "embedded_diagnose.mbt",
+      "command": ":embed -i $input -o $output --name md_diagnose",
+    },
+    {
+      "input": "topics/every-tool.md",
+      "output": "embedded_every_tool.mbt",
+      "command": ":embed -i $input -o $output --name md_every_tool",
+    },
+    {
+      "input": "topics/gate.md",
+      "output": "embedded_gate.mbt",
+      "command": ":embed -i $input -o $output --name md_gate",
+    },
+    {
+      "input": "topics/handle.md",
+      "output": "embedded_handle.mbt",
+      "command": ":embed -i $input -o $output --name md_handle",
+    },
+    {
+      "input": "topics/jobs.md",
+      "output": "embedded_jobs.mbt",
+      "command": ":embed -i $input -o $output --name md_jobs",
+    },
+    {
+      "input": "topics/manual.md",
+      "output": "embedded_manual.mbt",
+      "command": ":embed -i $input -o $output --name md_manual",
+    },
+    {
+      "input": "topics/operators.md",
+      "output": "embedded_operators.mbt",
+      "command": ":embed -i $input -o $output --name md_operators",
+    },
+    {
+      "input": "topics/output.md",
+      "output": "embedded_output.mbt",
+      "command": ":embed -i $input -o $output --name md_output",
+    },
+    {
+      "input": "topics/packages.md",
+      "output": "embedded_packages.mbt",
+      "command": ":embed -i $input -o $output --name md_packages",
+    },
+    {
+      "input": "topics/prove.md",
+      "output": "embedded_prove.mbt",
+      "command": ":embed -i $input -o $output --name md_prove",
+    },
+    {
+      "input": "topics/serve.md",
+      "output": "embedded_serve.mbt",
+      "command": ":embed -i $input -o $output --name md_serve",
+    },
+    {
+      "input": "topics/sessions.md",
+      "output": "embedded_sessions.mbt",
+      "command": ":embed -i $input -o $output --name md_sessions",
+    },
+    {
+      "input": "topics/state.md",
+      "output": "embedded_state.mbt",
+      "command": ":embed -i $input -o $output --name md_state",
+    },
+    {
+      "input": "topics/streams.md",
+      "output": "embedded_streams.mbt",
+      "command": ":embed -i $input -o $output --name md_streams",
+    },
+    {
+      "input": "topics/support.md",
+      "output": "embedded_support.mbt",
+      "command": ":embed -i $input -o $output --name md_support",
+    },
+    {
+      "input": "topics/tests.md",
+      "output": "embedded_tests.mbt",
+      "command": ":embed -i $input -o $output --name md_tests",
+    },
+  ],
+)
