@@ -11,7 +11,7 @@ On MoonBit's native target each capability rests on one library, pinned in the t
 
 - `db`: `moonbitstack/moonsqlite@0.4.3`, SQLite vendored, so no host library is needed.
 - `postgres`: `moonbit-community/postgres@0.1.4`, a pure MoonBit async client and pool.
-- `serve`: `moonbitlang/async@0.22.11`, its `http` server and client.
+- `serve`: `moonbitlang/async`'s `http` server and client, which the moon `.moon-version` pins ships in its core: no module to pin.
 - `jobs`: a row in the store, its runner a process of `moonbitlang/async`'s `process`.
 - `stream`: one JSON line per event over `moonbitlang/async`'s HTTP and stdout.
 - `session`, `operators`, `support`: deferred until their signing library is tried.
@@ -20,6 +20,6 @@ That runtime is async throughout: `handle` is an `async fn`, the binary's `main`
 
 ## The runtime
 
-What every tool would otherwise write again (opening and migrating the store, the HTTP transport and server, the job runner, the stream) belongs in one runtime, kept in tide-cli, with only the capabilities a tool chose. `tide-cli add <capability>` copies a capability's runtime into the tool, each file headed as the skeleton's, records the choice in tide-cli.toml's `capabilities`, and imports the capability's library; `tide-cli upgrade` rewrites the copy when tide-cli's changes. tide-cli adds `db` so far: until it adds another, a tool that needs it builds it on the library above, in its effect package, by the rules of its topic.
+What every tool would otherwise write again (opening and migrating the store, the HTTP transport and server, the job runner, the stream) belongs in one runtime, kept in tide-cli, with only the capabilities a tool chose. `tide-cli add <capability>` copies a capability's runtime into the tool, each file headed as the skeleton's, records the choice in tide-cli.toml's `capabilities`, and imports the capability's library; `tide-cli upgrade` rewrites the copy when tide-cli's changes. tide-cli adds `db` and `serve` so far: until it adds another, a tool that needs it builds it on the library above, in its effect package, by the rules of its topic.
 
 A tool's own code is its `Request` and `Answer`, its `handle`, its list of migrations, its commands. The runtime's copy is never edited in the tool: code edited in each tool cannot be brought back to one home.

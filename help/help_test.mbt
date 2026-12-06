@@ -199,7 +199,7 @@ impl @help.Command for Verbs with fn help(self) {
 }
 
 ///|
-test "paths: one per command a server answers, one per verb, each with its line" {
+test "paths: one per command a server answers and one per verb each with its line" {
   let help = @help.Help::new("tool", text="Does it.", commands=[Run])
   assert_eq(help.paths(served=_ => true).map(p => (p.1, p.2)), [
     ("/run", "Runs it."),

@@ -10,9 +10,15 @@ import {
 {{/db}}
   "{{name}}/help",
   "{{name}}/output",
+{{#serve}}
+  "{{name}}/serve",
+{{/serve}}
   "{{name}}/service",
   "moonbitlang/core/argparse",
   "moonbitlang/core/env",
+{{#serve}}
+  "moonbitlang/core/async/signal",
+{{/serve}}
 }
 
 import {
@@ -20,6 +26,14 @@ import {
 {{#db}}
   "moonbitlang/core/async/fs",
 {{/db}}
+{{#serve}}
+{{^db}}
+  "moonbitlang/core/async/fs",
+{{/db}}
+  "moonbitlang/core/async/http",
+  "moonbitlang/core/async/socket",
+  "moonbitlang/core/encoding/utf8",
+{{/serve}}
   "moonbitlang/core/async/process",
   "moonbitlang/core/json",
 } for "wbtest"

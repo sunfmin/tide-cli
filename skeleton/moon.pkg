@@ -10,7 +10,7 @@ import {
 
 // What `tide-cli new` writes, embedded when the package is built: each
 // template under templates/, tide-cli's own help and output packages, which
-// the new tool's binary is built on, its runtime of `db`, the moon
+// the new tool's binary is built on, its runtimes of `db` and `serve`, the moon
 // .moon-version pins, and moon.mod, whose imports pin each capability's
 // modules.
 
@@ -160,6 +160,21 @@ options(
       "input": "../db/moon.pkg",
       "output": "embedded_v_db_moon_pkg.mbt",
       "command": ":embed -i $input -o $output --name v_db_moon_pkg",
+    },
+    {
+      "input": "../serve/moon.pkg",
+      "output": "embedded_v_serve_moon_pkg.mbt",
+      "command": ":embed -i $input -o $output --name v_serve_moon_pkg",
+    },
+    {
+      "input": "../serve/serve.mbt",
+      "output": "embedded_v_serve_serve_mbt.mbt",
+      "command": ":embed -i $input -o $output --name v_serve_serve_mbt",
+    },
+    {
+      "input": "../serve/serve_test.mbt",
+      "output": "embedded_v_serve_serve_test_mbt.mbt",
+      "command": ":embed -i $input -o $output --name v_serve_serve_test_mbt",
     },
     {
       "input": "../moon.mod",

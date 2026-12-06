@@ -3,7 +3,15 @@
 /// Answers every command: the one function the binary carries a `Request`
 /// to. It reads nothing yet, so it is not `async`; it becomes so with the
 /// first command that reads the world, and its callers stay as they are.
+{{^serve}}
 pub fn handle(request : @core.Request) -> @core.Answer {
+{{/serve}}
+{{#serve}}
+/// `caller` says who asked, which it decides from: every caller may run
+/// every command.
+pub fn handle(request : @core.Request, caller~ : @core.Caller) -> @core.Answer {
+  guard caller is Anyone
+{{/serve}}
   match request {
     Doctor => Doctor(findings=[])
   }
@@ -16,7 +24,19 @@ pub fn handle(request : @core.Request) -> @core.Answer {
 /// the request from it, and holds nothing after. A read answers in one
 /// transaction (`store.read`), a write in one `BEGIN IMMEDIATE` transaction
 /// that records each change (`store.write`).
+{{^serve}}
 pub async fn handle(request : @core.Request, db~ : String) -> @core.Answer {
+{{/serve}}
+{{#serve}}
+/// `caller` says who asked, which it decides from: every caller may run
+/// every command.
+pub async fn handle(
+  request : @core.Request,
+  caller~ : @core.Caller,
+  db~ : String,
+) -> @core.Answer {
+  guard caller is Anyone
+{{/serve}}
   try {
     let store = @db.open(db, migrations=@core.migrations)
     defer store.close()
@@ -67,3 +87,140 @@ fn refused(error : @db.StoreError, db : String) -> @core.Answer {
   }
 }
 {{/db}}
+{{#serve}}
+
+///|
+/// Serves every command over HTTP on `listen` until sent SIGTERM: `POST` on
+/// one of `paths`, the manual's, with a `Request` as its body, answered by
+/// `handle` with the status its refusal derives, the caller `Anyone`. Once
+/// it listens it prints `{"serving": "<url>"}` at once, unbuffered. It
+/// answers only a refusal, when it cannot serve.
+{{^db}}
+pub async fn serve(listen : String, paths~ : Array[String]) -> @core.Answer? {
+{{/db}}
+{{#db}}
+pub async fn serve(
+  listen : String,
+  paths~ : Array[String],
+  db~ : String,
+) -> @core.Answer? {
+{{/db}}
+  @serve.serve(
+    listen,
+    paths~,
+    answer=body => {
+      let request : @core.Request = @json.from_json(body) catch {
+        error => {
+          let answer = turned(
+            BadRequest("the body is not a `Request`: \{error}"),
+          )
+          return (answer.status(), ToJson::to_json(answer))
+        }
+      }
+{{^db}}
+      let answer = handle(request, caller=Anyone)
+{{/db}}
+{{#db}}
+      let answer = handle(request, caller=Anyone, db~)
+{{/db}}
+      (answer.status(), ToJson::to_json(answer))
+    },
+    refused=refusal => {
+      let answer = turned(refusal)
+      (answer.status(), ToJson::to_json(answer))
+    },
+    listening=url => @serve.say(ToJson::to_json(@core.Answer::Serving(url~))),
+    max_file=@core.MAX_FILE,
+  ) catch {
+    error => return Some(failed(error))
+  }
+  None
+}
+
+///|
+/// Sends `request` to the `serve` at `server`, its files with it, and
+/// answers what that answered: the same JSON, and so the same exit code, as
+/// a local run.
+pub async fn call(server : String, request : @core.Request) -> @core.Answer {
+  let answer = @serve.call(
+    server,
+    ToJson::to_json(request),
+    files=request.files(),
+    max_file=@core.MAX_FILE,
+  ) catch {
+    error => return failed(error)
+  }
+  @json.from_json(answer) catch {
+    error =>
+      @core.Answer::refuse(
+        NoServer,
+        "`\{server}` answered what is not an answer: \{error}",
+        "check `\{@core.binary} serve` runs there, and the URL",
+      )
+  }
+}
+
+///|
+/// The answer refusing what the server refused itself.
+fn turned(refusal : @serve.Refused) -> @core.Answer {
+  match refusal {
+    UnknownPath(path) =>
+      @core.Answer::refuse(
+        UnknownPath,
+        "`\{path}` is not served",
+        "run `\{@core.binary} help api` for the paths there are",
+      )
+    BadRequest(why) =>
+      @core.Answer::refuse(
+        BadRequest,
+        why,
+        "send the whole request as JSON, as `\{@core.binary} --server` does",
+      )
+    NotReady =>
+      @core.Answer::refuse(
+        NotReady,
+        "the server is draining, sent SIGTERM",
+        "send it to another server, or again once this one is back",
+      )
+    TooLarge(limit~) =>
+      @core.Answer::refuse(
+        TooLarge,
+        "the body is past \{limit} bytes and the room beside them",
+        "send a file of at most \{limit} bytes",
+      )
+  }
+}
+
+///|
+/// The answer refusing for what `serve` or `call` refused.
+fn failed(error : @serve.ServeError) -> @core.Answer {
+  match error {
+    NotLoopback(listen) =>
+      @core.Answer::refuse(
+        NotLoopback,
+        "`\{listen}` is not a loopback address",
+        "listen on `127.0.0.1:<port>`: without an authenticator `\{@core.binary} serve` serves this machine alone",
+      )
+    ListenFailed(listen~, why~) =>
+      @core.Answer::refuse(
+        ListenFailed,
+        "cannot listen on `\{listen}`: \{why}",
+        "give `--listen` a free port, or `127.0.0.1:0` for any",
+      )
+    NoServer(server~, why~) =>
+      @core.Answer::refuse(
+        NoServer,
+        "cannot reach `\{server}`: \{why}",
+        "check `\{@core.binary} serve` runs there, and the URL",
+      )
+    TooLarge(file~, limit~) =>
+      @core.Answer::refuse(
+        TooLarge,
+        "`\{file}` is larger than \{limit} bytes",
+        "send a file of at most \{limit} bytes",
+      )
+    NoFile(file~, why~) =>
+      @core.Answer::usage("`\{file}` cannot be read: \{why}")
+  }
+}
+{{/serve}}

@@ -173,3 +173,240 @@ async test "a store that cannot be opened is refused bad_store; a cursor not han
   })
 }
 {{/db}}
+{{#serve}}
+
+///|
+/// A `{{name}} serve` started on a free loopback port, for one test.
+struct Served {
+  url : String
+  pid : Int32
+  /// Its stderr: one JSON line per request.
+  err : String
+  /// The arguments that reach the store it serves, for a local run.
+  here : Array[String]
+}
+
+///|
+/// Runs `body` against a `{{name}} serve` of its own, started on a free
+/// loopback port, and stops it after. Its first line, `{"serving": "<url>"}`,
+/// is read as the process prints it: a caller waits for it.
+async fn with_served(body : async (Served) -> Unit) -> Unit {
+  let root = @fs.tmpdir(prefix="{{name}}-serve-")
+  defer @fs.remove(root, recursive=true)
+{{#db}}
+  let here = ["--db", "\{root}/{{name}}.db"]
+{{/db}}
+{{^db}}
+  let here = []
+{{/db}}
+  let exe = binary()
+  let (out, written) = @process.read_from_process()
+  @async.with_task_group(group => {
+    let process = @process.spawn(
+      group,
+      exe,
+      ["serve", "--listen", "127.0.0.1:0", ..here],
+      stdout=Shared(written),
+      stderr=ToFile("\{root}/err.log"),
+      accepted_exit_code=_ => true,
+    )
+    written.close()
+    guard out.read_until(b"\n") is Some(line) else {
+      fail("serve printed no line")
+    }
+    guard @json.parse(@utf8.decode(line)) is Object(serving) &&
+      serving.get("serving") is Some(String(url)) else {
+      fail("not its serving line: \{@utf8.decode(line)}")
+    }
+    body({ url, pid: process.pid, err: "\{root}/err.log", here, })
+    terminate(process.pid)
+    process.wait() |> ignore
+  })
+}
+
+///|
+/// Sends the process `pid` SIGTERM, as a container being stopped is.
+async fn terminate(pid : Int32) -> Unit {
+  @process.run("kill", ["-TERM", pid.to_string()], accepted_exit_code=_ => true)
+  |> ignore
+}
+
+///|
+/// Whether the process `pid` is still running.
+async fn running(pid : Int32) -> Bool {
+  let probed = @process.run("kill", ["-0", pid.to_string()], stderr=Discard, accepted_exit_code=_ => {
+    true
+  })
+  probed.exit_code == 0
+}
+
+///|
+/// The code of `answer`'s first fault.
+fn fault_code(answer : Json) -> String {
+  guard answer is Object(fields) &&
+    fields.get("faults") is Some(Array(faults)) &&
+    faults.get(0) is Some(Object(fault)) &&
+    fault.get("code") is Some(String(code)) else {
+    return ""
+  }
+  code
+}
+
+///|
+async test "every command answers through --server the JSON and exit code it answers locally" {
+  with_served(served => {
+    let commands = paths(manual())
+    assert_true(commands.length() > 0)
+    for command in commands {
+      let argv = command.1
+        .split("/")
+        .filter(w => w != "")
+        .map(w => w.to_owned())
+        .collect()
+      let (code, out, _) = run([..argv, ..served.here])
+      let (remote, answer, err) = run(["--server", served.url, ..argv])
+      assert_eq(err, "", msg=command.1)
+      assert_eq(
+        (remote, @json.parse(answer)),
+        (code, @json.parse(out)),
+        msg=command.1,
+      )
+    }
+    // A server that is not there is refused no_server.
+    let (code, out, _) = run(["--server", "http://127.0.0.1:1", "doctor"])
+    assert_eq((code, fault_code(@json.parse(out))), (10, "no_server"))
+  })
+}
+
+///|
+async test "every command in the manual has its path, served, with no list of its own" {
+  // The commands, as `--help` lists them: one added to the manual is here
+  // with no other edit, and so must its path be.
+  let (_, index, _) = run(["--help"])
+  let named = index
+    .split("\n")
+    .filter_map(line => {
+      let prefix = "- `\{@core.binary} "
+      guard line.has_prefix(prefix) else { return None }
+      let rest = line[prefix.length():]
+      guard rest.find("`") is Some(end) else { return None }
+      Some(rest[:end].to_owned())
+    })
+    .filter(name => !name.contains(" ") && name != "serve" && name != "help")
+    .collect()
+  let (code, api, _) = run(["help", "api"])
+  assert_eq(code, 0)
+  with_served(served => {
+    for name in named {
+      assert_true(api.contains("- `POST /\{name}"), msg="\{name}: \{api}")
+      for command in paths(manual()) {
+        if command.1.has_prefix("/\{name}") {
+          let (head, body) = @http.post_json(served.url + command.1, {
+            "command": Json::string(name),
+          })
+          assert_true(fault_code(body.json()) != "unknown_path", msg=command.1)
+          ignore(head)
+        }
+      }
+    }
+  })
+}
+
+///|
+async test "an unknown path is refused unknown_path, 404, its request id echoed and logged" {
+  with_served(served => {
+    let (head, body) = @http.post_json(
+      served.url + "/nosuch",
+      { "command": "nosuch" },
+      headers={ "X-Request-Id": "test-1" },
+    )
+    assert_eq((head.code, fault_code(body.json())), (404, "unknown_path"))
+    assert_eq(head.headers.get("X-Request-Id"), Some("test-1"))
+    let (head, body) = @http.post_text(served.url + "/doctor", "{")
+    assert_eq((head.code, fault_code(body.json())), (400, "bad_request"))
+    let (head, body) = @http.get(served.url + "/healthz")
+    assert_eq((head.code, body.json()), (200, { "live": true }))
+    let logged = @fs.read_text(served.err)
+    guard logged.split("\n").next() is Some(first) &&
+      @json.parse(first) is Object(line) else {
+      fail(logged)
+    }
+    assert_eq(line.get("request_id"), Some(Json::string("test-1")))
+    assert_eq(line.get("path"), Some(Json::string("/nosuch")))
+    assert_eq(line.get("status"), Some(Json::number(404)))
+    for key in ["client", "method", "ms"] {
+      assert_true(line.contains(key), msg=key)
+    }
+  })
+}
+
+///|
+async test "serve refuses an address other than loopback: not_loopback, exit 8" {
+  let (code, out, _) = run(["serve", "--listen", "0.0.0.0:0"])
+  assert_eq((code, fault_code(@json.parse(out))), (8, "not_loopback"))
+}
+
+///|
+/// What the server answers on `conn` once `text` is sent on it: the
+/// response whole, up to the end of its chunked body.
+async fn exchange(conn : @socket.Tcp, text : String) -> String {
+  conn.write(@utf8.encode(text))
+  let got = StringBuilder()
+  while !got.to_string().has_suffix("0\r\n\r\n") {
+    guard conn.read() is Some(bytes) else { break }
+    got.write_string(@utf8.decode(bytes))
+  }
+  got.to_string()
+}
+
+///|
+async test "sent SIGTERM, serve answers readyz not_ready and the request in flight, then ends" {
+  with_served(served => {
+    let address = @socket.Addr::parse(
+      served.url.strip_prefix("http://").unwrap(),
+    )
+    let idle = @socket.Tcp::connect(address)
+    defer idle.close()
+    assert_true(
+      exchange(idle, "GET /readyz HTTP/1.1\r\nHost: x\r\n\r\n").has_prefix(
+        "HTTP/1.1 200",
+      ),
+    )
+    // A request in flight: its body only half sent.
+    let body = "{\"command\":\"doctor\"}"
+    let flight = @socket.Tcp::connect(address)
+    defer flight.close()
+    flight.write(
+      @utf8.encode(
+        "POST /doctor HTTP/1.1\r\nHost: x\r\nContent-Length: \{body.length()}\r\n\r\n" +
+        body[:5].to_owned(),
+      ),
+    )
+    @async.sleep(100)
+    terminate(served.pid)
+    // It takes no new connection.
+    let mut refused = false
+    for i = 0; i < 200 && !refused; i = i + 1 {
+      refused = try {
+        @socket.Tcp::connect(address).close()
+        false
+      } catch {
+        _ => true
+      }
+      @async.sleep(10)
+    }
+    assert_true(refused, msg="it still takes new connections")
+    let ready = exchange(idle, "GET /readyz HTTP/1.1\r\nHost: x\r\n\r\n")
+    assert_true(ready.has_prefix("HTTP/1.1 503"), msg=ready)
+    assert_true(ready.contains("\"code\":\"not_ready\""), msg=ready)
+    let answered = exchange(flight, body[5:].to_owned())
+    assert_true(answered.has_prefix("HTTP/1.1 200"), msg=answered)
+    assert_true(answered.contains("\"findings\":[]"), msg=answered)
+    // Then it ends, with nothing more sent to it.
+    for i = 0; i < 500 && running(served.pid); i = i + 1 {
+      @async.sleep(10)
+    }
+    assert_true(!running(served.pid), msg="it did not end")
+  })
+}
+{{/serve}}

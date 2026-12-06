@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**`Server::run_forever`**: cancelled, it cuts every connection: nothing in flight is answered, and `/readyz` never answers `not_ready`.",
+  "source": "docs/adr/0011-serve-s-runtime-derives-its-paths-from-the-manual-and-drains-on-cancellation.md:25",
+  "why": "a considered option, describing a library's behaviour, not something the tool promises"
+}

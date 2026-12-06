@@ -10,6 +10,9 @@ enum Command {
   Changes
   Db
 {{/db}}
+{{#serve}}
+  Serve
+{{/serve}}
   Help
 }
 
@@ -61,13 +64,32 @@ impl @help.Command for Command with fn help(self) {
           #|`{{name}} db export` answers `{"version": 1, "tables": {"<table>": [{"<column>": …}]}}`, `version` the schema's, every table by its rows.
         ),
         args=[
-          @help.Arg::positional(
-            "verb",
-            help="`export`: the whole store as JSON.",
-          ),
+          @help.Arg::positional("verb", help="What of the store.", values=[
+            ("export", "The whole store as JSON."),
+          ]),
         ],
       )
 {{/db}}
+{{#serve}}
+    Serve =>
+      @help.CommandHelp::new(
+        "serve",
+        group="Run by the operator",
+        text=(
+          #|Serves every command over HTTP until sent SIGTERM: a client runs `{{name}} --server <url> <command>` and gets what a local run answers, the same JSON and exit code.
+          #|
+          #|It listens on loopback only, with no authenticator, so every caller is `Anyone`; another address is refused `not_loopback`. Once it listens it prints `{"serving": "<url>"}` at once, then one JSON line per request on stderr; `{{name}} help api` lists its paths. Sent SIGTERM, it takes no new connection, answers `/readyz` `not_ready`, and ends once every request it is answering is answered, within 20 s.
+        ),
+        args=[
+          @help.Arg::option(
+            "listen",
+            help="Where to listen: a loopback address and its port; port 0 takes a free one.",
+            value_name="ADDR",
+            default="127.0.0.1:7878",
+          ),
+        ],
+      )
+{{/serve}}
     Help =>
       @help.CommandHelp::new(
         "help",
@@ -87,7 +109,12 @@ impl @help.Command for Command with fn help(self) {
 ///|
 /// The binary's manual, assembled from the help written on each type.
 fn manual() -> @help.Help[Command] {
+{{#serve}}
+  let manual = @help.Help::new(
+{{/serve}}
+{{^serve}}
   @help.Help::new(
+{{/serve}}
     @core.binary,
     text=(
       #|Say here, in a sentence or two, what `{{name}}` does and for whom.
@@ -96,6 +123,10 @@ fn manual() -> @help.Help[Command] {
       #|It keeps its data in its own SQLite store, `$XDG_DATA_HOME/{{name}}/{{name}}.db` (`~/.local/share` when unset), or `--db`, or `{{NAME}}_DB`; opening it migrates it. Every write is one `BEGIN IMMEDIATE` transaction, and its `--dry-run` runs it and rolls it back. A read answers the store's cursor, which `{{name}} changes --since` follows on from.
       #|
 {{/db}}
+{{#serve}}
+      #|Every command runs here, or on the `{{name}} serve` that `--server` or `{{NAME}}_SERVER` names, with the same answer.
+      #|
+{{/serve}}
       #|Every command answers one JSON object on stdout. A refusal is `{"error": "…", "faults": [{"code": "…", "message": "…", "fix": "…"}]}`, its exit code the first fault's; each code is one of:
       #|
       #|{table:refusal}
@@ -103,9 +134,12 @@ fn manual() -> @help.Help[Command] {
       #|Run `{{name}} doctor` first on a new host.
     ),
 {{^db}}
+{{^serve}}
     commands=[Doctor, Help],
+{{/serve}}
 {{/db}}
 {{#db}}
+{{^serve}}
     args=[
       @help.Arg::option(
         "db",
@@ -115,9 +149,57 @@ fn manual() -> @help.Help[Command] {
       ),
     ],
     commands=[Doctor, Changes, Db, Help],
+{{/serve}}
 {{/db}}
+{{#serve}}
+    args=[
+{{#db}}
+      @help.Arg::option(
+        "db",
+        help="The SQLite store; made, with its directory, when first opened. `$XDG_DATA_HOME/{{name}}/{{name}}.db` when not given. With `--server`, the server's.",
+        value_name="PATH",
+        env="{{NAME}}_DB",
+      ),
+{{/db}}
+      @help.Arg::option(
+        "server",
+        help="A `{{name}} serve` to send each command to, in place of running it here.",
+        value_name="URL",
+        env="{{NAME}}_SERVER",
+      ),
+    ],
+{{#db}}
+    commands=[Doctor, Changes, Db, Serve, Help],
+{{/db}}
+{{^db}}
+    commands=[Doctor, Serve, Help],
+{{/db}}
+  )
+{{/serve}}
+{{^serve}}
   ).table("refusal", @core.Refusal::all())
+{{/serve}}
+{{#serve}}
+  manual
+  .table("refusal", @core.Refusal::all())
+  .constant("MAX_FILE", @core.MAX_FILE)
+  .topic(
+    @help.Topic::new(
+      "api",
+      @serve.api(@core.binary, paths(manual).map(path => (path.1, path.2))),
+    ),
+  )
+{{/serve}}
 }
+{{#serve}}
+
+///|
+/// The commands `serve` answers, each by its path: every command of the
+/// manual but `serve` and `help`, which the binary answers itself.
+fn paths(manual : @help.Help[Command]) -> Array[(Command, String, String)] {
+  manual.paths(served=command => !(command is (Serve | Help)))
+}
+{{/serve}}
 
 ///|
 /// Prints `answer` and exits with its code.
@@ -133,10 +215,7 @@ fn finish(answer : @core.Answer) -> Unit {
 /// Answers `help`: the index with no topic, else the topic, `all` the whole
 /// manual.
 fn help(manual : @help.Help[Command], args : @argparse.Matches) -> Unit {
-  let topic = match args.values.get("topic") {
-    Some([topic, ..]) => topic
-    _ => ""
-  }
+  let topic = value(args, "topic")
   let answer = try {
     if topic == "" {
       manual.index()
@@ -153,7 +232,12 @@ fn help(manual : @help.Help[Command], args : @argparse.Matches) -> Unit {
 /// Entry point: parse argv into a `Request`, carry it to `handle`, print its
 /// `Answer` with the exit code it derives.
 {{^db}}
+{{^serve}}
 fn main {
+{{/serve}}
+{{#serve}}
+async fn main {
+{{/serve}}
 {{/db}}
 {{#db}}
 async fn main {
@@ -168,32 +252,30 @@ async fn main {
     Answer(text) => @output.markdown(text)
     Refused(why) => finish(@core.Answer::usage(why))
 {{^db}}
+{{^serve}}
     Run(Doctor, _) => finish(@service.handle(Doctor))
+{{/serve}}
 {{/db}}
 {{#db}}
-    Run(Doctor, args) => finish(@service.handle(Doctor, db=store(args)))
+    Run(Doctor, args) => finish(carry(Doctor, args))
     Run(Changes, args) => {
       let since = match value(args, "since") {
         "" => None
         since => Some(since)
       }
-      finish(@service.handle(Changes(since~), db=store(args)))
+      finish(carry(Changes(since~), args))
     }
-    Run(Db, args) =>
-      if value(args, "verb") == "export" {
-        finish(@service.handle(Db(Export), db=store(args)))
-      } else {
-        finish(
-          @core.Answer::usage(
-            "`db` takes the verb `export`, not `\{value(args, "verb")}`",
-          ),
-        )
-      }
+    Run(Db, args) => finish(carry(Db(Export), args))
 {{/db}}
+{{#serve}}
+{{^db}}
+    Run(Doctor, args) => finish(carry(Doctor, args))
+{{/db}}
+    Run(Serve, args) => serve(manual, args)
+{{/serve}}
     Run(Help, args) => help(manual, args)
   }
 }
-{{#db}}
 
 ///|
 /// The one value an argument was given; empty when it was given none.
@@ -203,6 +285,19 @@ fn value(args : @argparse.Matches, name : String) -> String {
     _ => ""
   }
 }
+{{#db}}
+{{^serve}}
+
+///|
+/// Carries `request` to `handle`, in this process, on the store `--db`
+/// names.
+async fn carry(
+  request : @core.Request,
+  args : @argparse.Matches,
+) -> @core.Answer {
+  @service.handle(request, db=store(args))
+}
+{{/serve}}
 
 ///|
 /// The store's path: `--db` or `{{NAME}}_DB`, else in the XDG data directory.
@@ -210,3 +305,41 @@ fn store(args : @argparse.Matches) -> String {
   @db.path(value(args, "db"), name=@core.binary, env=@env.get_env_vars())
 }
 {{/db}}
+{{#serve}}
+
+///|
+/// Carries `request` to `handle`: to the server `--server` names when it
+/// names one, else in this process, its caller `Anyone`.
+async fn carry(
+  request : @core.Request,
+  args : @argparse.Matches,
+) -> @core.Answer {
+  match value(args, "server") {
+{{^db}}
+    "" => @service.handle(request, caller=Anyone)
+{{/db}}
+{{#db}}
+    "" => @service.handle(request, caller=Anyone, db=store(args))
+{{/db}}
+    server => @service.call(server, request)
+  }
+}
+
+///|
+/// Answers `serve`: serves every command until sent SIGTERM or SIGINT, and
+/// prints a refusal only when it cannot serve; once it listens it has
+/// printed its first line itself.
+async fn serve(manual : @help.Help[Command], args : @argparse.Matches) -> Unit {
+  @signal.set_global_cancellation_signals([SIGTERM, SIGINT])
+  let refused = @service.serve(
+    value(args, "listen"),
+    paths=paths(manual).map(path => path.1),
+{{#db}}
+    db=store(args),
+{{/db}}
+  )
+  if refused is Some(answer) {
+    finish(answer)
+  }
+}
+{{/serve}}

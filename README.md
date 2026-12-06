@@ -10,7 +10,7 @@ agent-cli's MoonBit version. agent-cli (`sunfmin/agent-cli`) is the rules, and t
 - the runtime of the capabilities (database, server, jobs, streams, sessions, operators, support);
 - release.
 
-What each agent-cli rule and part becomes, and the order the layers are built in, is decided in `docs/adr/`, starting at ADR 0001. Built so far: layer 1, the help library and the output contract; layer 2, tide-cli's own manual and the skill generated from it; layer 3, `new`; layer 4, `doctor` and `next`; layer 5, `upgrade` and `add`; and of layer 6, the capability `db`.
+What each agent-cli rule and part becomes, and the order the layers are built in, is decided in `docs/adr/`, starting at ADR 0001. Built so far: layer 1, the help library and the output contract; layer 2, tide-cli's own manual and the skill generated from it; layer 3, `new`; layer 4, `doctor` and `next`; layer 5, `upgrade` and `add`; and of layer 6, the capabilities `db` and `serve`.
 
 ## Where things are
 
@@ -20,6 +20,7 @@ What each agent-cli rule and part becomes, and the order the layers are built in
 - `skeleton/`: what `tide-cli new` writes: each file's template under `skeleton/templates/`, `{{name}}` the tool's name, with tide-cli's own `help/` and `output/` copied as they are; the header that marks a file the skeleton's; the name's rule and the refusal codes.
 - `skeleton/` also plans `upgrade` and `add`, pure: a tool's files and its tide-cli.toml in, the files to write and those to leave out, each with why.
 - `db/`: the runtime of the capability `db`, a tool's own SQLite store: opened and migrated, each read and write one transaction, the `changes` and their cursor, the export. `tide-cli add db` copies it into the tool, its tests with it.
+- `serve/`: the runtime of the capability `serve`, a tool's `handle` over HTTP: the server on loopback, each path derived from the manual, `/healthz` and `/readyz`, the drain on SIGTERM, the request id and the line logged for each request, files as `multipart/form-data`, and the client `--server` uses. `tide-cli add serve` copies it into the tool, its tests with it.
 - `drift/`: `doctor` and `next`, pure: a tool's files in, each rule's findings with their fixes out, and the same as factorium's idle tasks.
 - `setup/`: the effects: `new` reads the target, writes the files and runs `git init`, `docfit init` and `truefit promise` there; `upgrade` and `add` read a tool's files and write what the plan says, each beside itself then moved over it; `doctor` reads a tool's files and agent-cli's newest commit.
 - `cmd/main/`: the binary, `tide-cli`: `--help`, `help <topic>`, `help all`, `new`, `upgrade`, `add`, `doctor` and `next`; its tests run `new` into a temp directory and the new tool's `./gate.sh` there, `upgrade` on a tool made older and its gate after, and `doctor` against fixture tools, one per finding.

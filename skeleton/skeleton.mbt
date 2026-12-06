@@ -1,7 +1,7 @@
 ///|
 /// The skeleton's version: what a file's header records, so `upgrade` can
 /// tell which skeleton wrote it.
-pub const VERSION : Int32 = 3
+pub const VERSION : Int32 = 4
 
 ///|
 /// The header's words, before the version and the hash.
@@ -72,6 +72,9 @@ let files_table : Array[(String, String, Kind, String)] = [
   ("db/moon.pkg", v_db_moon_pkg, Skeleton, "db"),
   ("db/db.mbt", v_db_db_mbt, Skeleton, "db"),
   ("db/db_test.mbt", v_db_db_test_mbt, Skeleton, "db"),
+  ("serve/moon.pkg", v_serve_moon_pkg, Skeleton, "serve"),
+  ("serve/serve.mbt", v_serve_serve_mbt, Skeleton, "serve"),
+  ("serve/serve_test.mbt", v_serve_serve_test_mbt, Skeleton, "serve"),
   (record_path, t_record, Record, ""),
 ]
 
