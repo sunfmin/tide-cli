@@ -1,0 +1,51 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "sunfmin/tide-cli/skeleton"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "sunfmin/tide-cli/help",
+}
+
+// Values
+pub const VERSION : Int32 = 1
+
+pub fn files(String) -> Array[(String, String, Bool)]
+
+pub fn findings(String) -> Array[(String, String)]
+
+pub fn good_name(String) -> Bool
+
+pub fn hash(String) -> UInt64
+
+pub fn headed(String, String) -> String
+
+pub let mark : String
+
+pub fn max_name() -> Int32
+
+pub fn moon_version() -> String
+
+// Errors
+
+// Types and methods
+pub struct Fault {
+  code : Refusal
+  message : String
+  fix : String
+}
+pub fn Fault::new(Refusal, name~ : String, dir~ : String) -> Self
+pub impl @json.ToJson for Fault
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Refusal {
+  BadName
+  NotEmpty
+  NotADirectory
+}
+pub fn Refusal::all() -> Array[Self]
+pub impl @help.Table for Refusal
+
+// Type aliases
+
+// Traits

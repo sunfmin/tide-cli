@@ -1,0 +1,8 @@
+// `tide-cli new`'s effects: it reads the target, writes the skeleton there
+// and runs the programs that set the tool up.
+import {
+  "sunfmin/tide-cli/skeleton",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+}

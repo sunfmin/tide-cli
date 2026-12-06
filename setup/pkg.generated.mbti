@@ -1,0 +1,23 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "sunfmin/tide-cli/setup"
+
+import {
+  "moonbitlang/core/json",
+  "sunfmin/tide-cli/skeleton",
+}
+
+// Values
+pub async fn new(String, dir~ : String, dry_run~ : Bool) -> Answer
+
+// Errors
+
+// Types and methods
+pub enum Answer {
+  New(written~ : Array[String], findings~ : Array[(String, String)])
+  Refused(Array[@skeleton.Fault])
+}
+pub impl @json.ToJson for Answer
+
+// Type aliases
+
+// Traits
