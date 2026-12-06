@@ -1,0 +1,116 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "sunfmin/tide-cli/support"
+
+import {
+  "moonbitlang/core/debug",
+  "sunfmin/tide-cli/db",
+}
+
+// Values
+pub fn answerable(@db.Store, String) -> Ticket raise
+
+pub fn attachment(@db.Store, String, Attachment) -> Bytes raise
+
+pub fn close(@db.Store, String, dry_run~ : Bool, now? : Int64) -> Bool raise
+
+pub fn deliver(@db.Store, (Push) -> Bool raise, now? : Int64) -> Int32 raise
+
+pub fn feedback(@db.Store, user~ : String, text~ : String, screenshot? : Bytes, diagnostics? : Bytes, limits? : Limits, now? : Int64) -> Ticket raise
+
+pub fn inbox(@db.Store, String) -> Array[Message] raise
+
+pub let limits : Limits
+
+pub fn notify(@db.Tx, user~ : String, text~ : String, now? : Int64) -> String raise
+
+pub fn now() -> Int64
+
+pub fn queued(@db.Store) -> Array[Push] raise
+
+pub fn read(@db.Store, user~ : String, id~ : String, now? : Int64) -> Bool raise
+
+pub fn reply(@db.Tx, ticket~ : String, operator~ : String, text~ : String, limits? : Limits, now? : Int64) -> Replied raise
+
+pub fn replying(@db.Tx, String) -> String raise
+
+pub let tables : String
+
+pub fn ticket(@db.Store, String) -> (Ticket, Array[Reply]) raise
+
+pub fn tickets(@db.Store) -> Array[Ticket] raise
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror SupportError {
+  NoTicket(String)
+  NoMessage(String)
+  TicketClosed(String)
+  TooLong(what~ : String, limit~ : Int32)
+  TooLarge(what~ : String, limit~ : Int64)
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum Attachment {
+  Screenshot
+  Diagnostics
+}
+pub fn Attachment::name(Self) -> String
+pub fn Attachment::parse(String) -> Self?
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Limits {
+  text : Int32
+  screenshot : Int64
+  diagnostics : Int64
+}
+pub fn Limits::file(Self, Attachment, Int64) -> Unit raise SupportError
+pub fn Limits::lowered(Self, text~ : Int32, screenshot~ : Int64, diagnostics~ : Int64) -> Self
+pub fn Limits::text(Self, String, String) -> Unit raise SupportError
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Message {
+  id : String
+  kind : String
+  ticket : String?
+  text : String
+  at : Int64
+  read : Bool
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Push {
+  id : Int64
+  user : String
+  message : String
+  text : String
+  queued : Int64
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Replied {
+  reply : String
+  message : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Reply {
+  id : String
+  operator : String
+  text : String
+  at : Int64
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Ticket {
+  id : String
+  user : String
+  status : String
+  text : String
+  opened : Int64
+  attachments : Array[(String, Int64)]
+}
+
+// Type aliases
+
+// Traits
