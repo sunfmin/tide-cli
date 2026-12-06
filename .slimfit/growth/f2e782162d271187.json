@@ -1,0 +1,10 @@
+{
+  "tree": "450d369de623d32f49258aa0cd5344dea9fa6f13+d1fba762150c532c",
+  "lines": 535,
+  "serves": "tide-cli#17",
+  "considered": "db/'s runtime itself (SQLite, synchronous Tx, moondb values: the driver is async and its SQL another dialect, so postgres/ mirrors its interface instead), moondb's Value/Row for Tx (a conversion both ways for SQL that differs anyway), and a template per store (replaced by shared store sections, so db tools stay byte-identical)",
+  "reviewer": "codex:01a24bde-28f5-7450-bcaf-e760d673d704:default",
+  "author": "claude-code:4fe09a83-80ac-5fb0-9c0a-691f1dc46f18:opus",
+  "cut": "In postgres/postgres.mbt, have Store::write return the body’s result and Tx.changed directly from the transaction callback, removing the outer mutable flag. In postgres/postgres_test.mbt, reuse refusal for open checks and delete open_refusal. In skeleton/templates/cmd/main/main_wbtest.mbt.tmpl, share changed across both stores with only the SQLite close conditional, and let run accept a prebuilt executable so run_with can be deleted without rebuilding during the concurrent test. In skeleton/templates/core/core.mbt.tmpl, build Refusal::all from one list with conditional entries and preserve its order. In skeleton/templates/cmd/main/moon.pkg.tmpl and skeleton/templates/service/moon.pkg.tmpl, use the existing store marker for the identical native target setting.",
+  "answer": "Made four: Store::write answers (body, tx.changed) from its callback; open_refusal deleted for refusal; one changed with only close under db; run takes exe? and run_with is deleted; supported_targets under store with one comment. Not Refusal::all as one list: moon fmt collapses a short list onto one line ([Usage] for a tool with no capability, five entries for postgres alone), so the generated tool's moon fmt --check fails; tried, reverted."
+}
