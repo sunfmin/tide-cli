@@ -306,8 +306,8 @@ test "a caller runs a command its role admits, else role_needed; none sent, no_c
   for role in @core.Role::all() {
     assert_eq(@core.Role::parse(@help.Table::code(role)), Some(role))
   }
-  assert_true(issue.audited() && !@core.Request::Doctor.audited())
-  assert_true(@core.Request::Operator(List(reveal=true)).audited())
+  assert_true(issue.rule().1 && !@core.Request::Doctor.rule().1)
+  assert_eq(@core.Request::Operator(List(reveal=true)).rule(), (Admin, true))
   assert_eq(@core.Refusal::RoleNeeded.exit_code().get(), 28)
   assert_eq(@core.Refusal::RoleNeeded.status(), 403)
   assert_eq(@core.Refusal::PlanChanged.exit_code().get(), 32)

@@ -338,7 +338,7 @@ fn manual() -> @help.Help[Command] {
       #|
 {{/session}}
 {{#operators}}
-      #|Its operators each hold a credential of their own, issued by `{{name}} operator issue` and sent with each command to a server as `--token` or `{{NAME}}_TOKEN`; run here, a command's caller is `local`, who holds the store, every role theirs. Each command takes a least role, declared in the core's `Request::role`, and a caller below it is refused `role_needed`, naming it. The roles, least first, each admitting what those before it admit:
+      #|Its operators each hold a credential of their own, issued by `{{name}} operator issue` and sent with each command to a server as `--token` or `{{NAME}}_TOKEN`; run here, a command's caller is `local`, who holds the store, every role theirs. Each command takes a least role, declared in the core's `Request::rule`, and a caller below it is refused `role_needed`, naming it. The roles, least first, each admitting what those before it admit:
       #|
       #|{table:role}
       #|

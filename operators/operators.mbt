@@ -151,25 +151,31 @@ pub fn issue(
 ///|
 /// Every live credential, of `operator` alone when given, oldest first.
 pub fn live(tx : @db.Tx, operator? : String) -> Array[Credential] raise {
-  let rows = match operator {
-    Some(operator) =>
-      tx.query(
-        "SELECT id, operator, role, contact, issued FROM operator_credentials WHERE operator = ? AND revoked IS NULL ORDER BY issued, id",
-        [Text(operator)],
-      )
-    None =>
-      tx.query(
-        "SELECT id, operator, role, contact, issued FROM operator_credentials WHERE revoked IS NULL ORDER BY issued, id",
-        [],
-      )
+  let operator : @moondb.Value = match operator {
+    Some(operator) => Text(operator)
+    None => Null
   }
-  rows.map(row => {
+  tx
+  .query(
+    "SELECT \{columns} FROM operator_credentials WHERE (?1 IS NULL OR operator = ?1) AND revoked IS NULL ORDER BY issued, id",
+    [operator],
+  )
+  .map(credential)
+}
+
+///|
+/// The columns `credential` decodes, in its order.
+let columns = "id, operator, role, contact, issued"
+
+///|
+fn credential(row : @moondb.Row) -> Credential raise {
+  {
     id: row.text(0),
     operator: row.text(1),
     role: row.text(2),
     contact: row.text(3),
     issued: row.int64(4),
-  })
+  }
 }
 
 ///|
@@ -213,7 +219,7 @@ pub fn verify(store : @db.Store, token : String) -> Credential raise {
   }
   let rows = store.read(tx => {
     tx.query(
-      "SELECT id, operator, role, contact, issued, revoked IS NOT NULL FROM operator_credentials WHERE hash = ?",
+      "SELECT \{columns}, revoked IS NOT NULL FROM operator_credentials WHERE hash = ?",
       [Text(hashed(token))],
     )
   })
@@ -221,13 +227,7 @@ pub fn verify(store : @db.Store, token : String) -> Credential raise {
   if row.int(5) != 0 {
     raise Bad("it was revoked")
   }
-  {
-    id: row.text(0),
-    operator: row.text(1),
-    role: row.text(2),
-    contact: row.text(3),
-    issued: row.int64(4),
-  }
+  credential(row)
 }
 
 ///|

@@ -158,43 +158,24 @@ pub fn Role::parse(code : String) -> Role? {
 }
 
 ///|
-/// The least role that may run `self`: one exhaustive `match`, so a command
-/// added to `Request` without its role does not compile. Revealing personal
-/// fields takes `Admin`.
-pub fn Request::role(self : Request) -> Role {
+/// The least role that may run `self`, and whether its call is a row of the
+/// audit, answered or refused: a write, or a read that reveals personal
+/// fields. One exhaustive `match`, so a command added to `Request` without
+/// them does not compile. Revealing personal fields takes `Admin`.
+pub fn Request::rule(self : Request) -> (Role, Bool) {
   match self {
-    Doctor => Viewer
-    Changes(..) => Viewer
-    Db(Export) => Admin
+    Doctor | Changes(..) => (Viewer, false)
+    Db(Export) => (Admin, false)
 {{#stream}}
-    Count => Viewer
+    Count => (Viewer, false)
 {{/stream}}
 {{#jobs}}
-    Tick(..) => Editor
-    Job(List | Show(..) | Wait(..) | Follow(..)) => Viewer
-    Job(Cancel(..) | Resume(..)) => Editor
+    Tick(..) | Job(Cancel(..) | Resume(..)) => (Editor, true)
+    Job(List | Show(..) | Wait(..) | Follow(..)) => (Viewer, false)
 {{/jobs}}
-    Operator(List(reveal=false)) => Viewer
-    Operator(List(reveal=true)) => Admin
-    Operator(Issue(..) | Revoke(..)) => Admin
-  }
-}
-
-///|
-/// Whether a call of `self` is a row of the audit, answered or refused: a
-/// write, or a read that reveals personal fields.
-pub fn Request::audited(self : Request) -> Bool {
-  match self {
-    Doctor | Changes(..) | Db(Export) => false
-{{#stream}}
-    Count => false
-{{/stream}}
-{{#jobs}}
-    Tick(..) | Job(Cancel(..) | Resume(..)) => true
-    Job(List | Show(..) | Wait(..) | Follow(..)) => false
-{{/jobs}}
-    Operator(Issue(..) | Revoke(..)) => true
-    Operator(List(reveal~)) => reveal
+    Operator(List(reveal=false)) => (Viewer, false)
+    Operator(List(reveal=true)) => (Admin, true)
+    Operator(Issue(..) | Revoke(..)) => (Admin, true)
   }
 }
 
@@ -302,12 +283,12 @@ pub fn Caller::who(self : Caller) -> String {
 
 ///|
 /// Why `self` may not run `request`, or `None` when it may: an operator
-/// whose role admits the request's, as `Request::role` declares it.
+/// whose role admits the request's, as `Request::rule` declares it.
 pub fn Caller::refusal(self : Caller, request : Request) -> Refusal? {
   match self {
     Anyone => Some(NoCredential)
     Operator(role~, ..) =>
-      if role.rank() >= request.role().rank() {
+      if role.rank() >= request.rule().0.rank() {
         None
       } else {
         Some(RoleNeeded)

@@ -661,15 +661,15 @@ async test "tide-cli add operators gives a tool with db and serve its operators 
   // its plan; a contact masked unless an admin reveals it.
   tool_gate(dir)
   // A command added to `Request` with no role is a partial match in
-  // `Request::role`, which the gate's `moon check --deny-warn` refuses.
+  // `Request::rule`, which the gate's `moon check --deny-warn` refuses.
   let core = @fs.read_text("\{dir}/core/core.mbt").replace(
     old="  Operator(OperatorVerb)\n}",
     new="  Operator(OperatorVerb)\n  Ping\n}",
   )
   let lines = core.split("\n").map(line => line.to_owned()).collect()
-  guard lines.search("pub fn Request::role(self : Request) -> Role {")
+  guard lines.search("pub fn Request::rule(self : Request) -> (Role, Bool) {")
     is Some(role) else {
-    fail("core/core.mbt has no Request::role")
+    fail("core/core.mbt has no Request::rule")
   }
   @fs.write_text("\{dir}/core/core.mbt", core, create_mode=CreateOrTruncate)
   let checked = @process.run(

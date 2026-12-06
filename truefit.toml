@@ -157,7 +157,7 @@ check = ["test a credential is shown once and kept as its hash; it verifies to i
 
 [[promise]]
 name = "a-command-without-a-role-does-not-compile"
-says = "a command added to `Request` without its role does not compile under the gate's `--deny-warn`"
+says = "a command added to `Request` without them does not compile under the gate's `--deny-warn`"
 source = "docs/adr/0016-operators-hold-hashed-credentials-an-audit-the-store-keeps-and-plans-confirmed-once.md:5"
 check = ["test tide-cli add operators gives a tool with db and serve its operators and the tool's gate stays green; a command added to Request without its role does not compile"]
 

@@ -65,7 +65,7 @@ let tables : String = @operators.tables
 {{/session}}
 {{#operators}}
 /// `caller` says who asked: one whose role does not admit the request's,
-/// as `Request::role` declares it, is refused `role_needed` before anything
+/// as `Request::rule` declares it, is refused `role_needed` before anything
 /// runs. `handle` audits what this answers.
 {{/operators}}
 {{#session}}
@@ -233,22 +233,19 @@ async fn follow(
 /// Answers every command, the one function the binary carries a `Request`
 /// to, as `answered` does; then a write, or a read that reveals, is one row
 /// of the audit, answered or refused.
-{{^stream}}
 pub async fn handle(
   request : @core.Request,
   caller~ : @core.Caller,
   db~ : String,
+{{#stream}}
+  input~ : &@io.BinaryReader = @stream.nothing(),
+  events~ : @stream.Events = @stream.Events::discard(),
+{{/stream}}
 ) -> @core.Answer {
+{{^stream}}
   let answer = answered(request, caller~, db~)
 {{/stream}}
 {{#stream}}
-pub async fn handle(
-  request : @core.Request,
-  caller~ : @core.Caller,
-  db~ : String,
-  input~ : &@io.BinaryReader = @stream.nothing(),
-  events~ : @stream.Events = @stream.Events::discard(),
-) -> @core.Answer {
   let answer = answered(request, caller~, db~, input~, events~)
 {{/stream}}
   audit(db, caller, request, answer)
@@ -266,7 +263,7 @@ async fn audit(
   request : @core.Request,
   answer : @core.Answer,
 ) -> Unit {
-  guard request.audited() else { return }
+  guard request.rule().1 else { return }
   let outcome = match answer {
     Refused(faults~, ..) if faults.length() > 0 =>
       @help.Table::code(faults[0].code)
@@ -531,7 +528,7 @@ fn denied(refusal : @core.Refusal, request : @core.Request) -> @core.Answer {
     RoleNeeded =>
       @core.Answer::refuse(
         RoleNeeded,
-        "the caller's role does not admit `\{@core.binary} \{named}`, which takes `\{@help.Table::code(request.role())}`",
+        "the caller's role does not admit `\{@core.binary} \{named}`, which takes `\{@help.Table::code(request.rule().0)}`",
         "ask an admin for a credential of that role, and send it as `--token`",
       )
     _ =>
@@ -923,24 +920,21 @@ pub async fn serve(
       }
     },
 {{/auth}}
-{{#session}}
+{{#auth}}
     answer=(body, asked) => {
+{{#session}}
       let answer = match authenticated(body, asked, db, keys) {
         Ok((request, caller)) => handle(request, caller~, db~, keys~)
-        Err(refused) => refused
-      }
-      replied(answer)
-    },
 {{/session}}
 {{#operators}}
-    answer=(body, asked) => {
       let answer = match authenticated(body, asked, db) {
         Ok((request, caller)) => handle(request, caller~, db~)
+{{/operators}}
         Err(refused) => refused
       }
       replied(answer)
     },
-{{/operators}}
+{{/auth}}
     refused=refusal => replied(turned(refusal)),
     listening=url => @serve.say(ToJson::to_json(@core.Answer::Serving(url~))),
     max_file=@core.MAX_FILE,
@@ -959,23 +953,21 @@ pub async fn serve(
         Err(refused) => refused
       }
 {{/auth}}
-{{#session}}
+{{#auth}}
     streamed=(body, asked, input, output) => {
       let events = @stream.Events::to(output)
+{{#session}}
       let answer = match authenticated(body, asked, db, keys) {
         Ok((request, caller)) =>
           handle(request, caller~, db~, keys~, input~, events~)
-        Err(refused) => refused
-      }
 {{/session}}
 {{#operators}}
-    streamed=(body, asked, input, output) => {
-      let events = @stream.Events::to(output)
       let answer = match authenticated(body, asked, db) {
         Ok((request, caller)) => handle(request, caller~, db~, input~, events~)
+{{/operators}}
         Err(refused) => refused
       }
-{{/operators}}
+{{/auth}}
       events.line(ToJson::to_json(answer)) catch {
         Closed => ()
       }

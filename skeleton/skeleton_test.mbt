@@ -445,7 +445,7 @@ test "add operators needs db and serve, and goes neither beside session nor sess
     fail("core not written")
   }
   assert_true(
-    core.text.contains("pub fn Request::role(self : Request) -> Role"),
+    core.text.contains("pub fn Request::rule(self : Request) -> (Role, Bool)"),
   )
   guard plan.written.iter().find_first(w => w.path == "moon.mod") is Some(w) else {
     fail("moon.mod not written")
