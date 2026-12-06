@@ -25,8 +25,42 @@ pub(all) enum Request {
   /// `{{name}} count`: a stream, of stdin's lines.
   Count
 {{/stream}}
+{{#jobs}}
+  /// `{{name}} tick [--steps <n>]`: a job, of `steps` steps.
+  Tick(steps~ : Int32)
+  /// `{{name}} job <verb> [<id>]`: the jobs, each by its id.
+  Job(JobVerb)
+{{/jobs}}
 }
 
+{{#jobs}}
+///|
+/// The verbs of `{{name}} job`, but `run`, the binary's own, never a
+/// request.
+#derive(Eq, Debug)
+pub(all) enum JobVerb {
+  /// `job list`: every job.
+  List
+  /// `job show <id>`: the job's state.
+  Show(id~ : String)
+  /// `job wait <id> [--timeout <seconds>]`: its answer, once it has one.
+  Wait(id~ : String, timeout~ : Int32?)
+  /// `job follow <id>`: a stream, its events then its answer.
+  Follow(id~ : String)
+  /// `job cancel <id>`.
+  Cancel(id~ : String)
+  /// `job resume <id>`: a lost job queued again.
+  Resume(id~ : String)
+}
+
+///|
+/// Whether `request` runs as a job: answered at once, run by a process of
+/// its own. Declared here, once; the command's help says so.
+pub fn Request::job(self : Request) -> Bool {
+  self is Tick(..)
+}
+
+{{/jobs}}
 {{#serve}}
 ///|
 /// Who asks for a command, which `handle` decides from, never from the path
@@ -55,6 +89,9 @@ pub fn Request::files(self : Request) -> Array[String] {
 {{#stream}}
     Count => []
 {{/stream}}
+{{#jobs}}
+    Tick(..) | Job(_) => []
+{{/jobs}}
   }
 }
 
@@ -113,6 +150,16 @@ pub(all) enum Refusal {
   /// A stream's input is not what it reads.
   BadInput
 {{/stream}}
+{{#jobs}}
+  /// No job has the id.
+  NoJob
+  /// `job resume` names a job that is not lost.
+  NotLost
+  /// The job was canceled.
+  Canceled
+  /// The job failed.
+  JobFailed
+{{/jobs}}
 }
 
 ///|
@@ -132,7 +179,23 @@ pub fn Refusal::all() -> Array[Refusal] {
   [Usage, Closed, BadInput]
 {{/db}}
 {{#db}}
+{{^jobs}}
   [Usage, BadStore, StoreNewer, CursorExpired, Closed, BadInput]
+{{/jobs}}
+{{#jobs}}
+  [
+    Usage,
+    BadStore,
+    StoreNewer,
+    CursorExpired,
+    Closed,
+    BadInput,
+    NoJob,
+    NotLost,
+    Canceled,
+    JobFailed,
+  ]
+{{/jobs}}
 {{/db}}
 {{/stream}}
 {{/serve}}
@@ -155,6 +218,12 @@ pub fn Refusal::all() -> Array[Refusal] {
     Closed,
     BadInput,
 {{/stream}}
+{{#jobs}}
+    NoJob,
+    NotLost,
+    Canceled,
+    JobFailed,
+{{/jobs}}
   ]
 {{/serve}}
 }
@@ -181,6 +250,12 @@ pub impl @help.Table for Refusal with fn code(self) {
     Closed => "closed"
     BadInput => "bad_input"
 {{/stream}}
+{{#jobs}}
+    NoJob => "no_job"
+    NotLost => "not_lost"
+    Canceled => "canceled"
+    JobFailed => "job_failed"
+{{/jobs}}
   }
 }
 
@@ -219,6 +294,15 @@ pub impl @help.Table for Refusal with fn help(self) {
     BadInput =>
       "A stream's input is not what it reads: the message says where. `count` reads text, which holds no NUL byte."
 {{/stream}}
+{{#jobs}}
+    NoJob => "No job has the id: `{{name}} job list` lists them."
+    NotLost =>
+      "`job resume` names a job that is not lost: only a job whose runner stopped beating its lease is resumed."
+    Canceled =>
+      "The job was canceled by `job cancel`: it stopped at its next step."
+    JobFailed =>
+      "The job failed, and the message says why: one lost in a step that cannot be repeated (a payment, a message sent) fails, its fix to run its command again."
+{{/jobs}}
   }
 }
 
@@ -255,6 +339,19 @@ pub(all) enum Answer {
   /// `count`'s answer: the lines and bytes it read.
   Counted(lines~ : Int64, bytes~ : Int64)
 {{/stream}}
+{{#jobs}}
+  /// A job command's answer, at once: the job, queued.
+  Queued(job~ : String)
+  /// A job's state, its JSON as text: `job show`, `cancel` and `resume`.
+  JobState(state~ : String)
+  /// A `wait` that timed out: the job's state, its JSON as text, with
+  /// `"timed_out": true`.
+  TimedOut(state~ : String)
+  /// `job list`'s answer: every job's state, each its JSON as text.
+  Jobs(jobs~ : FixedArray[String])
+  /// `tick`'s answer: the steps it ran.
+  Ticked(steps~ : Int32)
+{{/jobs}}
   /// A refusal, naming every fault at once.
   Refused(error~ : String, faults~ : FixedArray[Fault])
 }
@@ -310,6 +407,12 @@ pub fn Refusal::exit_code(
     Closed => ExitCode::new(13)
     BadInput => ExitCode::new(14)
 {{/stream}}
+{{#jobs}}
+    NoJob => ExitCode::new(15)
+    NotLost => ExitCode::new(16)
+    Canceled => ExitCode::new(17)
+    JobFailed => ExitCode::new(18)
+{{/jobs}}
   }
 }
 {{#serve}}
@@ -337,6 +440,12 @@ pub fn Refusal::status(self : Refusal) -> Int32 {
     Closed => 499
     BadInput => 400
 {{/stream}}
+{{#jobs}}
+    NoJob => 404
+    NotLost => 409
+    Canceled => 409
+    JobFailed => 500
+{{/jobs}}
   }
 }
 
@@ -386,6 +495,10 @@ pub fn Answer::exit_code(
       } else {
         ExitCode::new(1)
       }
+{{#jobs}}
+    // A wait that timed out: not a refusal, the job's state.
+    TimedOut(..) => ExitCode::new(19)
+{{/jobs}}
     _ => ExitCode::new(0)
   }
 }

@@ -21,6 +21,26 @@ pub impl ToJson for Request with fn to_json(self) {
 {{#stream}}
     Count => { "command": "count" }
 {{/stream}}
+{{#jobs}}
+    Tick(steps~) =>
+      { "command": "tick", "steps": Json::number(steps.to_double()) }
+    Job(verb) => {
+      let (name, id, timeout) = match verb {
+        List => ("list", None, None)
+        Show(id~) => ("show", Some(id), None)
+        Wait(id~, timeout~) => ("wait", Some(id), timeout)
+        Follow(id~) => ("follow", Some(id), None)
+        Cancel(id~) => ("cancel", Some(id), None)
+        Resume(id~) => ("resume", Some(id), None)
+      }
+      {
+        "command": "job",
+        "verb": Json::string(name),
+        "id": optional_json(id),
+        "timeout": optional_json(timeout),
+      }
+    }
+{{/jobs}}
   }
 }
 
@@ -47,9 +67,40 @@ pub impl @json.FromJson for Request with fn from_json(json, path) {
 {{#stream}}
     "count" => Count
 {{/stream}}
+{{#jobs}}
+    "tick" if object.get("steps") is Some(Number(steps, ..)) =>
+      Tick(steps=steps.to_int())
+    "job" if object.get("verb") is Some(String(verb)) =>
+      Job(job_verb(verb, object, path))
+{{/jobs}}
     _ => raise path.error("no command `\{command}`")
   }
 }
+{{#jobs}}
+
+///|
+/// The verb `verb` of `job`, its id and timeout read from `object`.
+fn job_verb(
+  verb : String,
+  object : Map[String, Json],
+  path : @json.JsonPath,
+) -> JobVerb raise @json.JsonDecodeError {
+  if verb == "list" {
+    return List
+  }
+  guard object.get("id") is Some(String(id)) else {
+    raise path.error("`job \{verb}` names a job's `id`")
+  }
+  match verb {
+    "show" => Show(id~)
+    "wait" => Wait(id~, timeout=optional_from(object.get("timeout"), path))
+    "follow" => Follow(id~)
+    "cancel" => Cancel(id~)
+    "resume" => Resume(id~)
+    _ => raise path.error("no verb `job \{verb}`")
+  }
+}
+{{/jobs}}
 
 ///|
 pub impl ToJson for Finding with fn to_json(self) {
@@ -124,6 +175,20 @@ pub impl ToJson for Answer with fn to_json(self) {
         "bytes": Json::number(bytes.to_double()),
       }
 {{/stream}}
+{{#jobs}}
+    Queued(job~) => { "job": Json::string(job), "status": "queued" }
+    JobState(state~) => parsed(state)
+    TimedOut(state~) =>
+      match parsed(state) {
+        Object(fields) => {
+          fields["timed_out"] = Json::boolean(true)
+          Json::object(fields)
+        }
+        state => state
+      }
+    Jobs(jobs~) => { "jobs": ToJson::to_json(jobs.map(parsed)) }
+    Ticked(steps~) => { "ticked": Json::number(steps.to_double()) }
+{{/jobs}}
     Refused(error~, faults~) =>
       { "error": ToJson::to_json(error), "faults": ToJson::to_json(faults) }
   }
@@ -156,6 +221,24 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
     object.get("bytes") is Some(Number(bytes, ..)) {
     Counted(lines=lines.to_int64(), bytes=bytes.to_int64())
 {{/stream}}
+{{#jobs}}
+  } else if object.get("jobs") is Some(Array(jobs)) {
+    Jobs(jobs=FixedArray::from_array(jobs.map(job => job.stringify())))
+  } else if object.get("ticked") is Some(Number(steps, ..)) {
+    Ticked(steps=steps.to_int())
+  } else if object.get("job") is Some(String(_)) &&
+    object.get("command") is Some(_) {
+    if object.get("timed_out") is Some(True) {
+      let state = object.copy()
+      state.remove("timed_out")
+      TimedOut(state=Json::object(state).stringify())
+    } else {
+      JobState(state=json.stringify())
+    }
+  } else if object.get("job") is Some(String(job)) &&
+    object.get("status") is Some(String("queued")) {
+    Queued(job~)
+{{/jobs}}
   } else if object.get("error") is Some(String(error)) &&
     object.get("faults") is Some(faults) {
     Refused(error~, faults=@json.from_json(faults, path~))

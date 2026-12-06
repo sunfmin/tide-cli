@@ -10,6 +10,9 @@ import {
 {{#db}}
   "{{name}}/db",
 {{/db}}
+{{#jobs}}
+  "{{name}}/jobs",
+{{/jobs}}
 {{#serve}}
   "{{name}}/serve",
 {{/serve}}
@@ -23,7 +26,15 @@ import {
   "moonbitlang/core/async/stdio",
 {{/serve}}
 {{/stream}}
+{{#jobs}}
+  "moonbitlang/core/env",
+{{/jobs}}
 {{#serve}}
   "moonbitlang/core/json",
+{{/serve}}
+{{^serve}}
+{{#jobs}}
+  "moonbitlang/core/json",
+{{/jobs}}
 {{/serve}}
 }

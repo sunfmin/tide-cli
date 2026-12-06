@@ -19,6 +19,9 @@ import {
 {{/stream}}
   "moonbitlang/core/argparse",
   "moonbitlang/core/env",
+{{#jobs}}
+  "moonbitlang/core/string",
+{{/jobs}}
 {{#serve}}
   "moonbitlang/core/async/signal",
 {{/serve}}
@@ -49,6 +52,9 @@ import {
   "moonbitlang/core/encoding/utf8",
 {{/stream}}
 {{/serve}}
+{{#jobs}}
+  "{{name}}/jobs",
+{{/jobs}}
   "moonbitlang/core/async/process",
   "moonbitlang/core/json",
 } for "wbtest"

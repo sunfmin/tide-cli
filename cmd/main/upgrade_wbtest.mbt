@@ -199,7 +199,7 @@ async test "tide-cli add refuses a capability it does not add, writing nothing" 
   let dir = fresh(root)
   older(dir)
   let before = snapshot(dir)
-  let (code, out, _) = tide_cli(["add", "jobs", "--dir", dir])
+  let (code, out, _) = tide_cli(["add", "session", "--dir", dir])
   assert_eq(code, 1)
   let answer = object(out)
   assert_eq(codes(answer), ["unknown_capability"])
@@ -207,13 +207,13 @@ async test "tide-cli add refuses a capability it does not add, writing nothing" 
     answer.get("error"),
     Some(
       Json::string(
-        "`jobs` is no capability tide-cli adds: it adds `db`, `serve`, `stream`",
+        "`session` is no capability tide-cli adds: it adds `db`, `serve`, `stream`, `jobs`",
       ),
     ),
   )
   assert_eq(snapshot(dir), before)
   // Every fault at once: no record, and no such capability.
-  let (code, out, _) = tide_cli(["add", "jobs", "--dir", "\{root}/none"])
+  let (code, out, _) = tide_cli(["add", "session", "--dir", "\{root}/none"])
   assert_eq(code, 1)
   assert_eq(codes(object(out)), ["no_skeleton", "unknown_capability"])
 }
@@ -371,4 +371,70 @@ async test "tide-cli add stream gives a new tool its streams and the tool's gate
   )
   assert_eq(rules(doctor(dir)), [])
   tool_gate(dir)
+}
+
+///|
+async test "tide-cli add jobs gives a tool with a store its jobs and the tool's gate stays green" {
+  let root = scratch()
+  defer @fs.remove(root, recursive=true)
+  let dir = "\{root}/x"
+  let (code, out, _) = tide_cli(["new", "x", "--dir", dir])
+  assert_eq(code, 0, msg=out)
+  let (code, out, _) = tide_cli(["add", "db", "--dir", dir])
+  assert_eq(code, 0, msg=out)
+  let written = listed(answered(["add", "jobs", "--dir", dir]), "written")
+  assert_true(
+    written.contains(
+      (
+        "\{dir}/jobs/jobs.mbt",
+        "missing: this skeleton writes it with `db`, `stream`, `jobs`",
+      ),
+    ),
+  )
+  // `job follow` is a stream: `stream` comes with `jobs`.
+  assert_true(
+    @fs.read_text("\{dir}/tide-cli.toml").contains(
+      "\ncapabilities = [\"db\", \"stream\", \"jobs\"]\n",
+    ),
+  )
+  for file in @skeleton.files("x", chosen=["db", "stream", "jobs"]) {
+    if file.0 != "moon.mod" && file.0 != @skeleton.record_path {
+      assert_eq(@fs.read_text("\{dir}/\{file.0}"), file.1, msg=file.0)
+    }
+  }
+  // The runtime imports the tool's own `db`, not tide-cli's.
+  assert_true(@fs.read_text("\{dir}/jobs/moon.pkg").contains("\"x/db\""))
+  assert_eq(listed(answered(["add", "jobs", "--dir", dir]), "written"), [])
+  assert_eq(rules(doctor(dir)), [])
+  // The runtime's tests, and the binary's: a job answered at once, its
+  // runner finishing it, followed to its answer, and a runner killed
+  // mid-job finished by the next from what the store holds.
+  tool_gate(dir)
+}
+
+///|
+async test "tide-cli add jobs to a tool without a store adds db and stream with it, their seed and modules" {
+  let root = scratch()
+  defer @fs.remove(root, recursive=true)
+  let dir = "\{root}/x"
+  let (code, out, _) = tide_cli(["new", "x", "--dir", dir])
+  assert_eq(code, 0, msg=out)
+  let written = listed(answered(["add", "jobs", "--dir", dir]), "written")
+  assert_true(
+    written.contains(
+      (
+        "\{dir}/core/migrations.mbt",
+        "missing: the tool's own from here, which `db` starts",
+      ),
+    ),
+  )
+  assert_true(
+    @fs.read_text("\{dir}/moon.mod").contains("\"moonbitstack/moonsqlite@"),
+  )
+  assert_true(
+    @fs.read_text("\{dir}/tide-cli.toml").contains(
+      "\ncapabilities = [\"db\", \"stream\", \"jobs\"]\n",
+    ),
+  )
+  assert_eq(rules(doctor(dir)), [])
 }

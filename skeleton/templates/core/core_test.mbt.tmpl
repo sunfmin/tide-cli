@@ -115,3 +115,43 @@ test "a stream's request and answer read back, and a stream's refusals exit 13 a
   assert_eq(@core.Refusal::BadInput.exit_code().get(), 14)
 }
 {{/stream}}
+{{#jobs}}
+
+///|
+test "the jobs' requests and answers read back; a timed-out wait exits 19" {
+  for
+    request in [
+      @core.Request::Tick(steps=3),
+      Job(List),
+      Job(Show(id="1")),
+      Job(Wait(id="1", timeout=Some(5))),
+      Job(Wait(id="1", timeout=None)),
+      Job(Follow(id="1")),
+      Job(Cancel(id="1")),
+      Job(Resume(id="1")),
+    ] {
+    assert_eq(round_trip(request), request)
+  }
+  assert_true(@core.Request::Tick(steps=1).job())
+  assert_true(!@core.Request::Job(List).job())
+  let queued = @core.Answer::Queued(job="1")
+  assert_eq(
+    ToJson::to_json(queued).stringify(),
+    "{\"job\":\"1\",\"status\":\"queued\"}",
+  )
+  let state = "{\"job\":\"1\",\"status\":\"running\",\"command\":{}}"
+  for
+    answer in [
+      queued,
+      JobState(state~),
+      TimedOut(state~),
+      Jobs(jobs=[state]),
+      Ticked(steps=3),
+    ] {
+    assert_eq(round_trip(answer), answer)
+  }
+  assert_eq(@core.Answer::TimedOut(state~).exit_code().get(), 19)
+  assert_eq(@core.Answer::JobState(state~).exit_code().get(), 0)
+  assert_eq(@core.Refusal::JobFailed.exit_code().get(), 18)
+}
+{{/jobs}}

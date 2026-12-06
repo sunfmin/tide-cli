@@ -94,3 +94,15 @@ name = "a-draining-server-answers-what-is-in-flight"
 says = "a request in flight is answered, and a connection already open answers `/readyz` `not_ready`"
 source = "docs/adr/0011-serve-s-runtime-derives-its-paths-from-the-manual-and-drains-on-cancellation.md:13"
 check = ["test tide-cli add serve gives a new tool its server and client and the tool's gate stays green"]
+
+[[promise]]
+name = "a-job-past-its-lease-reads-lost"
+says = "a job past it reads `lost` with nothing running; each step checkpointed once done, so the runner that takes a lost job on skips what is done"
+source = "docs/adr/0013-a-job-is-a-row-its-runner-a-process-and-jobs-brings-db-and-stream.md:3"
+check = ["test a job past its lease reads lost, with no runner to notice, and is taken on after its last step done", "test tide-cli add jobs gives a tool with a store its jobs and the tool's gate stays green"]
+
+[[promise]]
+name = "add-jobs-adds-what-it-needs"
+says = "`jobs` needs a store and a stream, and `add jobs` adds `db` and `stream` with it"
+source = "docs/adr/0013-a-job-is-a-row-its-runner-a-process-and-jobs-brings-db-and-stream.md:11"
+check = ["test tide-cli add jobs to a tool without a store adds db and stream with it, their seed and modules"]

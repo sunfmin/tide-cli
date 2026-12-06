@@ -10,8 +10,8 @@ import {
 
 // What `tide-cli new` writes, embedded when the package is built: each
 // template under templates/, tide-cli's own help and output packages, which
-// the new tool's binary is built on, its runtimes of `db`, `serve` and
-// `stream`, the moon
+// the new tool's binary is built on, its runtimes of `db`, `serve`,
+// `stream` and `jobs`, the moon
 // .moon-version pins, and moon.mod, whose imports pin each capability's
 // modules.
 
@@ -191,6 +191,21 @@ options(
       "input": "../stream/stream_test.mbt",
       "output": "embedded_v_stream_stream_test_mbt.mbt",
       "command": ":embed -i $input -o $output --name v_stream_stream_test_mbt",
+    },
+    {
+      "input": "../jobs/moon.pkg",
+      "output": "embedded_v_jobs_moon_pkg.mbt",
+      "command": ":embed -i $input -o $output --name v_jobs_moon_pkg",
+    },
+    {
+      "input": "../jobs/jobs.mbt",
+      "output": "embedded_v_jobs_jobs_mbt.mbt",
+      "command": ":embed -i $input -o $output --name v_jobs_jobs_mbt",
+    },
+    {
+      "input": "../jobs/jobs_wbtest.mbt",
+      "output": "embedded_v_jobs_jobs_wbtest_mbt.mbt",
+      "command": ":embed -i $input -o $output --name v_jobs_jobs_wbtest_mbt",
     },
     {
       "input": "../moon.mod",

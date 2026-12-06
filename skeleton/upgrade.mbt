@@ -28,11 +28,14 @@ pub(all) struct Plan {
 
 ///|
 /// The capabilities `add` adds, each with the modules it imports into the
-/// tool's `moon.mod`, at the versions tide-cli's own `moon.mod` pins.
-let capabilities : Array[(String, Array[String])] = [
-  ("db", ["moonbitstack/moonsqlite", "moonbitstack/moondb"]),
-  ("serve", []),
-  ("stream", []),
+/// tool's `moon.mod`, at the versions tide-cli's own `moon.mod` pins, and
+/// the capabilities it needs, which `add` adds with it: `jobs` keeps its
+/// jobs in the store, and `job follow` is a stream.
+let capabilities : Array[(String, Array[String], Array[String])] = [
+  ("db", ["moonbitstack/moonsqlite", "moonbitstack/moondb"], []),
+  ("serve", [], []),
+  ("stream", [], []),
+  ("jobs", [], ["db", "stream"]),
 ]
 
 ///|
@@ -161,21 +164,21 @@ pub fn upgrade(
   dir~ : String,
 ) -> Result[Plan, Array[Fault]] {
   match tool(files, dir~) {
-    Ok((name, _, chosen)) => Ok(plan(files, name, chosen, adding=None))
+    Ok((name, _, chosen)) => Ok(plan(files, name, chosen, adding=[]))
     Err(faults) => Err(faults)
   }
 }
 
 ///|
 /// What `upgrade` and `add` write to the tool `name` whose files are
-/// `files`, with the capabilities `chosen`, `adding` among them when `add`
-/// adds it, with the modules it imports: also that capability's seeds where
-/// missing, and its modules in `moon.mod`.
+/// `files`, with the capabilities `chosen`, `adding` among them, those `add`
+/// adds now: also their seeds where missing, and their modules in
+/// `moon.mod`.
 fn plan(
   files : Map[String, String],
   name : String,
   chosen : Array[String],
-  adding~ : (String, Array[String])?,
+  adding~ : Array[String],
 ) -> Plan {
   let written = []
   let left = []
@@ -187,8 +190,10 @@ fn plan(
   for file in filled(name, chosen) {
     let (path, fresh, kind) = file
     let why = match (kind, files.get(path)) {
-      (Seed, None) if adding is Some((capability, _)) &&
-        files_table.iter().any(f => f.0 == path && f.3 == capability) =>
+      (Seed, None) if files_table
+        .iter()
+        .find_first(f => f.0 == path && adding.contains(f.3))
+        is Some((_, _, _, capability)) =>
         "missing: the tool's own from here, which `\{capability}` starts"
       (Seed | Record, _) => continue
       (Skeleton, None) => "missing: this skeleton writes it\{naming}"
@@ -217,16 +222,20 @@ fn plan(
     }
     written.push({ path, text: fresh, why, })
   }
-  if adding is Some((capability, modules)) {
-    let moon_mod = files.get("moon.mod").unwrap_or("")
-    let text = importing(moon_mod, modules)
-    if text != moon_mod {
-      written.push({
-        path: "moon.mod",
-        text,
-        why: "`\{capability}` imports \{modules.map(m => "`\{m}`").join(" and ")}, pinned as tide-cli pins them",
-      })
-    }
+  let importers = capabilities.filter(c => {
+    adding.contains(c.0) && !c.1.is_empty()
+  })
+  let moon_mod = files.get("moon.mod").unwrap_or("")
+  let text = importing(moon_mod, importers.map(c => c.1).flatten())
+  if text != moon_mod {
+    written.push({
+      path: "moon.mod",
+      text,
+      why: importers
+      .map(c => "`\{c.0}` imports \{c.1.map(m => "`\{m}`").join(" and ")}")
+      .join("; ") +
+      ", pinned as tide-cli pins them",
+    })
   }
   let record = files[record_path]
   let text = rerecorded(record, chosen)
@@ -251,10 +260,13 @@ fn chosen_list(chosen : Array[String]) -> String {
 }
 
 ///|
+
+///|
 /// What `tide-cli add <capability>` does: what `upgrade` does, with the
-/// capability added, its seeds written where missing and its modules
-/// imported; or every fault, `unknown_capability` among them. Adding one
-/// the tool has is an upgrade.
+/// capability added, and each it needs that the tool has not chosen before
+/// it, their seeds written where missing and their modules imported; or
+/// every fault, `unknown_capability` among them. Adding one the tool has is
+/// an upgrade.
 pub fn add(
   files : Map[String, String],
   capability : String,
@@ -264,18 +276,14 @@ pub fn add(
     Ok(tool) => (Some(tool), [])
     Err(faults) => (None, faults)
   }
-  let modules = capabilities.iter().find_first(c => c.0 == capability)
-  if modules is None {
+  let known = capabilities.iter().find_first(c => c.0 == capability)
+  if known is None {
     faults.push(Fault::new(UnknownCapability, name="", dir~, capability~))
   }
-  match (tool, modules) {
-    (Some((name, _, chosen)), Some(adding)) if faults.is_empty() => {
-      let chosen = if chosen.contains(capability) {
-        chosen
-      } else {
-        [..chosen, capability]
-      }
-      Ok(plan(files, name, chosen, adding=Some(adding)))
+  match (tool, known) {
+    (Some((name, _, chosen)), Some((_, _, needs))) if faults.is_empty() => {
+      let adding = [..needs, capability].filter(c => !chosen.contains(c))
+      Ok(plan(files, name, [..chosen, ..adding], adding~))
     }
     _ => Err(faults)
   }
