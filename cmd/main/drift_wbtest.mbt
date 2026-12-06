@@ -111,11 +111,11 @@ async test "tide-cli doctor finds a skeleton file an older skeleton wrote" {
   assert_eq(answer.map(f => f.0), ["skeleton", "skeleton"])
   assert_eq(
     answer[0].1,
-    "`core/old.mbt` is headed as skeleton 1's, and this tide-cli's skeleton 1 writes no such file",
+    "`core/old.mbt` is headed as skeleton \{@skeleton.VERSION}'s, and this tide-cli's skeleton \{@skeleton.VERSION} writes no such file",
   )
   assert_eq(
     answer[1].1,
-    "`help/help.mbt` is as skeleton 0 wrote it, not as this tide-cli's skeleton 1 writes it",
+    "`help/help.mbt` is as skeleton 0 wrote it, not as this tide-cli's skeleton \{@skeleton.VERSION} writes it",
   )
   assert_eq(
     answer[1].2,

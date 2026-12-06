@@ -93,3 +93,27 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
     raise path.error("no answer has these fields")
   }
 }
+
+///|
+/// An optional field, as JSON: its value, or `null`. `ToJson::to_json` on
+/// the option itself writes MoonBit's own form, an array: `[4]`, `[]`.
+pub fn[T : ToJson] optional_json(value : T?) -> Json {
+  match value {
+    Some(value) => ToJson::to_json(value)
+    None => Json::null()
+  }
+}
+
+///|
+/// An optional field read back from `optional_json`: its value, or `None`
+/// for `null` or no field at all. `json` is the object's field, as `get`
+/// answers it.
+pub fn[T : @json.FromJson] optional_from(
+  json : Json?,
+  path : @json.JsonPath,
+) -> T? raise @json.JsonDecodeError {
+  match json {
+    None | Some(Null) => None
+    Some(json) => Some(@json.from_json(json, path~))
+  }
+}
