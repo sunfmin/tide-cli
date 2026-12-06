@@ -15,4 +15,5 @@
 - **Capability**: what a tool chooses beyond the core (`db`, `serve`, …); `tide-cli add` adds it, and tide-cli.toml's `capabilities` records it.
 - **Runtime**: a capability's code, kept in tide-cli as a package and copied into a tool that chose it, headed as the skeleton's.
 - **Caller**: who asks a tool for a command, an enum of the tool's core that `handle` takes beside the `Request` and decides from; without an authenticator every caller, and a local run, is `Anyone`.
+- **Stream**: a command whose output is one JSON event per line, `{"event": …}`, then its answer as the last line; its help declares it one.
 - **Path**: the `POST /<command>[/<verb>]` a served command answers on, derived from the manual each time, never listed by hand.

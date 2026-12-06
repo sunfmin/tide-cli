@@ -9,11 +9,22 @@ pub(all) enum Request {
   /// `{{name}} doctor`.
   Doctor
 {{#db}}
+{{^stream}}
   /// `{{name}} changes [--since <cursor>]`.
   Changes(since~ : String?)
+{{/stream}}
+{{#stream}}
+  /// `{{name}} changes [--since <cursor>] [--follow]`: a stream, whose
+  /// events `--follow` emits.
+  Changes(since~ : String?, follow~ : Bool)
+{{/stream}}
   /// `{{name}} db <verb>`.
   Db(DbVerb)
 {{/db}}
+{{#stream}}
+  /// `{{name}} count`: a stream, of stdin's lines.
+  Count
+{{/stream}}
 }
 
 {{#serve}}
@@ -41,6 +52,9 @@ pub fn Request::files(self : Request) -> Array[String] {
 {{#db}}
     Changes(..) | Db(_) => []
 {{/db}}
+{{#stream}}
+    Count => []
+{{/stream}}
   }
 }
 
@@ -93,18 +107,34 @@ pub(all) enum Refusal {
   /// A file larger than `MAX_FILE`.
   TooLarge
 {{/serve}}
+{{#stream}}
+  /// A stream's reader closed it before its answer.
+  Closed
+  /// A stream's input is not what it reads.
+  BadInput
+{{/stream}}
 }
 
 ///|
 /// Every refusal, in the order the manual lists them.
 pub fn Refusal::all() -> Array[Refusal] {
 {{^serve}}
+{{^stream}}
 {{^db}}
   [Usage]
 {{/db}}
 {{#db}}
   [Usage, BadStore, StoreNewer, CursorExpired]
 {{/db}}
+{{/stream}}
+{{#stream}}
+{{^db}}
+  [Usage, Closed, BadInput]
+{{/db}}
+{{#db}}
+  [Usage, BadStore, StoreNewer, CursorExpired, Closed, BadInput]
+{{/db}}
+{{/stream}}
 {{/serve}}
 {{#serve}}
   [
@@ -121,6 +151,10 @@ pub fn Refusal::all() -> Array[Refusal] {
     NoServer,
     NotReady,
     TooLarge,
+{{#stream}}
+    Closed,
+    BadInput,
+{{/stream}}
   ]
 {{/serve}}
 }
@@ -143,6 +177,10 @@ pub impl @help.Table for Refusal with fn code(self) {
     NotReady => "not_ready"
     TooLarge => "too_large"
 {{/serve}}
+{{#stream}}
+    Closed => "closed"
+    BadInput => "bad_input"
+{{/stream}}
   }
 }
 
@@ -175,6 +213,12 @@ pub impl @help.Table for Refusal with fn help(self) {
     TooLarge =>
       "A file larger than `{{name}}` takes (413), {const:MAX_FILE} bytes: refused before it is read, or once the server has read past it."
 {{/serve}}
+{{#stream}}
+    Closed =>
+      "The reader of a stream's output closed it before its answer, such as `| head -1`: the command stopped there, and printed nothing more."
+    BadInput =>
+      "A stream's input is not what it reads: the message says where. `count` reads text, which holds no NUL byte."
+{{/stream}}
   }
 }
 
@@ -207,6 +251,10 @@ pub(all) enum Answer {
   /// `db export`'s answer: the whole store, its JSON as text.
   Exported(store~ : String)
 {{/db}}
+{{#stream}}
+  /// `count`'s answer: the lines and bytes it read.
+  Counted(lines~ : Int64, bytes~ : Int64)
+{{/stream}}
   /// A refusal, naming every fault at once.
   Refused(error~ : String, faults~ : FixedArray[Fault])
 }
@@ -258,6 +306,10 @@ pub fn Refusal::exit_code(
     NotReady => ExitCode::new(11)
     TooLarge => ExitCode::new(12)
 {{/serve}}
+{{#stream}}
+    Closed => ExitCode::new(13)
+    BadInput => ExitCode::new(14)
+{{/stream}}
   }
 }
 {{#serve}}
@@ -280,6 +332,11 @@ pub fn Refusal::status(self : Refusal) -> Int32 {
     NoServer => 502
     NotReady => 503
     TooLarge => 413
+{{#stream}}
+    // No one reads it: the client that would have closed the request.
+    Closed => 499
+    BadInput => 400
+{{/stream}}
   }
 }
 

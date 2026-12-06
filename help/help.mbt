@@ -134,20 +134,35 @@ pub struct CommandHelp {
   priv group : String
   priv text : String
   priv args : Array[Arg]
+  priv stream : Bool
 }
 
 ///|
 /// A command named `name`, run by `group` (such as `Run by the agent`), its
 /// `text` Markdown written as a page of its own: its first line is its line
-/// in the index, its sections `##` headings.
+/// in the index, its sections `##` headings. A `stream` prints one JSON
+/// event per line, then its answer as the last line; its page says so.
 pub fn CommandHelp::new(
   name : String,
   group~ : String,
   text~ : String,
   args~ : Array[Arg] = [],
+  stream~ : Bool = false,
 ) -> CommandHelp {
-  { name, group, text, args, }
+  { name, group, text, args, stream, }
 }
+
+///|
+/// Whether the command is a stream: what the binary runs as one, and what
+/// `serve` streams.
+pub fn CommandHelp::stream(self : CommandHelp) -> Bool {
+  self.stream
+}
+
+///|
+/// What a stream's page says it is, after its text.
+let stream_text : String =
+  #|A stream: it prints each event as it happens, one line `{"event": …}`, then its answer as the last line, its exit code the answer's. A reader that closes it early (`| head -1`) ends it quietly.
 
 ///|
 /// A piece of the manual that belongs to no single command, such as how to
@@ -462,8 +477,13 @@ fn[C] Help::command_page(
   let at = "`\{title}`"
   let args = command.args.copy()
   args.push_iter(self.args.iter())
+  let text = if command.stream {
+    command.text.trim_end(chars="\n ").to_owned() + "\n\n" + stream_text
+  } else {
+    command.text
+  }
   heading(under, at) +
-  self.body(at, command.text, usage(title, args, false), args, under, faults)
+  self.body(at, text, usage(title, args, false), args, under, faults)
 }
 
 ///|

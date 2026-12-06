@@ -14,6 +14,9 @@ import {
   "{{name}}/serve",
 {{/serve}}
   "{{name}}/service",
+{{#stream}}
+  "{{name}}/stream",
+{{/stream}}
   "moonbitlang/core/argparse",
   "moonbitlang/core/env",
 {{#serve}}
@@ -26,13 +29,25 @@ import {
 {{#db}}
   "moonbitlang/core/async/fs",
 {{/db}}
-{{#serve}}
 {{^db}}
+{{#serve}}
   "moonbitlang/core/async/fs",
+{{/serve}}
+{{^serve}}
+{{#stream}}
+  "moonbitlang/core/async/fs",
+{{/stream}}
+{{/serve}}
 {{/db}}
+{{#serve}}
   "moonbitlang/core/async/http",
   "moonbitlang/core/async/socket",
   "moonbitlang/core/encoding/utf8",
+{{/serve}}
+{{^serve}}
+{{#stream}}
+  "moonbitlang/core/encoding/utf8",
+{{/stream}}
 {{/serve}}
   "moonbitlang/core/async/process",
   "moonbitlang/core/json",

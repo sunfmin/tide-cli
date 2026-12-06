@@ -27,7 +27,8 @@ pub fn Arg::positional(String, help~ : String, required? : Bool, values? : Array
 pub struct CommandHelp {
   // private fields
 }
-pub fn CommandHelp::new(String, group~ : String, text~ : String, args? : Array[Arg]) -> Self
+pub fn CommandHelp::new(String, group~ : String, text~ : String, args? : Array[Arg], stream? : Bool) -> Self
+pub fn CommandHelp::stream(Self) -> Bool
 
 pub struct Help[C] {
   // private fields
