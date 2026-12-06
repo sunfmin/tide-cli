@@ -129,7 +129,7 @@ async test "tide-cli upgrade brings a tool of an older skeleton to this one, its
 }
 
 ///|
-async test "tide-cli upgrade leaves a file whose header was deleted, and one edited under it" {
+async test "tide-cli upgrade leaves a file whose header was deleted and one edited under it" {
   let root = scratch()
   defer @fs.remove(root, recursive=true)
   let dir = fresh(root)
@@ -166,7 +166,7 @@ async test "tide-cli upgrade leaves a file whose header was deleted, and one edi
 }
 
 ///|
-async test "tide-cli upgrade refuses a tool with no skeleton or a newer one, writing nothing" {
+async test "tide-cli upgrade refuses a tool with no skeleton or a newer one and writes nothing" {
   let root = scratch()
   defer @fs.remove(root, recursive=true)
   let dir = fresh(root)

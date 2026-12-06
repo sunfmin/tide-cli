@@ -159,7 +159,7 @@ test "new records the tool's name and this skeleton in tide-cli.toml" {
 }
 
 ///|
-test "upgrade raises the record's skeleton, last, keeping the rest of it" {
+test "upgrade raises the record's skeleton last and keeps the rest of it" {
   let files = plans()
   files[@skeleton.record_path] = "# mine\nname = \"plans\"\nskeleton = 0\n"
   files.remove("gate.sh")

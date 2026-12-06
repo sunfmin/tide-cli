@@ -57,13 +57,13 @@ check = ["test tide-cli doctor finds agent-cli newer than tide-cli's own pin"]
 name = "upgrade-reads-the-record-new-writes"
 says = "`new` writes tide-cli.toml, unheaded, holding the tool's name and the skeleton's version; `upgrade` and `add` read it, and raise its `skeleton` to theirs, last"
 source = "docs/adr/0008-a-tool-records-its-skeleton-in-tide-cli-toml.md:3"
-check = ["test new records the tool's name and this skeleton in tide-cli.toml", "test upgrade raises the record's skeleton, last, keeping the rest of it", "test tide-cli upgrade refuses a tool with no skeleton or a newer one, writing nothing"]
+check = ["test new records the tool's name and this skeleton in tide-cli.toml", "test upgrade raises the record's skeleton last and keeps the rest of it", "test tide-cli upgrade refuses a tool with no skeleton or a newer one and writes nothing"]
 
 [[promise]]
 name = "upgrade-never-writes-a-seed"
 says = "`moon.mod` is a seed, the tool's own, which `upgrade` never writes."
 source = "docs/adr/0008-a-tool-records-its-skeleton-in-tide-cli-toml.md:8"
-check = ["test tide-cli upgrade leaves a file whose header was deleted, and one edited under it"]
+check = ["test tide-cli upgrade leaves a file whose header was deleted and one edited under it"]
 
 [[promise]]
 name = "add-db-copies-the-runtime-with-its-tests"
