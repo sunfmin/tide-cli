@@ -2,7 +2,7 @@
 [gate]
 fast = "./gate.sh"
 fast_limit = 600
-regenerated = [".slimfit/baseline.json", ".docfit/baseline.json"]
+regenerated = [".slimfit/baseline.json", ".docfit/baseline.json", ".truefit/models/*.json", ".truefit/sim.reached.json"]
 
 # The fits' tasks and tide-cli's drift from its own rules, filed as issues
 # while the host is idle.

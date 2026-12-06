@@ -18,4 +18,5 @@ import {
 import {
   "moonbitlang/core/async",
   "moonbitlang/core/async/fs",
+  "moonbitlang/core/env",
 } for "wbtest"

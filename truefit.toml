@@ -5,6 +5,39 @@ sources = ["CLAUDE.md", "docs/adr/*.md"]
 # moon test -v prints `[module] test <file>:<line> ("<name>") ok` for each test.
 tests = "PATH=$HOME/.moon/bin:$PATH moon test --target native -v 2>&1 | sed -n 's/.*(\"\\(.*\\)\") ok$/\\1/p'"
 
+# A job's lease, simulated on the runtime's code and modelled (`truefit
+# help`): the same actions, the same invariant by its one name.
+[sim]
+run = ["scripts/sim.sh"]
+code = ["jobs/jobs.mbt", "jobs/sim_wbtest.mbt"]
+
+[[model]]
+name = "lease"
+spec = "models/Lease.tla"
+config = "models/Lease.cfg"
+limit = 120
+commit = "COMMIT"
+covers = [
+  { action = "Claim", file = "jobs/jobs.mbt", function = "claim" },
+  { action = "Begin", file = "jobs/jobs.mbt", function = "Job::begin" },
+  { action = "Checkpoint", file = "jobs/jobs.mbt", function = "Job::checkpoint" },
+  { action = "Finish", file = "jobs/jobs.mbt", function = "finish" },
+  { action = "Beat", file = "jobs/jobs.mbt", function = "beat" },
+  { action = "Requeue", file = "jobs/jobs.mbt", function = "requeue" },
+]
+
+[model.trace]
+status = "r.state.status"
+runner = "r.state.runner"
+lease = "r.state.lease"
+done = "r.state.done"
+pc = "r.state.pc"
+at = "r.state.at"
+proc = "r.state.proc"
+beaten = "r.state.beaten"
+rerun = "r.state.rerun"
+quiet = "r.state.quiet"
+
 [[promise]]
 name = "the-binary-names-itself-tide-cli"
 says = "the binary names itself `tide-cli`"
@@ -99,7 +132,7 @@ check = ["test tide-cli add serve gives a new tool its server and client and the
 name = "a-job-past-its-lease-reads-lost"
 says = "a job past it reads `lost` with nothing running; each step checkpointed once done, so the runner that takes a lost job on skips what is done"
 source = "docs/adr/0013-a-job-is-a-row-its-runner-a-process-and-jobs-brings-db-and-stream.md:3"
-check = ["test a job past its lease reads lost with no runner to notice and is taken on after its last step done", "test tide-cli add jobs gives a tool with a store its jobs and the tool's gate stays green"]
+check = ["test a job past its lease reads lost with no runner to notice and is taken on after its last step done", "test tide-cli add jobs gives a tool with a store its jobs and the tool's gate stays green", "sim", "model lease"]
 
 [[promise]]
 name = "add-jobs-adds-what-it-needs"
