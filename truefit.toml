@@ -28,3 +28,9 @@ name = "a-topic-read-whole-names-no-rust"
 says = "Until agent-cli has split a topic, tide-cli reads it whole only if it names no Rust; for the rest, tide-cli's manual holds the MoonBit form alone."
 source = "docs/adr/0003-the-language-independent-rules-move-to-a-home-both-read.md:9"
 check = ["test a topic read whole from agent-cli names no Rust", "test tide-cli's own topics hold only their MoonBit form"]
+
+[[promise]]
+name = "a-new-tool-s-gate-runs-its-tests-under-slimfit"
+says = "A tool's one `gate.sh` runs its tests under `slimfit check` in place of `moon test`."
+source = "docs/adr/0002-each-agent-cli-topic-holds-is-adapted-or-does-not-apply.md:29"
+check = ["test tide-cli new sets a tool up whose gate is green as written"]

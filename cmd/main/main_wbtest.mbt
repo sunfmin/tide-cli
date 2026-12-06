@@ -138,10 +138,15 @@ async test "tide-cli new sets a tool up whose gate is green as written" {
     guard path is String(path) else { fail(out) }
     assert_true(@fs.exists(path), msg=path)
   }
-  // slimfit's absence is said, with its fix; nothing it ran failed.
+  // Nothing it ran failed, and slimfit is set up: its gate runs
+  // `slimfit check`.
   guard answer.get("findings") is Some(Array(findings)) else { fail(out) }
   let said = findings.map(finding => finding.stringify()).join("\n")
-  assert_true(said.contains("slimfit has no MoonBit preset yet"), msg=said)
+  assert_true(!said.contains("slimfit"), msg=said)
+  assert_true(@fs.exists("\{dir}/.slimfit/baseline.json"), msg=said)
+  let gate_sh = @fs.read_text("\{dir}/gate.sh")
+  assert_true(gate_sh.contains("\nslimfit check\n"), msg=gate_sh)
+  assert_true(!gate_sh.contains("\nmoon test"), msg=gate_sh)
   assert_true(!said.contains("exited"), msg=said)
   assert_true(@fs.exists("\{dir}/.git"), msg=said)
   assert_true(@fs.exists("\{dir}/docfit.toml"), msg=said)

@@ -160,7 +160,7 @@ let new_text : String =
   #|
   #|Then, in `--dir`, it runs `git init` (branch `main`), `docfit init` and `truefit promise`, and stages every file, committing none. It takes no step outside the machine: no push, no repository, no factorium checkout. Run the tool's `./gate.sh` next, then add its commands by the pattern of `doctor`.
   #|
-  #|It answers `{"written": ["<dir>/moon.mod", …], "findings": [{"finding": "…", "fix": "…"}]}`: every file it wrote, and what the new tool still lacks, each with its fix: slimfit, which has no MoonBit preset yet, so the gate runs `moon test` in its place; the README and the skill to fill in; a moon at `$HOME/.moon/bin` other than the one `.moon-version` pins; and each program it ran that failed or is missing, with what to run by hand. With `--dry-run` it writes nothing and runs none of the programs, and answers the same but for what they would find.
+  #|It answers `{"written": ["<dir>/moon.mod", …], "findings": [{"finding": "…", "fix": "…"}]}`: every file it wrote, and what the new tool still lacks, each with its fix: the README and the skill to fill in; a moon at `$HOME/.moon/bin` other than the one `.moon-version` pins; and each program it ran that failed or is missing, with what to run by hand. With `--dry-run` it writes nothing and runs none of the programs, and answers the same but for what they would find.
   #|
   #|It may refuse, naming every fault at once, writing nothing, and exiting 1 with `{"error": "…", "faults": [{"code": "…", "message": "…", "fix": "…"}]}`, each code one of:
   #|

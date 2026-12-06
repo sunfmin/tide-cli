@@ -17,9 +17,10 @@ moon fmt --check
 moon check --deny-warn --target native
 # The pure packages' contracts, alone, before the tests.
 moon prove
-# The tests, the real binary's among them. slimfit has no MoonBit preset
-# yet: `slimfit check` takes this line's place once it has.
-moon test --target native
+# The tests, the real binary's among them, run by slimfit in place of
+# `moon test`: it holds the change to its baseline (`slimfit help
+# factorium`).
+slimfit check
 moon build --target native --release
 # The documents, each under its kind and within its budget.
 docfit check

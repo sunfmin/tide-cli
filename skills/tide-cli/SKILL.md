@@ -34,7 +34,7 @@ It also writes seeds, the tool's own from the start, never headed: `moon.mod`, `
 
 Then, in `--dir`, it runs `git init` (branch `main`), `docfit init` and `truefit promise`, and stages every file, committing none. It takes no step outside the machine: no push, no repository, no factorium checkout. Run the tool's `./gate.sh` next, then add its commands by the pattern of `doctor`.
 
-It answers `{"written": ["<dir>/moon.mod", …], "findings": [{"finding": "…", "fix": "…"}]}`: every file it wrote, and what the new tool still lacks, each with its fix: slimfit, which has no MoonBit preset yet, so the gate runs `moon test` in its place; the README and the skill to fill in; a moon at `$HOME/.moon/bin` other than the one `.moon-version` pins; and each program it ran that failed or is missing, with what to run by hand. With `--dry-run` it writes nothing and runs none of the programs, and answers the same but for what they would find.
+It answers `{"written": ["<dir>/moon.mod", …], "findings": [{"finding": "…", "fix": "…"}]}`: every file it wrote, and what the new tool still lacks, each with its fix: the README and the skill to fill in; a moon at `$HOME/.moon/bin` other than the one `.moon-version` pins; and each program it ran that failed or is missing, with what to run by hand. With `--dry-run` it writes nothing and runs none of the programs, and answers the same but for what they would find.
 
 It may refuse, naming every fault at once, writing nothing, and exiting 1 with `{"error": "…", "faults": [{"code": "…", "message": "…", "fix": "…"}]}`, each code one of:
 
@@ -511,7 +511,7 @@ When a tool is reported broken, build the loop before any theory: one command th
 
 One `gate.sh` is the definition of "may land", the same wherever it runs.
 
-It runs the moon at `$HOME/.moon/bin`, and fails unless `moon version` prints what `.moon-version` pins: moving the toolchain is a change of its own. Then, all for the native target: `moon fmt --check`, `moon check --deny-warn`, `moon prove`, `moon test`, and a release build, `moon build --release`; then the fits: `docfit check`, `truefit contract`, and, once slimfit has a MoonBit preset, `slimfit check`. It trusts nobody's `PATH` but the toolchain's.
+It runs the moon at `$HOME/.moon/bin`, and fails unless `moon version` prints what `.moon-version` pins: moving the toolchain is a change of its own. Then, all for the native target: `moon fmt --check`, `moon check --deny-warn`, `moon prove`, the tests, run by `slimfit check` in place of `moon test`, and a release build, `moon build --release`; then the other fits: `docfit check` and `truefit contract`. It trusts nobody's `PATH` but the toolchain's.
 
 - A warning is an error: `--deny-warn` is what makes a table's missing variant ([packages](help:packages)) fail.
 - `moon prove` runs alone, before the tests: beside them it shares the cores, and its time measures them.

@@ -52,7 +52,7 @@ async fn target(dir : String) -> @skeleton.Refusal? {
 
 ///|
 /// Writes the tool `name` into `dir`, a directory missing or empty, then
-/// runs `git init`, `docfit init` and `truefit promise` there and stages
+/// runs `git init`, `slimfit init`, `docfit init` and `truefit promise` there and stages
 /// every file; with `dry_run`, writes and runs nothing. It refuses, naming
 /// every fault at once and writing nothing, for a bad name or a target it
 /// may not write into.
@@ -90,6 +90,7 @@ pub async fn new(name : String, dir~ : String, dry_run~ : Bool) -> Answer {
     step in [
       ["git", "init", "--quiet", "--initial-branch=main"],
       ["git", "add", "--all"],
+      ["slimfit", "init"],
       ["docfit", "init"],
       ["truefit", "promise"],
       ["git", "add", "--all"],

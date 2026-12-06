@@ -5,3 +5,4 @@ target/
 .moonagent/
 /rules/embedded_*.mbt
 /skeleton/embedded_*.mbt
+.slimfit/out

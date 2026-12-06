@@ -26,7 +26,7 @@ agent-cli's rules are its topics (`agent-cli help`, agent-cli 0.1.32). For MoonB
 
 ## The gate
 
-A tool's one `gate.sh` stays "may land": `moon fmt --check`, `moon check --deny-warn`, `moon prove`, `moon test` and a release build, for native, then `docfit check`, `truefit contract` and, once slimfit has a MoonBit preset, `slimfit check`.
+A tool's one `gate.sh` stays "may land": `moon fmt --check`, `moon check --deny-warn`, `moon prove`, the tests under `slimfit check` in place of `moon test`, and a release build, for native, then `docfit check` and `truefit contract`.
 
 ## Rules held as types
 

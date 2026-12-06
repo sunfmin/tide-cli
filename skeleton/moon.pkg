@@ -95,6 +95,11 @@ options(
       "command": ":embed -i $input -o $output --name t_SKILL_md",
     },
     {
+      "input": "templates/slimfit.toml.tmpl",
+      "output": "embedded_t_slimfit_toml.mbt",
+      "command": ":embed -i $input -o $output --name t_slimfit_toml",
+    },
+    {
       "input": "templates/truefit.toml.tmpl",
       "output": "embedded_t_truefit_toml.mbt",
       "command": ":embed -i $input -o $output --name t_truefit_toml",

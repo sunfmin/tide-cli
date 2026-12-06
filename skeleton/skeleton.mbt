@@ -47,6 +47,7 @@ let files_table : Array[(String, String, Kind)] = [
   ("output/moon.pkg", v_output_moon_pkg, Skeleton),
   ("output/output.mbt", v_output_output_mbt, Skeleton),
   ("factorium.toml", t_factorium_toml, Seed),
+  ("slimfit.toml", t_slimfit_toml, Seed),
   ("truefit.toml", t_truefit_toml, Seed),
   ("README.md", t_README_md, Seed),
   ("skills/{{name}}/SKILL.md", t_SKILL_md, Seed),
@@ -214,10 +215,6 @@ pub impl ToJson for Fault with fn to_json(self) {
 /// What a new tool lacks however it was set up, each with its fix.
 pub fn findings(name : String) -> Array[(String, String)] {
   [
-    (
-      "slimfit has no MoonBit preset yet: the gate runs `moon test` in place of `slimfit check`, and `[idle]` runs no `slimfit next`",
-      "once slimfit has one, run `slimfit init` in the tool and put `slimfit check` in gate.sh in place of `moon test --target native`",
-    ),
     (
       "README.md and skills/\{name}/SKILL.md do not say yet what `\{name}` does",
       "say it in a sentence or two in each, and in the manual's text in cmd/main/main.mbt",

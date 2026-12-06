@@ -67,8 +67,8 @@ test "the name fills every template, and seeds are not headed" {
     assert_true(!file.1.contains("{{name}}"), msg=file.0)
     let headed = file.1.contains(@skeleton.mark)
     let seed = [
-      "moon.mod", ".moon-version", ".gitignore", "factorium.toml", "truefit.toml",
-      "README.md", "skills/plans/SKILL.md",
+      "moon.mod", ".moon-version", ".gitignore", "factorium.toml", "slimfit.toml",
+      "truefit.toml", "README.md", "skills/plans/SKILL.md",
     ].contains(file.0)
     assert_eq((file.0, headed), (file.0, !seed))
     assert_eq((file.0, file.2), (file.0, file.0.has_suffix(".sh")))
@@ -101,5 +101,5 @@ async test "every template under templates/ is written" {
     }
   })
   assert_eq(missing, [])
-  assert_eq(seen, 17)
+  assert_eq(seen, 18)
 }
