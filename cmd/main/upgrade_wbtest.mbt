@@ -95,7 +95,7 @@ async fn snapshot(dir : String) -> Map[String, String] {
 ///|
 async test "tide-cli upgrade brings a tool of an older skeleton to this one, its gate green" {
   let root = scratch()
-  defer @fs.remove(root, recursive=true)
+  defer @async.protect_from_cancel(() => remove_repositories(root))
   let dir = "\{root}/plans"
   let (code, out, _) = tide_cli(["new", "plans", "--dir", dir])
   assert_eq(code, 0, msg=out)
@@ -119,7 +119,7 @@ async test "tide-cli upgrade brings a tool of an older skeleton to this one, its
 ///|
 async test "tide-cli upgrade leaves a file whose header was deleted and one edited under it" {
   let root = scratch()
-  defer @fs.remove(root, recursive=true)
+  defer @async.protect_from_cancel(() => remove_repositories(root))
   let dir = fresh(root)
   older(dir)
   own(dir, "core/core.mbt", body => body + "\n///|\nlet own : Int = 1\n")
@@ -156,7 +156,7 @@ async test "tide-cli upgrade leaves a file whose header was deleted and one edit
 ///|
 async test "tide-cli upgrade refuses a tool with no skeleton or a newer one and writes nothing" {
   let root = scratch()
-  defer @fs.remove(root, recursive=true)
+  defer @async.protect_from_cancel(() => remove_repositories(root))
   let dir = fresh(root)
   older(dir)
   @fs.write_text(
@@ -183,7 +183,7 @@ async test "tide-cli upgrade refuses a tool with no skeleton or a newer one and 
 ///|
 async test "tide-cli add refuses a capability it does not add, writing nothing" {
   let root = scratch()
-  defer @fs.remove(root, recursive=true)
+  defer @async.protect_from_cancel(() => remove_repositories(root))
   let dir = fresh(root)
   older(dir)
   let before = snapshot(dir)
@@ -209,7 +209,7 @@ async test "tide-cli add refuses a capability it does not add, writing nothing" 
 ///|
 async test "tide-cli add db gives a new tool its store and the tool's gate stays green" {
   let root = scratch()
-  defer @fs.remove(root, recursive=true)
+  defer @async.protect_from_cancel(() => remove_repositories(root))
   let dir = "\{root}/x"
   let (code, out, _) = tide_cli(["new", "x", "--dir", dir])
   assert_eq(code, 0, msg=out)
@@ -245,7 +245,7 @@ async test "tide-cli add db gives a new tool its store and the tool's gate stays
 ///|
 async test "tide-cli add serve gives a new tool its server and client and the tool's gate stays green" {
   let root = scratch()
-  defer @fs.remove(root, recursive=true)
+  defer @async.protect_from_cancel(() => remove_repositories(root))
   let dir = "\{root}/x"
   let (code, out, _) = tide_cli(["new", "x", "--dir", dir])
   assert_eq(code, 0, msg=out)
@@ -305,7 +305,7 @@ async fn tool_gate(dir : String) -> Unit {
 ///|
 async test "tide-cli add stream gives a new tool its streams and the tool's gate stays green, with db and serve too" {
   let root = scratch()
-  defer @fs.remove(root, recursive=true)
+  defer @async.protect_from_cancel(() => remove_repositories(root))
   let dir = "\{root}/x"
   let (code, out, _) = tide_cli(["new", "x", "--dir", dir])
   assert_eq(code, 0, msg=out)
@@ -345,7 +345,7 @@ async test "tide-cli add stream gives a new tool its streams and the tool's gate
 ///|
 async test "tide-cli add jobs gives a tool with a store its jobs and the tool's gate stays green" {
   let root = scratch()
-  defer @fs.remove(root, recursive=true)
+  defer @async.protect_from_cancel(() => remove_repositories(root))
   let dir = "\{root}/x"
   let (code, out, _) = tide_cli(["new", "x", "--dir", dir])
   assert_eq(code, 0, msg=out)
@@ -384,7 +384,7 @@ async test "tide-cli add jobs gives a tool with a store its jobs and the tool's 
 ///|
 async test "tide-cli add jobs to a tool without a store adds db and stream with it and their seed and modules" {
   let root = scratch()
-  defer @fs.remove(root, recursive=true)
+  defer @async.protect_from_cancel(() => remove_repositories(root))
   let dir = "\{root}/x"
   let (code, out, _) = tide_cli(["new", "x", "--dir", dir])
   assert_eq(code, 0, msg=out)
@@ -427,7 +427,7 @@ async fn alive(pid : String) -> Bool {
 ///|
 async test "tide-cli add postgres gives a new tool its store on Postgres and the tool's gate stays green; each test on a cluster of its own removed after" {
   let root = scratch()
-  defer @fs.remove(root, recursive=true)
+  defer @async.protect_from_cancel(() => remove_repositories(root))
   let dir = "\{root}/x"
   let (code, out, _) = tide_cli(["new", "x", "--dir", dir])
   assert_eq(code, 0, msg=out)
@@ -492,7 +492,7 @@ async test "tide-cli add postgres gives a new tool its store on Postgres and the
 ///|
 async test "tide-cli add refuses a tool's second store and names the one it has and writes nothing" {
   let root = scratch()
-  defer @fs.remove(root, recursive=true)
+  defer @async.protect_from_cancel(() => remove_repositories(root))
   let dir = "\{root}/x"
   let (code, out, _) = tide_cli(["new", "x", "--dir", dir])
   assert_eq(code, 0, msg=out)
@@ -517,7 +517,7 @@ async test "tide-cli add refuses a tool's second store and names the one it has 
 ///|
 async test "tide-cli add session gives a tool with db and serve its sessions and the tool's gate stays green" {
   let root = scratch()
-  defer @fs.remove(root, recursive=true)
+  defer @async.protect_from_cancel(() => remove_repositories(root))
   let dir = "\{root}/x"
   let (code, out, _) = tide_cli(["new", "x", "--dir", dir])
   assert_eq(code, 0, msg=out)
@@ -562,7 +562,7 @@ async test "tide-cli add session gives a tool with db and serve its sessions and
 ///|
 async test "tide-cli add session refuses a tool without a store or serve: it names what it lacks and writes nothing" {
   let root = scratch()
-  defer @fs.remove(root, recursive=true)
+  defer @async.protect_from_cancel(() => remove_repositories(root))
   let dir = "\{root}/x"
   let (code, out, _) = tide_cli(["new", "x", "--dir", dir])
   assert_eq(code, 0, msg=out)
@@ -591,7 +591,7 @@ async test "tide-cli add session refuses a tool without a store or serve: it nam
 ///|
 async test "tide-cli add operators gives a tool with db and serve its operators and the tool's gate stays green; a command added to Request without its role does not compile" {
   let root = scratch()
-  defer @fs.remove(root, recursive=true)
+  defer @async.protect_from_cancel(() => remove_repositories(root))
   let dir = "\{root}/x"
   let (code, out, _) = tide_cli(["new", "x", "--dir", dir])
   assert_eq(code, 0, msg=out)
@@ -663,7 +663,7 @@ async test "tide-cli add operators gives a tool with db and serve its operators 
 ///|
 async test "tide-cli add operators refuses a tool without a store or serve: it names what it lacks and writes nothing" {
   let root = scratch()
-  defer @fs.remove(root, recursive=true)
+  defer @async.protect_from_cancel(() => remove_repositories(root))
   let dir = "\{root}/x"
   let (code, out, _) = tide_cli(["new", "x", "--dir", dir])
   assert_eq(code, 0, msg=out)
@@ -692,7 +692,7 @@ async test "tide-cli add operators refuses a tool without a store or serve: it n
 ///|
 async test "tide-cli add support gives a tool with db and serve and session and operators its support and the tool's gate stays green; a command added to Request without saying whether users run it does not compile" {
   let root = scratch()
-  defer @fs.remove(root, recursive=true)
+  defer @async.protect_from_cancel(() => remove_repositories(root))
   let dir = "\{root}/x"
   let (code, out, _) = tide_cli(["new", "x", "--dir", dir])
   assert_eq(code, 0, msg=out)

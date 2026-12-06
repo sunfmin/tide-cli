@@ -129,6 +129,11 @@ options(
       "command": ":embed -i $input -o $output --name v_output_output_mbt",
     },
     {
+      "input": "../output/stdout.c",
+      "output": "embedded_v_output_stdout_c.mbt",
+      "command": ":embed -i $input -o $output --name v_output_stdout_c",
+    },
+    {
       "input": "../output/moon.pkg",
       "output": "embedded_v_output_moon_pkg.mbt",
       "command": ":embed -i $input -o $output --name v_output_moon_pkg",

@@ -5,9 +5,9 @@ ADR 0006 left each platform beside macOS arm64 to "a host of its own with moon i
 Each runner installs the pinned moon with `packaging/release.sh moon`, puts `postgresql` on `PATH`, runs `moon test --target native`, the release build, the binary's `--version`, `tide-cli new` and that tool's tests, and keeps the binary 7 days.
 
 - **Linux**: the first `main` run, 47686022170, failed 19 of 138 tests: `initdb` off `PATH`, the fits (macOS only) and `lipo`. With postgresql on `PATH` and those tests stopping short where the fits do not run, Linux passes, in 47694747484 too.
-- **Windows x86_64**: 58 of 142 failed in 47687944582; 15 in 47694747484, the first `main` run after the fixes below, where build, `--version` and `new` did not run. Its two causes are the next fix's, which decides, and records here, whether stdout is the same bytes on every host:
-  - `cmd/main/upgrade_wbtest.mbt` removes a root holding git's objects with `@fs.remove`: `@fs.remove(): "18339cc2f9012915639b9f965f9b6b390b4af7": Access is denied.`
-  - `println` writes help with `\r\n`: ``-"# `tide-cli`\r\n\r\nHow every …`` against ``+"# `tide-cli`\n\nHow every …``.
+- **Windows x86_64**: 58 of 142 failed in 47687944582; 15 in 47694747484, where build, `--version` and `new` did not run, from two causes since answered: `cmd/main/upgrade_wbtest.mbt` removed roots holding git's read-only objects with `@fs.remove` (`Access is denied.`), and `println` wrote help with `\r\n`.
+
+stdout is the same bytes on every host, as the output contract is what an agent reads: `output` puts stdout in binary mode before it prints (`output/stdout.c`, carried into every tool), so Windows writes `\n` as Linux does. Tests that normalised line ends would let a tool's answers differ by host.
 
 On Windows `@process.run` adds `.exe` and lets `CreateProcess` search `PATH`, reading no `PATHEXT`: `GITHUB_PATH` gets moon's and `$PGBIN`'s directories in Windows' form, tests start `sh` from `PATH`, and one that cannot start a program names it and `PATH`. `pg_ctl start` writes to a file, as its server inherits its handles. `.gitattributes` keeps LF, as tests compare the skill and `moon.mod` with what the code writes. Tests write the version stamp to a file, remove git's read-only objects with `rm -rf`, take `C:\` paths as absolute, and expect no SIGPIPE.
 

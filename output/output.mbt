@@ -1,10 +1,22 @@
 ///|
+/// Puts stdout in binary mode, so a `\n` the tool prints is written `\n` on
+/// every host: Windows' C runtime otherwise writes it `\r\n`.
+extern "c" fn stdout_bytes() = "tide_cli_stdout_bytes"
+
+///|
+/// Prints `line` and a `\n` on stdout, the same bytes on every host.
+fn print_line(line : StringView) -> Unit {
+  stdout_bytes()
+  println(line)
+}
+
+///|
 /// Prints `answer`, the command's one JSON object, on a line of stdout. A
 /// reader that closed early ends the tool quietly: the native runtime leaves
 /// SIGPIPE at its default, so the write ends the process with nothing on
 /// stderr.
 pub fn answer(answer : Json) -> Unit {
-  println(answer.stringify())
+  print_line(answer.stringify())
 }
 
 ///|
@@ -19,5 +31,5 @@ pub fn[T] refuse(message : String) -> T {
 /// Prints help, Markdown as the manual wrote it, on stdout. Help is the one
 /// answer that is not JSON.
 pub fn markdown(text : String) -> Unit {
-  println(text.strip_suffix("\n").unwrap_or(text[:]))
+  print_line(text.strip_suffix("\n").unwrap_or(text[:]))
 }
