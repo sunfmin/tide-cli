@@ -13,7 +13,9 @@ have=$(moon version)
 
 moon fmt --check
 moon check --deny-warn --target native
-moon test --target native
+# The tests, run by slimfit, which holds them to .slimfit/baseline.json
+# (`slimfit help factorium`).
+slimfit check
 moon build --target native --release
 docfit check
 truefit contract >/dev/null
