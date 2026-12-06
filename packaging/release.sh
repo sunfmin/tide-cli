@@ -8,7 +8,7 @@
 #   release.sh build <vX.Y.Z[-pre]> <outdir>
 #                             install the moon .moon-version pins when
 #                             $HOME/.moon/bin has none (the tap's runner has
-#                             none), build cmd/main for native with the tag's
+#                             none) and update its registry index, build cmd/main for native with the tag's
 #                             version stamped (RELEASE_VERSION, read by
 #                             scripts/version.sh; moon.mod is not edited), check
 #                             it is arm64 and `tide-cli --version` says it:
@@ -61,7 +61,9 @@ check_tag() {
 }
 
 # moon_installed: the moon .moon-version pins, at $HOME/.moon/bin, installed
-# there when it has none.
+# there when it has none. A fresh install's registry index predates modules
+# moon.mod may name, so it is brought up to date (`moon update`) at once; a
+# moon already here keeps the index it has, which the gate's builds use.
 moon_installed() {
     want=$(cat .moon-version)
     if ! command -v moon >/dev/null 2>&1; then
@@ -72,6 +74,7 @@ moon_installed() {
         # A HOME of its own: the installer appends to the shell's rc files.
         HOME=$installer MOON_HOME=$moon_home bash "$installer/install.sh" "$MOONC" >&2
         rm -rf "$installer"
+        moon update >&2
     fi
     have=$(moon version)
     [ "$have" = "$want" ] || {
