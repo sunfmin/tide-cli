@@ -1,13 +1,17 @@
 #!/bin/sh
 # Writes the binary's version, stamped from moon.mod and git, into a
 # generated .mbt: `0.1.0` at a commit tagged `v0.1.0`, otherwise
-# `0.1.0+<commits>.g<commit>[.dirty]`. Run by cmd/main's pre-build.
+# `0.1.0+<commits>.g<commit>[.dirty]`. A set RELEASE_VERSION is the version
+# instead: a release's build stamps its tag's (packaging/release.sh).
+# Run by cmd/main's pre-build.
 set -eu
 mod=$1
 out=$2
 version=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$mod")
 dir=$(dirname "$mod")
-if commit=$(git -C "$dir" rev-parse --short HEAD 2>/dev/null); then
+if [ -n "${RELEASE_VERSION:-}" ]; then
+    stamp=$RELEASE_VERSION
+elif commit=$(git -C "$dir" rev-parse --short HEAD 2>/dev/null); then
     if [ "$(git -C "$dir" tag --points-at HEAD)" = "v$version" ] && [ -z "$(git -C "$dir" status --porcelain)" ]; then
         stamp=$version
     else

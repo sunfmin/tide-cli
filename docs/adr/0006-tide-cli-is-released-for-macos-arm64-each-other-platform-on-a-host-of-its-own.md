@@ -1,0 +1,12 @@
+# tide-cli is released for macOS arm64; each other platform on a host of its own
+
+Felix decided on 2026-12-06 to release tide-cli, its repository now public (`gh repo view sunfmin/tide-cli --json visibility` answers `PUBLIC`), and macOS arm64 first. tide-cli is released for macOS arm64 only. It goes through sunfmin/homebrew-tap as the other sunfmin tools do: `packaging/release.sh build` makes the binary and its formula, and the tap's release workflow, run with `archs=arm64`, signs, notarizes and publishes them. The formula carries `depends_on arch: :arm64`.
+
+A Mac builds no other platform. moon links each native binary with `$MOON_HOME/lib/libmoonbitrun.o`, which ships prebuilt (`file` answers `Mach-O 64-bit object arm64`), and its source is not in the toolchain. Linking moon's C output for `x86_64-linux-musl`, `aarch64-linux-musl`, `x86_64-windows-gnu` and `x86_64-macos` with `zig cc` failed on each, `undefined symbol: moonbit_runtime_init`. So Linux, Windows and Intel macOS each wait for a host of their own with moon installed there, unlike agent-cli's five platforms from one Mac.
+
+A release's binary says its tag's version: `release.sh build` sets `RELEASE_VERSION`, which `scripts/version.sh` stamps in place of the development form; `moon.mod` is not edited. The tap's runner has no moon, so `build` installs the one `.moon-version` pins. The gate runs `release.sh dry`, the same build, so it checks what a cut releases.
+
+## Considered Options
+
+- **A universal binary, its x86_64 half built elsewhere**: there is no x86_64 build.
+- **Publishing outside the tap**: a second signing path beside the tap's, the one place that signs.

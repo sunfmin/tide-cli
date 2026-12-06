@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "tide-cli is released for macOS arm64 only.",
+  "source": "docs/adr/0006-tide-cli-is-released-for-macos-arm64-each-other-platform-on-a-host-of-its-own.md:3",
+  "why": "ADR 0006's decision: tide-cli's one release platform"
+}

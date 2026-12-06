@@ -6,3 +6,5 @@ target/
 /rules/embedded_*.mbt
 /skeleton/embedded_*.mbt
 .slimfit/out
+# Written by cmd/main's pre-build (scripts/version.sh).
+/cmd/main/version.mbt
