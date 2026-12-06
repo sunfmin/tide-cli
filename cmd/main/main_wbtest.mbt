@@ -140,16 +140,19 @@ async test "tide-cli help refuses a topic that does not exist" {
 }
 
 ///|
-/// A directory of its own for one test, which the test removes.
+/// A directory of its own for one test, which the test removes with
+/// `remove_scratch`.
 async fn scratch() -> String {
   @fs.tmpdir(prefix="tide-cli-new-")
 }
 
 ///|
-/// Removes `root` and the git repositories it holds. git writes its objects
-/// read-only, and Windows deletes a read-only file only once it is made
-/// writable, which `@fs.remove` does not do and Git Bash's `rm -rf` does.
-async fn remove_repositories(root : String) -> Unit {
+/// Removes `root`, a `scratch` directory, and the git repositories it may
+/// hold. git writes its objects read-only, and Windows deletes a read-only
+/// file only once it is made writable, which `@fs.remove` does not do and
+/// Git Bash's `rm -rf` does. Every test removes its root through this, so
+/// none can miss it when what it runs starts making a repository.
+async fn remove_scratch(root : String) -> Unit {
   let ran = @process.run("rm", ["-rf", root], stderr=Collect, accepted_exit_code=_ => {
     true
   })
@@ -183,7 +186,7 @@ fn codes(answer : Map[String, Json]) -> Array[String] {
 ///|
 async test "tide-cli new sets a tool up whose gate is green as written" {
   let root = scratch()
-  defer @fs.remove(root, recursive=true)
+  defer @async.protect_from_cancel(() => remove_scratch(root))
   let dir = "\{root}/plans"
   let (code, out, err) = tide_cli(["new", "plans", "--dir", dir])
   assert_eq((code, err), (0, ""), msg=out)
@@ -241,7 +244,7 @@ async test "tide-cli new sets a tool up whose gate is green as written" {
 ///|
 async test "tide-cli new --dry-run writes nothing" {
   let root = scratch()
-  defer @fs.remove(root, recursive=true)
+  defer @async.protect_from_cancel(() => remove_scratch(root))
   let dir = "\{root}/plans"
   let (code, out, err) = tide_cli(["new", "plans", "--dir", dir, "--dry-run"])
   assert_eq((code, err), (0, ""), msg=out)
@@ -254,7 +257,7 @@ async test "tide-cli new --dry-run writes nothing" {
 ///|
 async test "tide-cli new refuses each fault at once, writing nothing" {
   let root = scratch()
-  defer @fs.remove(root, recursive=true)
+  defer @async.protect_from_cancel(() => remove_scratch(root))
   // bad_name
   let (code, out, _) = tide_cli(["new", "Plans", "--dir", "\{root}/a"])
   assert_eq(code, 1)
@@ -282,10 +285,13 @@ async test "tide-cli new refuses each fault at once, writing nothing" {
   assert_eq(code, 1)
   let answer = object(out)
   assert_eq(codes(answer), ["not_a_directory"])
-  assert_eq(
-    answer.get("faults").unwrap().stringify(),
-    "[{\"code\":\"not_a_directory\",\"message\":\"`\{root}/file` is a file\",\"fix\":\"give `--dir` a directory that is missing or empty\"}]",
-  )
+  // Compared as JSON, not as text: the answer escapes Windows' `\`.
+  let fault : Json = {
+    "code": "not_a_directory",
+    "message": "`\{root}/file` is a file",
+    "fix": "give `--dir` a directory that is missing or empty",
+  }
+  assert_eq(answer.get("faults"), Some([fault]))
   assert_eq(@fs.read_text("\{root}/file"), "x")
 }
 
@@ -300,7 +306,7 @@ async test "tide-cli --version names the binary and its stamped version" {
 async test "a release's binary says its tag's version" {
   // Written to a file, as moon's pre-build has it: /dev/stdout is POSIX's.
   let root = scratch()
-  defer @fs.remove(root, recursive=true)
+  defer @async.protect_from_cancel(() => remove_scratch(root))
   let ran = @process.run(
     "sh",
     ["scripts/version.sh", "moon.mod", "\{root}/version.mbt"],

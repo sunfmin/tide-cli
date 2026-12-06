@@ -62,7 +62,7 @@ fn rules(answer : Map[String, Json]) -> Array[String] raise {
 ///|
 async test "tide-cli doctor finds no drift in a tool fresh from tide-cli new" {
   let root = scratch()
-  defer @fs.remove(root, recursive=true)
+  defer @async.protect_from_cancel(() => remove_scratch(root))
   let dir = "\{root}/plans"
   let (code, out, _) = tide_cli(["new", "plans", "--dir", dir])
   assert_eq(code, 0, msg=out)
@@ -77,7 +77,7 @@ async test "tide-cli doctor finds no drift in a tool fresh from tide-cli new" {
 ///|
 async test "tide-cli doctor finds a skeleton file edited under its header" {
   let root = scratch()
-  defer @fs.remove(root, recursive=true)
+  defer @async.protect_from_cancel(() => remove_scratch(root))
   let dir = fresh(root)
   @fs.write_text("\{dir}/core/core.mbt", "\n///|\nlet x = 1\n", append=true)
   let answer = found(doctor(dir))
@@ -92,7 +92,7 @@ async test "tide-cli doctor finds a skeleton file edited under its header" {
 ///|
 async test "tide-cli doctor finds a skeleton file an older skeleton wrote" {
   let root = scratch()
-  defer @fs.remove(root, recursive=true)
+  defer @async.protect_from_cancel(() => remove_scratch(root))
   let dir = fresh(root)
   // help/help.mbt as skeleton 0 wrote it, its hash holding: a block more.
   let path = "help/help.mbt"
@@ -126,7 +126,7 @@ async test "tide-cli doctor finds a skeleton file an older skeleton wrote" {
 ///|
 async test "tide-cli doctor finds no gate.sh" {
   let root = scratch()
-  defer @fs.remove(root, recursive=true)
+  defer @async.protect_from_cancel(() => remove_scratch(root))
   let dir = fresh(root)
   @fs.remove("\{dir}/gate.sh")
   let answer = found(doctor(dir))
@@ -147,7 +147,7 @@ async test "tide-cli doctor finds each step gate.sh lacks" {
       ("truefit contract", "truefit contract"),
     ] {
     let root = scratch()
-    defer @fs.remove(root, recursive=true)
+    defer @async.protect_from_cancel(() => remove_scratch(root))
     let dir = fresh(root)
     own(dir, "gate.sh", gate => {
       assert_true(gate.contains("\n\{step.1}\n"), msg=step.1) catch {
@@ -169,7 +169,7 @@ async test "tide-cli doctor finds each step gate.sh lacks" {
 ///|
 async test "tide-cli doctor finds the moon not pinned" {
   let root = scratch()
-  defer @fs.remove(root, recursive=true)
+  defer @async.protect_from_cancel(() => remove_scratch(root))
   let dir = fresh(root)
   @fs.remove("\{dir}/.moon-version")
   let answer = found(doctor(dir))
@@ -180,7 +180,7 @@ async test "tide-cli doctor finds the moon not pinned" {
 ///|
 async test "tide-cli doctor finds no doctor command" {
   let root = scratch()
-  defer @fs.remove(root, recursive=true)
+  defer @async.protect_from_cancel(() => remove_scratch(root))
   let dir = fresh(root)
   for path in ["cmd/main/main.mbt", "core/json.mbt"] {
     own(dir, path, text => text.replace_all(old="\"doctor\"", new="\"status\""))
@@ -193,7 +193,7 @@ async test "tide-cli doctor finds no doctor command" {
 ///|
 async test "tide-cli doctor finds a --version not stamped" {
   let root = scratch()
-  defer @fs.remove(root, recursive=true)
+  defer @async.protect_from_cancel(() => remove_scratch(root))
   let dir = fresh(root)
   own(dir, "cmd/main/moon.pkg", pkg => {
     let at = pkg.find("// `--version`").unwrap_or(pkg.length())
@@ -207,7 +207,7 @@ async test "tide-cli doctor finds a --version not stamped" {
 ///|
 async test "tide-cli doctor finds the help library and the output contract unused" {
   let root = scratch()
-  defer @fs.remove(root, recursive=true)
+  defer @async.protect_from_cancel(() => remove_scratch(root))
   let dir = fresh(root)
   for path in ["cmd/main/moon.pkg", "core/moon.pkg"] {
     own(dir, path, pkg => {
@@ -228,7 +228,7 @@ async test "tide-cli doctor finds the help library and the output contract unuse
 ///|
 async test "tide-cli doctor finds no README and no skill" {
   let root = scratch()
-  defer @fs.remove(root, recursive=true)
+  defer @async.protect_from_cancel(() => remove_scratch(root))
   let dir = fresh(root)
   @fs.remove("\{dir}/README.md")
   @fs.remove("\{dir}/skills/plans/SKILL.md")
@@ -244,7 +244,7 @@ async test "tide-cli doctor finds no README and no skill" {
 ///|
 async test "tide-cli doctor finds a tool's .agent-cli-rev not this tide-cli's pin" {
   let root = scratch()
-  defer @fs.remove(root, recursive=true)
+  defer @async.protect_from_cancel(() => remove_scratch(root))
   let dir = fresh(root)
   let pinned = @fs.read_text(".agent-cli-rev").trim().to_owned()
   @fs.write_text("\{dir}/.agent-cli-rev", "\{pinned}\n")
@@ -287,7 +287,7 @@ async fn git(dir : String, args : Array[String]) -> String {
 ///|
 async test "tide-cli doctor finds agent-cli newer than tide-cli's own pin" {
   let root = scratch()
-  defer @async.protect_from_cancel(() => remove_repositories(root))
+  defer @async.protect_from_cancel(() => remove_scratch(root))
   // agent-cli's stand-in: a repository with one commit.
   let agent_cli = "\{root}/agent-cli"
   @fs.mkdir(agent_cli)
@@ -355,7 +355,7 @@ fn idle_answer(said : String) -> Json raise {
 ///|
 async test "tide-cli next --all answers in the form of agent-cli's, which factorium's idle reads" {
   let root = scratch()
-  defer @fs.remove(root, recursive=true)
+  defer @async.protect_from_cancel(() => remove_scratch(root))
   let dir = fresh(root)
   @fs.remove("\{dir}/README.md")
   @fs.write_text("\{dir}/core/core.mbt", "\n///|\nlet x = 1\n", append=true)
