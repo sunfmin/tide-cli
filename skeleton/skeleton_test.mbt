@@ -286,5 +286,8 @@ test "add serve after db writes the runtime, both capabilities' sections nested,
     fail("refused")
   }
   let service = written(alone, "service/service.mbt")
-  assert_true(service.contains("handle(request, caller=Anyone)\n"), msg=service)
+  assert_true(
+    service.contains("replied(handle(request, caller=Anyone))\n"),
+    msg=service,
+  )
 }
