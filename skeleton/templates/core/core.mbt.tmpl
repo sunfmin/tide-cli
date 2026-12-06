@@ -42,6 +42,11 @@ pub(all) enum Request {
   /// `{{name}} operator <verb>`: the operators' credentials.
   Operator(OperatorVerb)
 {{/operators}}
+{{#support}}
+  /// `{{name}} support <verb>`: the users' feedback and inbox, and the
+  /// operators' tickets.
+  Support(SupportVerb)
+{{/support}}
 }
 
 {{#jobs}}
@@ -176,8 +181,46 @@ pub fn Request::rule(self : Request) -> (Role, Bool) {
     Operator(List(reveal=false)) => (Viewer, false)
     Operator(List(reveal=true)) => (Admin, true)
     Operator(Issue(..) | Revoke(..)) => (Admin, true)
+{{#session}}
+    Login | Session(Refresh(..)) => (Viewer, false)
+    Session(Logout(..) | Revoke(..)) => (Admin, true)
+{{/session}}
+{{#support}}
+    // A user's own: `Caller::refusal` refuses them to every operator.
+    Support(Feedback(..) | Read(..)) => (Viewer, true)
+    Support(Inbox) => (Viewer, false)
+    Support(Tickets(reveal=false) | Show(reveal=false, ..)) => (Viewer, false)
+    Support(Attachment(reveal=false, ..)) => (Viewer, false)
+    Support(Tickets(reveal=true) | Show(reveal=true, ..)) => (Admin, true)
+    Support(Attachment(reveal=true, ..)) => (Admin, true)
+    Support(Reply(..) | Close(..)) => (Editor, true)
+{{/support}}
   }
 }
+{{#session}}
+
+///|
+/// Whether a user, verified by their access token, may run `self`: the
+/// commands of their own, since a user stands below every role. One
+/// exhaustive `match`, so a command added to `Request` without it does not
+/// compile.
+pub fn Request::users(self : Request) -> Bool {
+  match self {
+    Doctor | Login | Session(_) => true
+    Changes(..) | Db(_) | Operator(_) => false
+{{#stream}}
+    Count => false
+{{/stream}}
+{{#jobs}}
+    Tick(..) | Job(_) => false
+{{/jobs}}
+{{#support}}
+    Support(Feedback(..) | Inbox | Read(..)) => true
+    Support(_) => false
+{{/support}}
+  }
+}
+{{/session}}
 
 ///|
 /// A field of an answer that holds personal information: its type marks it
@@ -212,6 +255,86 @@ pub(all) struct Listed {
 }
 
 {{/operators}}
+{{#support}}
+///|
+/// The verbs of `{{name}} support`: `feedback`, `inbox` and `read` a
+/// user's, each of their own; the others an operator's.
+#derive(Eq, Debug)
+pub(all) enum SupportVerb {
+  /// `support feedback --text <text> [--screenshot <file>] [--diagnostics
+  /// <file>]`: a ticket opened. Never withdrawn.
+  Feedback(text~ : String, screenshot~ : String?, diagnostics~ : String?)
+  /// `support inbox`: the user's messages, newest first.
+  Inbox
+  /// `support read --message <id>`: a message of theirs marked read.
+  Read(message~ : String)
+  /// `support tickets [--reveal]`: every ticket.
+  Tickets(reveal~ : Bool)
+  /// `support show --ticket <id> [--reveal]`: a ticket and its replies.
+  Show(ticket~ : String, reveal~ : Bool)
+  /// `support attachment --ticket <id> --attachment <name> [--reveal]`: a
+  /// ticket's screenshot or diagnostics file.
+  Attachment(ticket~ : String, attachment~ : String, reveal~ : Bool)
+  /// `support reply --ticket <id> --text <text> [--confirm <plan-id>]`: a
+  /// reply landing in the user's inbox, its push queued. Irreversible:
+  /// without `--confirm` it answers its plan.
+  Reply(ticket~ : String, text~ : String, confirm~ : String?)
+  /// `support close --ticket <id> [--dry-run]`: the ticket closed, never
+  /// opened again.
+  Close(ticket~ : String, dry_run~ : Bool)
+}
+
+///|
+/// The most characters the text of feedback or of a reply holds: it lowers
+/// the runtime's limit, never raises it.
+pub const MAX_SUPPORT_TEXT : Int32 = 5000
+
+///|
+/// The most bytes a screenshot holds, lowering the runtime's limit.
+pub const MAX_SCREENSHOT : Int64 = 4194304L
+
+///|
+/// The most bytes a diagnostics file holds, lowering the runtime's limit.
+pub const MAX_DIAGNOSTICS : Int64 = 1048576L
+
+///|
+/// A ticket, as `support tickets` and `show` answer it: what the user wrote
+/// is personal, and each attachment is its size in bytes, `None` without
+/// one.
+#derive(Eq, Debug)
+pub(all) struct Ticket {
+  ticket : String
+  user : String
+  status : String
+  text : Personal
+  opened : Int64
+  screenshot : Int64?
+  diagnostics : Int64?
+}
+
+///|
+/// A reply to a ticket, as `support show` answers it: never masked.
+#derive(Eq, Debug)
+pub(all) struct SupportReply {
+  operator : String
+  text : String
+  at : Int64
+}
+
+///|
+/// A message of a user's inbox: `reply`, support's, or `system`, the
+/// tool's own.
+#derive(Eq, Debug)
+pub(all) struct Message {
+  message : String
+  kind : String
+  ticket : String?
+  text : String
+  at : Int64
+  read : Bool
+}
+
+{{/support}}
 {{#serve}}
 ///|
 /// Who asks for a command, which `handle` decides from, never from the path
@@ -222,20 +345,32 @@ pub(all) struct Listed {
 {{/operators}}
 {{/session}}
 {{#operators}}
+{{^session}}
 /// it was sent to: the `Operator` whose credential the authenticator
 /// verified, by name and role; `local` on a local run, which holds the
 /// store itself; `Anyone` when no credential was sent.
+{{/session}}
 {{/operators}}
 {{#session}}
+{{^operators}}
 /// it was sent to: `Anyone` on an open path, the `User` whose access token
 /// the authenticator verified, and the `Operator` on a local run, which
 /// holds the store itself.
+{{/operators}}
+{{#operators}}
+/// it was sent to: `Anyone` on an open path, the `User` whose access token
+/// the authenticator verified, the `Operator` whose credential it verified,
+/// by name and role, and `local` on a local run, which holds the store
+/// itself.
+{{/operators}}
 {{/session}}
 #derive(Eq, Debug)
 pub(all) enum Caller {
   Anyone
 {{#session}}
+{{^operators}}
   Operator
+{{/operators}}
   User(String)
 {{/session}}
 {{#operators}}
@@ -251,6 +386,7 @@ pub let open_paths : Array[String] = [
   "/login", "/session/refresh", "/session/logout",
 ]
 
+{{^operators}}
 ///|
 /// Why `self` may not run `request`, or `None` when it may: `Anyone` only
 /// the open commands, a user every command but revoking another user's
@@ -265,6 +401,15 @@ pub fn Caller::refusal(self : Caller, request : Request) -> Refusal? {
   }
 }
 
+{{/operators}}
+{{/session}}
+{{#session}}
+{{^operators}}
+///|
+/// The caller of a local run: the operator, who holds the store.
+pub let here : Caller = Operator
+
+{{/operators}}
 {{/session}}
 {{#operators}}
 ///|
@@ -278,16 +423,37 @@ pub fn Caller::who(self : Caller) -> String {
   match self {
     Anyone => "anyone"
     Operator(name~, ..) => name
+{{#session}}
+    User(id) => "user:\{id}"
+{{/session}}
   }
 }
 
 ///|
+{{^session}}
 /// Why `self` may not run `request`, or `None` when it may: an operator
 /// whose role admits the request's, as `Request::rule` declares it.
+{{/session}}
+{{#session}}
+/// Why `self` may not run `request`, or `None` when it may: `Anyone` only
+/// the open commands; a user their own, as `Request::users` declares them,
+/// revoking only their own sessions; an operator whose role admits the
+/// request's, as `Request::rule` declares it, but a user's own.
+{{/session}}
 pub fn Caller::refusal(self : Caller, request : Request) -> Refusal? {
-  match self {
-    Anyone => Some(NoCredential)
-    Operator(role~, ..) =>
+  match (self, request) {
+{{#session}}
+    (_, Login | Session(Refresh(..) | Logout(..))) => None
+{{/session}}
+    (Anyone, _) => Some(NoCredential)
+{{#session}}
+    (User(id), Session(Revoke(user~, ..))) if id != user => Some(Forbidden)
+    (User(_), _) => if request.users() { None } else { Some(Forbidden) }
+{{/session}}
+{{#support}}
+    (Operator(..), Support(Feedback(..) | Inbox | Read(..))) => Some(Forbidden)
+{{/support}}
+    (Operator(role~, ..), _) =>
       if role.rank() >= request.rule().0.rank() {
         None
       } else {
@@ -305,7 +471,7 @@ pub const MAX_FILE : Int64 = 10485760L
 
 ///|
 /// The fields of `request` that hold a file's path on the caller's machine,
-/// which a client sends as parts of its body: none yet.
+/// which a client sends as parts of its body.
 pub fn Request::files(self : Request) -> Array[String] {
   match self {
     Doctor => []
@@ -324,6 +490,10 @@ pub fn Request::files(self : Request) -> Array[String] {
 {{#operators}}
     Operator(_) => []
 {{/operators}}
+{{#support}}
+    Support(Feedback(..)) => ["screenshot", "diagnostics"]
+    Support(_) => []
+{{/support}}
   }
 }
 
@@ -396,13 +566,15 @@ pub(all) enum Refusal {
   /// The job failed.
   JobFailed
 {{/jobs}}
-{{#session}}
-  /// No access token where one is needed.
+{{#auth}}
+  /// No credential where one is needed.
   NoCredential
+  /// A credential forged, ended, revoked, or never issued.
+  BadCredential
+{{/auth}}
+{{#session}}
   /// A token past its time.
   CredentialExpired
-  /// A token forged, ended, or never issued.
-  BadCredential
   /// A refresh token traded before.
   RefreshReused
   /// A caller who may not run the command.
@@ -413,10 +585,6 @@ pub(all) enum Refusal {
   NoSessionKeys
 {{/session}}
 {{#operators}}
-  /// No credential where one is needed.
-  NoCredential
-  /// A credential revoked, or never issued.
-  BadCredential
   /// A caller whose role does not admit the command.
   RoleNeeded
   /// `--confirm` names no plan of the caller's for the request.
@@ -428,6 +596,16 @@ pub(all) enum Refusal {
   /// What the command would do is no longer what its plan said.
   PlanChanged
 {{/operators}}
+{{#support}}
+  /// No ticket has the id, or it holds no such attachment.
+  NoTicket
+  /// No message of the user's inbox has the id.
+  NoMessage
+  /// The ticket is closed.
+  TicketClosed
+  /// A text past its limit.
+  TooLong
+{{/support}}
 }
 
 ///|
@@ -503,24 +681,30 @@ pub fn Refusal::all() -> Array[Refusal] {
     Canceled,
     JobFailed,
 {{/jobs}}
-{{#session}}
+{{#auth}}
     NoCredential,
-    CredentialExpired,
     BadCredential,
+{{/auth}}
+{{#session}}
+    CredentialExpired,
     RefreshReused,
     Forbidden,
     NoLogin,
     NoSessionKeys,
 {{/session}}
 {{#operators}}
-    NoCredential,
-    BadCredential,
     RoleNeeded,
     NoPlan,
     PlanUsed,
     PlanExpired,
     PlanChanged,
 {{/operators}}
+{{#support}}
+    NoTicket,
+    NoMessage,
+    TicketClosed,
+    TooLong,
+{{/support}}
   ]
 {{/serve}}
 }
@@ -556,24 +740,30 @@ pub impl @help.Table for Refusal with fn code(self) {
     Canceled => "canceled"
     JobFailed => "job_failed"
 {{/jobs}}
-{{#session}}
+{{#auth}}
     NoCredential => "no_credential"
-    CredentialExpired => "credential_expired"
     BadCredential => "bad_credential"
+{{/auth}}
+{{#session}}
+    CredentialExpired => "credential_expired"
     RefreshReused => "refresh_reused"
     Forbidden => "forbidden"
     NoLogin => "no_login"
     NoSessionKeys => "no_session_keys"
 {{/session}}
 {{#operators}}
-    NoCredential => "no_credential"
-    BadCredential => "bad_credential"
     RoleNeeded => "role_needed"
     NoPlan => "no_plan"
     PlanUsed => "plan_used"
     PlanExpired => "plan_expired"
     PlanChanged => "plan_changed"
 {{/operators}}
+{{#support}}
+    NoTicket => "no_ticket"
+    NoMessage => "no_message"
+    TicketClosed => "ticket_closed"
+    TooLong => "too_long"
+{{/support}}
   }
 }
 
@@ -632,26 +822,38 @@ pub impl @help.Table for Refusal with fn help(self) {
       "The job failed, and the message says why: one lost in a step that cannot be repeated (a payment, a message sent) fails, its fix to run its command again."
 {{/jobs}}
 {{#session}}
+{{^operators}}
     NoCredential =>
       "The path takes an access token and none was sent (401): log in, then send it as `--access` or `{{NAME}}_ACCESS`."
-    CredentialExpired =>
-      "The token is past its time (401): trade the refresh token for a new pair with `session refresh`, or log in again once it too is past."
     BadCredential =>
       "The token is forged, or its session ended by a logout, a revoke or a refresh token reused, or it was never issued (401): log in again."
-    RefreshReused =>
-      "The refresh token was traded before: a stolen copy, so its whole session is ended (401). Log in again."
     Forbidden =>
       "The caller may not run the command (403): a user revokes only their own sessions."
+{{/operators}}
+{{#operators}}
+    NoCredential =>
+      "The path takes a credential and none was sent (401): a user's access token, `--access` or `{{NAME}}_ACCESS`, or an operator's, `--token` or `{{NAME}}_TOKEN`."
+    BadCredential =>
+      "The token is forged, revoked, ended by a logout or a refresh token reused, or never issued (401): a user logs in again; an operator asks an admin for a new credential."
+    Forbidden =>
+      "The caller may not run the command (403): a user runs only their own commands, and revokes only their own sessions; a user's own are no operator's."
+{{/operators}}
+    CredentialExpired =>
+      "The token is past its time (401): trade the refresh token for a new pair with `session refresh`, or log in again once it too is past."
+    RefreshReused =>
+      "The refresh token was traded before: a stolen copy, so its whole session is ended (401). Log in again."
     NoLogin =>
       "`login` is the tool's own, not written yet (501): how a user proves who they are is decided in the tool's auth record."
     NoSessionKeys =>
       "`{{NAME}}_SESSION_KEYS` holds no key, or one shorter than 32 bytes: set it to keys of random bytes separated by commas, the signing key first."
 {{/session}}
 {{#operators}}
+{{^session}}
     NoCredential =>
       "The command takes an operator's credential and none was sent (401): send the token `operator issue` answered as `--token` or `{{NAME}}_TOKEN`."
     BadCredential =>
       "The credential was revoked, or never issued (401): ask an admin for a new one."
+{{/session}}
     RoleNeeded =>
       "The caller's role does not admit the command (403): the roles, least first, are listed above; ask an admin for a credential of the role it needs."
     NoPlan =>
@@ -663,6 +865,16 @@ pub impl @help.Table for Refusal with fn help(self) {
     PlanChanged =>
       "What the command would do is no longer what its plan said (409), and nothing ran: read the plan it would answer now, then confirm a new one."
 {{/operators}}
+{{#support}}
+    NoTicket =>
+      "No ticket has the id, or it holds no such attachment (404): `{{name}} support tickets` lists them."
+    NoMessage =>
+      "No message of the caller's inbox has the id (404): `{{name}} support inbox` lists them."
+    TicketClosed =>
+      "The ticket is closed (409): it takes no reply, and is never opened again; the user sends new feedback."
+    TooLong =>
+      "The text of feedback or of a reply is past {const:MAX_SUPPORT_TEXT} characters (413): say it shorter."
+{{/support}}
   }
 }
 
@@ -749,6 +961,32 @@ pub(all) enum Answer {
   /// and how many credentials it ended. Irreversible.
   Revoked(changed~ : Bool, credentials~ : Int32)
 {{/operators}}
+{{#support}}
+  /// `support feedback`'s answer: the ticket it opened.
+  Opened(ticket~ : String)
+  /// `support inbox`'s answer: every message, newest first, and how many
+  /// are unread.
+  Messages(messages~ : FixedArray[Message], unread~ : Int32)
+  /// `support read`'s answer: whether it changed something.
+  MarkedRead(message~ : String, changed~ : Bool)
+  /// `support tickets`' answer: every ticket, oldest first.
+  TicketList(tickets~ : FixedArray[Ticket])
+  /// `support show`'s answer: the ticket and its replies, oldest first.
+  TicketShown(ticket~ : Ticket, replies~ : FixedArray[SupportReply])
+  /// `support attachment`'s answer: its size, and its bytes in base64,
+  /// personal.
+  Attached(
+    ticket~ : String,
+    attachment~ : String,
+    bytes~ : Int64,
+    content~ : Personal,
+  )
+  /// `support reply`'s answer, confirmed: the message it landed as.
+  /// Irreversible.
+  Replied(ticket~ : String, message~ : String)
+  /// `support close`'s answer: whether it changed something. Irreversible.
+  ClosedTicket(ticket~ : String, changed~ : Bool)
+{{/support}}
   /// A refusal, naming every fault at once.
   Refused(error~ : String, faults~ : FixedArray[Fault])
 }
@@ -813,24 +1051,30 @@ pub fn Refusal::exit_code(
     Canceled => ExitCode::new(17)
     JobFailed => ExitCode::new(18)
 {{/jobs}}
-{{#session}}
+{{#auth}}
     NoCredential => ExitCode::new(21)
-    CredentialExpired => ExitCode::new(22)
     BadCredential => ExitCode::new(23)
+{{/auth}}
+{{#session}}
+    CredentialExpired => ExitCode::new(22)
     RefreshReused => ExitCode::new(24)
     Forbidden => ExitCode::new(25)
     NoLogin => ExitCode::new(26)
     NoSessionKeys => ExitCode::new(27)
 {{/session}}
 {{#operators}}
-    NoCredential => ExitCode::new(21)
-    BadCredential => ExitCode::new(23)
     RoleNeeded => ExitCode::new(28)
     NoPlan => ExitCode::new(29)
     PlanUsed => ExitCode::new(30)
     PlanExpired => ExitCode::new(31)
     PlanChanged => ExitCode::new(32)
 {{/operators}}
+{{#support}}
+    NoTicket => ExitCode::new(33)
+    NoMessage => ExitCode::new(34)
+    TicketClosed => ExitCode::new(35)
+    TooLong => ExitCode::new(36)
+{{/support}}
   }
 }
 {{#serve}}
@@ -867,19 +1111,26 @@ pub fn Refusal::status(self : Refusal) -> Int32 {
     Canceled => 409
     JobFailed => 500
 {{/jobs}}
+{{#auth}}
+    NoCredential | BadCredential => 401
+{{/auth}}
 {{#session}}
-    NoCredential | CredentialExpired | BadCredential | RefreshReused => 401
+    CredentialExpired | RefreshReused => 401
     Forbidden => 403
     NoLogin => 501
     NoSessionKeys => 500
 {{/session}}
 {{#operators}}
-    NoCredential | BadCredential => 401
     RoleNeeded => 403
     NoPlan => 404
     PlanUsed | PlanChanged => 409
     PlanExpired => 410
 {{/operators}}
+{{#support}}
+    NoTicket | NoMessage => 404
+    TicketClosed => 409
+    TooLong => 413
+{{/support}}
   }
 }
 

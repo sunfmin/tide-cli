@@ -11,7 +11,8 @@ import {
 // What `tide-cli new` writes, embedded when the package is built: each
 // template under templates/, tide-cli's own help and output packages, which
 // the new tool's binary is built on, its runtimes of `db`, `postgres`,
-// `serve`, `stream`, `jobs`, `session` and `operators`, the moon
+// `serve`, `stream`, `jobs`, `session`, `operators` and `support`, the
+// moon
 // .moon-version pins, and moon.mod, whose imports pin each capability's
 // modules.
 
@@ -251,6 +252,21 @@ options(
       "input": "../operators/operators_test.mbt",
       "output": "embedded_v_operators_operators_test_mbt.mbt",
       "command": ":embed -i $input -o $output --name v_operators_operators_test_mbt",
+    },
+    {
+      "input": "../support/moon.pkg",
+      "output": "embedded_v_support_moon_pkg.mbt",
+      "command": ":embed -i $input -o $output --name v_support_moon_pkg",
+    },
+    {
+      "input": "../support/support.mbt",
+      "output": "embedded_v_support_support_mbt.mbt",
+      "command": ":embed -i $input -o $output --name v_support_support_mbt",
+    },
+    {
+      "input": "../support/support_test.mbt",
+      "output": "embedded_v_support_support_test_mbt.mbt",
+      "command": ":embed -i $input -o $output --name v_support_support_test_mbt",
     },
     {
       "input": "../moon.mod",

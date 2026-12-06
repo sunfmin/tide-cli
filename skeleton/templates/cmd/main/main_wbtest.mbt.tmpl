@@ -539,6 +539,10 @@ struct Served {
   access : Array[String]
   /// The same token as a request's header line, empty without either.
   authorization : String
+{{#session}}
+  /// The arguments that send the user `u1`'s access token.
+  user : Array[String]
+{{/session}}
 }
 {{#session}}
 
@@ -595,7 +599,7 @@ async fn with_served(body : async (Served) -> Unit) -> Unit {
 /// access token of a session of the user `u1`.
 {{/session}}
 {{#operators}}
-/// `body` is given the token of the admin `op1`.
+/// `body` is given the token of the admin `op1`{{#session}}, and the user's{{/session}}.
 {{/operators}}
 async fn served(here : Array[String], body : async (Served) -> Unit) -> Unit {
   let root = @fs.tmpdir(prefix="{{name}}-serve-")
@@ -610,9 +614,15 @@ async fn served(here : Array[String], body : async (Served) -> Unit) -> Unit {
 {{/operators}}
 {{#session}}
   @env.set_env_var("{{NAME}}_SESSION_KEYS", test_keys)
+{{^operators}}
   let token = issued(here[1], "u1").access
   let access = ["--access", token]
   let authorization = "Authorization: Bearer \{token}\r\n"
+  let user = access
+{{/operators}}
+{{#operators}}
+  let user = ["--access", issued(here[1], "u1").access]
+{{/operators}}
 {{/session}}
   let exe = binary()
   let (out, written) = @process.read_from_process()
@@ -640,6 +650,9 @@ async fn served(here : Array[String], body : async (Served) -> Unit) -> Unit {
       here,
       access,
       authorization,
+{{#session}}
+      user,
+{{/session}}
     })
     terminate(process.pid)
     process.wait() |> ignore
@@ -912,7 +925,7 @@ async test "a revoke refuses an access token still in its time, on a second serv
         )
       }
       // Another user may not revoke it: forbidden, exit 25.
-      let theirs = ["--server", first.url, ..first.access]
+      let theirs = ["--server", first.url, ..first.user]
       let (code, answer) = ran([..theirs, "session", "revoke", "--user", "u2"])
       assert_eq((code, fault_code(answer)), (25, "forbidden"))
       // Its dry run ends nothing; the user's own revoke, on the first
@@ -933,7 +946,7 @@ async test "a revoke refuses an access token still in its time, on a second serv
       )
       assert_eq(head.code, 401)
       // Another user's session is untouched.
-      assert_eq(ran(["--server", second.url, ..first.access, "doctor"]).0, 0)
+      assert_eq(ran(["--server", second.url, ..first.user, "doctor"]).0, 0)
     })
   })
 }
@@ -1198,3 +1211,221 @@ async test "operator issue shows its token once and list never; a contact is mas
   })
 }
 {{/operators}}
+{{#support}}
+
+///|
+/// Every push queued in the store at `db` and not yet sent: its user and
+/// its message.
+async fn queued_of(db : String) -> Array[(String, String)] {
+  let store = @db.open(db, migrations=@core.migrations, tables=@support.tables)
+  defer store.close()
+  @support.queued(store).map(push => (push.user, push.message))
+}
+
+///|
+/// Feedback the user `user` sends through `served`, `text` alone: its
+/// ticket's id.
+async fn opened(served : Served, user : String, text : String) -> String {
+  let access = issued(served.here[1], user).access
+  let (code, answer) = ran([
+    "--server",
+    served.url,
+    "--access",
+    access,
+    "support",
+    "feedback",
+    "--text",
+    text,
+  ])
+  assert_eq(code, 0, msg=answer.stringify())
+  field(answer, "ticket")
+}
+
+///|
+async test "feedback opens a ticket; a reply confirmed lands in the user's inbox, read the same from two sessions, its push queued once" {
+  with_served(served => {
+    let db = served.here[1]
+    let admin = ["--server", served.url, ..served.access]
+    let one = ["--server", served.url, "--access", issued(db, "u2").access]
+    let two = ["--server", served.url, "--access", issued(db, "u2").access]
+    let (code, answer) = ran(
+      [..one, "support", "feedback", "--text", "it crashes"],
+    )
+    assert_eq(code, 0, msg=answer.stringify())
+    assert_true(
+      answer.stringify().has_suffix("\"status\":\"open\",\"changed\":true}"),
+      msg=answer.stringify(),
+    )
+    let ticket = field(answer, "ticket")
+    let (_, listed) = ran([..admin, "support", "tickets"])
+    assert_true(
+      listed.stringify().contains("\"text\":\"i***\""),
+      msg=listed.stringify(),
+    )
+    // Planned, the reply changes nothing.
+    let reply = [
+      "support", "reply", "--ticket", ticket, "--text", "fixed in 1.2",
+    ]
+    let (code, plan) = ran([..admin, ..reply])
+    assert_eq(code, 0, msg=plan.stringify())
+    assert_true(
+      field(plan, "confirm").contains("--confirm"),
+      msg=plan.stringify(),
+    )
+    assert_eq(queued_of(db), [])
+    let (_, inbox) = ran([..one, "support", "inbox"])
+    assert_eq(inbox, { "messages": [], "unread": 0 })
+    let (code, replied) = ran(
+      [..admin, ..reply, "--confirm", field(plan, "plan_id")],
+    )
+    assert_eq(code, 0, msg=replied.stringify())
+    let message = field(replied, "message")
+    // Its push queued once, in the reply's write, for its user.
+    assert_eq(queued_of(db), [("u2", message)])
+    let (_, first) = ran([..one, "support", "inbox"])
+    let (_, second) = ran([..two, "support", "inbox"])
+    assert_eq(first, second)
+    assert_true(
+      first.stringify().contains("\"unread\":1"),
+      msg=first.stringify(),
+    )
+    assert_true(
+      first.stringify().contains("fixed in 1.2"),
+      msg=first.stringify(),
+    )
+    // Read on one session, read on the other.
+    let (code, read) = ran([..one, "support", "read", "--message", message])
+    assert_eq(code, 0, msg=read.stringify())
+    let (_, second) = ran([..two, "support", "inbox"])
+    assert_true(
+      second.stringify().contains("\"unread\":0"),
+      msg=second.stringify(),
+    )
+    assert_true(
+      second.stringify().contains("\"read\":true"),
+      msg=second.stringify(),
+    )
+    // Another user's inbox holds none of it.
+    let (_, theirs) = ran(
+      ["--server", served.url, ..served.user, "support", "inbox"],
+    )
+    assert_eq(theirs, { "messages": [], "unread": 0 })
+    let (_, shown) = ran([..admin, "support", "show", "--ticket", ticket])
+    assert_true(
+      shown.stringify().contains("\"status\":\"answered\""),
+      msg=shown.stringify(),
+    )
+    assert_eq(queued_of(db).length(), 1)
+  })
+}
+
+///|
+async test "a reply rolled back queues none; a ticket closed refuses a new reply" {
+  with_served(served => {
+    let db = served.here[1]
+    let admin = ["--server", served.url, ..served.access]
+    let ticket = opened(served, "u2", "hi")
+    // Two operators plan a reply each; the second's ticket was answered by
+    // the first's before it confirmed: refused, its write rolled back.
+    let editor = [
+      "--server",
+      served.url,
+      "--token",
+      credential(db, "ed", "editor"),
+    ]
+    let reply = (text : String) => {
+      ["support", "reply", "--ticket", ticket, "--text", text]
+    }
+    let first = field(ran([..admin, ..reply("one")]).1, "plan_id")
+    let second = field(ran([..editor, ..reply("two")]).1, "plan_id")
+    assert_eq(ran([..admin, ..reply("one"), "--confirm", first]).0, 0)
+    let (code, answer) = ran([..editor, ..reply("two"), "--confirm", second])
+    assert_eq((code, fault_code(answer)), (32, "plan_changed"))
+    assert_eq(queued_of(db).length(), 1)
+    // Closed, a ticket takes no reply, planned or confirmed.
+    let planned = field(ran([..editor, ..reply("three")]).1, "plan_id")
+    let close = ["support", "close", "--ticket", ticket]
+    let (code, answer) = ran([..editor, ..close, "--dry-run"])
+    assert_eq(code, 0, msg=answer.stringify())
+    let (code, answer) = ran([..editor, ..close])
+    assert_true(
+      code == 0 &&
+      answer.stringify().contains("\"status\":\"closed\",\"changed\":true"),
+      msg=answer.stringify(),
+    )
+    let (code, answer) = ran([..editor, ..reply("three"), "--confirm", planned])
+    assert_eq((code, fault_code(answer)), (35, "ticket_closed"))
+    let (code, answer) = ran([..admin, ..reply("four")])
+    assert_eq((code, fault_code(answer)), (35, "ticket_closed"))
+    assert_eq(queued_of(db).length(), 1)
+    // Closing again changes nothing; the store keeps it closed.
+    let (_, again) = ran([..editor, ..close])
+    assert_true(
+      again.stringify().contains("\"changed\":false"),
+      msg=again.stringify(),
+    )
+    let (code, answer) = ran([..admin, "support", "show", "--ticket", "nosuch"])
+    assert_eq((code, fault_code(answer)), (33, "no_ticket"))
+  })
+}
+
+///|
+async test "a screenshot over the core's limit is refused too_large before it is read; one within it is kept, masked unless an admin reveals it" {
+  with_served(served => {
+    let root = @fs.tmpdir(prefix="{{name}}-support-")
+    defer @fs.remove(root, recursive=true)
+    // Larger than the core's limit and unreadable: refused by its size,
+    // never read.
+    let big = "\{root}/big.png"
+    let file = @fs.create(big, permission=0o200)
+    file.write(Bytes::make((@core.MAX_SCREENSHOT + 1L).to_int(), b'x'))
+    file.close()
+    let user = ["--server", served.url, ..served.user]
+    let feedback = ["support", "feedback", "--text", "look"]
+    let (code, answer) = ran([..user, ..feedback, "--screenshot", big])
+    assert_eq((code, fault_code(answer)), (12, "too_large"))
+    assert_true(
+      answer.stringify().contains("\{@core.MAX_SCREENSHOT} bytes"),
+      msg=answer.stringify(),
+    )
+    let admin = ["--server", served.url, ..served.access]
+    assert_eq(ran([..admin, "support", "tickets"]).1, { "tickets": [] })
+    // A text past its limit: too_long.
+    let long = "x".repeat(@core.MAX_SUPPORT_TEXT + 1)
+    let (code, answer) = ran([..user, "support", "feedback", "--text", long])
+    assert_eq((code, fault_code(answer)), (36, "too_long"))
+    // Within it, kept and read back, masked unless revealed.
+    @fs.write_text("\{root}/small.png", "png!")
+    let (code, answer) = ran(
+      [..user, ..feedback, "--screenshot", "\{root}/small.png"],
+    )
+    assert_eq(code, 0, msg=answer.stringify())
+    let ticket = field(answer, "ticket")
+    let attachment = [
+      "support", "attachment", "--ticket", ticket, "--attachment", "screenshot",
+    ]
+    let (code, masked) = ran([..admin, ..attachment])
+    assert_eq(code, 0, msg=masked.stringify())
+    assert_eq(field(masked, "content"), "c***")
+    let (_, revealed) = ran([..admin, ..attachment, "--reveal"])
+    assert_eq(field(revealed, "content"), "cG5nIQ==")
+    let viewer = [
+      "--server",
+      served.url,
+      "--token",
+      credential(served.here[1], "vi", "viewer"),
+    ]
+    let (code, answer) = ran([..viewer, ..attachment, "--reveal"])
+    assert_eq((code, fault_code(answer)), (28, "role_needed"))
+    // A user reads no ticket; an operator sends no feedback.
+    let (code, answer) = ran([..user, "support", "tickets"])
+    assert_eq((code, fault_code(answer)), (25, "forbidden"))
+    let (code, answer) = ran([..admin, ..feedback])
+    assert_eq((code, fault_code(answer)), (25, "forbidden"))
+    let reveals = audit_of(served.here[1]).filter(row => {
+      row.1 == "support attachment"
+    })
+    assert_eq(reveals.map(row => row.2), ["answered", "role_needed"])
+  })
+}
+{{/support}}
