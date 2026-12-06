@@ -1,5 +1,14 @@
+# ignore: the rules, tide-cli's help, which are code (each topic's Markdown,
+# embedded in the binary), agent-cli's among them, held to its pinned commit
+# by rules/rules_test.mbt.
+ignore = ["rules/**"]
+
 # This repo's documents, each under its kind (`docfit check --help`).
 [documents]
 "CLAUDE.md" = "agent"
 "README.md" = "readme"
 "docs/adr/*.md" = "adr"
+# Generated from `tide-cli help all` and held to it by rules/rules_test.mbt:
+# its size is the whole manual's.
+"skills/tide-cli/SKILL.md" = { kind = "skill", bytes = 65536, paragraph = 2000 }
+"GLOSSARY.md" = "glossary"

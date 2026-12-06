@@ -10,16 +10,18 @@ agent-cli's MoonBit version. agent-cli (`sunfmin/agent-cli`) is the rules, and t
 - the runtime of the capabilities (database, server, jobs, streams, sessions, operators, support);
 - release.
 
-What each agent-cli rule and part becomes, and the order the layers are built in, is decided in `docs/adr/`, starting at ADR 0001. Built so far: layer 1, the help library and the output contract; the binary itself only names itself.
+What each agent-cli rule and part becomes, and the order the layers are built in, is decided in `docs/adr/`, starting at ADR 0001. Built so far: layer 1, the help library and the output contract, and layer 2, tide-cli's own manual and the skill generated from it.
 
 ## Where things are
 
 - `help/`: the help library. A tool writes its help on its types (each command, an enum of refusal codes, a topic); the manual answers `--help`, `<command> --help`, `help <topic>` and `help all`, parses argv from the same description, and `check` is the one test that keeps it whole.
 - `output/`: the output contract: one JSON object on stdout, a refusal `{"error": "…"}` with exit 1, a broken pipe a quiet end.
-- `examples/plans/`: a tool wired to both; its tests run its real binary.
+- `rules/`: the rules, tide-cli's manual: each topic's Markdown, agent-cli's read whole in `rules/agent-cli/` at the commit `.agent-cli-rev` pins, the rest tide-cli's own in `rules/topics/`. Its tests hold the copies to that commit and `skills/tide-cli/SKILL.md` to the manual, each naming the command that rewrites it.
+- `cmd/main/`: the binary, `tide-cli`: `--help`, `help <topic>` and `help all`.
+- `examples/plans/`: a tool wired to the help library and the output contract; its tests run its real binary.
 
 ## Build and run
 
-- `moon run cmd/main`: runs the binary (MoonBit at the version `.moon-version` pins, native target).
+- `moon run cmd/main -- help all`: prints the whole manual (MoonBit at the version `.moon-version` pins, native target).
 - `moon run examples/plans -- --help`: the example tool's index.
 - `./gate.sh`: everything a change must pass before it lands.
