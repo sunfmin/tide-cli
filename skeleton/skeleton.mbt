@@ -337,8 +337,7 @@ pub impl @help.Table for Refusal with fn help(self) {
       "A tool has one store, `db` or `postgres`: `add` refuses what would give it the other, `jobs` (which brings `db`) among them."
     NeedsCapability =>
       "`session` and `operators` need `db` and `serve`, added first."
-    NotWith =>
-      "`session` and `operators` do not go together yet."
+    NotWith => "`session` and `operators` do not go together yet."
   }
 }
 
