@@ -207,7 +207,7 @@ async test "tide-cli add refuses a capability it does not add, writing nothing" 
     answer.get("error"),
     Some(
       Json::string(
-        "`jobs` is no capability tide-cli adds: it adds `db`, `serve`",
+        "`jobs` is no capability tide-cli adds: it adds `db`, `serve`, `stream`",
       ),
     ),
   )
