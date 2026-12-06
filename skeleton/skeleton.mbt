@@ -1,7 +1,7 @@
 ///|
 /// The skeleton's version: what a file's header records, so `upgrade` can
 /// tell which skeleton wrote it.
-pub const VERSION : Int32 = 4
+pub const VERSION : Int32 = 5
 
 ///|
 /// The header's words, before the version and the hash.
@@ -75,6 +75,9 @@ let files_table : Array[(String, String, Kind, String)] = [
   ("serve/moon.pkg", v_serve_moon_pkg, Skeleton, "serve"),
   ("serve/serve.mbt", v_serve_serve_mbt, Skeleton, "serve"),
   ("serve/serve_test.mbt", v_serve_serve_test_mbt, Skeleton, "serve"),
+  ("stream/moon.pkg", v_stream_moon_pkg, Skeleton, "stream"),
+  ("stream/stream.mbt", v_stream_stream_mbt, Skeleton, "stream"),
+  ("stream/stream_test.mbt", v_stream_stream_test_mbt, Skeleton, "stream"),
   (record_path, t_record, Record, ""),
 ]
 

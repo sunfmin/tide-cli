@@ -27,9 +27,14 @@ async fn binary() -> String {
 ///|
 /// What the real binary answers `args`: its exit code, stdout and stderr.
 async fn run(args : Array[String]) -> (Int32, String, String) {
-  let ran = @process.run(binary(), args, stdout=Collect, stderr=Collect, accepted_exit_code=_ => {
-    true
-  })
+  let ran = @process.run(
+    binary(),
+    args,
+    stdin=Empty,
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=_ => true,
+  )
   (ran.exit_code, ran.stdout_text(), ran.stderr_text())
 }
 
@@ -172,6 +177,121 @@ async test "a store that cannot be opened is refused bad_store; a cursor not han
     assert_eq(run(["db", "nosuch", "--db", db]).0, 2)
   })
 }
+{{/db}}
+{{#stream}}
+
+///|
+/// The binary run on `args`, its stdin fed and its stdout read by `body` as
+/// it runs, which closes each when it is done with it: its exit code and
+/// its stderr once it ends.
+async fn streamed(
+  args : Array[String],
+  body : async (@process.WriteToProcess, @process.ReadFromProcess) -> Unit,
+) -> (Int32, String) {
+  let root = @fs.tmpdir(prefix="{{name}}-stream-")
+  defer @fs.remove(root, recursive=true)
+  let exe = binary()
+  let (input, feed) = @process.write_to_process()
+  let (out, written) = @process.read_from_process()
+  let ended = Ref(0)
+  @async.with_task_group(group => {
+    let process = @process.spawn(
+      group,
+      exe,
+      args,
+      stdin=Shared(input),
+      stdout=Shared(written),
+      stderr=ToFile("\{root}/err.log"),
+      accepted_exit_code=_ => true,
+    )
+    input.close()
+    written.close()
+    body(feed, out)
+    ended.val = process.wait()
+  })
+  (ended.val, @fs.read_text("\{root}/err.log"))
+}
+
+///|
+/// The next line `out` holds, without its newline.
+async fn next_line(out : @process.ReadFromProcess) -> String {
+  guard out.read_until(b"\n") is Some(line) else { fail("no line") }
+  @utf8.decode(line)
+}
+
+///|
+/// `count`, given `via` before it: each event arrives as its line is read,
+/// while stdin is still open, then its answer; a NUL byte is refused
+/// `bad_input` as its last line, exit 14; a reader that closes it early
+/// ends it quietly, exit 13.
+async fn counts(via : Array[String]) -> Unit {
+  let (code, err) = streamed([..via, "count"], (feed, out) => {
+    feed.write(b"a\n")
+    assert_eq(next_line(out), "{\"event\":{\"lines\":1}}")
+    feed.write(b"bc\n")
+    assert_eq(next_line(out), "{\"event\":{\"lines\":2}}")
+    feed.close()
+    assert_eq(next_line(out), "{\"lines\":2,\"bytes\":5}")
+    assert_eq(out.read(), None)
+  })
+  assert_eq((code, err), (0, ""))
+  let (code, err) = streamed([..via, "count"], (feed, out) => {
+    feed.write(b"a\n")
+    assert_eq(next_line(out), "{\"event\":{\"lines\":1}}")
+    feed.write(b"b\x00\n")
+    let last = next_line(out)
+    assert_true(last.contains("\"code\":\"bad_input\""), msg=last)
+    assert_eq(out.read(), None)
+    feed.close()
+  })
+  assert_eq((code, err), (14, ""))
+  let (code, err) = streamed([..via, "count"], (feed, out) => {
+    feed.write(b"a\n")
+    assert_eq(next_line(out), "{\"event\":{\"lines\":1}}")
+    out.close()
+    feed.write(b"b\n")
+    feed.close()
+  })
+  assert_eq((code, err), (13, ""))
+}
+
+///|
+async test "count prints each event as its line is read, then its answer; a refusal mid-stream is its last line" {
+{{^db}}
+  counts([])
+{{/db}}
+{{#db}}
+  with_store(db => counts(["--db", db]))
+{{/db}}
+}
+{{/stream}}
+{{#db}}
+{{#stream}}
+
+///|
+/// `changes --follow` on the store at `db`, given `via` before it: each
+/// change arrives as its write commits; once its reader closes it, the
+/// next change's event ends it quietly, exit 13.
+async fn follows(db : String, via : Array[String]) -> Unit {
+  let (code, err) = streamed([..via, "changes", "--follow"], (feed, out) => {
+    feed.close()
+    changed(db, "a")
+    let first = next_line(out)
+    assert_true(first.has_prefix("{\"event\":{"), msg=first)
+    assert_true(first.contains("\"id\":\"a\""), msg=first)
+    changed(db, "b")
+    assert_true(next_line(out).contains("\"id\":\"b\""))
+    out.close()
+    changed(db, "c")
+  })
+  assert_eq((code, err), (13, ""))
+}
+
+///|
+async test "changes --follow prints each change as its write commits, until its reader closes it" {
+  with_store(db => follows(db, ["--db", db]))
+}
+{{/stream}}
 {{/db}}
 {{#serve}}
 
@@ -409,4 +529,28 @@ async test "sent SIGTERM, serve answers readyz not_ready and the request in flig
     assert_true(!running(served.pid), msg="it did not end")
   })
 }
+{{#stream}}
+
+///|
+async test "through --server a stream's lines arrive as on a local run, stdin sent as it is read" {
+  with_served(served => counts(["--server", served.url]))
+}
+{{#db}}
+
+///|
+async test "through --server changes --follow prints each change as it commits, and the server's stream ends once its client left" {
+  with_served(served => {
+    let db = served.here[1]
+    follows(db, ["--server", served.url])
+    // Its next event finds the client gone: the request ends, logged.
+    let ended = () => @fs.read_text(served.err).contains("\"/changes\"")
+    for i = 0; i < 200 && !ended(); i = i + 1 {
+      changed(db, "d\{i}")
+      @async.sleep(20)
+    }
+    assert_true(ended())
+  })
+}
+{{/db}}
+{{/stream}}
 {{/serve}}

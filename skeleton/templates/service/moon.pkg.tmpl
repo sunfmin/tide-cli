@@ -12,6 +12,18 @@ import {
 {{/db}}
 {{#serve}}
   "{{name}}/serve",
+{{/serve}}
+{{#stream}}
+  "{{name}}/stream",
+{{#db}}
+  "moonbitlang/core/async",
+{{/db}}
+  "moonbitlang/core/async/io",
+{{#serve}}
+  "moonbitlang/core/async/stdio",
+{{/serve}}
+{{/stream}}
+{{#serve}}
   "moonbitlang/core/json",
 {{/serve}}
 }

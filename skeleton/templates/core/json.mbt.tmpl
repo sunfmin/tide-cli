@@ -5,9 +5,22 @@ pub impl ToJson for Request with fn to_json(self) {
   match self {
     Doctor => { "command": "doctor" }
 {{#db}}
+{{^stream}}
     Changes(since~) => { "command": "changes", "since": optional_json(since) }
+{{/stream}}
+{{#stream}}
+    Changes(since~, follow~) =>
+      {
+        "command": "changes",
+        "since": optional_json(since),
+        "follow": Json::boolean(follow),
+      }
+{{/stream}}
     Db(Export) => { "command": "db", "verb": "export" }
 {{/db}}
+{{#stream}}
+    Count => { "command": "count" }
+{{/stream}}
   }
 }
 
@@ -19,9 +32,21 @@ pub impl @json.FromJson for Request with fn from_json(json, path) {
   match command {
     "doctor" => Doctor
 {{#db}}
+{{^stream}}
     "changes" => Changes(since=optional_from(object.get("since"), path))
+{{/stream}}
+{{#stream}}
+    "changes" =>
+      Changes(
+        since=optional_from(object.get("since"), path),
+        follow=object.get("follow") is Some(True),
+      )
+{{/stream}}
     "db" if object.get("verb") is Some(String("export")) => Db(Export)
 {{/db}}
+{{#stream}}
+    "count" => Count
+{{/stream}}
     _ => raise path.error("no command `\{command}`")
   }
 }
@@ -92,6 +117,13 @@ pub impl ToJson for Answer with fn to_json(self) {
       }
     Exported(store~) => parsed(store)
 {{/db}}
+{{#stream}}
+    Counted(lines~, bytes~) =>
+      {
+        "lines": Json::number(lines.to_double()),
+        "bytes": Json::number(bytes.to_double()),
+      }
+{{/stream}}
     Refused(error~, faults~) =>
       { "error": ToJson::to_json(error), "faults": ToJson::to_json(faults) }
   }
@@ -119,6 +151,11 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
   } else if object.get("version") is Some(_) && object.get("tables") is Some(_) {
     Exported(store=json.stringify())
 {{/db}}
+{{#stream}}
+  } else if object.get("lines") is Some(Number(lines, ..)) &&
+    object.get("bytes") is Some(Number(bytes, ..)) {
+    Counted(lines=lines.to_int64(), bytes=bytes.to_int64())
+{{/stream}}
   } else if object.get("error") is Some(String(error)) &&
     object.get("faults") is Some(faults) {
     Refused(error~, faults=@json.from_json(faults, path~))

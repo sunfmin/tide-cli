@@ -32,6 +32,7 @@ pub(all) struct Plan {
 let capabilities : Array[(String, Array[String])] = [
   ("db", ["moonbitstack/moonsqlite", "moonbitstack/moondb"]),
   ("serve", []),
+  ("stream", []),
 ]
 
 ///|

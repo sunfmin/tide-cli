@@ -10,6 +10,9 @@ enum Command {
   Changes
   Db
 {{/db}}
+{{#stream}}
+  Count
+{{/stream}}
 {{#serve}}
   Serve
 {{/serve}}
@@ -45,6 +48,10 @@ impl @help.Command for Command with fn help(self) {
           #|Every write that changed something appends one change per thing it changed, in its own transaction; a read answers the store's cursor beside its data. Read once whole, then `{{name}} changes --since <its cursor>`, missing no change and seeing none twice.
           #|
           #|Answers `{"changes": [{"cursor": "…", "at": "…", "kind": "…", "id": "…", "from": … | null, "to": … | null}], "cursor": "…"}`: `from` is the thing's JSON before, `to` after, `null` for one created or deleted. Changes are kept for the retention the store's `store_config` holds, 30 days unless set; a `--since` older than that is refused `cursor_expired`.
+{{#stream}}
+          #|
+          #|With `--follow` it prints each change as `{"event": <change>}` as its write commits, the store read again every 20 ms, until its reader closes it (`| head -1`).
+{{/stream}}
         ),
         args=[
           @help.Arg::option(
@@ -52,7 +59,16 @@ impl @help.Command for Command with fn help(self) {
             help="A cursor `{{name}}` answered; opaque. Every change kept when not given.",
             value_name="CURSOR",
           ),
+{{#stream}}
+          @help.Arg::flag(
+            "follow",
+            help="Print each change as its write commits, until the reader closes it.",
+          ),
+{{/stream}}
         ],
+{{#stream}}
+        stream=true,
+{{/stream}}
       )
     Db =>
       @help.CommandHelp::new(
@@ -70,6 +86,19 @@ impl @help.Command for Command with fn help(self) {
         ],
       )
 {{/db}}
+{{#stream}}
+    Count =>
+      @help.CommandHelp::new(
+        "count",
+        group=by_the_agent,
+        text=(
+          #|Counts the lines and bytes of stdin: the example of a stream, for the tool's own to replace.
+          #|
+          #|Prints `{"event": {"lines": <n>}}` as each line is read, then `{"lines": <n>, "bytes": <n>}`. Text holds no NUL byte: one is refused `bad_input` where it is read, after the lines before it.
+        ),
+        stream=true,
+      )
+{{/stream}}
 {{#serve}}
     Serve =>
       @help.CommandHelp::new(
@@ -135,7 +164,12 @@ fn manual() -> @help.Help[Command] {
     ),
 {{^db}}
 {{^serve}}
+{{^stream}}
     commands=[Doctor, Help],
+{{/stream}}
+{{#stream}}
+    commands=[Doctor, Count, Help],
+{{/stream}}
 {{/serve}}
 {{/db}}
 {{#db}}
@@ -148,7 +182,12 @@ fn manual() -> @help.Help[Command] {
         env="{{NAME}}_DB",
       ),
     ],
+{{^stream}}
     commands=[Doctor, Changes, Db, Help],
+{{/stream}}
+{{#stream}}
+    commands=[Doctor, Changes, Db, Count, Help],
+{{/stream}}
 {{/serve}}
 {{/db}}
 {{#serve}}
@@ -169,10 +208,20 @@ fn manual() -> @help.Help[Command] {
       ),
     ],
 {{#db}}
+{{^stream}}
     commands=[Doctor, Changes, Db, Serve, Help],
+{{/stream}}
+{{#stream}}
+    commands=[Doctor, Changes, Db, Count, Serve, Help],
+{{/stream}}
 {{/db}}
 {{^db}}
+{{^stream}}
     commands=[Doctor, Serve, Help],
+{{/stream}}
+{{#stream}}
+    commands=[Doctor, Count, Serve, Help],
+{{/stream}}
 {{/db}}
   )
 {{/serve}}
@@ -186,7 +235,16 @@ fn manual() -> @help.Help[Command] {
   .topic(
     @help.Topic::new(
       "api",
+{{^stream}}
       @serve.api(@core.binary, paths(manual).map(path => (path.1, path.2))),
+{{/stream}}
+{{#stream}}
+      @serve.api(
+        @core.binary,
+        paths(manual).map(path => (path.1, path.2)),
+        streams=streams(manual),
+      ),
+{{/stream}}
     ),
   )
 {{/serve}}
@@ -199,12 +257,28 @@ fn manual() -> @help.Help[Command] {
 fn paths(manual : @help.Help[Command]) -> Array[(Command, String, String)] {
   manual.paths(served=command => !(command is (Serve | Help)))
 }
+{{#stream}}
+
+///|
+/// The paths of the commands whose help declares them streams.
+fn streams(manual : @help.Help[Command]) -> Array[String] {
+  paths(manual)
+  .filter(path => @help.Command::help(path.0).stream())
+  .map(path => path.1)
+}
+{{/stream}}
 {{/serve}}
 
 ///|
 /// Prints `answer` and exits with its code.
 fn finish(answer : @core.Answer) -> Unit {
   @output.answer(ToJson::to_json(answer))
+  exit(answer)
+}
+
+///|
+/// Exits with `answer`'s code, once it is printed.
+fn exit(answer : @core.Answer) -> Unit {
   let code = answer.exit_code().get()
   if code != 0 {
     @env.exit(code)
@@ -233,7 +307,12 @@ fn help(manual : @help.Help[Command], args : @argparse.Matches) -> Unit {
 /// `Answer` with the exit code it derives.
 {{^db}}
 {{^serve}}
+{{^stream}}
 fn main {
+{{/stream}}
+{{#stream}}
+async fn main {
+{{/stream}}
 {{/serve}}
 {{#serve}}
 async fn main {
@@ -263,10 +342,31 @@ async fn main {
         "" => None
         since => Some(since)
       }
+{{^stream}}
       finish(carry(Changes(since~), args))
+{{/stream}}
+{{#stream}}
+      let follow = args.flags.get("follow") is Some(true)
+      stream(Changes(since~, follow~), args)
+{{/stream}}
     }
     Run(Db, args) => finish(carry(Db(Export), args))
 {{/db}}
+{{#stream}}
+{{^db}}
+{{^serve}}
+    Run(Count, _) => stream(Count)
+{{/serve}}
+{{/db}}
+{{#db}}
+    Run(Count, args) => stream(Count, args)
+{{/db}}
+{{^db}}
+{{#serve}}
+    Run(Count, args) => stream(Count, args)
+{{/serve}}
+{{/db}}
+{{/stream}}
 {{#serve}}
 {{^db}}
     Run(Doctor, args) => finish(carry(Doctor, args))
@@ -334,6 +434,9 @@ async fn serve(manual : @help.Help[Command], args : @argparse.Matches) -> Unit {
   let refused = @service.serve(
     value(args, "listen"),
     paths=paths(manual).map(path => path.1),
+{{#stream}}
+    streams=streams(manual),
+{{/stream}}
 {{#db}}
     db=store(args),
 {{/db}}
@@ -343,3 +446,46 @@ async fn serve(manual : @help.Help[Command], args : @argparse.Matches) -> Unit {
   }
 }
 {{/serve}}
+{{#stream}}
+
+///|
+/// Runs the stream command `request`: in this process, on stdin and stdout,
+{{#serve}}
+/// or on the server `--server` names, stdin sent as it is read,
+{{/serve}}
+/// each event printed as it happens, then its answer; exits with the
+/// answer's code.
+{{^db}}
+{{^serve}}
+async fn stream(request : @core.Request) -> Unit {
+  let answer = @stream.here((input, events) => {
+    @service.handle(request, input~, events~)
+  })
+{{/serve}}
+{{/db}}
+{{#db}}
+{{^serve}}
+async fn stream(request : @core.Request, args : @argparse.Matches) -> Unit {
+  let answer = @stream.here((input, events) => {
+    @service.handle(request, db=store(args), input~, events~)
+  })
+{{/serve}}
+{{/db}}
+{{#serve}}
+async fn stream(request : @core.Request, args : @argparse.Matches) -> Unit {
+  let answer = match value(args, "server") {
+    "" =>
+      @stream.here((input, events) => {
+{{^db}}
+        @service.handle(request, caller=Anyone, input~, events~)
+{{/db}}
+{{#db}}
+        @service.handle(request, caller=Anyone, db=store(args), input~, events~)
+{{/db}}
+      })
+    server => @service.call_stream(server, request)
+  }
+{{/serve}}
+  exit(answer)
+}
+{{/stream}}

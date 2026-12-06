@@ -314,3 +314,61 @@ async test "tide-cli add serve gives a new tool its server and client and the to
     msg="\{gate.stdout_text()}\n\{gate.stderr_text()}",
   )
 }
+
+///|
+/// The gate of the tool at `dir`, run whole: green, or its output.
+async fn tool_gate(dir : String) -> Unit {
+  let gate = @process.run(
+    "\{dir}/gate.sh",
+    [],
+    cwd=dir,
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=_ => true,
+  )
+  assert_eq(
+    gate.exit_code,
+    0,
+    msg="\{gate.stdout_text()}\n\{gate.stderr_text()}",
+  )
+}
+
+///|
+async test "tide-cli add stream gives a new tool its streams and the tool's gate stays green, with db and serve too" {
+  let root = scratch()
+  defer @fs.remove(root, recursive=true)
+  let dir = "\{root}/x"
+  let (code, out, _) = tide_cli(["new", "x", "--dir", dir])
+  assert_eq(code, 0, msg=out)
+  let written = listed(answered(["add", "stream", "--dir", dir]), "written")
+  assert_true(
+    written.contains(
+      (
+        "\{dir}/stream/stream.mbt",
+        "missing: this skeleton writes it with `stream`",
+      ),
+    ),
+  )
+  for file in @skeleton.files("x", chosen=["stream"]) {
+    if file.0 != @skeleton.record_path {
+      assert_eq(@fs.read_text("\{dir}/\{file.0}"), file.1, msg=file.0)
+    }
+  }
+  assert_eq(listed(answered(["add", "stream", "--dir", dir]), "written"), [])
+  assert_eq(rules(doctor(dir)), [])
+  // The runtime's tests, and the binary's: `count` streams its lines.
+  tool_gate(dir)
+  // With a store and a server, `changes --follow` streams too, and each
+  // stream runs through `--server` as it runs here.
+  for capability in ["db", "serve"] {
+    let (code, out, _) = tide_cli(["add", capability, "--dir", dir])
+    assert_eq(code, 0, msg=out)
+  }
+  assert_true(
+    @fs.read_text("\{dir}/tide-cli.toml").contains(
+      "\ncapabilities = [\"stream\", \"db\", \"serve\"]\n",
+    ),
+  )
+  assert_eq(rules(doctor(dir)), [])
+  tool_gate(dir)
+}

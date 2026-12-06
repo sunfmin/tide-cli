@@ -238,6 +238,9 @@ async test "a stream's client prints a path's answer that is not a stream's as i
         Some({ "error": "POST /nosuch", "code": "unknown_path" }),
       )
     })
+    // A stream's body of one line, with no newline, is the request alone.
+    let (head, body) = @http.post_json(url + "/count", { "command": "count" })
+    assert_eq((head.code, body.text()), (200, "{\"bytes\":0}\n"))
     // A stream's body whose first line is not a request is refused.
     let (head, body) = @http.post_text(url + "/count", "nope\n")
     assert_eq(

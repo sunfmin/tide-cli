@@ -299,7 +299,8 @@ async fn send(
 
 ///|
 /// Answers a stream's request on `conn`: its body's first line the
-/// request, `bad_request` when it is not a JSON object; then status 200 and
+/// request, or its body whole when it has no newline, `bad_request` when
+/// it is not a JSON object; then status 200 and
 /// what the stream writes as it writes it, while it reads the rest of the
 /// body. Answers the status.
 async fn Respond::stream(
@@ -308,7 +309,15 @@ async fn Respond::stream(
   id : String,
 ) -> Int32 {
   guard self.streamed is Some(streamed) else { return 500 }
-  let line = conn.read_until(b"\n") catch { _ => None }
+  // A body of one line, with no newline, is the request alone.
+  let line = try {
+    match conn.peek_until(b"\n") {
+      Some(_) => conn.read_until(b"\n")
+      None => read_body(conn, ROOM)
+    }
+  } catch {
+    _ => None
+  }
   guard line is Some(line) && parsed(line) is Some(Object(_) as request) else {
     let (status, body) = (self.refused)(
       BadRequest("the body's first line is not a request"),

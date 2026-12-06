@@ -1,4 +1,5 @@
 {{^db}}
+{{^stream}}
 ///|
 /// Answers every command: the one function the binary carries a `Request`
 /// to. It reads nothing yet, so it is not `async`; it becomes so with the
@@ -12,8 +13,33 @@ pub fn handle(request : @core.Request) -> @core.Answer {
 pub fn handle(request : @core.Request, caller~ : @core.Caller) -> @core.Answer {
   guard caller is Anyone
 {{/serve}}
+{{/stream}}
+{{#stream}}
+///|
+/// Answers every command: the one function the binary carries a `Request`
+/// to. A stream command reads `input` a chunk at a time and emits on
+/// `events`; the others do neither.
+{{#serve}}
+/// `caller` says who asked, which it decides from: every caller may run
+/// every command.
+{{/serve}}
+pub async fn handle(
+  request : @core.Request,
+{{#serve}}
+  caller~ : @core.Caller,
+{{/serve}}
+  input~ : &@io.BinaryReader = @stream.nothing(),
+  events~ : @stream.Events = @stream.Events::discard(),
+) -> @core.Answer {
+{{#serve}}
+  guard caller is Anyone
+{{/serve}}
+{{/stream}}
   match request {
     Doctor => Doctor(findings=[])
+{{#stream}}
+    Count => count(input, events)
+{{/stream}}
   }
 }
 {{/db}}
@@ -24,6 +50,11 @@ pub fn handle(request : @core.Request, caller~ : @core.Caller) -> @core.Answer {
 /// the request from it, and holds nothing after. A read answers in one
 /// transaction (`store.read`), a write in one `BEGIN IMMEDIATE` transaction
 /// that records each change (`store.write`).
+{{#stream}}
+/// A stream command reads `input` a chunk at a time and emits on `events`;
+/// the others do neither.
+{{/stream}}
+{{^stream}}
 {{^serve}}
 pub async fn handle(request : @core.Request, db~ : String) -> @core.Answer {
 {{/serve}}
@@ -37,12 +68,37 @@ pub async fn handle(
 ) -> @core.Answer {
   guard caller is Anyone
 {{/serve}}
+{{/stream}}
+{{#stream}}
+{{#serve}}
+/// `caller` says who asked, which it decides from: every caller may run
+/// every command.
+{{/serve}}
+pub async fn handle(
+  request : @core.Request,
+{{#serve}}
+  caller~ : @core.Caller,
+{{/serve}}
+  db~ : String,
+  input~ : &@io.BinaryReader = @stream.nothing(),
+  events~ : @stream.Events = @stream.Events::discard(),
+) -> @core.Answer {
+{{#serve}}
+  guard caller is Anyone
+{{/serve}}
+{{/stream}}
   try {
     let store = @db.open(db, migrations=@core.migrations)
     defer store.close()
     match request {
       Doctor => Doctor(findings=[])
+{{^stream}}
       Changes(since~) => {
+{{/stream}}
+{{#stream}}
+      Changes(since~, follow=true) => follow(store, since, events)
+      Changes(since~, follow=false) => {
+{{/stream}}
         let (changes, cursor) = store.changes(since)
         Changes(
           changes=FixedArray::from_array(
@@ -52,11 +108,44 @@ pub async fn handle(
         )
       }
       Db(Export) => Exported(store=store.dump().stringify())
+{{#stream}}
+      Count => count(input, events)
+{{/stream}}
     }
   } catch {
     error => refused(error, db)
   }
 }
+{{#stream}}
+
+///|
+/// How often `changes --follow` reads the store again, in milliseconds.
+const POLL : Int32 = 20
+
+///|
+/// `changes --follow`: each change after `since` emitted, `{"event":
+/// <change>}`, as its write commits, the store read again every `POLL` ms,
+/// until the stream's reader is gone.
+async fn follow(
+  store : @db.Store,
+  since : String?,
+  events : @stream.Events,
+) -> @core.Answer raise @db.StoreError {
+  let mut since = since
+  for ;; {
+    let (changes, cursor) = store.changes(since)
+    for change in changes {
+      events.emit(change) catch {
+        Closed => return closed()
+      }
+    }
+    since = Some(cursor)
+    if changes.is_empty() {
+      @async.sleep(POLL)
+    }
+  }
+}
+{{/stream}}
 
 ///|
 /// The answer refusing for `error`, the store at `db`.
@@ -87,6 +176,49 @@ fn refused(error : @db.StoreError, db : String) -> @core.Answer {
   }
 }
 {{/db}}
+{{#stream}}
+
+///|
+/// `count`: the lines and bytes of `input`, read a chunk at a time, an
+/// event `{"lines": <n>}` as each line is read. A NUL byte is not text: it
+/// is refused `bad_input`, at the byte it is.
+async fn count(
+  input : &@io.BinaryReader,
+  events : @stream.Events,
+) -> @core.Answer noraise {
+  let mut lines = 0L
+  let mut bytes = 0L
+  while (input.read() catch { _ => None }) is Some(chunk) {
+    for byte in chunk {
+      if byte == b'\x00' {
+        return @core.Answer::refuse(
+          BadInput,
+          "the input holds a NUL byte at byte \{bytes}: it is not text",
+          "give `\{@core.binary} count` text",
+        )
+      }
+      bytes += 1
+      if byte == b'\n' {
+        lines += 1
+        events.emit({ "lines": Json::number(lines.to_double()) }) catch {
+          Closed => return closed()
+        }
+      }
+    }
+  }
+  Counted(lines~, bytes~)
+}
+
+///|
+/// The answer of a stream whose reader is gone, which no one reads.
+fn closed() -> @core.Answer {
+  @core.Answer::refuse(
+    Closed,
+    "the stream's reader closed it before its answer",
+    "read a stream to its last line, its answer",
+  )
+}
+{{/stream}}
 {{#serve}}
 
 ///|
@@ -95,13 +227,29 @@ fn refused(error : @db.StoreError, db : String) -> @core.Answer {
 /// `handle` with the status its refusal derives, the caller `Anyone`. Once
 /// it listens it prints `{"serving": "<url>"}` at once, unbuffered. It
 /// answers only a refusal, when it cannot serve.
+{{#stream}}
+/// Each of `streams` is a stream's path: its events are written as they are
+/// emitted, then its answer as the last line.
+{{/stream}}
 {{^db}}
+{{^stream}}
 pub async fn serve(listen : String, paths~ : Array[String]) -> @core.Answer? {
+{{/stream}}
+{{#stream}}
+pub async fn serve(
+  listen : String,
+  paths~ : Array[String],
+  streams~ : Array[String],
+) -> @core.Answer? {
+{{/stream}}
 {{/db}}
 {{#db}}
 pub async fn serve(
   listen : String,
   paths~ : Array[String],
+{{#stream}}
+  streams~ : Array[String],
+{{/stream}}
   db~ : String,
 ) -> @core.Answer? {
 {{/db}}
@@ -109,22 +257,37 @@ pub async fn serve(
     listen,
     paths~,
     answer=body => {
-      let request : @core.Request = @json.from_json(body) catch {
-        error =>
-          return replied(
-            turned(BadRequest("the body is not a `Request`: \{error}")),
-          )
-      }
+      match requested(body) {
 {{^db}}
-      replied(handle(request, caller=Anyone))
+        Ok(request) => replied(handle(request, caller=Anyone))
 {{/db}}
 {{#db}}
-      replied(handle(request, caller=Anyone, db~))
+        Ok(request) => replied(handle(request, caller=Anyone, db~))
 {{/db}}
+        Err(refused) => replied(refused)
+      }
     },
     refused=refusal => replied(turned(refusal)),
     listening=url => @serve.say(ToJson::to_json(@core.Answer::Serving(url~))),
     max_file=@core.MAX_FILE,
+{{#stream}}
+    streams~,
+    streamed=(body, input, output) => {
+      let events = @stream.Events::to(output)
+      let answer = match requested(body) {
+{{^db}}
+        Ok(request) => handle(request, caller=Anyone, input~, events~)
+{{/db}}
+{{#db}}
+        Ok(request) => handle(request, caller=Anyone, db~, input~, events~)
+{{/db}}
+        Err(refused) => refused
+      }
+      events.line(ToJson::to_json(answer)) catch {
+        Closed => ()
+      }
+    },
+{{/stream}}
   ) catch {
     error => return Some(failed(error))
   }
@@ -145,12 +308,57 @@ pub async fn call(server : String, request : @core.Request) -> @core.Answer {
     error => return failed(error)
   }
   @json.from_json(answer) catch {
-    error =>
-      @core.Answer::refuse(
-        NoServer,
-        "`\{server}` answered what is not an answer: \{error}",
-        "check `\{@core.binary} serve` runs there, and the URL",
-      )
+    error => unanswered(server, error)
+  }
+}
+{{#stream}}
+
+///|
+/// Carries the stream command `request` to the `serve` at `server`: stdin
+/// sent as it is read, each line the server answers printed as it arrives.
+/// Answers the last, its answer, for the exit code; a refusal of its own
+/// is printed here.
+pub async fn call_stream(
+  server : String,
+  request : @core.Request,
+) -> @core.Answer {
+  let answer = @serve.call_stream(
+    server,
+    ToJson::to_json(request),
+    @stdio.stdin,
+    @stdio.stdout,
+  ) catch {
+    error => return said(failed(error))
+  }
+  guard answer is Some(answer) else { return closed() }
+  @json.from_json(answer) catch {
+    error => said(unanswered(server, error))
+  }
+}
+
+///|
+/// `answer`, printed as a stream's last line.
+async fn said(answer : @core.Answer) -> @core.Answer {
+  @serve.say(ToJson::to_json(answer))
+  answer
+}
+{{/stream}}
+
+///|
+/// The answer refusing what `server` answered, which is not an answer.
+fn unanswered(server : String, error : Error) -> @core.Answer {
+  @core.Answer::refuse(
+    NoServer,
+    "`\{server}` answered what is not an answer: \{error}",
+    "check `\{@core.binary} serve` runs there, and the URL",
+  )
+}
+
+///|
+/// The request `body` holds, or the refusal of a body that is not one.
+fn requested(body : Json) -> Result[@core.Request, @core.Answer] {
+  Ok(@json.from_json(body)) catch {
+    error => Err(turned(BadRequest("the body is not a `Request`: \{error}")))
   }
 }
 
