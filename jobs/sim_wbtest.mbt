@@ -311,7 +311,7 @@ async fn simulate(seed : UInt64, limit : Int32) -> Array[Json] {
 }
 
 ///|
-/// With `TIDE_CLI_SIM_SEED` set, as `scripts/sim.sh` runs it for truefit, the
+/// With `TIDE_CLI_SIM_SEED` set, as `scripts/sim` runs it for truefit, the
 /// seed's run printed line by line; without, the first seeds, each held to
 /// pass.
 async test "the simulation of a job's lease keeps a-job-past-its-lease-reads-lost" {
@@ -329,7 +329,15 @@ async test "the simulation of a job's lease keeps a-job-past-its-lease-reads-los
         assert_eq(lines.last(), Some({ "verdict": "pass" }))
       }
     seed => {
-      let seed = @string.parse_uint64(seed) catch { _ => fail("seed \{seed}") }
+      // A seed truefit is given may hold letters: those are hashed (FNV-1a).
+      let seed = @string.parse_uint64(seed) catch {
+        _ =>
+          seed
+          .iter()
+          .fold(init=14695981039346656037UL, (h, c) => {
+            (h ^ c.to_int().to_uint64()) * 1099511628211UL
+          })
+      }
       for line in simulate(seed, 60) {
         println(line.stringify())
       }

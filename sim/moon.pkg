@@ -1,0 +1,15 @@
+// The simulation `truefit sim` runs (truefit.toml `[sim]`): processes that
+// open one fresh Postgres store at once, each running `@postgres.migrate`
+// against a stand-in of the store, every step's order and every crash
+// chosen from the seed. Native only, as `postgres/` is.
+supported_targets = "+native"
+
+import {
+  "sunfmin/tide-cli/postgres",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/aqueue",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+
+pkgtype(kind: "executable")

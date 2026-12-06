@@ -23,6 +23,11 @@
 #                             view` is asked again until then, and a run still
 #                             unfinished when the cut fails is cancelled.
 #                             Publishes nothing from this host
+#   release.sh moon           install the moon .moon-version pins, as build
+#                             does, on this host: macOS arm64, Linux or
+#                             Windows (Git Bash, through moon's PowerShell
+#                             installer); what .github/workflows/platforms.yml
+#                             runs on each of GitHub's runners (ADR 0018)
 #   release.sh dry [<outdir>] what the gate runs: build at the development form
 #                             X.Y.Z+<commits>.g<commit>[.dirty] into <outdir>
 #                             (a temporary directory, removed after, when none
@@ -48,7 +53,7 @@ MOONC=1.0.0-rc1+3c0520448
 STAMP=cmd/main/version.mbt
 
 usage() {
-    echo "usage: release.sh build <vX.Y.Z[-pre]> <outdir> | cut <vX.Y.Z> | dry [<outdir>]" >&2
+    echo "usage: release.sh build <vX.Y.Z[-pre]> <outdir> | cut <vX.Y.Z> | moon | dry [<outdir>]" >&2
     exit 2
 }
 
@@ -70,9 +75,18 @@ moon_installed() {
         echo "release: no moon at $HOME/.moon/bin, installing moonc $MOONC" >&2
         moon_home=$HOME/.moon
         installer=$(mktemp -d)
-        curl -fsSL https://cli.moonbitlang.com/install/unix.sh -o "$installer/install.sh"
-        # A HOME of its own: the installer appends to the shell's rc files.
-        HOME=$installer MOON_HOME=$moon_home bash "$installer/install.sh" "$MOONC" >&2
+        case $(uname -s) in
+        MINGW* | MSYS*)
+            curl -fsSL https://cli.moonbitlang.com/install/powershell.ps1 -o "$installer/install.ps1"
+            MOONBIT_INSTALL_VERSION=$MOONC MOON_HOME=$(cygpath -w "$moon_home") \
+                powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$installer/install.ps1")" >&2
+            ;;
+        *)
+            curl -fsSL https://cli.moonbitlang.com/install/unix.sh -o "$installer/install.sh"
+            # A HOME of its own: the installer appends to the shell's rc files.
+            HOME=$installer MOON_HOME=$moon_home bash "$installer/install.sh" "$MOONC" >&2
+            ;;
+        esac
         rm -rf "$installer"
         moon update >&2
     fi
@@ -182,6 +196,12 @@ build)
     check_tag "$2" pre
     build "${2#v}" "$3"
     echo "release: built $NAME $version, $ARCHS, in $3"
+    exit 0
+    ;;
+moon)
+    [ $# -eq 1 ] || usage
+    moon_installed
+    echo "release: $(moon version)"
     exit 0
     ;;
 dry)

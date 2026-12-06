@@ -1,0 +1,24 @@
+{
+  "commit": "711707b2de5b24a063b30d271b8530dcdd8934fe",
+  "date": "2026-12-06",
+  "inputs": "5517aa2d1cc91ba213ced80a4aec713197ddf4c90b090c30ca05273097cc6d4d",
+  "result": "passes",
+  "traces": {
+    "accept": [
+      {
+        "breaks": null,
+        "file": ".truefit/traces/migrate/accept/1.jsonl",
+        "result": "allowed",
+        "step": null
+      }
+    ],
+    "reject": [
+      {
+        "breaks": "AFreshStoreIsMigratedOnce",
+        "file": ".truefit/traces/migrate/reject/no-lock-3.jsonl",
+        "result": "disallowed",
+        "step": 3
+      }
+    ]
+  }
+}

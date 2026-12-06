@@ -1,8 +1,12 @@
 {
   "date": "2026-12-06",
   "reached": {
+    "a-fresh-store-is-migrated-once": {
+      "seed": "1929783274",
+      "seeds": 20
+    },
     "a-job-past-its-lease-reads-lost": {
-      "seed": "3789965682",
+      "seed": "1929783274",
       "seeds": 20
     }
   },
