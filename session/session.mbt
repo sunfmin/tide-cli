@@ -64,16 +64,17 @@ pub fn Keys::parse(text : String) -> Keys raise SessionError {
     .split(",")
     .map(key => key.trim().to_owned())
     .filter(key => key != "")
+    .map(key => @utf8.encode(key))
     .collect()
   if keys.is_empty() {
     raise NoKeys("no signing key is set")
   }
   for i, key in keys {
-    if @utf8.encode(key).length() < MIN_KEY {
+    if key.length() < MIN_KEY {
       raise NoKeys("key \{i + 1} is shorter than \{MIN_KEY} bytes")
     }
   }
-  { keys: keys.map(key => @utf8.encode(key)), }
+  { keys, }
 }
 
 ///|
@@ -230,8 +231,8 @@ priv struct Held {
 }
 
 ///|
-/// What the store holds of the refresh token `token`, found by its hash.
-fn held(tx : @db.Tx, token : String) -> Held? raise {
+/// What the store holds of the refresh token whose hash is `hash`.
+fn held(tx : @db.Tx, hash : String) -> Held? raise {
   let rows = tx.query(
     (
       #|SELECT t.session, s.user, s.started, s.refreshed, t.expires,
@@ -239,7 +240,7 @@ fn held(tx : @db.Tx, token : String) -> Held? raise {
       #|FROM session_tokens t JOIN sessions s ON s.id = t.session
       #|WHERE t.hash = ?
     ),
-    [Text(hashed(token))],
+    [Text(hash)],
   )
   guard rows is [row] else { return None }
   Some({
@@ -266,7 +267,8 @@ pub fn refresh(
   now~ : Int64 = now(),
 ) -> Pair raise {
   let (traded, _) = store.write(dry_run=false, tx => {
-    guard held(tx, token) is Some(held) else {
+    let hash = hashed(token)
+    guard held(tx, hash) is Some(held) else {
       return Err(Bad("it is no refresh token this tool issued"))
     }
     if held.ended {
@@ -281,7 +283,7 @@ pub fn refresh(
     }
     tx.execute("UPDATE session_tokens SET used = ? WHERE hash = ?", [
       Int64(now),
-      Text(hashed(token)),
+      Text(hash),
     ])
     tx.execute("UPDATE sessions SET refreshed = ? WHERE id = ?", [
       Int64(now),
@@ -313,7 +315,7 @@ pub fn logout(
   now~ : Int64 = now(),
 ) -> Bool raise {
   let (found, changed) = store.write(dry_run~, tx => {
-    guard held(tx, token) is Some(held) else { return false }
+    guard held(tx, hashed(token)) is Some(held) else { return false }
     end(tx, held.session, now) |> ignore
     true
   })

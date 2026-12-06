@@ -47,14 +47,11 @@ pub(all) struct Asked {
 ///|
 /// What `head` asks beside its body.
 fn asked(head : @http.RequestHeader) -> Asked {
-  let bearer = match head.headers.get("Authorization") {
-    Some(value) =>
-      match value.trim().strip_prefix("Bearer ") {
-        Some(token) if token.trim() != "" => Some(token.trim().to_owned())
-        _ => None
-      }
-    None => None
-  }
+  let bearer = head.headers
+    .get("Authorization")
+    .bind(value => value.trim().strip_prefix("Bearer "))
+    .map(token => token.trim().to_owned())
+    .filter(token => token != "")
   { path: head.path, bearer, }
 }
 
@@ -422,9 +419,8 @@ async fn Respond::to(
         .unwrap_or("")
         .to_lower()
       let (status, body) = match self.request(body, content_type) {
-        Ok((request, None)) => (self.answer)(request, asked(head))
-        Ok((request, Some(dir))) => {
-          defer @fs.remove(dir, recursive=true)
+        Ok((request, dir)) => {
+          defer (if dir is Some(dir) { @fs.remove(dir, recursive=true) })
           (self.answer)(request, asked(head))
         }
         Err(refusal) => (self.refused)(refusal)

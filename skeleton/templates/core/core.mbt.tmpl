@@ -85,31 +85,27 @@ pub(all) enum SessionVerb {
 
 {{/session}}
 {{#serve}}
-{{^session}}
 ///|
-/// Who asks for a command|
 /// Who asks for a command, which `handle` decides from, never from the path
+{{^session}}
 /// it was sent to. `serve` listens on loopback only, without an
 /// authenticator, so every caller is `Anyone`, and so is a local run.
-#derive(Eq, Debug)
-pub(all) enum Caller {
-  Anyone
-}
-
 {{/session}}
 {{#session}}
-///|
-/// Who asks for a command, which `handle` decides from, never from the path
 /// it was sent to: `Anyone` on an open path, the `User` whose access token
 /// the authenticator verified, and the `Operator` on a local run, which
 /// holds the store itself.
+{{/session}}
 #derive(Eq, Debug)
 pub(all) enum Caller {
   Anyone
+{{#session}}
   Operator
   User(String)
+{{/session}}
 }
 
+{{#session}}
 ///|
 /// The paths any caller may call, never authenticated: the login, and the
 /// refresh token's own commands, whose token is their credential.
@@ -618,10 +614,7 @@ pub fn Refusal::status(self : Refusal) -> Int32 {
     JobFailed => 500
 {{/jobs}}
 {{#session}}
-    NoCredential => 401
-    CredentialExpired => 401
-    BadCredential => 401
-    RefreshReused => 401
+    NoCredential | CredentialExpired | BadCredential | RefreshReused => 401
     Forbidden => 403
     NoLogin => 501
     NoSessionKeys => 500

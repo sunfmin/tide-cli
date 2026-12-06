@@ -672,12 +672,8 @@ pub async fn serve(
 {{/session}}
 {{#session}}
     answer=(body, asked) => {
-      let answer = match requested(body) {
-        Ok(request) =>
-          match authenticated(asked, db, keys) {
-            Ok(caller) => handle(request, caller~, db~, keys~)
-            Err(refused) => refused
-          }
+      let answer = match authenticated(body, asked, db, keys) {
+        Ok((request, caller)) => handle(request, caller~, db~, keys~)
         Err(refused) => refused
       }
       replied(answer)
@@ -704,12 +700,9 @@ pub async fn serve(
 {{#session}}
     streamed=(body, asked, input, output) => {
       let events = @stream.Events::to(output)
-      let answer = match requested(body) {
-        Ok(request) =>
-          match authenticated(asked, db, keys) {
-            Ok(caller) => handle(request, caller~, db~, keys~, input~, events~)
-            Err(refused) => refused
-          }
+      let answer = match authenticated(body, asked, db, keys) {
+        Ok((request, caller)) =>
+          handle(request, caller~, db~, keys~, input~, events~)
         Err(refused) => refused
       }
 {{/session}}
@@ -808,17 +801,24 @@ fn bearer(access : String) -> String? {
 }
 
 ///|
-/// Who asked for a request, as the authenticator reads what it `asked`:
-/// `Anyone` on an open path; else the user whose access token it sent,
-/// verified by `keys` and against the store at `db`, so a session ended on
-/// any server sharing it is refused here; else the refusal.
+/// The request `body` holds and who asked for it, as the authenticator
+/// reads what it `asked`: `Anyone` on an open path; else the user whose
+/// access token it sent, verified by `keys` and against the store at `db`,
+/// so a session ended on any server sharing it is refused here; else the
+/// refusal. The body is read first: one that is no request is refused
+/// `bad_request` on any path.
 async fn authenticated(
+  body : Json,
   asked : @serve.Asked,
   db : String,
   keys : String,
-) -> Result[@core.Caller, @core.Answer] {
+) -> Result[(@core.Request, @core.Caller), @core.Answer] {
+  let request = match requested(body) {
+    Ok(request) => request
+    Err(refused) => return Err(refused)
+  }
   if @core.open_paths.contains(asked.path) {
-    return Ok(Anyone)
+    return Ok((request, Anyone))
   }
   guard asked.bearer is Some(token) else {
     return Err(
@@ -833,7 +833,7 @@ async fn authenticated(
     let store = @db.open(db, migrations=@core.migrations, tables~)
     defer store.close()
     let verified = @session.verify(store, token, @session.Keys::parse(keys))
-    Ok(User(verified.user))
+    Ok((request, User(verified.user)))
   } catch {
     error => Err(refused(error, db))
   }
