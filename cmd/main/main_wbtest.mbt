@@ -146,6 +146,19 @@ async fn scratch() -> String {
 }
 
 ///|
+/// Removes `root` and the git repositories it holds. git writes its objects
+/// read-only, and Windows deletes a read-only file only once it is made
+/// writable, which `@fs.remove` does not do and Git Bash's `rm -rf` does.
+async fn remove_repositories(root : String) -> Unit {
+  let ran = @process.run("rm", ["-rf", root], stderr=Collect, accepted_exit_code=_ => {
+    true
+  })
+  guard ran.exit_code == 0 else {
+    fail("`rm -rf \{root}` exited \{ran.exit_code}: \{ran.stderr_text()}")
+  }
+}
+
+///|
 /// The one JSON object `out` holds.
 fn object(out : String) -> Map[String, Json] raise {
   match @json.parse(out) {
