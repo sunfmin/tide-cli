@@ -19,7 +19,9 @@ fn refused(refusal : @serve.Refused) -> (Int32, Json) {
 ///|
 /// Runs `body` against a server on a free loopback port that answers
 /// `POST /echo` and `POST /db/export` with the request it was sent, each
-/// file field with what its file holds; `body` is given the server's URL.
+/// file field with what its file holds, and streams `POST /count`: an event
+/// `{"read": <bytes>}` for each chunk it reads, then `{"bytes": <all>}`;
+/// `body` is given the server's URL.
 async fn with_server(body : async (String) -> Unit) -> Unit {
   @async.with_task_group(group => {
     let url = Ref("")
@@ -41,6 +43,17 @@ async fn with_server(body : async (String) -> Unit) -> Unit {
         refused~,
         listening=at => url.val = at,
         max_file~,
+        streams=["/count"],
+        streamed=(_, input, output) => {
+          let mut bytes = 0
+          while input.read() is Some(chunk) {
+            bytes += chunk.length()
+            let event : Json = { "event": { "read": chunk.length() } }
+            output.write(@utf8.encode(event.stringify() + "\n"))
+            output.flush_partial_data()
+          }
+          output.write(@utf8.encode("{\"bytes\":\{bytes}}\n"))
+        },
       )
     })
     while url.val == "" {
@@ -183,6 +196,91 @@ async test "a server that is not there is refused no_server" {
 }
 
 ///|
+/// The next line `out` holds, without its newline.
+async fn line(out : @io.MemoryPipeRead) -> String? {
+  out.read_until(b"\n").map(line => @utf8.decode(line))
+}
+
+///|
+async test "a stream's lines arrive as they are written, while its input is still sent, its answer last" {
+  with_server(url => {
+    let (input, feed) = @io.memory_pipe()
+    let (out, output) = @io.memory_pipe()
+    @async.with_task_group(group => {
+      let answer = group.spawn(() => {
+        @serve.call_stream(url, { "command": "count" }, input, output)
+      })
+      feed.write(b"ab")
+      assert_eq(line(out), Some("{\"event\":{\"read\":2}}"))
+      feed.write(b"c")
+      assert_eq(line(out), Some("{\"event\":{\"read\":1}}"))
+      feed.close()
+      assert_eq(line(out), Some("{\"bytes\":3}"))
+      assert_eq(answer.wait(), Some({ "bytes": 3 }))
+    })
+  })
+}
+
+///|
+async test "a stream's client prints a path's answer that is not a stream's as its last line" {
+  with_server(url => {
+    let (out, output) = @io.memory_pipe()
+    @async.with_task_group(group => {
+      let answer = group.spawn(() => {
+        @serve.call_stream(url, { "command": "nosuch" }, empty(), output)
+      })
+      assert_eq(
+        line(out),
+        Some("{\"error\":\"POST /nosuch\",\"code\":\"unknown_path\"}"),
+      )
+      assert_eq(
+        answer.wait(),
+        Some({ "error": "POST /nosuch", "code": "unknown_path" }),
+      )
+    })
+    // A stream's body whose first line is not a request is refused.
+    let (head, body) = @http.post_text(url + "/count", "nope\n")
+    assert_eq(
+      (head.code, body.json()),
+      (
+        400,
+        {
+          "error": "the body's first line is not a request",
+          "code": "bad_request",
+        },
+      ),
+    )
+  })
+}
+
+///|
+async test "a stream's client whose output's reader is gone answers none" {
+  with_server(url => {
+    let (input, feed) = @io.memory_pipe()
+    let (out, output) = @io.memory_pipe()
+    out.close()
+    @async.with_task_group(group => {
+      let answer = group.spawn(() => {
+        @serve.call_stream(url, { "command": "count" }, input, output)
+      })
+      feed.write(b"ab")
+      assert_eq(answer.wait(), None)
+      feed.close()
+    })
+  })
+  let refused = refusal(() => {
+    @serve.call_stream(
+      "http://127.0.0.1:1",
+      { "command": "count" },
+      empty(),
+      @io.memory_pipe().1,
+    )
+    |> ignore
+  })
+  assert_true(refused is Some(NoServer(server="http://127.0.0.1:1", ..)))
+}
+
+///|
 test "help api lists each path with its command's line" {
   let api = @serve.api("x", [("/db/export", "Answers the store whole.")])
   assert_true(api.has_prefix("The paths `x serve` answers"), msg=api)
@@ -203,4 +301,27 @@ async fn refusal(
     error => return Some(error)
   }
   None
+}
+
+///|
+/// An input with nothing in it.
+fn empty() -> @io.MemoryPipeRead {
+  let (read, write) = @io.memory_pipe()
+  write.close()
+  read
+}
+
+///|
+test "help api marks a stream's path" {
+  let api = @serve.api(
+    "x",
+    [("/count", "Counts stdin."), ("/doctor", "Says.")],
+    streams=["/count"],
+  )
+  assert_true(
+    api.contains("- `POST /count`: `x count`, Counts stdin. A stream.\n"),
+    msg=api,
+  )
+  assert_true(api.contains("- `POST /doctor`: `x doctor`, Says.\n"), msg=api)
+  assert_true(api.contains("`application/x-ndjson`"), msg=api)
 }

@@ -78,18 +78,26 @@ pub fn path(request : Json) -> String {
 
 ///|
 /// The topic `<binary> help api`: every path `serve` answers, each with its
-/// command's line, from `paths` as the manual derives them each time.
-pub fn api(binary : String, paths : Array[(String, String)]) -> String {
+/// command's line, from `paths` as the manual derives them each time, each
+/// of `streams` marked a stream's.
+pub fn api(
+  binary : String,
+  paths : Array[(String, String)],
+  streams~ : Array[String] = [],
+) -> String {
   let commands = paths
     .map(p => {
       let command = p.0.split("/").filter(w => w != "").map(w => w.to_owned())
-      "- `POST \{p.0}`: `\{binary} \{command.collect().join(" ")}`, \{p.1}"
+      let stream = if streams.contains(p.0) { " A stream." } else { "" }
+      "- `POST \{p.0}`: `\{binary} \{command.collect().join(" ")}`, \{p.1}\{stream}"
     })
     .join("\n")
   (
     $|The paths `\{binary} serve` answers, derived from this manual each time it is asked for.
     $|
     $|A command's path is `POST /<command>`, `/<command>/<verb>` for one with verbs. Its body is the whole request as JSON, `{"command": "…", …}`, a `--dry-run` left out false; its response body is the answer the command prints, with status 200, or the status the refusal derives beside its exit code. A command that takes a file is sent as `multipart/form-data`: the part `request` the request, the file field naming the part that holds the file. Every response carries `X-Request-Id`, the request's or one made up, and each request is one JSON line on the server's stderr.
+    $|
+    $|A stream's path takes a chunked body of NDJSON, `application/x-ndjson`: the request as its first line, then the command's input as it is read. It answers status 200 and a chunked body, each line as it is emitted, `{"event": …}`, the last line the answer: byte for byte what the command prints run here. Both bodies flow at once.
     $|
   ) +
   commands +
@@ -126,11 +134,15 @@ priv struct State {
 /// `POST` on one of `paths` with a request as its body is answered by
 /// `answer`, given the request's JSON, a file field naming its part
 /// rewritten to the file's path on this machine; what the server refuses
-/// itself, `refused` answers. `GET /healthz` and `GET /readyz` it answers.
-/// Each response carries `X-Request-Id`, and each request is one JSON line
-/// on stderr. `listening` is told the URL once it listens. Cancelled, it
-/// takes no new connection, answers `/readyz` `not_ready`, and returns once
-/// every request it is answering is answered, or `drain` ms have passed.
+/// itself, `refused` answers. A `POST` on one of `streams` is a stream's:
+/// its body's first line is the request, the rest what `streamed` reads,
+/// and what it writes is the response's body, status 200, NDJSON in
+/// chunks, each written as it is written. `GET /healthz` and `GET /readyz`
+/// it answers. Each response carries `X-Request-Id`, and each request is
+/// one JSON line on stderr. `listening` is told the URL once it listens.
+/// Cancelled, it takes no new connection, answers `/readyz` `not_ready`,
+/// and returns once every request it is answering is answered, or `drain`
+/// ms have passed.
 pub async fn serve(
   listen : String,
   paths~ : Array[String],
@@ -138,6 +150,8 @@ pub async fn serve(
   refused~ : (Refused) -> (Int32, Json),
   listening~ : async (String) -> Unit,
   max_file~ : Int64,
+  streams~ : Array[String] = [],
+  streamed? : async (Json, &@io.BinaryReader, &@io.BinaryWriter) -> Unit,
   drain~ : Int32 = DRAIN,
 ) -> Unit raise ServeError {
   if !loopback(listen) {
@@ -147,7 +161,18 @@ pub async fn serve(
     error => raise ListenFailed(listen~, why="\{error}")
   }
   let state = { draining: false, live: 0, made: 0, next: 0, open: {}, }
-  let respond = Respond::{ paths, answer, refused, max_file, }
+  let respond = Respond::{
+    paths,
+    answer,
+    refused,
+    max_file,
+    streams: if streamed is Some(_) {
+      streams
+    } else {
+      []
+    },
+    streamed,
+  }
   listening("http://\{server.local_addr()}") catch {
     error => raise ListenFailed(listen~, why="\{error}")
   }
@@ -190,12 +215,15 @@ pub async fn serve(
 
 ///|
 /// How a server answers what it is sent: the tool's paths, its `answer`
-/// and `refused`, and the largest file it takes.
+/// and `refused`, the largest file it takes, and its streams' paths and
+/// how it runs one.
 priv struct Respond {
   paths : Array[String]
   answer : async (Json) -> (Int32, Json)
   refused : (Refused) -> (Int32, Json)
   max_file : Int64
+  streams : Array[String]
+  streamed : (async (Json, &@io.BinaryReader, &@io.BinaryWriter) -> Unit)?
 }
 
 ///|
@@ -217,22 +245,17 @@ async fn connection(
         "\{started.to_string(radix=16)}-\{state.made}"
       }
     }
-    let (status, body, whole) = respond.to(conn, request, state.draining) catch {
-      error => {
-        let (status, body) = (respond.refused)(BadRequest("\{error}"))
-        (status, body, false)
+    let (status, sent, whole) = if request.meth is Post &&
+      respond.streams.contains(request.path) {
+      (respond.stream(conn, id), true, false)
+    } else {
+      let (status, body, whole) = respond.to(conn, request, state.draining) catch {
+        error => {
+          let (status, body) = (respond.refused)(BadRequest("\{error}"))
+          (status, body, false)
+        }
       }
-    }
-    let sent = try {
-      conn.send_response(status, reason(status), extra_headers={
-        "Content-Type": "application/json",
-        "X-Request-Id": id,
-      })
-      conn.write(@utf8.encode(body.stringify()))
-      conn.end_response()
-      true
-    } catch {
-      _ => false
+      (status, send(conn, status, body, id), whole)
     }
     state.live -= 1
     let line : Json = {
@@ -250,6 +273,60 @@ async fn connection(
       return
     }
   }
+}
+
+///|
+/// Sends `body` as the response, its status `status`, carrying back the
+/// request id `id`: whether it was sent whole.
+async fn send(
+  conn : @http.ServerConnection,
+  status : Int32,
+  body : Json,
+  id : String,
+) -> Bool {
+  try {
+    conn.send_response(status, reason(status), extra_headers={
+      "Content-Type": "application/json",
+      "X-Request-Id": id,
+    })
+    conn.write(@utf8.encode(body.stringify()))
+    conn.end_response()
+    true
+  } catch {
+    _ => false
+  }
+}
+
+///|
+/// Answers a stream's request on `conn`: its body's first line the
+/// request, `bad_request` when it is not a JSON object; then status 200 and
+/// what the stream writes as it writes it, while it reads the rest of the
+/// body. Answers the status.
+async fn Respond::stream(
+  self : Respond,
+  conn : @http.ServerConnection,
+  id : String,
+) -> Int32 {
+  guard self.streamed is Some(streamed) else { return 500 }
+  let line = conn.read_until(b"\n") catch { _ => None }
+  guard line is Some(line) && parsed(line) is Some(Object(_) as request) else {
+    let (status, body) = (self.refused)(
+      BadRequest("the body's first line is not a request"),
+    )
+    send(conn, status, body, id) |> ignore
+    return status
+  }
+  try {
+    conn.send_response(200, reason(200), extra_headers={
+      "Content-Type": "application/x-ndjson",
+      "X-Request-Id": id,
+    })
+    streamed(request, conn, conn)
+    conn.end_response()
+  } catch {
+    _ => ()
+  }
+  200
 }
 
 ///|
@@ -546,4 +623,179 @@ async fn form(
   }
   buffer.write_bytesview(@utf8.encode("--\{boundary}--\r\n"))
   ("multipart/form-data; boundary=\{boundary}", buffer.to_bytes())
+}
+
+///|
+/// Carries the stream command `request` to the server at `server`, the path
+/// its command names: the body is the request as one line, then `input` as
+/// it is read, in chunks, while the response's body is written on `output`
+/// as it arrives, both at once. Answers its last line, the answer; `None`
+/// once `output`'s reader is gone, when nothing more is written.
+pub async fn call_stream(
+  server : String,
+  request : Json,
+  input : &@io.BinaryReader,
+  output : &@io.BinaryWriter,
+) -> Json? raise ServeError {
+  let base = server.trim_end(chars="/").to_owned()
+  guard base.strip_prefix("http://") is Some(rest) else {
+    raise NoServer(server=base, why="not an http:// URL")
+  }
+  let authority = rest.split("/").next().unwrap_or(rest).to_owned()
+  guard authority.rev_find(":") is Some(colon) &&
+    number(authority[colon + 1:], 10) is Some(port) &&
+    port > 0 &&
+    port < 65536 else {
+    raise NoServer(server=base, why="it names no port")
+  }
+  let answered = try {
+    let conn = @socket.Tcp::connect_to_host(
+      authority[:colon].trim(chars="[]"),
+      port=port.to_uint16(),
+    )
+    defer conn.close()
+    let answer = Ref(None)
+    @async.with_task_group(group => {
+      group.spawn_bg(no_wait=true, allow_failure=true, () => {
+        conn.write(
+          @utf8.encode(
+            "POST \{path(request)} HTTP/1.1\r\nHost: \{authority}\r\nContent-Type: application/x-ndjson\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n",
+          ),
+        )
+        chunk(conn, @utf8.encode(request.stringify() + "\n"))
+        while input.read() is Some(bytes) {
+          chunk(conn, bytes)
+        }
+        conn.write(b"0\r\n\r\n")
+      })
+      answer.val = Some(received(conn, output))
+    })
+    answer.val.unwrap_or(Err("no answer"))
+  } catch {
+    error => Err("\{error}")
+  }
+  match answered {
+    Ok(answer) => answer
+    Err(why) => raise NoServer(server=base, why~)
+  }
+}
+
+///|
+/// `text` read as a number in `radix`, 10 or 16, if it is one.
+fn number(text : StringView, radix : Int32) -> Int32? {
+  let text = text.trim()
+  if text.length() == 0 || text.length() > 8 {
+    return None
+  }
+  let mut n = 0
+  for c in text {
+    let digit = match c {
+      '0'..<='9' => c.to_int() - '0'.to_int()
+      'a'..<='f' if radix == 16 => c.to_int() - 'a'.to_int() + 10
+      'A'..<='F' if radix == 16 => c.to_int() - 'A'.to_int() + 10
+      _ => return None
+    }
+    n = n * radix + digit
+  }
+  Some(n)
+}
+
+///|
+/// Writes `bytes` on `conn` as one chunk of a chunked body.
+async fn chunk(conn : @socket.Tcp, bytes : Bytes) -> Unit {
+  if bytes.length() > 0 {
+    conn.write(@utf8.encode(bytes.length().to_string(radix=16) + "\r\n"))
+    conn.write(bytes)
+    conn.write(b"\r\n")
+  }
+}
+
+///|
+/// Reads the response on `conn` and writes its body on `output` as it
+/// arrives: its last line, read as JSON; `None` once `output`'s reader is
+/// gone; why, when there is no answer.
+async fn received(
+  conn : @socket.Tcp,
+  output : &@io.BinaryWriter,
+) -> Result[Json?, String] {
+  guard conn.read_until(b"\r\n") is Some(status) &&
+    @utf8.decode(status).has_prefix("HTTP/1.") else {
+    return Err("it answered what is not HTTP")
+  }
+  let mut chunked = false
+  let mut length = None
+  while conn.read_until(b"\r\n") is Some(line) && line.length() > 0 {
+    let header = @utf8.decode(line)
+    guard header.find(":") is Some(colon) else { continue }
+    let name = header[:colon].to_lower()
+    let value = header[colon + 1:].trim()
+    if name == "transfer-encoding" {
+      chunked = value.to_lower() == "chunked"
+    } else if name == "content-length" {
+      length = number(value, 10)
+    }
+  }
+  let lines = Lines::{ last: Buffer(), open: Buffer(), output, }
+  let written = try {
+    if chunked {
+      while conn.read_until(b"\r\n") is Some(size) {
+        let size = @utf8.decode(size)
+        guard number(size[:size.find(";").unwrap_or(size.length())], 16)
+          is Some(size) else {
+          return Err("a chunk's size is not a number")
+        }
+        if size == 0 {
+          break
+        }
+        lines.write(conn.read_exactly(size))
+        conn.drop_exactly(2)
+      }
+    } else if length is Some(length) {
+      lines.write(conn.read_exactly(length))
+    } else {
+      while conn.read() is Some(bytes) {
+        lines.write(bytes)
+      }
+    }
+    // A body that is not a stream's ends without its newline.
+    if lines.open.length() > 0 {
+      lines.write(b"\n")
+    }
+    true
+  } catch {
+    @io.WriterError::TransportError(_, ..) => false
+    error => raise error
+  }
+  if !written {
+    return Ok(None)
+  }
+  match parsed(lines.last.to_bytes()) {
+    Some(answer) => Ok(Some(answer))
+    None => Err("its last line is not JSON")
+  }
+}
+
+///|
+/// What a stream's client has written of the response's body: its last
+/// whole line, and what follows it, on `output`.
+priv struct Lines {
+  last : Buffer
+  open : Buffer
+  output : &@io.BinaryWriter
+}
+
+///|
+/// Writes `bytes`, the body's next, on the output, written through.
+async fn Lines::write(self : Lines, bytes : Bytes) -> Unit {
+  self.output.write(bytes)
+  self.output.flush_partial_data()
+  for byte in bytes {
+    if byte == b'\n' {
+      self.last.reset()
+      self.last.write_bytesview(self.open.to_bytes())
+      self.open.reset()
+    } else {
+      self.open.write_byte(byte)
+    }
+  }
 }

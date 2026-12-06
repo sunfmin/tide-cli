@@ -222,3 +222,27 @@ test "parse refuses a verb its positional does not list" {
   guard help.parse(["store", "drop"]) is Refused(why) else { fail("drop ran") }
   inspect(why, content="`<verb>` takes `export`, `count`, not `drop`")
 }
+
+///|
+enum Streamed {
+  Tail
+}
+
+///|
+impl @help.Command for Streamed with fn help(_) {
+  @help.CommandHelp::new(
+    "tail",
+    group="Run by the agent",
+    text="Follows it.",
+    stream=true,
+  )
+}
+
+///|
+test "a stream's page says it is one, and its help answers so" {
+  let help = @help.Help::new("tool", text="Does it.", commands=[Tail])
+  let page = help.command_help("tail")
+  assert_true(page.contains("Follows it.\n\nA stream: it prints"), msg=page)
+  assert_true(@help.Command::help(Tail).stream())
+  assert_true(!@help.Command::help(Tool::Run).stream())
+}
