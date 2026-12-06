@@ -99,19 +99,19 @@ check = ["test tide-cli add serve gives a new tool its server and client and the
 name = "a-job-past-its-lease-reads-lost"
 says = "a job past it reads `lost` with nothing running; each step checkpointed once done, so the runner that takes a lost job on skips what is done"
 source = "docs/adr/0013-a-job-is-a-row-its-runner-a-process-and-jobs-brings-db-and-stream.md:3"
-check = ["test a job past its lease reads lost, with no runner to notice, and is taken on after its last step done", "test tide-cli add jobs gives a tool with a store its jobs and the tool's gate stays green"]
+check = ["test a job past its lease reads lost with no runner to notice and is taken on after its last step done", "test tide-cli add jobs gives a tool with a store its jobs and the tool's gate stays green"]
 
 [[promise]]
 name = "add-jobs-adds-what-it-needs"
 says = "`jobs` needs a store and a stream, and `add jobs` adds `db` and `stream` with it"
 source = "docs/adr/0013-a-job-is-a-row-its-runner-a-process-and-jobs-brings-db-and-stream.md:11"
-check = ["test tide-cli add jobs to a tool without a store adds db and stream with it, their seed and modules"]
+check = ["test tide-cli add jobs to a tool without a store adds db and stream with it and their seed and modules"]
 
 [[promise]]
 name = "a-fresh-store-is-migrated-once"
 says = "Opening takes `pg_advisory_xact_lock` for each step and reads `store_version` again under it, so processes that open a fresh store at once migrate it once."
 source = "docs/adr/0014-postgres-is-db-s-interface-on-a-connection-per-transaction.md:7"
-check = ["test sessions that open one fresh database at once migrate it once", "test tide-cli add postgres gives a new tool its store on Postgres and the tool's gate stays green, each test on a cluster of its own, removed after"]
+check = ["test sessions that open one fresh database at once migrate it once", "test tide-cli add postgres gives a new tool its store on Postgres and the tool's gate stays green; each test on a cluster of its own removed after"]
 
 [[promise]]
 name = "changes-cursors-commit-in-order"
@@ -123,7 +123,7 @@ check = ["test changes --since a read's cursor misses none and repeats none", "t
 name = "a-tool-has-one-store"
 says = "A tool has one store: `add` refuses `one_store` when it would give a tool with one the other"
 source = "docs/adr/0014-postgres-is-db-s-interface-on-a-connection-per-transaction.md:11"
-check = ["test a tool has one store: add refuses the other store, naming the one it has", "test tide-cli add refuses a tool's second store, naming the one it has, writing nothing"]
+check = ["test a tool has one store: add refuses the other store and names the one it has", "test tide-cli add refuses a tool's second store and names the one it has and writes nothing"]
 
 [[promise]]
 name = "a-reused-refresh-token-ends-its-chain"
@@ -165,16 +165,16 @@ check = ["test tide-cli add operators gives a tool with db and serve its operato
 name = "the-store-refuses-to-change-the-audit"
 says = "The audit is a table whose triggers raise on every `UPDATE` and `DELETE`: the store refuses them, not the runtime."
 source = "docs/adr/0016-operators-hold-hashed-credentials-an-audit-the-store-keeps-and-plans-confirmed-once.md:7"
-check = ["test the audit is appended to, and the store refuses every update and delete of it"]
+check = ["test the audit is appended to and the store refuses every update and delete of it"]
 
 [[promise]]
 name = "a-plan-runs-once-while-it-holds"
 says = "Confirming reads it, decides the words again and compares them in the same write that runs the command, once; a refusal leaves that write before anything is written."
 source = "docs/adr/0016-operators-hold-hashed-credentials-an-audit-the-store-keeps-and-plans-confirmed-once.md:9"
-check = ["test a plan is confirmed once, by its operator, for its request, in its time, while it still holds; refused, nothing runs"]
+check = ["test a plan is confirmed once by its operator for its request in its time while it still holds; refused nothing runs"]
 
 [[promise]]
 name = "operators-needs-db-and-serve-and-not-session"
 says = "`operators` requires `db` and `serve`, refused `needs_capability`, and `session` and `operators` refuse each other `not_with`"
 source = "docs/adr/0016-operators-hold-hashed-credentials-an-audit-the-store-keeps-and-plans-confirmed-once.md:11"
-check = ["test add operators needs db and serve, and goes neither beside session nor session beside it; then written with its module", "test tide-cli add operators refuses a tool without a store or serve, and one with session: it names why and writes nothing"]
+check = ["test add operators needs db and serve and goes neither beside session nor session beside it; then written with its module", "test tide-cli add operators refuses a tool without a store or serve and one with session: it names why and writes nothing"]

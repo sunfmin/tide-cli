@@ -413,7 +413,7 @@ async test "tide-cli add jobs gives a tool with a store its jobs and the tool's 
 }
 
 ///|
-async test "tide-cli add jobs to a tool without a store adds db and stream with it, their seed and modules" {
+async test "tide-cli add jobs to a tool without a store adds db and stream with it and their seed and modules" {
   let root = scratch()
   defer @fs.remove(root, recursive=true)
   let dir = "\{root}/x"
@@ -456,7 +456,7 @@ async fn alive(pid : String) -> Bool {
 }
 
 ///|
-async test "tide-cli add postgres gives a new tool its store on Postgres and the tool's gate stays green, each test on a cluster of its own, removed after" {
+async test "tide-cli add postgres gives a new tool its store on Postgres and the tool's gate stays green; each test on a cluster of its own removed after" {
   let root = scratch()
   defer @fs.remove(root, recursive=true)
   let dir = "\{root}/x"
@@ -517,7 +517,7 @@ async test "tide-cli add postgres gives a new tool its store on Postgres and the
 }
 
 ///|
-async test "tide-cli add refuses a tool's second store, naming the one it has, writing nothing" {
+async test "tide-cli add refuses a tool's second store and names the one it has and writes nothing" {
   let root = scratch()
   defer @fs.remove(root, recursive=true)
   let dir = "\{root}/x"
@@ -688,7 +688,7 @@ async test "tide-cli add operators gives a tool with db and serve its operators 
 }
 
 ///|
-async test "tide-cli add operators refuses a tool without a store or serve, and one with session: it names why and writes nothing" {
+async test "tide-cli add operators refuses a tool without a store or serve and one with session: it names why and writes nothing" {
   let root = scratch()
   defer @fs.remove(root, recursive=true)
   let dir = "\{root}/x"
