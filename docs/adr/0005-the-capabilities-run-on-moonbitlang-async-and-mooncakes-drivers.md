@@ -9,9 +9,9 @@ agent-cli's runtime is `rusqlite`, `tiny_http`, `ureq` and a Postgres store. On 
 | serve, server and client | `moonbitlang/async@0.22.11`, its `http` (`Server::run_forever`, `get`, `post`) | none known |
 | jobs | a row in the store, its runner a process of `moonbitlang/async/process` | no library: tide-cli's runtime |
 | streams | one JSON line per event over `moonbitlang/async`'s HTTP and stdout | no library: tide-cli's runtime |
-| sessions, operators, support | signing and hashing (`moonbitlang/x@0.5.7` has `crypto`, `jwt`, untried) | deferred |
+| sessions, operators, support | signing, random bytes, hashing: ADR 0009 | deferred |
 
-Sessions, operators and support are deferred: built after the others, once their signing library has been tried.
+Sessions, operators and support are deferred: built after the others, on the libraries ADR 0009 tried.
 
 `moonbitlang/async` is async throughout, while agent-cli has no async runtime: in MoonBit `handle` is an `async fn`, the binary's `main` too.
 
