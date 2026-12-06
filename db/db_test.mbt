@@ -50,7 +50,7 @@ fn ids(changes : Array[Json]) -> Array[String] {
 }
 
 ///|
-async test "a dry run answers as the write would, and writes nothing" {
+async test "a dry run answers as the write would and writes nothing" {
   with_store((store, _) => {
     assert_true(set(store, "a", "x", dry_run=true))
     let (changes, cursor) = store.changes(None)
@@ -93,7 +93,7 @@ async test "changes --since a read's cursor misses none and repeats none" {
 }
 
 ///|
-async test "a store at a newer user_version is refused store_newer, and not written" {
+async test "a store at a newer user_version is refused store_newer and not written" {
   with_store((store, path) => {
     ignore(set(store, "a", "x"))
     store.close()

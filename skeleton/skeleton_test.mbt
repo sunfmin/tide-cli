@@ -59,7 +59,7 @@ fn hex16(n : UInt64) -> String {
 }
 
 ///|
-test "the name fills every template, and seeds and the record are not headed" {
+test "the name fills every template and seeds and the record are not headed" {
   let files = @skeleton.files("plans", chosen=["db"])
   let paths = files.map(file => file.0)
   assert_true(paths.contains("skills/plans/SKILL.md"), msg=paths.join(" "))
@@ -193,7 +193,7 @@ fn written(plan : @skeleton.Plan, path : String) -> String raise {
 }
 
 ///|
-test "add db writes the capability's files, its seed, its modules and the record, last" {
+test "add db writes the capability's files and seed and modules and then the record" {
   guard @skeleton.add(plans(), "db", dir="plans") is Ok(plan) else {
     fail("refused")
   }

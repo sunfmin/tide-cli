@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "`tide-cli add db` gives a tool every rule of `tide-cli help database`, held by code the tool does not write: the runtime.",
+  "source": "docs/adr/0010-a-capability-s-runtime-is-a-package-copied-into-the-tool.md:3",
+  "why": "2acc7672ff2f summarises the two sentences after it, each registered; 15c1dc0ce225 is a considered option, not what the tool does"
+}

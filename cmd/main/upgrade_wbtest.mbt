@@ -215,7 +215,7 @@ async test "tide-cli add refuses a capability it does not add, writing nothing" 
 }
 
 ///|
-async test "tide-cli add db gives a new tool its store, the tool's gate green" {
+async test "tide-cli add db gives a new tool its store and the tool's gate stays green" {
   let root = scratch()
   defer @fs.remove(root, recursive=true)
   let dir = "\{root}/x"
@@ -228,9 +228,21 @@ async test "tide-cli add db gives a new tool its store, the tool's gate green" {
     ),
   )
   assert_eq(written.last().map(w => w.0), Some("\{dir}/tide-cli.toml"))
+  // Every file as the skeleton writes it with `db`; moon.mod importing its
+  // modules, and the record holding it.
   for file in @skeleton.files("x", chosen=["db"]) {
-    assert_eq(@fs.read_text("\{dir}/\{file.0}"), file.1, msg=file.0)
+    if file.0 != "moon.mod" && file.0 != @skeleton.record_path {
+      assert_eq(@fs.read_text("\{dir}/\{file.0}"), file.1, msg=file.0)
+    }
   }
+  assert_true(
+    @fs.read_text("\{dir}/moon.mod").contains("\"moonbitstack/moonsqlite@"),
+  )
+  assert_true(
+    @fs.read_text("\{dir}/tide-cli.toml").contains(
+      "\ncapabilities = [\"db\"]\n",
+    ),
+  )
   // Added once: again, it writes nothing, and doctor finds no drift.
   assert_eq(listed(answered(["add", "db", "--dir", dir]), "written"), [])
   assert_eq(rules(doctor(dir)), [])
