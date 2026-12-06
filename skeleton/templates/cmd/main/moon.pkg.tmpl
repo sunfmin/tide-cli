@@ -1,13 +1,9 @@
-{{#db}}
-// SQLite is linked from its C amalgamation: native only.
+{{#store}}
+// The store's driver, SQLite's C amalgamation or Postgres's sockets, is
+// native only.
 supported_targets = "+native"
 
-{{/db}}
-{{#postgres}}
-// The Postgres driver runs on the native target's sockets: native only.
-supported_targets = "+native"
-
-{{/postgres}}
+{{/store}}
 import {
   "{{name}}/core",
 {{#db}}

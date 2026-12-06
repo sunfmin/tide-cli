@@ -26,9 +26,14 @@ async fn binary() -> String {
 
 ///|
 /// What the real binary answers `args`: its exit code, stdout and stderr.
-async fn run(args : Array[String]) -> (Int32, String, String) {
+/// `exe` is the binary already built, when a test has it.
+async fn run(args : Array[String], exe? : String) -> (Int32, String, String) {
+  let exe = match exe {
+    Some(exe) => exe
+    None => binary()
+  }
   let ran = @process.run(
-    binary(),
+    exe,
     args,
     stdin=Empty,
     stdout=Collect,
@@ -106,17 +111,6 @@ async fn with_store(body : async (String) -> Unit) -> Unit {
   defer @fs.remove(root, recursive=true)
   body("\{root}/{{name}}.db")
 }
-
-///|
-/// A write of the thing `id` to the store at `db`, recording its change.
-async fn changed(db : String, id : String) -> Unit {
-  let store = @db.open(db, migrations=@core.migrations)
-  defer store.close()
-  store.write(dry_run=false, tx => {
-    tx.change(kind="thing", id~, from=None, to=Some(Json::string(id)))
-  })
-  |> ignore
-}
 {{/db}}
 {{#postgres}}
 ///|
@@ -125,17 +119,20 @@ async fn changed(db : String, id : String) -> Unit {
 async fn with_store(body : async (String) -> Unit) -> Unit {
   @db.with_cluster(body)
 }
+{{/postgres}}
 
 ///|
 /// A write of the thing `id` to the store at `db`, recording its change.
 async fn changed(db : String, id : String) -> Unit {
   let store = @db.open(db, migrations=@core.migrations)
+{{#db}}
+  defer store.close()
+{{/db}}
   store.write(dry_run=false, tx => {
     tx.change(kind="thing", id~, from=None, to=Some(Json::string(id)))
   })
   |> ignore
 }
-{{/postgres}}
 
 ///|
 async test "changes --since a cursor answers each change after it once, and db export the store" {
@@ -253,8 +250,8 @@ async test "two processes that open one fresh store at once migrate it once" {
   with_store(db => {
     let exe = binary()
     let codes = @async.all([
-      async fn() { run_with(exe, ["doctor", "--db", db]) },
-      async fn() { run_with(exe, ["changes", "--db", db]) },
+      async fn() { run(["doctor", "--db", db], exe~).0 },
+      async fn() { run(["changes", "--db", db], exe~).0 },
     ])
     assert_eq(codes, [0, 0])
     let store = @db.open(db, migrations=@core.migrations)
@@ -264,14 +261,6 @@ async test "two processes that open one fresh store at once migrate it once" {
       Some(Json::number(@core.migrations.length().to_double())),
     )
   })
-}
-
-///|
-/// The exit code of the binary at `exe` run with `args`.
-async fn run_with(exe : String, args : Array[String]) -> Int32 {
-  @process.run(exe, args, stdin=Empty, stdout=Collect, stderr=Collect, accepted_exit_code=_ => {
-    true
-  }).exit_code
 }
 {{/postgres}}
 {{/store}}

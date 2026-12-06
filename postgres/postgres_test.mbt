@@ -203,17 +203,21 @@ async test "a write that locks before it reads decides from what the other commi
 
 ///|
 async test "a store without a URL is refused no_store_url; one the driver cannot reach, bad_store" {
-  assert_eq(open_refusal(""), Some(NoUrl))
+  assert_eq(refusal(() => @postgres.open("", migrations=[])), Some(NoUrl))
   for
     url in [
       "mysql://u@h/d", "postgres:///d?host=/tmp", "postgres://u@/d", "postgres://u@h:x/d",
       "postgres://u@h/d?sslmode=prefer",
     ] {
-    guard open_refusal(url) is Some(Failed(why)) else { fail(url) }
+    guard refusal(() => @postgres.open(url, migrations=[])) is Some(Failed(why)) else {
+      fail(url)
+    }
     assert_true(why.has_prefix("`\{url}`"), msg=why)
   }
   // A password is never named.
-  guard open_refusal("postgres://u:secret@127.0.0.1:1/d?sslmode=disable")
+  guard refusal(() => {
+      @postgres.open("postgres://u:secret@127.0.0.1:1/d?sslmode=disable", migrations=[])
+    })
     is Some(Failed(why)) else {
     fail("reached a closed port")
   }
@@ -222,17 +226,6 @@ async test "a store without a URL is refused no_store_url; one the driver cannot
     @postgres.redacted("postgres://u:secret@h/d"),
     "postgres://u:***@h/d",
   )
-}
-
-///|
-/// What opening the store at `url` was refused for; `None` when it opened.
-async fn open_refusal(url : String) -> @postgres.StoreError? {
-  try {
-    @postgres.open(url, migrations=[]) |> ignore
-    None
-  } catch {
-    error => Some(error)
-  }
 }
 
 ///|

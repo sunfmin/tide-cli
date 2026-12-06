@@ -165,18 +165,14 @@ pub async fn[T] Store::write(
 ) -> (T, Bool) raise StoreError {
   guarded(() => {
     session(self.config, client => {
-      let mut changed = false
-      let answer = transaction(
+      transaction(
         client,
         tx => {
           let tx = { tx, changed: false, }
-          let answer = body(tx)
-          changed = tx.changed
-          answer
+          (body(tx), tx.changed)
         },
         rollback=dry_run,
       )
-      (answer, changed)
     })
   })
 }
