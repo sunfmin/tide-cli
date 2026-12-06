@@ -6,7 +6,9 @@ async fn binary() -> String {
     ["build", "--target", "native", "cmd/main"],
     stdout=Collect,
     stderr=Collect,
-  )
+  ) catch {
+    error => fail(unstarted("moon", error))
+  }
   let path = built
     .stdout_text()
     .split("\n")
@@ -22,6 +24,13 @@ async fn binary() -> String {
     fail("`moon build` named no main.exe: \{built.stdout_text()}")
   }
   path
+}
+
+///|
+/// Why `program` did not start, with the PATH it was looked for on.
+fn unstarted(program : String, error : Error) -> String {
+  let path = @env.get_env_var("PATH").unwrap_or("")
+  "`\{program}` could not be run: \{error}; PATH is \{path}"
 }
 
 ///|
@@ -53,14 +62,17 @@ async fn tide_cli(
   args : Array[String],
   env~ : Map[String, String] = Map([]),
 ) -> (Int32, String, String) {
+  let exe = binary()
   let ran = @process.run(
-    binary(),
+    exe,
     args,
     extra_env=env,
     stdout=Collect,
     stderr=Collect,
     accepted_exit_code=_ => true,
-  )
+  ) catch {
+    error => fail(unstarted(exe, error))
+  }
   (ran.exit_code, ran.stdout_text(), ran.stderr_text())
 }
 
@@ -273,15 +285,20 @@ async test "tide-cli --version names the binary and its stamped version" {
 
 ///|
 async test "a release's binary says its tag's version" {
+  // Written to a file, as moon's pre-build has it: /dev/stdout is POSIX's.
+  let root = scratch()
+  defer @fs.remove(root, recursive=true)
   let ran = @process.run(
     "sh",
-    ["scripts/version.sh", "moon.mod", "/dev/stdout"],
+    ["scripts/version.sh", "moon.mod", "\{root}/version.mbt"],
     extra_env={ "RELEASE_VERSION": "2.3.4" },
     stdout=Collect,
     stderr=Collect,
+    accepted_exit_code=_ => true,
   )
+  assert_eq(ran.exit_code, 0, msg=ran.stderr_text())
   assert_eq(
-    ran.stdout_text(),
+    @fs.read_text("\{root}/version.mbt"),
     "///|\n/// The version, stamped when the binary was built.\nlet version : String = \"2.3.4\"\n",
   )
 }

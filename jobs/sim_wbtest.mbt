@@ -316,9 +316,10 @@ async fn simulate(seed : UInt64, limit : Int32) -> Array[Json] {
 /// pass.
 async test "the simulation of a job's lease keeps a-job-past-its-lease-reads-lost" {
   // Read through a shell: the package imports no env, nor may the tools
-  // its moon.pkg is copied into.
+  // its moon.pkg is copied into. `sh` from PATH, which on Windows is Git
+  // Bash's.
   let seed = @process.run(
-    "/bin/sh",
+    "sh",
     ["-c", "printf %s \"${TIDE_CLI_SIM_SEED:-}\""],
     stdout=Collect,
   ).stdout_text()

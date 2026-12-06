@@ -679,17 +679,20 @@ async fn started(data : String) -> Int32 {
   for attempt in 0..<8 {
     let port = 20000 +
       ((seed + attempt.to_int64() * 7919L).abs() % 40000L).to_int()
+    // What pg_ctl says goes to a file, not a pipe: on Windows the server it
+    // starts inherits pg_ctl's handles, and a pipe it holds would never end.
+    let said = "\{data}/pg_ctl.log"
     let start = @process.run(
       "pg_ctl",
       ["-D", data, "-l", "\{data}/log", "-w", "-o", "-p \{port}", "start"],
-      stdout=Collect,
-      stderr=Collect,
+      stdout=ToFile(said),
+      stderr=DuplicateStdout,
       accepted_exit_code=_ => true,
     )
     if start.exit_code == 0 {
       return port
     }
-    last = start.stderr_text()
+    last = @fs.read_text(said)
   }
   fail("pg_ctl started no cluster at `\{data}`: \{last}")
 }

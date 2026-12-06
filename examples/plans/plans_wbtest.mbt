@@ -6,7 +6,9 @@ async fn binary() -> String {
     ["build", "--target", "native", "examples/plans"],
     stdout=Collect,
     stderr=Collect,
-  )
+  ) catch {
+    error => fail(unstarted("moon", error))
+  }
   let path = built
     .stdout_text()
     .split("\n")
@@ -25,11 +27,21 @@ async fn binary() -> String {
 }
 
 ///|
+/// Why `program` did not start, with the PATH it was looked for on.
+fn unstarted(program : String, error : Error) -> String {
+  let path = @env.get_env_var("PATH").unwrap_or("")
+  "`\{program}` could not be run: \{error}; PATH is \{path}"
+}
+
+///|
 /// What the real binary answers `args`: its exit code, stdout and stderr.
 async fn plans(args : Array[String]) -> (Int32, String, String) {
-  let ran = @process.run(binary(), args, stdout=Collect, stderr=Collect, accepted_exit_code=_ => {
+  let exe = binary()
+  let ran = @process.run(exe, args, stdout=Collect, stderr=Collect, accepted_exit_code=_ => {
     true
-  })
+  }) catch {
+    error => fail(unstarted(exe, error))
+  }
   (ran.exit_code, ran.stdout_text(), ran.stderr_text())
 }
 
@@ -255,8 +267,7 @@ async test "a broken pipe is a quiet end" {
     stderr=Collect,
     accepted_exit_code=_ => true,
   )
-  // The write met the closed reader: SIGPIPE (13) ended it, nothing said.
-  assert_eq((ran.exit_code, ran.stderr_text()), (-13, ""))
+  assert_eq((ran.exit_code, ran.stderr_text()), (broken_pipe_exit, ""))
 }
 
 ///|
@@ -287,3 +298,15 @@ test "check fails on a command lacking help" {
   }
   assert_eq(faults, ["`plans create` has no help"])
 }
+
+///|
+/// How the binary ends once its write met a closed reader: SIGPIPE (13)
+/// ended it, which `run` answers negated.
+#cfg(not(platform="windows"))
+let broken_pipe_exit : Int32 = -13
+
+///|
+/// How the binary ends once its write met a closed reader: Windows has no
+/// SIGPIPE, so the write fails unsaid and the binary ends as it would have.
+#cfg(platform="windows")
+let broken_pipe_exit : Int32 = 0

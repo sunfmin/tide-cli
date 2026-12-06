@@ -17,6 +17,13 @@ fn refused(refusal : @serve.Refused) -> (Int32, Json) {
 }
 
 ///|
+/// Whether `path` is absolute: from `/`, or from a drive, as Windows names
+/// it (`C:\`).
+fn absolute(path : String) -> Bool {
+  path.has_prefix("/") || (path.length() > 2 && path[1:3] is (":\\" | ":/"))
+}
+
+///|
 /// Runs `body` against a server on a free loopback port that answers
 /// `POST /echo` and `POST /db/export` with the request it was sent, each
 /// file field with what its file holds and a bearer token with its path, and streams `POST /count`: an event
@@ -39,7 +46,7 @@ async fn with_server(body : async (String) -> Unit) -> Unit {
             echoed["bearer"] = Json::string(token)
             echoed["path"] = Json::string(asked.path)
           }
-          if fields.get("photo") is Some(String(at)) && at.has_prefix("/") {
+          if fields.get("photo") is Some(String(at)) && absolute(at) {
             echoed["photo"] = Json::string(@fs.read_text(at))
           }
           (200, Json::object(echoed))
