@@ -1,0 +1,4 @@
+# The promises this repo keeps, each a decision in CLAUDE.md or an ADR, each
+# with the test that checks it (`truefit --help`).
+[promises]
+sources = ["CLAUDE.md", "docs/adr/*.md"]

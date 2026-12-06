@@ -1,0 +1,5 @@
+// import {
+//   "sunfmin/tide" @lib,
+// }
+
+pkgtype(kind: "executable")
