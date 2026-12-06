@@ -162,15 +162,13 @@ pub fn Refusal::exit_code(
 ///|
 /// The answer when the arguments did not parse: `message` says why.
 pub fn Answer::usage(message : String) -> Answer {
-  let fault = {
-    code: Usage,
+  Answer::refuse(
+    Usage,
     message,
-    fix: "run `\{binary} --help`, then the command with what it takes",
-  }
-  Refused(error=message, faults=[fault])
+    "run `\{binary} --help`, then the command with what it takes",
+  )
 }
 
-{{#db}}
 ///|
 /// The answer refusing for `code`: `message` says what happened, `fix` what
 /// to do.
@@ -178,7 +176,6 @@ pub fn Answer::refuse(code : Refusal, message : String, fix : String) -> Answer 
   Refused(error=message, faults=[{ code, message, fix, }])
 }
 
-{{/db}}
 ///|
 /// The exit code: derived here, from the first fault's refusal.
 pub fn Answer::exit_code(
@@ -193,11 +190,6 @@ pub fn Answer::exit_code(
       } else {
         ExitCode::new(1)
       }
-{{^db}}
-    Doctor(..) => ExitCode::new(0)
-{{/db}}
-{{#db}}
-    Doctor(..) | Changes(..) | Exported(..) => ExitCode::new(0)
-{{/db}}
+    _ => ExitCode::new(0)
   }
 }

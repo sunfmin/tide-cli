@@ -79,43 +79,41 @@ pub async fn open(
   let conn = guarded(() => @sqlite.SqliteDriver::open(path))
   let store = { conn, }
   errdefer conn.close()
-  let newer = guarded(() => {
+  let reached = guarded(() => {
     conn.exec_script("PRAGMA busy_timeout = 5000")
     // Read before WAL is set: setting it writes the file's header.
-    if version(conn) > known {
-      return Some(version(conn))
-    }
-    conn.exec_script("PRAGMA journal_mode = WAL")
-    while true {
-      let step = transaction(conn, () => {
-        let at = version(conn)
-        if at > known {
-          return Some(at)
-        }
-        conn.exec_script(runtime_tables)
-        conn.execute(
-          "INSERT OR IGNORE INTO store_config VALUES ('retention_seconds', ?), ('pruned_through', 0)",
-          [Int(RETENTION)],
-        )
-        |> ignore
-        if at < known {
+    let mut at = version(conn)
+    if at <= known {
+      conn.exec_script("PRAGMA journal_mode = WAL")
+      while true {
+        // Each transaction answers the version it leaves the store at.
+        at = transaction(conn, () => {
+          let at = version(conn)
+          if at > known {
+            return at
+          }
+          conn.exec_script(runtime_tables)
+          conn.execute(
+            "INSERT OR IGNORE INTO store_config VALUES ('retention_seconds', ?), ('pruned_through', 0)",
+            [Int(RETENTION)],
+          )
+          |> ignore
+          if at == known {
+            return at
+          }
           conn.exec_script(migrations[at])
           conn.exec_script("PRAGMA user_version = \{at + 1}")
+          at + 1
+        })
+        if at >= known {
+          break
         }
-        if at + 1 >= known {
-          Some(-1)
-        } else {
-          None
-        }
-      })
-      if step is Some(at) {
-        return if at < 0 { None } else { Some(at) }
       }
     }
-    None
+    at
   })
-  if newer is Some(version) {
-    raise Newer(version~, known~)
+  if reached > known {
+    raise Newer(version=reached, known~)
   }
   store
 }

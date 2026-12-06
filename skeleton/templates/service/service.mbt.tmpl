@@ -13,37 +13,28 @@ pub fn handle(request : @core.Request) -> @core.Answer {
 ///|
 /// Answers every command: the one function the binary carries a `Request`
 /// to. It opens the store at `db` on this machine, migrating it, answers
-/// the request from it, and holds nothing after.
-pub async fn handle(request : @core.Request, db~ : String) -> @core.Answer {
-  let store = @db.open(db, migrations=@core.migrations) catch {
-    error => return refused(error, db)
-  }
-  defer store.close()
-  answer(store, request) catch {
-    error => refused(error, db)
-  }
-}
-
-///|
-/// Answers `request` from the open store. A read answers in one
+/// the request from it, and holds nothing after. A read answers in one
 /// transaction (`store.read`), a write in one `BEGIN IMMEDIATE` transaction
 /// that records each change (`store.write`).
-fn answer(
-  store : @db.Store,
-  request : @core.Request,
-) -> @core.Answer raise @db.StoreError {
-  match request {
-    Doctor => Doctor(findings=[])
-    Changes(since~) => {
-      let (changes, cursor) = store.changes(since)
-      Changes(
-        changes=FixedArray::from_array(
-          changes.map(change => change.stringify()),
-        ),
-        cursor~,
-      )
+pub async fn handle(request : @core.Request, db~ : String) -> @core.Answer {
+  try {
+    let store = @db.open(db, migrations=@core.migrations)
+    defer store.close()
+    match request {
+      Doctor => Doctor(findings=[])
+      Changes(since~) => {
+        let (changes, cursor) = store.changes(since)
+        Changes(
+          changes=FixedArray::from_array(
+            changes.map(change => change.stringify()),
+          ),
+          cursor~,
+        )
+      }
+      Db(Export) => Exported(store=store.dump().stringify())
     }
-    Db(Export) => Exported(store=store.dump().stringify())
+  } catch {
+    error => refused(error, db)
   }
 }
 

@@ -50,7 +50,13 @@ fn recorded(text : StringView, key : String) -> String? {
 /// holds them: its line `capabilities = ["<capability>", …]`, none without
 /// one.
 pub fn chosen(files : Map[String, String]) -> Array[String] {
-  recorded(files.get(record_path).unwrap_or(""), "capabilities")
+  chosen_in(files.get(record_path).unwrap_or(""))
+}
+
+///|
+/// The capabilities the record `text` holds.
+fn chosen_in(text : String) -> Array[String] {
+  recorded(text, "capabilities")
   .unwrap_or("")
   .trim(chars="[]")
   .split(",")
@@ -161,13 +167,13 @@ pub fn upgrade(
 ///|
 /// What `upgrade` and `add` write to the tool `name` whose files are
 /// `files`, with the capabilities `chosen`, `adding` among them when `add`
-/// adds it: also that capability's seeds where missing, and its modules in
-/// `moon.mod`.
+/// adds it, with the modules it imports: also that capability's seeds where
+/// missing, and its modules in `moon.mod`.
 fn plan(
   files : Map[String, String],
   name : String,
   chosen : Array[String],
-  adding~ : String?,
+  adding~ : (String, Array[String])?,
 ) -> Plan {
   let written = []
   let left = []
@@ -179,7 +185,7 @@ fn plan(
   for file in filled(name, chosen) {
     let (path, fresh, kind) = file
     let why = match (kind, files.get(path)) {
-      (Seed, None) if adding is Some(capability) &&
+      (Seed, None) if adding is Some((capability, _)) &&
         files_table.iter().any(f => f.0 == path && f.3 == capability) =>
         "missing: the tool's own from here, which `\{capability}` starts"
       (Seed | Record, _) => continue
@@ -209,15 +215,14 @@ fn plan(
     }
     written.push({ path, text: fresh, why, })
   }
-  if adding is Some(capability) &&
-    capabilities.search_by(c => c.0 == capability) is Some(i) {
+  if adding is Some((capability, modules)) {
     let moon_mod = files.get("moon.mod").unwrap_or("")
-    let text = importing(moon_mod, capabilities[i].1)
+    let text = importing(moon_mod, modules)
     if text != moon_mod {
       written.push({
         path: "moon.mod",
         text,
-        why: "`\{capability}` imports \{capabilities[i].1.map(m => "`\{m}`").join(" and ")}, pinned as tide-cli pins them",
+        why: "`\{capability}` imports \{modules.map(m => "`\{m}`").join(" and ")}, pinned as tide-cli pins them",
       })
     }
   }
@@ -231,12 +236,6 @@ fn plan(
     })
   }
   { written, left, }
-}
-
-///|
-/// The capabilities of a record `text`.
-fn chosen_in(text : String) -> Array[String] {
-  chosen(Map([(record_path, text)]))
 }
 
 ///|
@@ -263,17 +262,18 @@ pub fn add(
     Ok(tool) => (Some(tool), [])
     Err(faults) => (None, faults)
   }
-  if !capabilities.iter().any(c => c.0 == capability) {
+  let modules = capabilities.iter().find_first(c => c.0 == capability)
+  if modules is None {
     faults.push(Fault::new(UnknownCapability, name="", dir~, capability~))
   }
-  match tool {
-    Some((name, _, chosen)) if faults.is_empty() => {
+  match (tool, modules) {
+    (Some((name, _, chosen)), Some(adding)) if faults.is_empty() => {
       let chosen = if chosen.contains(capability) {
         chosen
       } else {
         [..chosen, capability]
       }
-      Ok(plan(files, name, chosen, adding=Some(capability)))
+      Ok(plan(files, name, chosen, adding=Some(adding)))
     }
     _ => Err(faults)
   }
