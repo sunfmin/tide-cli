@@ -1,0 +1,61 @@
+# Which platforms beyond macOS arm64 build and run tide-cli, each on a GitHub
+# runner of its own, since a Mac builds no other (ADR 0006, ADR 0018). It
+# publishes nothing: the binary is kept as a workflow artifact for 7 days.
+name: platforms
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  platform:
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: linux-x86_64, runner: ubuntu-24.04 }
+          - { platform: linux-arm64, runner: ubuntu-24.04-arm }
+          - { platform: windows-x86_64, runner: windows-2025 }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # `--version` is stamped from git (scripts/version.sh).
+          fetch-depth: 0
+      - name: moon
+        run: |
+          packaging/release.sh moon
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - name: test
+        run: moon test --target native
+      - name: build
+        run: |
+          moon build --target native --release
+          exe=$(find _build/native/release -path '*cmd/main/main.exe' | head -n1)
+          [ -f "$exe" ] || { echo "no main.exe under _build/native/release" >&2; exit 1; }
+          mkdir -p dist
+          case "$RUNNER_OS" in Windows) bin=dist/tide-cli.exe ;; *) bin=dist/tide-cli ;; esac
+          cp "$exe" "$bin"
+          echo "TIDE_CLI=$PWD/$bin" >> "$GITHUB_ENV"
+      - name: version
+        run: '"$TIDE_CLI" --version'
+      - name: new tool
+        run: |
+          dir="$RUNNER_TEMP/probe"
+          "$TIDE_CLI" new probe --dir "$dir"
+          cd "$dir"
+          # The new tool's own tests; its fits ship for macOS only.
+          moon test --target native
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tide-cli-${{ matrix.platform }}
+          path: dist/
+          retention-days: 7
