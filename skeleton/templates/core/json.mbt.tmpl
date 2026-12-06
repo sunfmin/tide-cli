@@ -85,6 +85,9 @@ pub impl ToJson for Request with fn to_json(self) {
     Operator(List(reveal~)) =>
       { "command": "operator", "verb": "list", "reveal": Json::boolean(reveal) }
 {{/operators}}
+{{#support}}
+    Support(verb) => support_json(verb)
+{{/support}}
   }
 }
 
@@ -126,6 +129,10 @@ pub impl @json.FromJson for Request with fn from_json(json, path) {
     "operator" if object.get("verb") is Some(String(verb)) =>
       Operator(operator_verb(verb, object, path))
 {{/operators}}
+{{#support}}
+    "support" if object.get("verb") is Some(String(verb)) =>
+      Support(support_verb(verb, object, path))
+{{/support}}
     _ => raise path.error("no command `\{command}`")
   }
 }
@@ -280,6 +287,193 @@ pub impl @json.FromJson for Listed with fn from_json(json, path) {
   }
 }
 {{/operators}}
+{{#support}}
+
+///|
+/// `support <verb>` as a request's JSON: its fields beside its verb.
+fn support_json(verb : SupportVerb) -> Json {
+  let (name, fields) : (String, Map[String, Json]) = match verb {
+    Feedback(text~, screenshot~, diagnostics~) =>
+      (
+        "feedback",
+        {
+          "text": Json::string(text),
+          "screenshot": optional_json(screenshot),
+          "diagnostics": optional_json(diagnostics),
+        },
+      )
+    Inbox => ("inbox", {})
+    Read(message~) => ("read", { "message": Json::string(message) })
+    Tickets(reveal~) => ("tickets", { "reveal": Json::boolean(reveal) })
+    Show(ticket~, reveal~) =>
+      (
+        "show",
+        { "ticket": Json::string(ticket), "reveal": Json::boolean(reveal) },
+      )
+    Attachment(ticket~, attachment~, reveal~) =>
+      (
+        "attachment",
+        {
+          "ticket": Json::string(ticket),
+          "attachment": Json::string(attachment),
+          "reveal": Json::boolean(reveal),
+        },
+      )
+    Reply(ticket~, text~, confirm~) =>
+      (
+        "reply",
+        {
+          "ticket": Json::string(ticket),
+          "text": Json::string(text),
+          "confirm": optional_json(confirm),
+        },
+      )
+    Close(ticket~, dry_run~) =>
+      (
+        "close",
+        { "ticket": Json::string(ticket), "dry_run": Json::boolean(dry_run) },
+      )
+  }
+  fields["command"] = "support"
+  fields["verb"] = Json::string(name)
+  Json::object(fields)
+}
+
+///|
+/// The verb `verb` of `support`, its fields read from `object`; a flag left
+/// out is false, an optional field left out `None`.
+fn support_verb(
+  verb : String,
+  object : Map[String, Json],
+  path : @json.JsonPath,
+) -> SupportVerb raise @json.JsonDecodeError {
+  let text = (key : String) => {
+    match object.get(key) {
+      Some(String(text)) => Some(text)
+      _ => None
+    }
+  }
+  let reveal = object.get("reveal") is Some(True)
+  match (verb, text("ticket"), text("text")) {
+    ("feedback", _, Some(text)) =>
+      Feedback(
+        text~,
+        screenshot=optional_from(object.get("screenshot"), path),
+        diagnostics=optional_from(object.get("diagnostics"), path),
+      )
+    ("inbox", _, _) => Inbox
+    ("read", _, _) if text("message") is Some(message) => Read(message~)
+    ("tickets", _, _) => Tickets(reveal~)
+    ("show", Some(ticket), _) => Show(ticket~, reveal~)
+    ("attachment", Some(ticket), _) if text("attachment") is Some(attachment) =>
+      Attachment(ticket~, attachment~, reveal~)
+    ("reply", Some(ticket), Some(text)) =>
+      Reply(ticket~, text~, confirm=optional_from(object.get("confirm"), path))
+    ("close", Some(ticket), _) =>
+      Close(ticket~, dry_run=object.get("dry_run") is Some(True))
+    _ =>
+      raise path.error(
+        "`support \{verb}` is no verb, or lacks its `ticket`, `text`, `message` or `attachment`",
+      )
+  }
+}
+
+///|
+pub impl ToJson for Ticket with fn to_json(self) {
+  {
+    "ticket": Json::string(self.ticket),
+    "user": Json::string(self.user),
+    "status": Json::string(self.status),
+    "text": ToJson::to_json(self.text),
+    "opened": Json::number(self.opened.to_double()),
+    "screenshot": optional_json(self.screenshot.map(n => n.to_double())),
+    "diagnostics": optional_json(self.diagnostics.map(n => n.to_double())),
+  }
+}
+
+///|
+pub impl @json.FromJson for Ticket with fn from_json(json, path) {
+  guard json is Object(object) &&
+    object.get("ticket") is Some(String(ticket)) &&
+    object.get("user") is Some(String(user)) &&
+    object.get("status") is Some(String(status)) &&
+    object.get("text") is Some(text) &&
+    object.get("opened") is Some(Number(opened, ..)) else {
+    raise path.error(
+      "a ticket is `{\"ticket\", \"user\", \"status\", \"text\", \"opened\", \"screenshot\", \"diagnostics\"}`",
+    )
+  }
+  let size = (key : String) => {
+    match object.get(key) {
+      Some(Number(n, ..)) => Some(n.to_int64())
+      _ => None
+    }
+  }
+  {
+    ticket,
+    user,
+    status,
+    text: @json.from_json(text, path~),
+    opened: opened.to_int64(),
+    screenshot: size("screenshot"),
+    diagnostics: size("diagnostics"),
+  }
+}
+
+///|
+pub impl ToJson for SupportReply with fn to_json(self) {
+  {
+    "operator": Json::string(self.operator),
+    "text": Json::string(self.text),
+    "at": Json::number(self.at.to_double()),
+  }
+}
+
+///|
+pub impl @json.FromJson for SupportReply with fn from_json(json, path) {
+  guard json is Object(object) &&
+    object.get("operator") is Some(String(operator)) &&
+    object.get("text") is Some(String(text)) &&
+    object.get("at") is Some(Number(at, ..)) else {
+    raise path.error("a reply is `{\"operator\", \"text\", \"at\"}`")
+  }
+  { operator, text, at: at.to_int64(), }
+}
+
+///|
+pub impl ToJson for Message with fn to_json(self) {
+  {
+    "message": Json::string(self.message),
+    "kind": Json::string(self.kind),
+    "ticket": optional_json(self.ticket),
+    "text": Json::string(self.text),
+    "at": Json::number(self.at.to_double()),
+    "read": Json::boolean(self.read),
+  }
+}
+
+///|
+pub impl @json.FromJson for Message with fn from_json(json, path) {
+  guard json is Object(object) &&
+    object.get("message") is Some(String(message)) &&
+    object.get("kind") is Some(String(kind)) &&
+    object.get("text") is Some(String(text)) &&
+    object.get("at") is Some(Number(at, ..)) &&
+    object.get("read") is Some(read) else {
+    raise path.error(
+      "a message is `{\"message\", \"kind\", \"ticket\", \"text\", \"at\", \"read\"}`",
+    )
+  }
+  {
+    message,
+    kind,
+    ticket: optional_from(object.get("ticket"), path),
+    text,
+    at: at.to_int64(),
+    read: read is True,
+  }
+}
+{{/support}}
 
 ///|
 pub impl ToJson for Finding with fn to_json(self) {
@@ -382,7 +576,7 @@ pub impl ToJson for Answer with fn to_json(self) {
         "changed": Json::boolean(changed),
         "sessions": Json::number(sessions.to_double()),
         "undo": Json::null(),
-        "irreversible": Json::string(irreversible),
+        "irreversible": Json::string(session_ended),
       }
 {{/session}}
 {{#operators}}
@@ -413,9 +607,50 @@ pub impl ToJson for Answer with fn to_json(self) {
         "changed": Json::boolean(changed),
         "credentials": Json::number(credentials.to_double()),
         "undo": Json::null(),
-        "irreversible": Json::string(irreversible),
+        "irreversible": Json::string(credential_ended),
       }
 {{/operators}}
+{{#support}}
+    Opened(ticket~) =>
+      { "ticket": Json::string(ticket), "status": "open", "changed": true }
+    Messages(messages~, unread~) =>
+      {
+        "messages": ToJson::to_json(messages),
+        "unread": Json::number(unread.to_double()),
+      }
+    MarkedRead(message~, changed~) =>
+      {
+        "message": Json::string(message),
+        "read": true,
+        "changed": Json::boolean(changed),
+      }
+    TicketList(tickets~) => { "tickets": ToJson::to_json(tickets) }
+    TicketShown(ticket~, replies~) =>
+      { "ticket": ToJson::to_json(ticket), "replies": ToJson::to_json(replies) }
+    Attached(ticket~, attachment~, bytes~, content~) =>
+      {
+        "ticket": Json::string(ticket),
+        "attachment": Json::string(attachment),
+        "bytes": Json::number(bytes.to_double()),
+        "content": ToJson::to_json(content),
+      }
+    Replied(ticket~, message~) =>
+      {
+        "ticket": Json::string(ticket),
+        "message": Json::string(message),
+        "changed": true,
+        "undo": Json::null(),
+        "irreversible": Json::string(reply_sent),
+      }
+    ClosedTicket(ticket~, changed~) =>
+      {
+        "ticket": Json::string(ticket),
+        "status": "closed",
+        "changed": Json::boolean(changed),
+        "undo": Json::null(),
+        "irreversible": Json::string(ticket_closed),
+      }
+{{/support}}
     Refused(error~, faults~) =>
       { "error": ToJson::to_json(error), "faults": ToJson::to_json(faults) }
   }
@@ -507,6 +742,43 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
     object.get("credentials") is Some(Number(credentials, ..)) {
     Revoked(changed=changed is True, credentials=credentials.to_int())
 {{/operators}}
+{{#support}}
+  } else if object.get("messages") is Some(Array(_) as messages) &&
+    object.get("unread") is Some(Number(unread, ..)) {
+    Messages(messages=@json.from_json(messages, path~), unread=unread.to_int())
+  } else if object.get("tickets") is Some(Array(_) as tickets) {
+    TicketList(tickets=@json.from_json(tickets, path~))
+  } else if object.get("replies") is Some(Array(_) as replies) &&
+    object.get("ticket") is Some(ticket) {
+    TicketShown(
+      ticket=@json.from_json(ticket, path~),
+      replies=@json.from_json(replies, path~),
+    )
+  } else if object.get("attachment") is Some(String(attachment)) &&
+    object.get("ticket") is Some(String(ticket)) &&
+    object.get("bytes") is Some(Number(bytes, ..)) &&
+    object.get("content") is Some(content) {
+    Attached(
+      ticket~,
+      attachment~,
+      bytes=bytes.to_int64(),
+      content=@json.from_json(content, path~),
+    )
+  } else if object.get("message") is Some(String(message)) &&
+    object.get("ticket") is Some(String(ticket)) {
+    Replied(ticket~, message~)
+  } else if object.get("message") is Some(String(message)) &&
+    object.get("read") is Some(True) &&
+    object.get("changed") is Some(changed) {
+    MarkedRead(message~, changed=changed is True)
+  } else if object.get("ticket") is Some(String(ticket)) &&
+    object.get("status") is Some(String("open")) {
+    Opened(ticket~)
+  } else if object.get("ticket") is Some(String(ticket)) &&
+    object.get("status") is Some(String("closed")) &&
+    object.get("changed") is Some(changed) {
+    ClosedTicket(ticket~, changed=changed is True)
+{{/support}}
   } else if object.get("error") is Some(String(error)) &&
     object.get("faults") is Some(faults) {
     Refused(error~, faults=@json.from_json(faults, path~))
@@ -543,15 +815,26 @@ pub fn[T : @json.FromJson] optional_from(
 ///|
 /// Why a session ended cannot be taken back, which `session logout` and
 /// `revoke` answer.
-let irreversible : String = "a session ended cannot be started again: its user logs in again"
+let session_ended : String = "a session ended cannot be started again: its user logs in again"
 {{/session}}
 {{#operators}}
 
 ///|
 /// Why a credential ended cannot be taken back, which `operator revoke`
 /// answers.
-let irreversible : String = "a credential ended cannot be used again: its operator is issued a new one"
+let credential_ended : String = "a credential ended cannot be used again: its operator is issued a new one"
 {{/operators}}
+{{#support}}
+
+///|
+/// Why a reply sent cannot be taken back, which `support reply` answers.
+let reply_sent : String = "a reply sent is in the user's inbox and pushed to their devices: it cannot be taken back"
+
+///|
+/// Why a ticket closed cannot be opened again, which `support close`
+/// answers.
+let ticket_closed : String = "a ticket closed is never opened again: its user sends new feedback"
+{{/support}}
 {{#store}}
 
 ///|

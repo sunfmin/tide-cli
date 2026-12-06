@@ -174,7 +174,43 @@ source = "docs/adr/0016-operators-hold-hashed-credentials-an-audit-the-store-kee
 check = ["test a plan is confirmed once, by its operator, for its request, in its time, while it still holds; refused, nothing runs"]
 
 [[promise]]
-name = "operators-needs-db-and-serve-and-not-session"
-says = "`operators` requires `db` and `serve`, refused `needs_capability`, and `session` and `operators` refuse each other `not_with`"
+name = "operators-needs-db-and-serve"
+says = "`operators` requires `db` and `serve`, refused `needs_capability`"
 source = "docs/adr/0016-operators-hold-hashed-credentials-an-audit-the-store-keeps-and-plans-confirmed-once.md:11"
-check = ["test add operators needs db and serve, and goes neither beside session nor session beside it; then written with its module", "test tide-cli add operators refuses a tool without a store or serve, and one with session: it names why and writes nothing"]
+check = ["test add operators needs db and serve, and goes beside session either way; then written with its module", "test tide-cli add operators refuses a tool without a store or serve: it names what it lacks and writes nothing"]
+
+[[promise]]
+name = "the-store-keeps-feedback-and-never-reopens-a-ticket"
+says = "The store's triggers refuse deleting a ticket and moving one back to `open`, or out of `closed`"
+source = "docs/adr/0017-support-keeps-tickets-and-the-inbox-in-db-and-puts-users-beside-operators.md:3"
+check = ["test a ticket closed takes no reply, and the store refuses opening it again or deleting it"]
+
+[[promise]]
+name = "a-push-is-queued-if-and-only-if-its-reply-is"
+says = "The confirmed write inserts the reply, the inbox's message and its push together, so a push is queued if and only if its reply is"
+source = "docs/adr/0017-support-keeps-tickets-and-the-inbox-in-db-and-puts-users-beside-operators.md:5"
+check = ["test feedback opens a ticket with its attachments; a reply answers it, lands in the user's inbox and queues its push in the same write", "test a reply whose write rolls back queues no push and lands in no inbox", "test tide-cli add support gives a tool with db, serve, session and operators its support and the tool's gate stays green; a command added to Request without saying whether users run it does not compile"]
+
+[[promise]]
+name = "a-push-is-sent-after-its-commit"
+says = "after the commit the tool's sender is handed each queued push and marks it sent"
+source = "docs/adr/0017-support-keeps-tickets-and-the-inbox-in-db-and-puts-users-beside-operators.md:5"
+check = ["test a push is sent after its write commits, once; one its sender does not send stays queued"]
+
+[[promise]]
+name = "a-tool-s-limits-lower-the-runtime-s"
+says = "the service takes the least of each and the runtime's. A file is refused by its size, before it is read"
+source = "docs/adr/0017-support-keeps-tickets-and-the-inbox-in-db-and-puts-users-beside-operators.md:7"
+check = ["test a text or file past its limit is refused before anything is written; a tool's limits lower the runtime's, never raise them", "test tide-cli add support gives a tool with db, serve, session and operators its support and the tool's gate stays green; a command added to Request without saying whether users run it does not compile"]
+
+[[promise]]
+name = "support-needs-db-serve-session-and-operators"
+says = "`support` requires `db`, `serve`, `session` and `operators`, refused `needs_capability`"
+source = "docs/adr/0017-support-keeps-tickets-and-the-inbox-in-db-and-puts-users-beside-operators.md:9"
+check = ["test add support needs db, serve, session and operators; then written with its runtime and module", "test tide-cli add support gives a tool with db, serve, session and operators its support and the tool's gate stays green; a command added to Request without saying whether users run it does not compile"]
+
+[[promise]]
+name = "a-command-without-its-users-does-not-compile"
+says = "the core's `Request::users`, one exhaustive `match`, declares the commands a user runs"
+source = "docs/adr/0017-support-keeps-tickets-and-the-inbox-in-db-and-puts-users-beside-operators.md:11"
+check = ["test tide-cli add support gives a tool with db, serve, session and operators its support and the tool's gate stays green; a command added to Request without saying whether users run it does not compile"]

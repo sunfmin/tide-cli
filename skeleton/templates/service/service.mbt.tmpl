@@ -1,36 +1,57 @@
 {{#jobs}}
+{{^auth}}
+///|
+/// The tables the runtime keeps beside the tool's own, which opening the
+/// store makes.
+let tables : String = @jobs.tables
+
+{{/auth}}
+{{/jobs}}
+{{#auth}}
 ///|
 /// The tables the runtimes keep beside the tool's own, which opening the
 /// store makes.
-{{^session}}
-{{^operators}}
-let tables : String = @jobs.tables
-{{/operators}}
-{{#operators}}
-let tables : String = @jobs.tables + @operators.tables
-{{/operators}}
-{{/session}}
-{{#session}}
-let tables : String = @jobs.tables + @session.tables
-{{/session}}
-
-{{/jobs}}
 {{^jobs}}
-{{#session}}
-///|
-/// The tables the runtime keeps beside the tool's own, which opening the
-/// store makes.
+{{^operators}}
 let tables : String = @session.tables
-
-{{/session}}
+{{/operators}}
 {{#operators}}
-///|
-/// The tables the runtime keeps beside the tool's own, which opening the
-/// store makes.
+{{^session}}
 let tables : String = @operators.tables
-
+{{/session}}
+{{#session}}
+{{^support}}
+let tables : String = @session.tables + @operators.tables
+{{/support}}
+{{#support}}
+let tables : String = @session.tables + @operators.tables + @support.tables
+{{/support}}
+{{/session}}
 {{/operators}}
 {{/jobs}}
+{{#jobs}}
+{{^operators}}
+let tables : String = @jobs.tables + @session.tables
+{{/operators}}
+{{#operators}}
+{{^session}}
+let tables : String = @jobs.tables + @operators.tables
+{{/session}}
+{{#session}}
+{{^support}}
+let tables : String = @jobs.tables + @session.tables + @operators.tables
+{{/support}}
+{{#support}}
+let tables : String = @jobs.tables +
+  @session.tables +
+  @operators.tables +
+  @support.tables
+{{/support}}
+{{/session}}
+{{/operators}}
+{{/jobs}}
+
+{{/auth}}
 ///|
 /// Answers every command: the one function the binary carries a `Request` to.
 {{^store}}
@@ -64,14 +85,19 @@ let tables : String = @operators.tables
 {{/operators}}
 {{/session}}
 {{#operators}}
+{{^session}}
 /// `caller` says who asked: one whose role does not admit the request's,
 /// as `Request::rule` declares it, is refused `role_needed` before anything
 /// runs. `handle` audits what this answers.
+{{/session}}
 {{/operators}}
 {{#session}}
 /// `caller` says who asked, which it decides from as `Caller::refusal`
 /// says; `keys`, `{{NAME}}_SESSION_KEYS`, sign and verify its sessions'
 /// tokens.
+{{#operators}}
+/// `handle` audits what this answers.
+{{/operators}}
 {{/session}}
 {{/serve}}
 {{^stream}}
@@ -160,6 +186,11 @@ async fn answered(
 {{#db}}
     defer store.close()
 {{/db}}
+{{#support}}
+    if bounded(request) is Some(refused) {
+      return refused
+    }
+{{/support}}
     match request {
       Doctor => Doctor(findings=[])
 {{^stream}}
@@ -192,6 +223,9 @@ async fn answered(
 {{#operators}}
       Operator(verb) => operator(store, verb, caller)
 {{/operators}}
+{{#support}}
+      Support(verb) => support(store, verb, caller)
+{{/support}}
     }
   } catch {
     error => refused(error, db)
@@ -237,17 +271,30 @@ pub async fn handle(
   request : @core.Request,
   caller~ : @core.Caller,
   db~ : String,
+{{#session}}
+  keys~ : String,
+{{/session}}
 {{#stream}}
   input~ : &@io.BinaryReader = @stream.nothing(),
   events~ : @stream.Events = @stream.Events::discard(),
 {{/stream}}
 ) -> @core.Answer {
+{{^session}}
 {{^stream}}
   let answer = answered(request, caller~, db~)
 {{/stream}}
 {{#stream}}
   let answer = answered(request, caller~, db~, input~, events~)
 {{/stream}}
+{{/session}}
+{{#session}}
+{{^stream}}
+  let answer = answered(request, caller~, db~, keys~)
+{{/stream}}
+{{#stream}}
+  let answer = answered(request, caller~, db~, keys~, input~, events~)
+{{/stream}}
+{{/session}}
   audit(db, caller, request, answer)
   answer
 }
@@ -360,6 +407,38 @@ fn refused(error : Error, db : String) -> @core.Answer {
         "run it without `--confirm` for the new plan, read it, then confirm that",
       )
 {{/operators}}
+{{#support}}
+    @support.NoTicket(why) =>
+      @core.Answer::refuse(
+        NoTicket,
+        why,
+        "run `\{@core.binary} support tickets` for the tickets there are",
+      )
+    @support.NoMessage(why) =>
+      @core.Answer::refuse(
+        NoMessage,
+        why,
+        "run `\{@core.binary} support inbox` for the messages there are",
+      )
+    @support.TicketClosed(id) =>
+      @core.Answer::refuse(
+        TicketClosed,
+        "the ticket `\{id}` is closed: it takes no reply",
+        "a closed ticket is never opened again; the user sends new feedback",
+      )
+    @support.TooLong(what~, limit~) =>
+      @core.Answer::refuse(
+        TooLong,
+        "the \{what}'s text is past \{limit} characters",
+        "say it in at most \{limit} characters",
+      )
+    @support.TooLarge(what~, limit~) =>
+      @core.Answer::refuse(
+        TooLarge,
+        "the \{what} is larger than \{limit} bytes",
+        "send a \{what} of at most \{limit} bytes",
+      )
+{{/support}}
 {{#jobs}}
     @jobs.NoJob(id) =>
       @core.Answer::refuse(
@@ -433,6 +512,7 @@ fn refused(error : Error, db : String) -> @core.Answer {
   }
 }
 {{#session}}
+{{^operators}}
 
 ///|
 /// The answer refusing `request` to a caller who may not run it.
@@ -453,6 +533,35 @@ fn denied(refusal : @core.Refusal, request : @core.Request) -> @core.Answer {
       )
   }
 }
+{{/operators}}
+{{#operators}}
+
+///|
+/// The answer refusing `request` to a caller who may not run it.
+fn denied(refusal : @core.Refusal, request : @core.Request) -> @core.Answer {
+  let named = named(request)
+  match refusal {
+    Forbidden =>
+      @core.Answer::refuse(
+        Forbidden,
+        "the caller may not run `\{@core.binary} \{named}`",
+        "a user runs only their own commands, and revokes only their own sessions; an operator runs every other, as their role admits",
+      )
+    RoleNeeded =>
+      @core.Answer::refuse(
+        RoleNeeded,
+        "the caller's role does not admit `\{@core.binary} \{named}`, which takes `\{@help.Table::code(request.rule().0)}`",
+        "ask an admin for a credential of that role, and send it as `--token`",
+      )
+    _ =>
+      @core.Answer::refuse(
+        refusal,
+        "`\{@core.binary} \{named}` takes a credential, and none was sent",
+        "log in and send the access token, `--access <token>`, or send an operator's, `--token <token>`",
+      )
+  }
+}
+{{/operators}}
 
 ///|
 /// `login`: the tool's own. How a user proves who they are is decided in
@@ -519,6 +628,7 @@ fn named(request : @core.Request) -> String {
 }
 {{/auth}}
 {{#operators}}
+{{^session}}
 
 ///|
 /// The answer refusing `request` to a caller who may not run it.
@@ -539,6 +649,7 @@ fn denied(refusal : @core.Refusal, request : @core.Request) -> @core.Answer {
       )
   }
 }
+{{/session}}
 
 ///|
 /// Answers `operator <verb>` from the store, for `caller`, whose plans a
@@ -641,6 +752,206 @@ fn revoking(
   }
 }
 {{/operators}}
+{{#support}}
+
+///|
+/// The limits support holds the tool to: the runtime's, lowered to the
+/// core's, never raised by them.
+let limits : @support.Limits = @support.limits.lowered(
+  text=@core.MAX_SUPPORT_TEXT,
+  screenshot=@core.MAX_SCREENSHOT,
+  diagnostics=@core.MAX_DIAGNOSTICS,
+)
+
+///|
+/// The refusal of `request` when a text or a file it sends is past
+/// support's limits, a file by its size, before it is read; `None` within
+/// them. The client asks it before it sends a file, and `handle` before it
+/// reads one.
+pub async fn bounded(request : @core.Request) -> @core.Answer? {
+  try {
+    match request {
+      Support(Feedback(text~, screenshot~, diagnostics~)) => {
+        limits.text("feedback", text)
+        for
+          file in [
+            (@support.Screenshot, screenshot),
+            (@support.Diagnostics, diagnostics),
+          ] {
+          guard file.1 is Some(path) else { continue }
+          let size = @fs.file_size(path) catch {
+            error =>
+              return Some(
+                @core.Answer::usage("`\{path}` cannot be read: \{error}"),
+              )
+          }
+          limits.file(file.0, size)
+        }
+      }
+      Support(Reply(text~, ..)) => limits.text("reply", text)
+      _ => ()
+    }
+    None
+  } catch {
+    error => Some(refused(error, ""))
+  }
+}
+
+///|
+/// Answers `support <verb>` from the store, for `caller`: a user's own
+/// verbs for their own inbox, an operator's the tickets, a reply planned,
+/// then confirmed, and its push sent once its write commits.
+async fn support(
+  store : @db.Store,
+  verb : @core.SupportVerb,
+  caller : @core.Caller,
+) -> @core.Answer {
+  match (verb, caller) {
+    (Feedback(text~, screenshot~, diagnostics~), User(user)) => {
+      let ticket = @support.feedback(
+        store,
+        user~,
+        text~,
+        screenshot?=read(screenshot),
+        diagnostics?=read(diagnostics),
+        limits~,
+      )
+      Opened(ticket=ticket.id)
+    }
+    (Inbox, User(user)) => {
+      let messages : Array[@core.Message] = @support.inbox(store, user).map(message => {
+        message: message.id,
+        kind: message.kind,
+        ticket: message.ticket,
+        text: message.text,
+        at: message.at,
+        read: message.read,
+      })
+      Messages(
+        messages=FixedArray::from_array(messages),
+        unread=messages.filter(message => !message.read).length(),
+      )
+    }
+    (Read(message~), User(user)) =>
+      MarkedRead(message~, changed=@support.read(store, user~, id=message))
+    (Feedback(..) | Inbox | Read(..), _) =>
+      @core.Answer::refuse(
+        Forbidden,
+        "the caller is no user: feedback and an inbox are a user's own",
+        "send a user's access token, `--access <token>`",
+      )
+    (Tickets(reveal~), _) =>
+      TicketList(
+        tickets=FixedArray::from_array(
+          @support.tickets(store).map(ticket => listed(ticket, reveal)),
+        ),
+      )
+    (Show(ticket~, reveal~), _) => {
+      let (ticket, replies) = @support.ticket(store, ticket)
+      TicketShown(
+        ticket=listed(ticket, reveal),
+        replies=FixedArray::from_array(
+          replies.map(reply => {
+            operator: reply.operator,
+            text: reply.text,
+            at: reply.at,
+          }),
+        ),
+      )
+    }
+    (Attachment(ticket~, attachment~, reveal~), _) => {
+      guard @support.Attachment::parse(attachment) is Some(which) else {
+        return @core.Answer::usage(
+          "`--attachment` is `screenshot` or `diagnostics`",
+        )
+      }
+      let data = @support.attachment(store, ticket, which)
+      Attached(
+        ticket~,
+        attachment~,
+        bytes=data.length().to_int64(),
+        content=@core.Personal::new(@base64.encode(data)).reveal(reveal),
+      )
+    }
+    (Reply(ticket~, text~, confirm~), _) => {
+      @support.answerable(store, ticket) |> ignore
+      let request = ToJson::to_json(
+        @core.Request::Support(Reply(ticket~, text~, confirm=None)),
+      )
+      let who = caller.who()
+      let decide = tx => @support.replying(tx, ticket)
+      match confirm {
+        None => {
+          let plan = @operators.plan(store, who~, request~, decide)
+          Planned(
+            plan=plan.plan,
+            plan_id=plan.id,
+            plan_expires=plan.expires,
+            confirm="\{@core.binary} support reply --ticket \{ticket} --text \{quoted(text)} --confirm \{plan.id}",
+          )
+        }
+        Some(id) => {
+          let sent = @operators.confirmed(store, id~, who~, request~, decide, tx => {
+            @support.reply(tx, ticket~, operator=who, text~, limits~)
+          })
+          // Committed: what it queued is sent now, never before.
+          let _ = @support.deliver(store, queued => push(queued)) catch {
+            _ => 0
+          }
+          Replied(ticket~, message=sent.message)
+        }
+      }
+    }
+    (Close(ticket~, dry_run~), _) =>
+      ClosedTicket(ticket~, changed=@support.close(store, ticket, dry_run~))
+  }
+}
+
+///|
+/// Sends `push`, a message of a user's inbox, to their devices: the tool's
+/// own, through APNs or FCM, decided in its own decision record on pushes;
+/// answers whether it sent it. Until it is written it sends none, and each
+/// push stays queued in the store for the sender that will.
+fn push(push : @support.Push) -> Bool {
+  ignore(push)
+  false
+}
+
+///|
+/// The file at `path`, read whole, when one is given: within its limit,
+/// since `bounded` refused it by its size before.
+async fn read(path : String?) -> Bytes? {
+  match path {
+    Some(path) => Some(@fs.read_binary(path))
+    None => None
+  }
+}
+
+///|
+/// A ticket as an operator reads it: what the user wrote masked unless
+/// `reveal`.
+fn listed(ticket : @support.Ticket, reveal : Bool) -> @core.Ticket {
+  let size = (name : String) => {
+    ticket.attachments.iter().find_first(a => a.0 == name).map(a => a.1)
+  }
+  {
+    ticket: ticket.id,
+    user: ticket.user,
+    status: ticket.status,
+    text: @core.Personal::new(ticket.text).reveal(reveal),
+    opened: ticket.opened,
+    screenshot: size("screenshot"),
+    diagnostics: size("diagnostics"),
+  }
+}
+
+///|
+/// `text` as one word of a shell's command line: in single quotes, each of
+/// its own written `'\''`.
+fn quoted(text : String) -> String {
+  "'" + text.replace_all(old="'", new="'\\''") + "'"
+}
+{{/support}}
 {{#jobs}}
 
 ///|
@@ -927,8 +1238,10 @@ pub async fn serve(
         Ok((request, caller)) => handle(request, caller~, db~, keys~)
 {{/session}}
 {{#operators}}
+{{^session}}
       let answer = match authenticated(body, asked, db) {
         Ok((request, caller)) => handle(request, caller~, db~)
+{{/session}}
 {{/operators}}
         Err(refused) => refused
       }
@@ -962,8 +1275,10 @@ pub async fn serve(
           handle(request, caller~, db~, keys~, input~, events~)
 {{/session}}
 {{#operators}}
+{{^session}}
       let answer = match authenticated(body, asked, db) {
         Ok((request, caller)) => handle(request, caller~, db~, input~, events~)
+{{/session}}
 {{/operators}}
         Err(refused) => refused
       }
@@ -987,20 +1302,34 @@ pub async fn serve(
 pub async fn call(server : String, request : @core.Request) -> @core.Answer {
 {{/auth}}
 {{#session}}
+{{^operators}}
 /// `access`, the caller's access token, goes with it, unless empty.
 pub async fn call(
   server : String,
   request : @core.Request,
   access~ : String,
 ) -> @core.Answer {
+{{/operators}}
 {{/session}}
 {{#operators}}
+{{^session}}
 /// `token`, the operator's credential, goes with it, unless empty.
 pub async fn call(
   server : String,
   request : @core.Request,
   token~ : String,
 ) -> @core.Answer {
+{{/session}}
+{{#session}}
+/// `token`, an operator's credential, or else `access`, a user's access
+/// token, goes with it, unless both are empty.
+pub async fn call(
+  server : String,
+  request : @core.Request,
+  access~ : String,
+  token~ : String,
+) -> @core.Answer {
+{{/session}}
 {{/operators}}
   let answer = @serve.call(
     server,
@@ -1008,10 +1337,17 @@ pub async fn call(
     files=request.files(),
     max_file=@core.MAX_FILE,
 {{#session}}
+{{^operators}}
     bearer?=bearer(access),
+{{/operators}}
+{{#operators}}
+    bearer?=bearer(either(token, access)),
+{{/operators}}
 {{/session}}
 {{#operators}}
+{{^session}}
     bearer?=bearer(token),
+{{/session}}
 {{/operators}}
   ) catch {
     error => return failed(error)
@@ -1028,10 +1364,17 @@ pub async fn call(
 /// Answers the last, its answer, for the exit code; a refusal of its own
 /// is printed here.
 {{#session}}
+{{^operators}}
 /// `access` goes with it as `call` sends it.
+{{/operators}}
 {{/session}}
 {{#operators}}
+{{^session}}
 /// `token` goes with it as `call` sends it.
+{{/session}}
+{{#session}}
+/// `token`, or else `access`, goes with it as `call` sends it.
+{{/session}}
 {{/operators}}
 pub async fn call_stream(
   server : String,
@@ -1049,10 +1392,17 @@ pub async fn call_stream(
     @stdio.stdin,
     @stdio.stdout,
 {{#session}}
+{{^operators}}
     bearer?=bearer(access),
+{{/operators}}
+{{#operators}}
+    bearer?=bearer(either(token, access)),
+{{/operators}}
 {{/session}}
 {{#operators}}
+{{^session}}
     bearer?=bearer(token),
+{{/session}}
 {{/operators}}
   ) catch {
     error => return said(failed(error))
@@ -1083,6 +1433,21 @@ fn bearer(token : String) -> String? {
 }
 {{/auth}}
 {{#session}}
+{{#operators}}
+
+///|
+/// `token` when it is given, else `access`.
+fn either(token : String, access : String) -> String {
+  if token == "" {
+    access
+  } else {
+    token
+  }
+}
+{{/operators}}
+{{/session}}
+{{#session}}
+{{^operators}}
 
 ///|
 /// The request `body` holds and who asked for it, as the authenticator
@@ -1122,8 +1487,75 @@ async fn authenticated(
     error => Err(refused(error, db))
   }
 }
+{{/operators}}
+{{#operators}}
+
+///|
+/// The request `body` holds and who asked for it, as the authenticator
+/// reads what it `asked`: `Anyone` on an open path; else the operator whose
+/// credential it sent, told by its prefix, or the user whose access token
+/// it sent, verified by `keys`; each against the store at `db`, so one
+/// ended on any server sharing it is refused here; else the refusal, which
+/// the audit keeps for a write. The body is read first: one that is no
+/// request is refused `bad_request` on any path.
+async fn authenticated(
+  body : Json,
+  asked : @serve.Asked,
+  db : String,
+  keys : String,
+) -> Result[(@core.Request, @core.Caller), @core.Answer] {
+  let request = match requested(body) {
+    Ok(request) => request
+    Err(refused) => return Err(refused)
+  }
+  if @core.open_paths.contains(asked.path) {
+    return Ok((request, Anyone))
+  }
+  let caller : Result[@core.Caller, @core.Answer] = match asked.bearer {
+    None =>
+      Err(
+        @core.Answer::refuse(
+          NoCredential,
+          "`\{asked.path}` takes a credential, and none was sent",
+          "log in and send the access token, `--access <token>`, or send an operator's, `--token <token>`",
+        ),
+      )
+    Some(token) =>
+      try {
+        let store = @db.open(db, migrations=@core.migrations, tables~)
+        defer store.close()
+        if token.has_prefix(@operators.prefix) {
+          let held = @operators.verify(store, token)
+          guard @core.Role::parse(held.role) is Some(role) else {
+            raise @operators.Bad(
+              "its role `\{held.role}` is no role of this tool's",
+            )
+          }
+          Ok(@core.Caller::Operator(name=held.operator, role~))
+        } else {
+          let verified = @session.verify(
+            store,
+            token,
+            @session.Keys::parse(keys),
+          )
+          Ok(@core.Caller::User(verified.user))
+        }
+      } catch {
+        error => Err(refused(error, db))
+      }
+  }
+  match caller {
+    Ok(caller) => Ok((request, caller))
+    Err(refused) => {
+      audit(db, Anyone, request, refused)
+      Err(refused)
+    }
+  }
+}
+{{/operators}}
 {{/session}}
 {{#operators}}
+{{^session}}
 
 ///|
 /// The request `body` holds and who asked for it, as the authenticator
@@ -1172,6 +1604,7 @@ async fn authenticated(
     }
   }
 }
+{{/session}}
 {{/operators}}
 
 ///|

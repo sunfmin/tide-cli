@@ -24,6 +24,9 @@ enum Command {
 {{#operators}}
   Operator
 {{/operators}}
+{{#support}}
+  Support
+{{/support}}
 {{#serve}}
   Serve
 {{/serve}}
@@ -268,6 +271,77 @@ impl @help.Command for Command with fn help(self) {
         ],
       )
 {{/operators}}
+{{#support}}
+    Support =>
+      @help.CommandHelp::new(
+        "support",
+        group=by_the_agent,
+        text=(
+          #|Support (`tide-cli help support`): a user's feedback opens a ticket, the operators reply to it and close it, and a reply lands in the user's inbox, pushed to their devices.
+          #|
+          #|A user's own, with their access token: `feedback --text <text>` opens a ticket, answering `{"ticket": "<id>", "status": "open", "changed": true}`; `--screenshot` and `--diagnostics` attach a file each, refused `too_large` past its limit, {const:MAX_SCREENSHOT} and {const:MAX_DIAGNOSTICS} bytes, before it is read; the text is at most {const:MAX_SUPPORT_TEXT} characters, else `too_long`. Feedback is never withdrawn. `inbox` answers `{"messages": [{"message", "kind", "ticket", "text", "at", "read"}], "unread": <n>}`, newest first, a `kind` `reply` or `system`; `read --message <id>` marks one read, `{"message", "read": true, "changed"}`. The store keeps both, so every device of the user reads the same.
+          #|
+          #|An operator's: `tickets` lists every ticket, `{"tickets": [{"ticket", "user", "status", "text", "opened", "screenshot", "diagnostics"}]}`, its status `open`, `answered` once replied to, or `closed`, each attachment its size in bytes; `show --ticket <id>` answers `{"ticket": {…}, "replies": [{"operator", "text", "at"}]}`; `attachment --ticket <id> --attachment screenshot|diagnostics` answers `{"ticket", "attachment", "bytes", "content"}`, the content in base64. What the user wrote is masked unless `--reveal`, which only an admin may send and the audit keeps.
+          #|
+          #|`reply --ticket <id> --text <text>` is irreversible: without `--confirm` it answers its plan and changes nothing; with `--confirm <plan-id>` it lands in the user's inbox, its push queued in the same write and sent once it commits, answering `{"ticket", "message", "changed": true, "undo": null, "irreversible": "…"}`. A closed ticket is refused `ticket_closed`. `close --ticket <id>` closes it, never to be opened again, `{"ticket", "status": "closed", "changed", "undo": null, "irreversible": "…"}`; `--dry-run` closes nothing.
+        ),
+        args=[
+          @help.Arg::positional("verb", help="What of support.", values=[
+            ("feedback", "Send feedback: a ticket opened."),
+            ("inbox", "The user's messages."),
+            ("read", "Mark a message read."),
+            ("tickets", "Every ticket."),
+            ("show", "A ticket and its replies."),
+            ("attachment", "A ticket's screenshot or diagnostics file."),
+            ("reply", "Reply to a ticket."),
+            ("close", "Close a ticket."),
+          ]),
+          @help.Arg::option(
+            "text",
+            help="For `feedback` and `reply`, what it says.",
+            value_name="TEXT",
+          ),
+          @help.Arg::option(
+            "screenshot",
+            help="For `feedback`, a screenshot to attach.",
+            value_name="FILE",
+          ),
+          @help.Arg::option(
+            "diagnostics",
+            help="For `feedback`, a diagnostics file to attach.",
+            value_name="FILE",
+          ),
+          @help.Arg::option(
+            "message",
+            help="For `read`, the message's id.",
+            value_name="ID",
+          ),
+          @help.Arg::option(
+            "ticket",
+            help="For `show`, `attachment`, `reply` and `close`, the ticket's id.",
+            value_name="ID",
+          ),
+          @help.Arg::option(
+            "attachment",
+            help="For `attachment`, which: `screenshot` or `diagnostics`.",
+            value_name="NAME",
+          ),
+          @help.Arg::option(
+            "confirm",
+            help="For `reply`, the plan to run, as its plan answered it.",
+            value_name="PLAN-ID",
+          ),
+          @help.Arg::flag(
+            "reveal",
+            help="For `tickets`, `show` and `attachment`, what the user wrote whole: an admin's, and audited.",
+          ),
+          @help.Arg::flag(
+            "dry-run",
+            help="For `close`, answer what it would close, and close nothing.",
+          ),
+        ],
+      )
+{{/support}}
 {{#serve}}
     Serve =>
       @help.CommandHelp::new(
@@ -334,8 +408,14 @@ fn manual() -> @help.Help[Command] {
       #|Every command runs here, or on the `{{name}} serve` that `--server` or `{{NAME}}_SERVER` names, with the same answer.
       #|
 {{#session}}
+{{^operators}}
       #|Its users log in with `{{name}} login`, and send the access token it answers with each command to a server, as `--access` or `{{NAME}}_ACCESS`; run here, a command's caller is the operator, who holds the store. The keys that sign and verify the tokens are `{{NAME}}_SESSION_KEYS`, separated by commas: the first signs, every one verifies, so a key is rotated by putting the new one first.
       #|
+{{/operators}}
+{{#operators}}
+      #|Its users log in with `{{name}} login`, and send the access token it answers with each command to a server, as `--access` or `{{NAME}}_ACCESS`; a user runs only their own commands, declared in the core's `Request::users`, and is refused `forbidden` for another. The keys that sign and verify the tokens are `{{NAME}}_SESSION_KEYS`, separated by commas: the first signs, every one verifies, so a key is rotated by putting the new one first.
+      #|
+{{/operators}}
 {{/session}}
 {{#operators}}
       #|Its operators each hold a credential of their own, issued by `{{name}} operator issue` and sent with each command to a server as `--token` or `{{NAME}}_TOKEN`; run here, a command's caller is `local`, who holds the store, every role theirs. Each command takes a least role, declared in the core's `Request::rule`, and a caller below it is refused `role_needed`, naming it. The roles, least first, each admitting what those before it admit:
@@ -459,6 +539,7 @@ fn manual() -> @help.Help[Command] {
 {{/stream}}
 {{/auth}}
 {{#operators}}
+{{^session}}
 {{^stream}}
     commands=[Doctor, Changes, Db, Operator, Serve, Help],
 {{/stream}}
@@ -470,8 +551,50 @@ fn manual() -> @help.Help[Command] {
     commands=[Doctor, Changes, Db, Count, Tick, Job, Operator, Serve, Help],
 {{/jobs}}
 {{/stream}}
+{{/session}}
+{{#session}}
+{{^stream}}
+{{^support}}
+    commands=[Doctor, Changes, Db, Login, Session, Operator, Serve, Help],
+{{/support}}
+{{#support}}
+    commands=[
+      Doctor,
+      Changes,
+      Db,
+      Login,
+      Session,
+      Operator,
+      Support,
+      Serve,
+      Help,
+    ],
+{{/support}}
+{{/stream}}
+{{#stream}}
+    commands=[
+      Doctor,
+      Changes,
+      Db,
+      Count,
+{{#jobs}}
+      Tick,
+      Job,
+{{/jobs}}
+      Login,
+      Session,
+      Operator,
+{{#support}}
+      Support,
+{{/support}}
+      Serve,
+      Help,
+    ],
+{{/stream}}
+{{/session}}
 {{/operators}}
 {{#session}}
+{{^operators}}
 {{^stream}}
     commands=[Doctor, Changes, Db, Login, Session, Serve, Help],
 {{/stream}}
@@ -494,6 +617,7 @@ fn manual() -> @help.Help[Command] {
     ],
 {{/jobs}}
 {{/stream}}
+{{/operators}}
 {{/session}}
 {{/store}}
 {{^store}}
@@ -516,6 +640,11 @@ fn manual() -> @help.Help[Command] {
   .table("role", @core.Role::all())
 {{/operators}}
   .constant("MAX_FILE", @core.MAX_FILE)
+{{#support}}
+  .constant("MAX_SUPPORT_TEXT", @core.MAX_SUPPORT_TEXT)
+  .constant("MAX_SCREENSHOT", @core.MAX_SCREENSHOT)
+  .constant("MAX_DIAGNOSTICS", @core.MAX_DIAGNOSTICS)
+{{/support}}
   .topic(
     @help.Topic::new(
       "api",
@@ -686,6 +815,9 @@ async fn main {
 {{#operators}}
     Run(Operator, args) => operator(args)
 {{/operators}}
+{{#support}}
+    Run(Support, args) => support(args)
+{{/support}}
     Run(Serve, args) => serve(manual, args)
 {{/serve}}
     Run(Help, args) => help(manual, args)
@@ -748,20 +880,41 @@ async fn carry(
     "" => @service.handle(request, caller=Anyone, db=store(args))
 {{/auth}}
 {{#operators}}
+{{^session}}
     "" => @service.handle(request, caller=@core.here, db=store(args))
+{{/session}}
+{{#session}}
+    "" =>
+      @service.handle(request, caller=@core.here, db=store(args), keys=keys())
+{{/session}}
 {{/operators}}
 {{#session}}
+{{^operators}}
     "" => @service.handle(request, caller=Operator, db=store(args), keys=keys())
+{{/operators}}
 {{/session}}
 {{/store}}
 {{^auth}}
     server => @service.call(server, request)
 {{/auth}}
 {{#operators}}
+{{^session}}
     server => @service.call(server, request, token=value(args, "token"))
+{{/session}}
+{{#session}}
+    server =>
+      @service.call(
+        server,
+        request,
+        access=value(args, "access"),
+        token=value(args, "token"),
+      )
+{{/session}}
 {{/operators}}
 {{#session}}
+{{^operators}}
     server => @service.call(server, request, access=value(args, "access"))
+{{/operators}}
 {{/session}}
   }
 }
@@ -828,6 +981,7 @@ async fn stream(request : @core.Request, args : @argparse.Matches) -> Unit {
         @service.handle(request, caller=Anyone, db=store(args), input~, events~)
 {{/auth}}
 {{#operators}}
+{{^session}}
         @service.handle(
           request,
           caller=@core.here,
@@ -835,8 +989,20 @@ async fn stream(request : @core.Request, args : @argparse.Matches) -> Unit {
           input~,
           events~,
         )
+{{/session}}
+{{#session}}
+        @service.handle(
+          request,
+          caller=@core.here,
+          db=store(args),
+          keys=keys(),
+          input~,
+          events~,
+        )
+{{/session}}
 {{/operators}}
 {{#session}}
+{{^operators}}
         @service.handle(
           request,
           caller=Operator,
@@ -845,6 +1011,7 @@ async fn stream(request : @core.Request, args : @argparse.Matches) -> Unit {
           input~,
           events~,
         )
+{{/operators}}
 {{/session}}
 {{/store}}
       })
@@ -852,11 +1019,24 @@ async fn stream(request : @core.Request, args : @argparse.Matches) -> Unit {
     server => @service.call_stream(server, request)
 {{/auth}}
 {{#operators}}
+{{^session}}
     server => @service.call_stream(server, request, token=value(args, "token"))
-{{/operators}}
+{{/session}}
 {{#session}}
     server =>
+      @service.call_stream(
+        server,
+        request,
+        access=value(args, "access"),
+        token=value(args, "token"),
+      )
+{{/session}}
+{{/operators}}
+{{#session}}
+{{^operators}}
+    server =>
       @service.call_stream(server, request, access=value(args, "access"))
+{{/operators}}
 {{/session}}
   }
 {{/serve}}
@@ -1050,3 +1230,54 @@ async fn operator(args : @argparse.Matches) -> Unit {
   finish(carry(Operator(verb), args))
 }
 {{/operators}}
+{{#support}}
+
+///|
+/// `support <verb>`: `feedback` takes `--text`, `read` `--message`, every
+/// operator's verb but `tickets` `--ticket`, and `reply` `--text`; here or
+/// on the server `--server` names. A file past its limit is refused before
+/// it is read, here, whether it would be read here or sent.
+async fn support(args : @argparse.Matches) -> Unit {
+  let given = (name : String) => {
+    match value(args, name) {
+      "" => None
+      text => Some(text)
+    }
+  }
+  let flag = (name : String) => args.flags.get(name) is Some(true)
+  let (text, ticket) = (value(args, "text"), value(args, "ticket"))
+  let verb : @core.SupportVerb = match value(args, "verb") {
+    "feedback" if text != "" =>
+      Feedback(
+        text~,
+        screenshot=given("screenshot"),
+        diagnostics=given("diagnostics"),
+      )
+    "inbox" => Inbox
+    "read" if value(args, "message") != "" =>
+      Read(message=value(args, "message"))
+    "tickets" => Tickets(reveal=flag("reveal"))
+    "show" if ticket != "" => Show(ticket~, reveal=flag("reveal"))
+    "attachment" if ticket != "" =>
+      Attachment(
+        ticket~,
+        attachment=value(args, "attachment"),
+        reveal=flag("reveal"),
+      )
+    "reply" if ticket != "" && text != "" =>
+      Reply(ticket~, text~, confirm=given("confirm"))
+    "close" if ticket != "" => Close(ticket~, dry_run=flag("dry-run"))
+    verb =>
+      return finish(
+        @core.Answer::usage(
+          "`support \{verb}` lacks what it takes: `--text`, `--message` or `--ticket`, as `\{@core.binary} support --help` says",
+        ),
+      )
+  }
+  let request = @core.Request::Support(verb)
+  match @service.bounded(request) {
+    Some(refused) => finish(refused)
+    None => finish(carry(request, args))
+  }
+}
+{{/support}}

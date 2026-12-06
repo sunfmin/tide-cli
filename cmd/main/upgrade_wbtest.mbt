@@ -199,7 +199,7 @@ async test "tide-cli add refuses a capability it does not add, writing nothing" 
   let dir = fresh(root)
   older(dir)
   let before = snapshot(dir)
-  let (code, out, _) = tide_cli(["add", "support", "--dir", dir])
+  let (code, out, _) = tide_cli(["add", "billing", "--dir", dir])
   assert_eq(code, 1)
   let answer = object(out)
   assert_eq(codes(answer), ["unknown_capability"])
@@ -207,13 +207,13 @@ async test "tide-cli add refuses a capability it does not add, writing nothing" 
     answer.get("error"),
     Some(
       Json::string(
-        "`support` is no capability tide-cli adds: it adds `db`, `postgres`, `serve`, `stream`, `jobs`, `session`, `operators`",
+        "`billing` is no capability tide-cli adds: it adds `db`, `postgres`, `serve`, `stream`, `jobs`, `session`, `operators`, `support`",
       ),
     ),
   )
   assert_eq(snapshot(dir), before)
   // Every fault at once: no record, and no such capability.
-  let (code, out, _) = tide_cli(["add", "support", "--dir", "\{root}/none"])
+  let (code, out, _) = tide_cli(["add", "billing", "--dir", "\{root}/none"])
   assert_eq(code, 1)
   assert_eq(codes(object(out)), ["no_skeleton", "unknown_capability"])
 }
@@ -688,7 +688,7 @@ async test "tide-cli add operators gives a tool with db and serve its operators 
 }
 
 ///|
-async test "tide-cli add operators refuses a tool without a store or serve, and one with session: it names why and writes nothing" {
+async test "tide-cli add operators refuses a tool without a store or serve: it names what it lacks and writes nothing" {
   let root = scratch()
   defer @fs.remove(root, recursive=true)
   let dir = "\{root}/x"
@@ -714,13 +714,92 @@ async test "tide-cli add operators refuses a tool without a store or serve, and 
     )
     assert_eq(snapshot(dir), before)
   }
-  for capability in ["serve", "session"] {
-    let (code, out, _) = tide_cli(["add", capability, "--dir", dir])
+}
+
+///|
+async test "tide-cli add support gives a tool with db, serve, session and operators its support and the tool's gate stays green; a command added to Request without saying whether users run it does not compile" {
+  let root = scratch()
+  defer @fs.remove(root, recursive=true)
+  let dir = "\{root}/x"
+  let (code, out, _) = tide_cli(["new", "x", "--dir", dir])
+  assert_eq(code, 0, msg=out)
+  // Refused until it has all four: each time naming what it lacks.
+  let lacking = [
+    ("db", "`db`, `serve`, `session` and `operators`"),
+    ("serve", "`serve`, `session` and `operators`"),
+    ("session", "`session` and `operators`"),
+    ("operators", "`operators`"),
+  ]
+  for step in lacking {
+    let before = snapshot(dir)
+    let (code, out, _) = tide_cli(["add", "support", "--dir", dir])
+    assert_eq(code, 1)
+    let answer = object(out)
+    assert_eq(codes(answer), ["needs_capability"])
+    assert_eq(
+      answer.get("error"),
+      Some(
+        Json::string(
+          "`add support` needs \{step.1}, which `\{dir}` has not chosen",
+        ),
+      ),
+    )
+    assert_eq(snapshot(dir), before)
+    let (code, out, _) = tide_cli(["add", step.0, "--dir", dir])
     assert_eq(code, 0, msg=out)
   }
-  let before = snapshot(dir)
-  let (code, out, _) = tide_cli(["add", "operators", "--dir", dir])
-  assert_eq(code, 1)
-  assert_eq(codes(object(out)), ["not_with"])
-  assert_eq(snapshot(dir), before)
+  let written = listed(answered(["add", "support", "--dir", dir]), "written")
+  let chosen = ["db", "serve", "session", "operators", "support"]
+  assert_true(
+    written.contains(
+      (
+        "\{dir}/support/support.mbt",
+        "missing: this skeleton writes it with `db`, `serve`, `session`, `operators`, `support`",
+      ),
+    ),
+  )
+  assert_eq(written.last().map(w => w.0), Some("\{dir}/tide-cli.toml"))
+  for file in @skeleton.files("x", chosen~) {
+    if file.0 != "moon.mod" && file.0 != @skeleton.record_path {
+      assert_eq(@fs.read_text("\{dir}/\{file.0}"), file.1, msg=file.0)
+    }
+  }
+  assert_true(@fs.read_text("\{dir}/support/moon.pkg").contains("\"x/db\""))
+  assert_true(
+    @fs.read_text("\{dir}/tide-cli.toml").contains(
+      "\ncapabilities = [\"db\", \"serve\", \"session\", \"operators\", \"support\"]\n",
+    ),
+  )
+  assert_eq(listed(answered(["add", "support", "--dir", dir]), "written"), [])
+  assert_eq(rules(doctor(dir)), [])
+  // The runtime's tests, and the binary's: feedback opening a ticket; a
+  // reply confirmed landing in the user's inbox, read the same from two
+  // sessions, its push queued once; a reply rolled back queuing none; a
+  // ticket closed refusing a new reply; a screenshot over the core's limit
+  // refused before it is read.
+  tool_gate(dir)
+  // A command added to `Request` without saying whether a user runs it is
+  // a partial match in `Request::users`, which `--deny-warn` refuses.
+  let core = @fs.read_text("\{dir}/core/core.mbt").replace(
+    old="  Support(SupportVerb)\n}",
+    new="  Support(SupportVerb)\n  Ping\n}",
+  )
+  let lines = core.split("\n").map(line => line.to_owned()).collect()
+  guard lines.search("pub fn Request::users(self : Request) -> Bool {")
+    is Some(users) else {
+    fail("core/core.mbt has no Request::users")
+  }
+  @fs.write_text("\{dir}/core/core.mbt", core, create_mode=CreateOrTruncate)
+  let checked = @process.run(
+    "moon",
+    ["check", "--deny-warn", "--target", "native"],
+    cwd=dir,
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=_ => true,
+  )
+  let said = checked.stdout_text() + checked.stderr_text()
+  assert_true(checked.exit_code != 0, msg=said)
+  assert_true(said.contains("/core/core.mbt:\{users + 2}:3 ]"), msg=said)
+  assert_true(said.contains("partial_match"), msg=said)
 }

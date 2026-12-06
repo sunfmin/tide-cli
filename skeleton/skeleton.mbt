@@ -1,7 +1,7 @@
 ///|
 /// The skeleton's version: what a file's header records, so `upgrade` can
 /// tell which skeleton wrote it.
-pub const VERSION : Int32 = 9
+pub const VERSION : Int32 = 10
 
 ///|
 /// The header's words, before the version and the hash.
@@ -100,6 +100,9 @@ let files_table : Array[(String, String, Kind, String)] = [
     Skeleton,
     "operators",
   ),
+  ("support/moon.pkg", v_support_moon_pkg, Skeleton, "support"),
+  ("support/support.mbt", v_support_support_mbt, Skeleton, "support"),
+  ("support/support_test.mbt", v_support_support_test_mbt, Skeleton, "support"),
   (record_path, t_record, Record, ""),
 ]
 
@@ -149,8 +152,8 @@ fn filled(
 let stores : Array[String] = ["db", "postgres"]
 
 ///|
-/// The capabilities that authenticate a caller: a tool chooses one, and the
-/// templates' `auth` sections hold what either does.
+/// The capabilities that authenticate a caller: a tool chooses either or
+/// both, and the templates' `auth` sections hold what each does.
 let authenticators : Array[String] = ["session", "operators"]
 
 ///|
@@ -285,7 +288,6 @@ pub(all) enum Refusal {
   UnknownCapability
   OneStore
   NeedsCapability
-  NotWith
 }
 
 ///|
@@ -300,7 +302,6 @@ pub fn Refusal::all() -> Array[Refusal] {
     UnknownCapability,
     OneStore,
     NeedsCapability,
-    NotWith,
   ]
 }
 
@@ -315,7 +316,6 @@ pub impl @help.Table for Refusal with fn code(self) {
     UnknownCapability => "unknown_capability"
     OneStore => "one_store"
     NeedsCapability => "needs_capability"
-    NotWith => "not_with"
   }
 }
 
@@ -336,8 +336,7 @@ pub impl @help.Table for Refusal with fn help(self) {
     OneStore =>
       "A tool has one store, `db` or `postgres`: `add` refuses what would give it the other, `jobs` (which brings `db`) among them."
     NeedsCapability =>
-      "`session` and `operators` need `db` and `serve`, added first."
-    NotWith => "`session` and `operators` do not go together yet."
+      "`session` and `operators` need `db` and `serve`, and `support` all four, added first."
   }
 }
 
@@ -360,8 +359,7 @@ pub struct Fault {
 /// the skeleton `recorded`, for `newer_skeleton`; to which `add` adds
 /// `capability`, for `unknown_capability`; which has the store `store` and
 /// would be given the store `other`, for `one_store`; which lacks `lacks`,
-/// that `capability` needs, for `needs_capability`; which has `other`, that
-/// `capability` does not go with, for `not_with`.
+/// that `capability` needs, for `needs_capability`.
 pub fn Fault::new(
   refusal : Refusal,
   name~ : String,
@@ -410,16 +408,21 @@ pub fn Fault::new(
       )
     NeedsCapability =>
       (
-        "`add \{capability}` needs \{lacks.map(c => "`\{c}`").join(" and ")}, which `\{dir}` has not chosen",
+        "`add \{capability}` needs \{listing(lacks.map(c => "`\{c}`"))}, which `\{dir}` has not chosen",
         "run \{lacks.map(c => "`tide-cli add \{c}`").join(", then ")}, then `tide-cli add \{capability}` again",
-      )
-    NotWith =>
-      (
-        "`\{dir}` has `\{other}`, and `add \{capability}` does not go with it yet",
-        "keep `\{other}`, or make a new tool with `tide-cli new` and add `\{capability}` there; the two come together with `support`",
       )
   }
   { code: refusal, message, fix, }
+}
+
+///|
+/// `items` as a sentence lists them: `a`, `a and b`, `a, b and c`.
+fn listing(items : Array[String]) -> String {
+  match items {
+    [] => ""
+    [.. most, last] if most.length() > 0 => "\{most.join(", ")} and \{last}"
+    _ => items.join("")
+  }
 }
 
 ///|

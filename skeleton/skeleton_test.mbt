@@ -404,7 +404,7 @@ test "add session needs db and serve: refused naming those the tool lacks; then 
 }
 
 ///|
-test "add operators needs db and serve, and goes neither beside session nor session beside it; then written with its module" {
+test "add operators needs db and serve, and goes beside session either way; then written with its module" {
   let files = (capabilities : String) => {
     let files : Map[String, String] = Map([])
     files[@skeleton.record_path] = "name = \"x\"\nskeleton = 9\ncapabilities = [\{capabilities}]\n"
@@ -421,17 +421,17 @@ test "add operators needs db and serve, and goes neither beside session nor sess
   })
   for
     pair in [
-      ("\"db\", \"serve\", \"session\"", "operators", "session"),
-      ("\"db\", \"serve\", \"operators\"", "session", "operators"),
+      ("\"db\", \"serve\", \"session\"", "operators"),
+      ("\"db\", \"serve\", \"operators\"", "session"),
     ] {
-    guard @skeleton.add(files(pair.0), pair.1, dir="d") is Err([fault]) else {
-      fail("\{pair.1} beside \{pair.2} was not refused")
+    guard @skeleton.add(files(pair.0), pair.1, dir="d") is Ok(plan) else {
+      fail("\{pair.1} beside \{pair.0} was refused")
     }
-    assert_eq(ToJson::to_json(fault), {
-      "code": "not_with",
-      "message": "`d` has `\{pair.2}`, and `add \{pair.1}` does not go with it yet",
-      "fix": "keep `\{pair.2}`, or make a new tool with `tide-cli new` and add `\{pair.1}` there; the two come together with `support`",
-    })
+    guard plan.written.iter().find_first(w => w.path == "core/core.mbt")
+      is Some(core) else {
+      fail("core not written")
+    }
+    assert_true(core.text.contains("pub fn Request::users(self : Request)"))
   }
   guard @skeleton.add(files("\"db\", \"serve\""), "operators", dir="d")
     is Ok(plan) else {
@@ -451,4 +451,62 @@ test "add operators needs db and serve, and goes neither beside session nor sess
     fail("moon.mod not written")
   }
   assert_true(w.text.contains("\"moonbitlang/x@0.5.10\""), msg=w.text)
+}
+
+///|
+test "add support needs db, serve, session and operators; then written with its runtime and module" {
+  let files = (capabilities : String) => {
+    let files : Map[String, String] = Map([])
+    files[@skeleton.record_path] = "name = \"x\"\nskeleton = 9\ncapabilities = [\{capabilities}]\n"
+    files["moon.mod"] = "name = \"x\"\n"
+    files
+  }
+  for
+    step in [
+      (
+        "", "`db`, `serve`, `session` and `operators`", "`tide-cli add db`, then `tide-cli add serve`, then `tide-cli add session`, then `tide-cli add operators`",
+      ),
+      (
+        "\"db\", \"serve\"", "`session` and `operators`", "`tide-cli add session`, then `tide-cli add operators`",
+      ),
+      (
+        "\"db\", \"serve\", \"session\"", "`operators`", "`tide-cli add operators`",
+      ),
+      (
+        "\"db\", \"serve\", \"operators\"", "`session`", "`tide-cli add session`",
+      ),
+    ] {
+    guard @skeleton.add(files(step.0), "support", dir="d") is Err([fault]) else {
+      fail("support beside \{step.0} was not refused")
+    }
+    assert_eq(ToJson::to_json(fault), {
+      "code": "needs_capability",
+      "message": "`add support` needs \{step.1}, which `d` has not chosen",
+      "fix": "run \{step.2}, then `tide-cli add support` again",
+    })
+  }
+  guard @skeleton.add(
+      files("\"db\", \"serve\", \"session\", \"operators\""),
+      "support",
+      dir="d",
+    )
+    is Ok(plan) else {
+    fail("refused")
+  }
+  let paths = plan.written.map(w => w.path)
+  for
+    path in [
+      "support/moon.pkg", "support/support.mbt", "support/support_test.mbt",
+    ] {
+    assert_true(paths.contains(path), msg=path)
+  }
+  guard plan.written.iter().find_first(w => w.path == "support/moon.pkg")
+    is Some(pkg) else {
+    fail("support/moon.pkg not written")
+  }
+  assert_true(pkg.text.contains("\"x/db\""), msg=pkg.text)
+  assert_eq(
+    plan.written.last().map(w => w.text.contains("\"support\"]")),
+    Some(true),
+  )
 }

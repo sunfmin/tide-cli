@@ -1,6 +1,6 @@
 A tool with `operators` is run by its operators, the people of its back office and the AI they drive, through its client.
 
-`tide-cli add operators` adds it to a tool with `db` and `serve` and no `session`: the runtime `operators/`, every rule below.
+`tide-cli add operators` adds it to a tool with `db` and `serve`: the runtime `operators/`, every rule below. Beside `session`, users run only their own commands.
 
 - `operator issue --operator <name> --role <role>` issues one person a credential, shown once; the store keeps only its hash. `operator revoke` ends every credential of a person, or the one `--credential` names, `operator list` lists them, never a token.
 - The roles are ordered, least first, each admitting every command the roles before it admit. Each command declares the least role that may call it, in one exhaustive `match` over the tool's `Request`, which fails to compile without it, and a caller below it is refused `role_needed` (403) before `handle` runs.
