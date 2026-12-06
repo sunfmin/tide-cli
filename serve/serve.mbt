@@ -166,11 +166,7 @@ pub async fn serve(
     answer,
     refused,
     max_file,
-    streams: if streamed is Some(_) {
-      streams
-    } else {
-      []
-    },
+    streams,
     streamed,
   }
   listening("http://\{server.local_addr()}") catch {
@@ -245,9 +241,10 @@ async fn connection(
         "\{started.to_string(radix=16)}-\{state.made}"
       }
     }
-    let (status, sent, whole) = if request.meth is Post &&
+    let (status, sent, whole) = if respond.streamed is Some(streamed) &&
+      request.meth is Post &&
       respond.streams.contains(request.path) {
-      (respond.stream(conn, id), true, false)
+      (stream(conn, id, streamed, respond.refused), true, false)
     } else {
       let (status, body, whole) = respond.to(conn, request, state.draining) catch {
         error => {
@@ -303,12 +300,12 @@ async fn send(
 /// it is not a JSON object; then status 200 and
 /// what the stream writes as it writes it, while it reads the rest of the
 /// body. Answers the status.
-async fn Respond::stream(
-  self : Respond,
+async fn stream(
   conn : @http.ServerConnection,
   id : String,
+  streamed : async (Json, &@io.BinaryReader, &@io.BinaryWriter) -> Unit,
+  refused : (Refused) -> (Int32, Json),
 ) -> Int32 {
-  guard self.streamed is Some(streamed) else { return 500 }
   // A body of one line, with no newline, is the request alone.
   let line = try {
     match conn.peek_until(b"\n") {
@@ -319,7 +316,7 @@ async fn Respond::stream(
     _ => None
   }
   guard line is Some(line) && parsed(line) is Some(Object(_) as request) else {
-    let (status, body) = (self.refused)(
+    let (status, body) = refused(
       BadRequest("the body's first line is not a request"),
     )
     send(conn, status, body, id) |> ignore

@@ -1,40 +1,64 @@
+///|
+/// Answers every command: the one function the binary carries a `Request` to.
 {{^db}}
 {{^stream}}
-///|
-/// Answers every command: the one function the binary carries a `Request`
-/// to. It reads nothing yet, so it is not `async`; it becomes so with the
-/// first command that reads the world, and its callers stay as they are.
+/// It reads nothing yet, so it is not `async`; it becomes so with the first
+/// command that reads the world, and its callers stay as they are.
+{{/stream}}
+{{/db}}
+{{#db}}
+/// It opens the store at `db` on this machine, migrating it, answers the
+/// request from it, and holds nothing after. A read answers in one
+/// transaction (`store.read`), a write in one `BEGIN IMMEDIATE` transaction
+/// that records each change (`store.write`).
+{{/db}}
+{{#stream}}
+/// A stream command reads `input` a chunk at a time and emits on `events`;
+/// the others do neither.
+{{/stream}}
+{{#serve}}
+/// `caller` says who asked, which it decides from: every caller may run
+/// every command.
+{{/serve}}
+{{^stream}}
+{{^db}}
 {{^serve}}
 pub fn handle(request : @core.Request) -> @core.Answer {
 {{/serve}}
 {{#serve}}
-/// `caller` says who asked, which it decides from: every caller may run
-/// every command.
 pub fn handle(request : @core.Request, caller~ : @core.Caller) -> @core.Answer {
-  guard caller is Anyone
 {{/serve}}
+{{/db}}
+{{#db}}
+{{^serve}}
+pub async fn handle(request : @core.Request, db~ : String) -> @core.Answer {
+{{/serve}}
+{{#serve}}
+pub async fn handle(
+  request : @core.Request,
+  caller~ : @core.Caller,
+  db~ : String,
+) -> @core.Answer {
+{{/serve}}
+{{/db}}
 {{/stream}}
 {{#stream}}
-///|
-/// Answers every command: the one function the binary carries a `Request`
-/// to. A stream command reads `input` a chunk at a time and emits on
-/// `events`; the others do neither.
-{{#serve}}
-/// `caller` says who asked, which it decides from: every caller may run
-/// every command.
-{{/serve}}
 pub async fn handle(
   request : @core.Request,
 {{#serve}}
   caller~ : @core.Caller,
 {{/serve}}
+{{#db}}
+  db~ : String,
+{{/db}}
   input~ : &@io.BinaryReader = @stream.nothing(),
   events~ : @stream.Events = @stream.Events::discard(),
 ) -> @core.Answer {
+{{/stream}}
 {{#serve}}
   guard caller is Anyone
 {{/serve}}
-{{/stream}}
+{{^db}}
   match request {
     Doctor => Doctor(findings=[])
 {{#stream}}
@@ -44,49 +68,6 @@ pub async fn handle(
 }
 {{/db}}
 {{#db}}
-///|
-/// Answers every command: the one function the binary carries a `Request`
-/// to. It opens the store at `db` on this machine, migrating it, answers
-/// the request from it, and holds nothing after. A read answers in one
-/// transaction (`store.read`), a write in one `BEGIN IMMEDIATE` transaction
-/// that records each change (`store.write`).
-{{#stream}}
-/// A stream command reads `input` a chunk at a time and emits on `events`;
-/// the others do neither.
-{{/stream}}
-{{^stream}}
-{{^serve}}
-pub async fn handle(request : @core.Request, db~ : String) -> @core.Answer {
-{{/serve}}
-{{#serve}}
-/// `caller` says who asked, which it decides from: every caller may run
-/// every command.
-pub async fn handle(
-  request : @core.Request,
-  caller~ : @core.Caller,
-  db~ : String,
-) -> @core.Answer {
-  guard caller is Anyone
-{{/serve}}
-{{/stream}}
-{{#stream}}
-{{#serve}}
-/// `caller` says who asked, which it decides from: every caller may run
-/// every command.
-{{/serve}}
-pub async fn handle(
-  request : @core.Request,
-{{#serve}}
-  caller~ : @core.Caller,
-{{/serve}}
-  db~ : String,
-  input~ : &@io.BinaryReader = @stream.nothing(),
-  events~ : @stream.Events = @stream.Events::discard(),
-) -> @core.Answer {
-{{#serve}}
-  guard caller is Anyone
-{{/serve}}
-{{/stream}}
   try {
     let store = @db.open(db, migrations=@core.migrations)
     defer store.close()
