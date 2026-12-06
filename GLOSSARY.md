@@ -12,3 +12,5 @@
 - **Seed**: a file `tide-cli new` writes unheaded, the tool's own from the start (`moon.mod`, `factorium.toml`, `README.md`, …); `upgrade` never writes it.
 - **Record**: tide-cli.toml, which `tide-cli new` writes unheaded: the tool's name and the skeleton's version that made it. `upgrade` and `add` refuse a tool without one, and raise its `skeleton` to theirs.
 - **Drift**: where a tool's repository departs from the rules, as `tide-cli doctor` reads it from the tool's files: a finding of one rule, with its fix; `tide-cli next` answers each rule's findings as one task.
+- **Capability**: what a tool chooses beyond the core (`db`, `serve`, …); `tide-cli add` adds it, and tide-cli.toml's `capabilities` records it.
+- **Runtime**: a capability's code, kept in tide-cli as a package and copied into a tool that chose it, headed as the skeleton's.

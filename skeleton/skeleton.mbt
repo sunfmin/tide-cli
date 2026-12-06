@@ -1,7 +1,7 @@
 ///|
 /// The skeleton's version: what a file's header records, so `upgrade` can
 /// tell which skeleton wrote it.
-pub const VERSION : Int32 = 2
+pub const VERSION : Int32 = 3
 
 ///|
 /// The header's words, before the version and the hash.
@@ -37,62 +37,114 @@ let t_record : String =
 
 ///|
 /// Every file `new` writes, by its path in the new tool: its template, with
-/// `{{name}}` the tool's name, and who writes it. tide-cli's own help and
+/// `{{name}}` the tool's name, who writes it, and the capability that needs
+/// it, empty for every tool. A capability's files are written by `add`. tide-cli's own help and
 /// output packages, its `scripts/version.sh` and its `.moon-version` are
 /// copied as they are: the new tool's binary is built and stamped as
 /// tide-cli's is, at the moon tide-cli is.
-let files_table : Array[(String, String, Kind)] = [
-  ("moon.mod", t_moon_mod, Seed),
-  (".moon-version", v__moon_version, Seed),
-  (".gitignore", t_gitignore, Seed),
-  ("gate.sh", t_gate_sh, Skeleton),
-  ("scripts/version.sh", v_scripts_version_sh, Skeleton),
-  ("core/moon.pkg", t_core_moon_pkg, Skeleton),
-  ("core/core.mbt", t_core_core_mbt, Skeleton),
-  ("core/json.mbt", t_core_json_mbt, Skeleton),
-  ("core/core_test.mbt", t_core_core_test_mbt, Skeleton),
-  ("service/moon.pkg", t_service_moon_pkg, Skeleton),
-  ("service/service.mbt", t_service_service_mbt, Skeleton),
-  ("cmd/main/moon.pkg", t_cmd_main_moon_pkg, Skeleton),
-  ("cmd/main/main.mbt", t_cmd_main_main_mbt, Skeleton),
-  ("cmd/main/main_wbtest.mbt", t_cmd_main_main_wbtest_mbt, Skeleton),
-  ("help/moon.pkg", v_help_moon_pkg, Skeleton),
-  ("help/help.mbt", v_help_help_mbt, Skeleton),
-  ("help/markdown.mbt", v_help_markdown_mbt, Skeleton),
-  ("help/parse.mbt", v_help_parse_mbt, Skeleton),
-  ("output/moon.pkg", v_output_moon_pkg, Skeleton),
-  ("output/output.mbt", v_output_output_mbt, Skeleton),
-  ("factorium.toml", t_factorium_toml, Seed),
-  ("slimfit.toml", t_slimfit_toml, Seed),
-  ("truefit.toml", t_truefit_toml, Seed),
-  ("README.md", t_README_md, Seed),
-  ("skills/{{name}}/SKILL.md", t_SKILL_md, Seed),
-  (record_path, t_record, Record),
+let files_table : Array[(String, String, Kind, String)] = [
+  ("moon.mod", t_moon_mod, Seed, ""),
+  (".moon-version", v__moon_version, Seed, ""),
+  (".gitignore", t_gitignore, Seed, ""),
+  ("gate.sh", t_gate_sh, Skeleton, ""),
+  ("scripts/version.sh", v_scripts_version_sh, Skeleton, ""),
+  ("core/moon.pkg", t_core_moon_pkg, Skeleton, ""),
+  ("core/core.mbt", t_core_core_mbt, Skeleton, ""),
+  ("core/json.mbt", t_core_json_mbt, Skeleton, ""),
+  ("core/core_test.mbt", t_core_core_test_mbt, Skeleton, ""),
+  ("service/moon.pkg", t_service_moon_pkg, Skeleton, ""),
+  ("service/service.mbt", t_service_service_mbt, Skeleton, ""),
+  ("cmd/main/moon.pkg", t_cmd_main_moon_pkg, Skeleton, ""),
+  ("cmd/main/main.mbt", t_cmd_main_main_mbt, Skeleton, ""),
+  ("cmd/main/main_wbtest.mbt", t_cmd_main_main_wbtest_mbt, Skeleton, ""),
+  ("help/moon.pkg", v_help_moon_pkg, Skeleton, ""),
+  ("help/help.mbt", v_help_help_mbt, Skeleton, ""),
+  ("help/markdown.mbt", v_help_markdown_mbt, Skeleton, ""),
+  ("help/parse.mbt", v_help_parse_mbt, Skeleton, ""),
+  ("output/moon.pkg", v_output_moon_pkg, Skeleton, ""),
+  ("output/output.mbt", v_output_output_mbt, Skeleton, ""),
+  ("factorium.toml", t_factorium_toml, Seed, ""),
+  ("slimfit.toml", t_slimfit_toml, Seed, ""),
+  ("truefit.toml", t_truefit_toml, Seed, ""),
+  ("README.md", t_README_md, Seed, ""),
+  ("skills/{{name}}/SKILL.md", t_SKILL_md, Seed, ""),
+  ("core/migrations.mbt", t_core_migrations_mbt, Seed, "db"),
+  ("db/moon.pkg", v_db_moon_pkg, Skeleton, "db"),
+  ("db/db.mbt", v_db_db_mbt, Skeleton, "db"),
+  ("db/db_test.mbt", v_db_db_test_mbt, Skeleton, "db"),
+  (record_path, t_record, Record, ""),
 ]
 
 ///|
-/// The files of the tool `name`, as `new` writes them: each path in the
-/// tool, what it holds, and whether it is executable. A skeleton file is
-/// headed by the line that marks it the skeleton's.
-pub fn files(name : String) -> Array[(String, String, Bool)] {
-  filled(name).map(file => (file.0, file.1, file.0.has_suffix(".sh")))
+/// The files of the tool `name` with the capabilities `chosen`, as `new`
+/// and `add` write them: each path in the tool, what it holds, and whether
+/// it is executable. A skeleton file is headed by the line that marks it
+/// the skeleton's.
+pub fn files(
+  name : String,
+  chosen~ : Array[String] = [],
+) -> Array[(String, String, Bool)] {
+  filled(name, chosen).map(file => (file.0, file.1, file.0.has_suffix(".sh")))
 }
 
 ///|
-/// Each file of the tool `name` as `new` writes it, by its path, and who
-/// writes it.
-fn filled(name : String) -> Array[(String, String, Kind)] {
-  files_table.map(file => {
+/// Each file of the tool `name` with the capabilities `chosen`, by its
+/// path, and who writes it: `{{name}}` the name, `{{NAME}}` it as an
+/// environment variable's prefix, and each template's sections kept or
+/// dropped as `sections` says.
+fn filled(
+  name : String,
+  chosen : Array[String],
+) -> Array[(String, String, Kind)] {
+  let upper = name.to_upper().replace_all(old="-", new="_")
+  files_table.filter_map(file => {
+    guard file.3 == "" || chosen.contains(file.3) else { return None }
     let path = file.0.replace_all(old="{{name}}", new=name)
-    let body = file.1
+    let body = sections(file.1, chosen)
       .replace_all(old="{{name}}", new=name)
+      .replace_all(old="{{NAME}}", new=upper)
       .replace_all(old="{{skeleton}}", new=VERSION.to_string())
     let text = match file.2 {
       Skeleton => headed(path, body)
       Seed | Record => body
     }
-    (path, text, file.2)
+    Some((path, text, file.2))
   })
+}
+
+///|
+/// `template` with its sections resolved for the capabilities `chosen`: the
+/// lines between a line `{{#<capability>}}` and a line `{{/<capability>}}`
+/// kept only with that capability, those after a line `{{^<capability>}}`
+/// only without it; the marking lines dropped.
+fn sections(template : String, chosen : Array[String]) -> String {
+  let kept = []
+  let mut dropping = false
+  for line in template.split("\n") {
+    let mark = line.trim()
+    if mark.has_prefix("{{") && mark.has_suffix("}}") && mark.length() > 5 {
+      let capability = mark[3:mark.length() - 2].to_owned()
+      match mark[2] {
+        '#' => {
+          dropping = !chosen.contains(capability)
+          continue
+        }
+        '^' => {
+          dropping = chosen.contains(capability)
+          continue
+        }
+        '/' => {
+          dropping = false
+          continue
+        }
+        _ => ()
+      }
+    }
+    if !dropping {
+      kept.push(line)
+    }
+  }
+  kept.join("\n")
 }
 
 ///|
@@ -213,7 +265,7 @@ pub impl @help.Table for Refusal with fn help(self) {
     NewerSkeleton =>
       "tide-cli.toml records a skeleton newer than this tide-cli's, {const:SKELETON}: upgrade tide-cli first."
     UnknownCapability =>
-      "`add` names a capability there is not. tide-cli has none yet: each comes with its own layer (ADR 0001)."
+      "`add` names a capability tide-cli does not add yet: it adds {const:CAPABILITIES}; the others come each with its own layer (ADR 0001)."
   }
 }
 
@@ -270,7 +322,7 @@ pub fn Fault::new(
       )
     UnknownCapability =>
       (
-        "`\{capability}` is no capability: tide-cli has none yet",
+        "`\{capability}` is no capability tide-cli adds: it adds \{added()}",
         "build the tool's own code for it until tide-cli's capabilities come, each with its layer (`tide-cli help capabilities`)",
       )
   }
@@ -372,4 +424,11 @@ fn hexadecimal(text : String) -> UInt64? {
     n = (n << 4) | digit.to_uint64()
   }
   Some(n)
+}
+
+///|
+/// The capabilities `add` adds, as the manual's `{const:CAPABILITIES}` and
+/// a refusal name them.
+pub fn added() -> String {
+  capabilities.map(c => "`\{c.0}`").join(", ")
 }

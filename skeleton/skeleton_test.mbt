@@ -60,15 +60,15 @@ fn hex16(n : UInt64) -> String {
 
 ///|
 test "the name fills every template, and seeds and the record are not headed" {
-  let files = @skeleton.files("plans")
+  let files = @skeleton.files("plans", chosen=["db"])
   let paths = files.map(file => file.0)
   assert_true(paths.contains("skills/plans/SKILL.md"), msg=paths.join(" "))
   for file in files {
-    assert_true(!file.1.contains("{{name}}"), msg=file.0)
+    assert_true(!file.1.contains("{{"), msg=file.0)
     let headed = file.1.contains(@skeleton.mark)
     let unheaded = [
       "moon.mod", ".moon-version", ".gitignore", "factorium.toml", "slimfit.toml",
-      "truefit.toml", "README.md", "skills/plans/SKILL.md", "tide-cli.toml",
+      "truefit.toml", "README.md", "skills/plans/SKILL.md", "tide-cli.toml", "core/migrations.mbt",
     ].contains(file.0)
     assert_eq((file.0, headed), (file.0, !unheaded))
     assert_eq((file.0, file.2), (file.0, file.0.has_suffix(".sh")))
@@ -77,7 +77,7 @@ test "the name fills every template, and seeds and the record are not headed" {
 
 ///|
 async test "every template under templates/ is written" {
-  let paths = @skeleton.files("plans").map(file => file.0)
+  let paths = @skeleton.files("plans", chosen=["db"]).map(file => file.0)
   let missing = []
   let mut seen = 0
   @fs.walk("skeleton/templates", (dir, names) => {
@@ -101,7 +101,7 @@ async test "every template under templates/ is written" {
     }
   })
   assert_eq(missing, [])
-  assert_eq(seen, 17)
+  assert_eq(seen, 18)
 }
 
 ///|
@@ -181,4 +181,63 @@ test "upgrade refuses a record whose name is no tool's" {
     fail("not refused")
   }
   assert_eq(faults.map(f => f.code), [BadName])
+}
+
+///|
+/// The text `plan` writes at `path`.
+fn written(plan : @skeleton.Plan, path : String) -> String raise {
+  guard plan.written.iter().find_first(w => w.path == path) is Some(w) else {
+    fail("\{path} not written")
+  }
+  w.text
+}
+
+///|
+test "add db writes the capability's files, its seed, its modules and the record, last" {
+  guard @skeleton.add(plans(), "db", dir="plans") is Ok(plan) else {
+    fail("refused")
+  }
+  let paths = plan.written.map(w => w.path)
+  for
+    path in [
+      "db/db.mbt", "db/db_test.mbt", "db/moon.pkg", "core/migrations.mbt", "core/core.mbt",
+      "service/service.mbt", "cmd/main/main.mbt", "moon.mod",
+    ] {
+    assert_true(paths.contains(path), msg=path)
+  }
+  assert_eq(paths.last(), Some(@skeleton.record_path))
+  assert_eq(
+    written(plan, "moon.mod"),
+    plans()["moon.mod"] +
+    "\nimport {\n  \"moonbitstack/moonsqlite@0.4.3\",\n  \"moonbitstack/moondb@0.3.3\",\n}\n",
+  )
+  assert_true(
+    written(plan, @skeleton.record_path).has_suffix(
+      "\nskeleton = \{@skeleton.VERSION}\ncapabilities = [\"db\"]\n",
+    ),
+  )
+  assert_true(written(plan, "cmd/main/main.mbt").contains("env=\"PLANS_DB\""))
+  // Once added, add and upgrade write nothing more.
+  let files = plans()
+  for w in plan.written {
+    files[w.path] = w.text
+  }
+  guard @skeleton.add(files, "db", dir="plans") is Ok(again) &&
+    @skeleton.upgrade(files, dir="plans") is Ok(upgraded) else {
+    fail("refused")
+  }
+  assert_eq((again.written, upgraded.written), ([], []))
+}
+
+///|
+test "a capability's modules go into moon.mod's import block, each once" {
+  let files = plans()
+  files["moon.mod"] = "name = \"plans\"\n\nimport {\n  \"moonbitstack/moonsqlite@0.4.2\",\n}\n"
+  guard @skeleton.add(files, "db", dir="plans") is Ok(plan) else {
+    fail("refused")
+  }
+  assert_eq(
+    written(plan, "moon.mod"),
+    "name = \"plans\"\n\nimport {\n  \"moonbitstack/moondb@0.3.3\",\n  \"moonbitstack/moonsqlite@0.4.2\",\n}\n",
+  )
 }

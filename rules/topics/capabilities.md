@@ -20,6 +20,6 @@ That runtime is async throughout: `handle` is an `async fn`, the binary's `main`
 
 ## The runtime
 
-What every tool would otherwise write again (opening and migrating the store, the HTTP transport and server, the job runner, the stream) belongs in one runtime, kept in tide-cli, which a tool depends on pinned to a version, with only the capabilities it chose. tide-cli has no runtime yet: until it does, a tool that needs a capability builds it on the library above, in its effect package, by the rules of its topic.
+What every tool would otherwise write again (opening and migrating the store, the HTTP transport and server, the job runner, the stream) belongs in one runtime, kept in tide-cli, with only the capabilities a tool chose. `tide-cli add <capability>` copies a capability's runtime into the tool, each file headed as the skeleton's, records the choice in tide-cli.toml's `capabilities`, and imports the capability's library; `tide-cli upgrade` rewrites the copy when tide-cli's changes. tide-cli adds `db` so far: until it adds another, a tool that needs it builds it on the library above, in its effect package, by the rules of its topic.
 
-A tool's repository holds only its own code: its `Request` and `Answer`, its `handle`, its list of migrations, its commands. Once the runtime exists, never a copy of it: code copied into each tool and edited there cannot be brought back to one home.
+A tool's own code is its `Request` and `Answer`, its `handle`, its list of migrations, its commands. The runtime's copy is never edited in the tool: code edited in each tool cannot be brought back to one home.

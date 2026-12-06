@@ -1,5 +1,13 @@
+{{#db}}
+// SQLite is linked from its C amalgamation: native only.
+supported_targets = "+native"
+
+{{/db}}
 import {
   "{{name}}/core",
+{{#db}}
+  "{{name}}/db",
+{{/db}}
   "{{name}}/help",
   "{{name}}/output",
   "{{name}}/service",
@@ -9,6 +17,9 @@ import {
 
 import {
   "moonbitlang/core/async",
+{{#db}}
+  "moonbitlang/core/async/fs",
+{{/db}}
   "moonbitlang/core/async/process",
   "moonbitlang/core/json",
 } for "wbtest"

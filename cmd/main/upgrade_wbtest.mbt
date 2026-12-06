@@ -193,23 +193,59 @@ async test "tide-cli upgrade refuses a tool with no skeleton or a newer one, wri
 }
 
 ///|
-async test "tide-cli add refuses every capability until one exists, writing nothing" {
+async test "tide-cli add refuses a capability it does not add, writing nothing" {
   let root = scratch()
   defer @fs.remove(root, recursive=true)
   let dir = fresh(root)
   older(dir)
   let before = snapshot(dir)
-  let (code, out, _) = tide_cli(["add", "db", "--dir", dir])
+  let (code, out, _) = tide_cli(["add", "serve", "--dir", dir])
   assert_eq(code, 1)
   let answer = object(out)
   assert_eq(codes(answer), ["unknown_capability"])
   assert_eq(
     answer.get("error"),
-    Some(Json::string("`db` is no capability: tide-cli has none yet")),
+    Some(Json::string("`serve` is no capability tide-cli adds: it adds `db`")),
   )
   assert_eq(snapshot(dir), before)
   // Every fault at once: no record, and no such capability.
-  let (code, out, _) = tide_cli(["add", "db", "--dir", "\{root}/none"])
+  let (code, out, _) = tide_cli(["add", "serve", "--dir", "\{root}/none"])
   assert_eq(code, 1)
   assert_eq(codes(object(out)), ["no_skeleton", "unknown_capability"])
+}
+
+///|
+async test "tide-cli add db gives a new tool its store, the tool's gate green" {
+  let root = scratch()
+  defer @fs.remove(root, recursive=true)
+  let dir = "\{root}/x"
+  let (code, out, _) = tide_cli(["new", "x", "--dir", dir])
+  assert_eq(code, 0, msg=out)
+  let written = listed(answered(["add", "db", "--dir", dir]), "written")
+  assert_true(
+    written.contains(
+      ("\{dir}/db/db.mbt", "missing: this skeleton writes it with `db`"),
+    ),
+  )
+  assert_eq(written.last().map(w => w.0), Some("\{dir}/tide-cli.toml"))
+  for file in @skeleton.files("x", chosen=["db"]) {
+    assert_eq(@fs.read_text("\{dir}/\{file.0}"), file.1, msg=file.0)
+  }
+  // Added once: again, it writes nothing, and doctor finds no drift.
+  assert_eq(listed(answered(["add", "db", "--dir", dir]), "written"), [])
+  assert_eq(rules(doctor(dir)), [])
+  // The tests `add` wrote run in the gate: the store's own, and the binary's.
+  let gate = @process.run(
+    "\{dir}/gate.sh",
+    [],
+    cwd=dir,
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=_ => true,
+  )
+  assert_eq(
+    gate.exit_code,
+    0,
+    msg="\{gate.stdout_text()}\n\{gate.stderr_text()}",
+  )
 }

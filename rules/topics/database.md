@@ -1,5 +1,7 @@
 A tool with `db` keeps its own data in one SQLite database that belongs to `handle`, not to a server, so a local run and a served one read and write the same way.
 
+`tide-cli add db` adds the capability to a tool `tide-cli new` made: the runtime `db/`, which holds every rule below, its tests, and the store's commands, so the tool writes only its migrations (`core/migrations.mbt`) and its writes, each through `store.write`.
+
 A tool chooses one store when it is built: `db`, SQLite, for a tool whose data lives on the machine it runs on; `postgres`, below, for a tool that runs as many `serve` processes reading and writing the same data at once. Its migration steps are written in one SQL dialect, so a tool has one store, never both.
 
 - SQLite through `moonbitstack/moonsqlite`, which vendors it, at the one version the tool pins; the journal in WAL mode.
