@@ -15,7 +15,7 @@ On MoonBit's native target each capability rests on one library, pinned in the t
 - `jobs`: a row in the store, its runner a process of `moonbitlang/async`'s `process`.
 - `stream`: one JSON line per event over `moonbitlang/async`'s HTTP and stdout.
 - `session`, `operators`: `moonbitlang/x`'s `jwt` and `crypto`, and core's `env.rand`.
-- `support`: deferred.
+- `support`: `db`'s tables.
 
 That runtime is async throughout: `handle` is an `async fn`, the binary's `main` too.
 

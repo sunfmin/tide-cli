@@ -8,7 +8,7 @@ import {
 }
 
 // Values
-pub const VERSION : Int32 = 9
+pub const VERSION : Int32 = 10
 
 pub fn add(Map[String, String], String, dir~ : String) -> Result[Plan, Array[Fault]]
 
@@ -78,7 +78,6 @@ pub(all) enum Refusal {
   UnknownCapability
   OneStore
   NeedsCapability
-  NotWith
 }
 pub fn Refusal::all() -> Array[Self]
 pub impl @help.Table for Refusal

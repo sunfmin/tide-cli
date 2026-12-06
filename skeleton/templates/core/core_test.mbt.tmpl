@@ -193,6 +193,7 @@ test "the sessions' requests and answers read back, a dry run left out false" {
   assert_eq(round_trip(ended), ended)
 }
 
+{{^operators}}
 ///|
 test "anyone runs only the open commands, a user all but another's revoke, the operator all" {
   let revoke = (user : String) => {
@@ -211,6 +212,30 @@ test "anyone runs only the open commands, a user all but another's revoke, the o
   assert_eq(@core.Refusal::BadCredential.status(), 401)
   assert_eq(@core.Refusal::Forbidden.status(), 403)
 }
+{{/operators}}
+{{#operators}}
+///|
+test "anyone runs only the open commands, a user their own, an operator what their role admits but a user's own" {
+  let revoke = (user : String) => {
+    @core.Request::Session(Revoke(user~, dry_run=false))
+  }
+  let admin = @core.Caller::Operator(name="ana", role=Admin)
+  assert_eq(@core.Caller::Anyone.refusal(Doctor), Some(NoCredential))
+  assert_eq(@core.Caller::Anyone.refusal(Login), None)
+  assert_eq(@core.Caller::User("u").refusal(Doctor), None)
+  assert_eq(@core.Caller::User("u").refusal(revoke("u")), None)
+  assert_eq(@core.Caller::User("u").refusal(revoke("v")), Some(Forbidden))
+  assert_eq(@core.Caller::User("u").refusal(Db(Export)), Some(Forbidden))
+  assert_eq(@core.Caller::User("u").who(), "user:u")
+  assert_eq(admin.refusal(revoke("v")), None)
+  assert_eq(
+    @core.Caller::Operator(name="bo", role=Viewer).refusal(revoke("v")),
+    Some(RoleNeeded),
+  )
+  assert_eq(@core.Refusal::NoCredential.exit_code().get(), 21)
+  assert_eq(@core.Refusal::Forbidden.status(), 403)
+}
+{{/operators}}
 {{/session}}
 {{#operators}}
 

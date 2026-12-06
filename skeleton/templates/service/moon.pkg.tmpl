@@ -27,6 +27,11 @@ import {
   "{{name}}/operators",
   "{{name}}/help",
 {{/operators}}
+{{#support}}
+  "{{name}}/support",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/encoding/base64",
+{{/support}}
 {{#stream}}
   "{{name}}/stream",
 {{#store}}

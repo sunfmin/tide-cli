@@ -8,7 +8,7 @@ The audit is a table whose triggers raise on every `UPDATE` and `DELETE`: the st
 
 A plan is the words of what an irreversible command would do, kept with its operator and its request without `--confirm`. Confirming reads it, decides the words again and compares them in the same write that runs the command, once; a refusal leaves that write before anything is written. A plan is good for 10 minutes.
 
-A personal field's type is the core's `Personal`, written as its first character and `***` unless revealed; a credential's changes leave its contact out. `operators` requires `db` and `serve`, refused `needs_capability`, and `session` and `operators` refuse each other `not_with`. The skeleton is 9.
+A personal field's type is the core's `Personal`, written as its first character and `***` unless revealed; a credential's changes leave its contact out. `operators` requires `db` and `serve`, refused `needs_capability`, and `session` and `operators` refused each other `not_with` until ADR 0017 put them together. The skeleton is 9.
 
 ## Considered Options
 
