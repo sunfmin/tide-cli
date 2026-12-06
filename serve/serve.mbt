@@ -34,6 +34,31 @@ pub(all) enum Refused {
 }
 
 ///|
+/// What the server read of a request beside its body, for the tool's
+/// authenticator: the path it was sent to, which routes and authenticates,
+/// and the token its `Authorization: Bearer <token>` header carries, none
+/// without one.
+#derive(Eq, Debug)
+pub(all) struct Asked {
+  path : String
+  bearer : String?
+}
+
+///|
+/// What `head` asks beside its body.
+fn asked(head : @http.RequestHeader) -> Asked {
+  let bearer = match head.headers.get("Authorization") {
+    Some(value) =>
+      match value.trim().strip_prefix("Bearer ") {
+        Some(token) if token.trim() != "" => Some(token.trim().to_owned())
+        _ => None
+      }
+    None => None
+  }
+  { path: head.path, bearer, }
+}
+
+///|
 /// How long a server sent SIGTERM waits for the requests it is answering,
 /// in milliseconds: under the 30 s a container is given to stop.
 pub const DRAIN : Int32 = 20000
@@ -84,7 +109,13 @@ pub fn api(
   binary : String,
   paths : Array[(String, String)],
   streams~ : Array[String] = [],
+  open? : Array[String],
 ) -> String {
+  let authenticated = match open {
+    None => ""
+    Some(open) =>
+      "\n\nEvery path but `/healthz`, `/readyz` and the open ones, \{open.map(p => "`POST \{p}`").join(", ")}, which any caller may call, takes the caller's access token as `Authorization: Bearer <token>`: without one it is refused `no_credential`, past its time `credential_expired`, forged or ended `bad_credential`, each 401."
+  }
   let commands = paths
     .map(p => {
       let command = p.0.split("/").filter(w => w != "").map(w => w.to_owned())
@@ -107,7 +138,8 @@ pub fn api(
     $|- `GET /readyz`: `{"ready": true}` while it is not draining, else refused `not_ready`.
     $|
     $|Any other path is refused `unknown_path`; a body that is not a request, `bad_request`; a file or body larger than the tool takes, `too_large`.
-  )
+  ) +
+  authenticated
 }
 
 ///|
@@ -146,12 +178,12 @@ priv struct State {
 pub async fn serve(
   listen : String,
   paths~ : Array[String],
-  answer~ : async (Json) -> (Int32, Json),
+  answer~ : async (Json, Asked) -> (Int32, Json),
   refused~ : (Refused) -> (Int32, Json),
   listening~ : async (String) -> Unit,
   max_file~ : Int64,
   streams~ : Array[String] = [],
-  streamed? : async (Json, &@io.BinaryReader, &@io.BinaryWriter) -> Unit,
+  streamed? : async (Json, Asked, &@io.BinaryReader, &@io.BinaryWriter) -> Unit,
   drain~ : Int32 = DRAIN,
 ) -> Unit raise ServeError {
   if !loopback(listen) {
@@ -215,11 +247,11 @@ pub async fn serve(
 /// how it runs one.
 priv struct Respond {
   paths : Array[String]
-  answer : async (Json) -> (Int32, Json)
+  answer : async (Json, Asked) -> (Int32, Json)
   refused : (Refused) -> (Int32, Json)
   max_file : Int64
   streams : Array[String]
-  streamed : (async (Json, &@io.BinaryReader, &@io.BinaryWriter) -> Unit)?
+  streamed : (async (Json, Asked, &@io.BinaryReader, &@io.BinaryWriter) -> Unit)?
 }
 
 ///|
@@ -244,7 +276,7 @@ async fn connection(
     let (status, sent, whole) = if respond.streamed is Some(streamed) &&
       request.meth is Post &&
       respond.streams.contains(request.path) {
-      (stream(conn, id, streamed, respond.refused), true, false)
+      (stream(conn, id, asked(request), streamed, respond.refused), true, false)
     } else {
       let (status, body, whole) = respond.to(conn, request, state.draining) catch {
         error => {
@@ -303,7 +335,8 @@ async fn send(
 async fn stream(
   conn : @http.ServerConnection,
   id : String,
-  streamed : async (Json, &@io.BinaryReader, &@io.BinaryWriter) -> Unit,
+  asked : Asked,
+  streamed : async (Json, Asked, &@io.BinaryReader, &@io.BinaryWriter) -> Unit,
   refused : (Refused) -> (Int32, Json),
 ) -> Int32 {
   // A body of one line, with no newline, is the request alone.
@@ -327,7 +360,7 @@ async fn stream(
       "Content-Type": "application/x-ndjson",
       "X-Request-Id": id,
     })
-    streamed(request, conn, conn)
+    streamed(request, asked, conn, conn)
     conn.end_response()
   } catch {
     _ => ()
@@ -369,10 +402,10 @@ fn reason(status : Int32) -> String {
 async fn Respond::to(
   self : Respond,
   conn : @http.ServerConnection,
-  request : @http.RequestHeader,
+  head : @http.RequestHeader,
   draining : Bool,
 ) -> (Int32, Json, Bool) {
-  match (request.meth, request.path) {
+  match (head.meth, head.path) {
     (Get, "/healthz") => (200, { "live": true }, true)
     (Get, "/readyz") if draining => {
       let (status, body) = (self.refused)(NotReady)
@@ -384,15 +417,15 @@ async fn Respond::to(
         let (status, body) = (self.refused)(TooLarge(limit=self.max_file))
         return (status, body, false)
       }
-      let content_type = request.headers
+      let content_type = head.headers
         .get("Content-Type")
         .unwrap_or("")
         .to_lower()
       let (status, body) = match self.request(body, content_type) {
-        Ok((request, None)) => (self.answer)(request)
+        Ok((request, None)) => (self.answer)(request, asked(head))
         Ok((request, Some(dir))) => {
           defer @fs.remove(dir, recursive=true)
-          (self.answer)(request)
+          (self.answer)(request, asked(head))
         }
         Err(refusal) => (self.refused)(refusal)
       }
@@ -548,15 +581,21 @@ fn part_name(headers : String) -> String? {
 /// the JSON the server answered. Each field of `files` that holds a path
 /// on this machine is sent as a part of `multipart/form-data` named for
 /// it, the field naming the part; a file larger than `max_file` is refused
-/// `TooLarge` before it is read.
+/// `TooLarge` before it is read. A `bearer` token, the caller's credential,
+/// is sent as `Authorization: Bearer <token>`.
 pub async fn call(
   server : String,
   request : Json,
   files~ : Array[String] = [],
   max_file~ : Int64,
+  bearer? : String,
 ) -> Json raise ServeError {
   let base = server.trim_end(chars="/").to_owned()
   let url = base + path(request)
+  let headers : Map[@http.CaseInsensitiveString, String] = match bearer {
+    Some(token) => { "Authorization": "Bearer \{token}" }
+    None => {}
+  }
   let sending = []
   if request is Object(fields) {
     for field in files {
@@ -571,12 +610,13 @@ pub async fn call(
     }
   }
   let (_, body) = if sending.is_empty() {
-    @http.post_json(url, request) catch {
+    @http.post_json(url, request, headers~) catch {
       error => raise NoServer(server=base, why="\{error}")
     }
   } else {
     let (content_type, form) = form(request, sending)
-    @http.post_binary(url, form, headers={ "Content-Type": content_type }) catch {
+    headers["Content-Type"] = content_type
+    @http.post_binary(url, form, headers~) catch {
       error => raise NoServer(server=base, why="\{error}")
     }
   }
@@ -636,13 +676,19 @@ async fn form(
 /// its command names: the body is the request as one line, then `input` as
 /// it is read, in chunks, while the response's body is written on `output`
 /// as it arrives, both at once. Answers its last line, the answer; `None`
-/// once `output`'s reader is gone, when nothing more is written.
+/// once `output`'s reader is gone, when nothing more is written. A
+/// `bearer` token is sent as `call` sends it.
 pub async fn call_stream(
   server : String,
   request : Json,
   input : &@io.BinaryReader,
   output : &@io.BinaryWriter,
+  bearer? : String,
 ) -> Json? raise ServeError {
+  let authorization = match bearer {
+    Some(token) => "Authorization: Bearer \{token}\r\n"
+    None => ""
+  }
   let base = server.trim_end(chars="/").to_owned()
   guard base.strip_prefix("http://") is Some(rest) else {
     raise NoServer(server=base, why="not an http:// URL")
@@ -665,7 +711,7 @@ pub async fn call_stream(
       group.spawn_bg(no_wait=true, allow_failure=true, () => {
         conn.write(
           @utf8.encode(
-            "POST \{path(request)} HTTP/1.1\r\nHost: \{authority}\r\nContent-Type: application/x-ndjson\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n",
+            "POST \{path(request)} HTTP/1.1\r\nHost: \{authority}\r\nContent-Type: application/x-ndjson\r\n\{authorization}Transfer-Encoding: chunked\r\nConnection: close\r\n\r\n",
           ),
         )
         chunk(conn, @utf8.encode(request.stringify() + "\n"))

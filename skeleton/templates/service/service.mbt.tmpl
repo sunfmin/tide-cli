@@ -478,7 +478,7 @@ pub async fn serve(
   @serve.serve(
     listen,
     paths~,
-    answer=body => {
+    answer=(body, _) => {
       match requested(body) {
 {{^store}}
         Ok(request) => replied(handle(request, caller=Anyone))
@@ -494,7 +494,7 @@ pub async fn serve(
     max_file=@core.MAX_FILE,
 {{#stream}}
     streams~,
-    streamed=(body, input, output) => {
+    streamed=(body, _, input, output) => {
       let events = @stream.Events::to(output)
       let answer = match requested(body) {
 {{^store}}
