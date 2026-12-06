@@ -1,0 +1,10 @@
+{
+  "tree": "0755f14bf6f2a99923c7a4a614200853c0661525+d1fba762150c532c",
+  "lines": 434,
+  "serves": "tide-cli#13",
+  "considered": "agent-cli's runtime is Rust and cannot be reused; the demo tool's hand-written service.mbt (tide-todo-demo 460e92d) was the model, not copied; upgrade's plan was reused for add, extended rather than duplicated; tide-cli's existing help/output copy mechanism (ADR 0007) carries the runtime, no new mechanism",
+  "reviewer": "codex:01a24b7c-37f9-73f3-884b-28de2dcf66b7:default",
+  "author": "claude-code:94883db5-c732-5f98-8291-d79aa1049ff0:opus",
+  "cut": "In db/db.mbt, reuse the first user_version read for the newer-store refusal and return the observed version from each migration transaction to remove the optional -1 sentinel. In skeleton/upgrade.mbt, parse capabilities directly from record text, remove the temporary map in chosen_in, and pass the capability lookup from add to plan so plan can reuse its module list. In skeleton/templates/service/service.mbt.tmpl, open the store, defer close, and dispatch the request in one try block with one refusal handler, removing the answer helper. In skeleton/templates/core/core.mbt.tmpl, have Answer::usage call Answer::refuse with its existing fix text and use one success fallback in Answer::exit_code.",
+  "answer": "All four made in 0755f14: open's migration transactions answer the version they leave the store at (no sentinel); chosen_in parses the record text and plan takes add's (capability, modules); handle is one try with refused as its one handler; usage calls refuse, now in every tool, and exit_code has one success arm. All 69 tests pass; the tool's gate after add db green."
+}
