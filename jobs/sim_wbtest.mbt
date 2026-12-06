@@ -312,21 +312,28 @@ async fn simulate(seed : UInt64, limit : Int32) -> Array[Json] {
 }
 
 ///|
-/// With `TIDE_CLI_SIM_SEED` set, as `scripts/sim` runs it for truefit, the
+/// With `TIDE_CLI_SIM_SEED` set, as `scripts/sim.sh` runs it for truefit, the
 /// seed's run printed line by line; without, the first seeds, each held to
 /// pass.
 async test "the simulation of a job's lease keeps a-job-past-its-lease-reads-lost" {
-  match @env.get_env_var("TIDE_CLI_SIM_SEED") {
-    Some(seed) => {
+  // Read through a shell: the package imports no env, nor may the tools
+  // its moon.pkg is copied into.
+  let seed = @process.run(
+    "/bin/sh",
+    ["-c", "printf %s \"${TIDE_CLI_SIM_SEED:-}\""],
+    stdout=Collect,
+  ).stdout_text()
+  match seed {
+    "" =>
+      for seed in 1UL..<=20UL {
+        let lines = simulate(seed, 60)
+        assert_eq(lines.last(), Some({ "verdict": "pass" }))
+      }
+    seed => {
       let seed = @string.parse_uint64(seed) catch { _ => fail("seed \{seed}") }
       for line in simulate(seed, 60) {
         println(line.stringify())
       }
     }
-    None =>
-      for seed in 1UL..<=20UL {
-        let lines = simulate(seed, 60)
-        assert_eq(lines.last(), Some({ "verdict": "pass" }))
-      }
   }
 }
