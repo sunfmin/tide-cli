@@ -115,32 +115,34 @@ fn filled(
 ///|
 /// `template` with its sections resolved for the capabilities `chosen`: the
 /// lines between a line `{{#<capability>}}` and a line `{{/<capability>}}`
-/// kept only with that capability, those after a line `{{^<capability>}}`
-/// only without it; the marking lines dropped.
+/// kept only with that capability, those between `{{^<capability>}}` and
+/// its `{{/<capability>}}` only without it; the marking lines dropped. A
+/// section may hold another: a line is kept when every section around it
+/// keeps it.
 fn sections(template : String, chosen : Array[String]) -> String {
   let kept = []
-  let mut dropping = false
+  let open : Array[Bool] = []
   for line in template.split("\n") {
     let mark = line.trim()
     if mark.has_prefix("{{") && mark.has_suffix("}}") && mark.length() > 5 {
       let capability = mark[3:mark.length() - 2].to_owned()
       match mark[2] {
         '#' => {
-          dropping = !chosen.contains(capability)
+          open.push(chosen.contains(capability))
           continue
         }
         '^' => {
-          dropping = chosen.contains(capability)
+          open.push(!chosen.contains(capability))
           continue
         }
         '/' => {
-          dropping = false
+          open.pop() |> ignore
           continue
         }
         _ => ()
       }
     }
-    if !dropping {
+    if open.iter().all(keep => keep) {
       kept.push(line)
     }
   }

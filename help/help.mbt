@@ -88,10 +88,14 @@ pub fn Arg::option(
 
 ///|
 /// A positional argument, `<name>`, or `[name]` when not `required`.
+/// `values`, when given, is every value it accepts, each with its help;
+/// another is refused. A command's verbs are the values of its positional
+/// `verb`.
 pub fn Arg::positional(
   name : String,
   help~ : String,
   required~ : Bool = true,
+  values~ : Array[(String, String)] = [],
 ) -> Arg {
   {
     kind: Positional,
@@ -101,7 +105,7 @@ pub fn Arg::positional(
     value_name: name,
     default: None,
     env: None,
-    values: [],
+    values,
     required,
   }
 }
@@ -612,6 +616,42 @@ pub fn[C] Help::topic_help(
   let faults = []
   let page = self.topic_page(self.topics[i], page, faults)
   answered(faults, page)
+}
+
+///|
+/// The positional argument whose values are a command's verbs.
+let verb : String = "verb"
+
+///|
+/// Each command `served` keeps, by the path a server answers it on, with
+/// its line in the index: `/<command>`, or `/<command>/<verb>` for each
+/// value its positional `verb` lists. Derived each time from the commands,
+/// so a command added to the manual has its path with no other edit.
+pub fn[C] Help::paths(
+  self : Help[C],
+  served~ : (C) -> Bool,
+) -> Array[(C, String, String)] {
+  let paths = []
+  for command in self.commands {
+    let (c, help) = command
+    if !served(c) {
+      continue
+    }
+    let title = "\{self.name} \{help.name}"
+    let text = self.expand(help.text, "`\{title}`", [])
+    let line = lines(text.trim(chars="\n ").to_owned())[0]
+    let verbs = match help.args.search_by(arg => arg.name == verb) {
+      Some(i) => help.args[i].values.map(value => value.0)
+      None => []
+    }
+    if verbs.is_empty() {
+      paths.push((c, "/\{help.name}", line))
+    }
+    for v in verbs {
+      paths.push((c, "/\{help.name}/\{v}", line))
+    }
+  }
+  paths
 }
 
 ///|

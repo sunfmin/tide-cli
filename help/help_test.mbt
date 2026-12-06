@@ -170,3 +170,55 @@ test "parse refuses an unknown command and answers --help" {
   )
   assert_true(help.parse(["run"]) is Run(Run, _))
 }
+
+///|
+/// A tool with verbs, and a command the server does not answer.
+enum Verbs {
+  Store
+  Local
+}
+
+///|
+impl @help.Command for Verbs with fn help(self) {
+  match self {
+    Store =>
+      @help.CommandHelp::new(
+        "store",
+        group="Run by the agent",
+        text="Answers the store.\n\nMore.",
+        args=[
+          @help.Arg::positional("verb", help="What of it.", values=[
+            ("export", "All of it."),
+            ("count", "How many."),
+          ]),
+        ],
+      )
+    Local =>
+      @help.CommandHelp::new("local", group="Run by the agent", text="Here.")
+  }
+}
+
+///|
+test "paths: one per command a server answers, one per verb, each with its line" {
+  let help = @help.Help::new("tool", text="Does it.", commands=[Run])
+  assert_eq(help.paths(served=_ => true).map(p => (p.1, p.2)), [
+    ("/run", "Runs it."),
+  ])
+  let verbs = @help.Help::new("tool", text="Does it.", commands=[Store, Local])
+  assert_eq(verbs.paths(served=c => c is Store).map(p => (p.1, p.2)), [
+    ("/store/export", "Answers the store."),
+    ("/store/count", "Answers the store."),
+  ])
+  // A command added to the manual has its path with no other edit.
+  assert_eq(verbs.paths(served=_ => true).map(p => p.1), [
+    "/store/export", "/store/count", "/local",
+  ])
+}
+
+///|
+test "parse refuses a verb its positional does not list" {
+  let help = @help.Help::new("tool", text="Does it.", commands=[Store])
+  assert_true(help.parse(["store", "count"]) is Run(Store, _))
+  guard help.parse(["store", "drop"]) is Refused(why) else { fail("drop ran") }
+  inspect(why, content="`<verb>` takes `export`, `count`, not `drop`")
+}

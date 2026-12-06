@@ -1,0 +1,206 @@
+///|
+/// The largest file the tests' server takes, in bytes.
+let max_file : Int64 = 16L
+
+///|
+/// What the tests' server answers what it refuses itself: the refusal's
+/// code, under a status of its own.
+fn refused(refusal : @serve.Refused) -> (Int32, Json) {
+  match refusal {
+    UnknownPath(path) =>
+      (404, { "error": Json::string(path), "code": "unknown_path" })
+    BadRequest(why) =>
+      (400, { "error": Json::string(why), "code": "bad_request" })
+    NotReady => (503, { "code": "not_ready" })
+    TooLarge(..) => (413, { "code": "too_large" })
+  }
+}
+
+///|
+/// Runs `body` against a server on a free loopback port that answers
+/// `POST /echo` and `POST /db/export` with the request it was sent, each
+/// file field with what its file holds; `body` is given the server's URL.
+async fn with_server(body : async (String) -> Unit) -> Unit {
+  @async.with_task_group(group => {
+    let url = Ref("")
+    group.spawn_bg(() => {
+      @serve.serve(
+        "127.0.0.1:0",
+        paths=["/echo", "/db/export"],
+        answer=request => {
+          guard request is Object(fields) else { return (400, request) }
+          let echoed : Map[String, Json] = Map([])
+          for key, value in fields {
+            echoed[key] = value
+          }
+          if fields.get("photo") is Some(String(at)) && at.has_prefix("/") {
+            echoed["photo"] = Json::string(@fs.read_text(at))
+          }
+          (200, Json::object(echoed))
+        },
+        refused~,
+        listening=at => url.val = at,
+        max_file~,
+      )
+    })
+    while url.val == "" {
+      @async.sleep(5)
+    }
+    body(url.val)
+    group.return_immediately()
+  })
+}
+
+///|
+async test "a request is answered on the path its command and verb name" {
+  with_server(url => {
+    let request : Json = { "command": "db", "verb": "export", "dry_run": false }
+    assert_eq(@serve.path(request), "/db/export")
+    assert_eq(@serve.call(url, request, max_file~), request)
+    assert_eq(@serve.call(url + "/", { "command": "echo" }, max_file~), {
+      "command": "echo",
+    })
+  })
+}
+
+///|
+async test "an unknown path is refused unknown_path, a body not JSON bad_request" {
+  with_server(url => {
+    let answer = @serve.call(url, { "command": "nosuch" }, max_file~)
+    assert_eq(answer, { "error": "POST /nosuch", "code": "unknown_path" })
+    let (head, body) = @http.post_text(url + "/echo", "{")
+    assert_eq(head.code, 400)
+    assert_eq(body.json(), {
+      "error": "the body is not JSON",
+      "code": "bad_request",
+    })
+  })
+}
+
+///|
+async test "healthz and readyz answer while it serves; the request id is echoed or made" {
+  with_server(url => {
+    let (head, body) = @http.get(url + "/healthz", headers={
+      "X-Request-Id": "abc-1",
+    })
+    assert_eq((head.code, body.json()), (200, { "live": true }))
+    assert_eq(head.headers.get("X-Request-Id"), Some("abc-1"))
+    let (head, body) = @http.get(url + "/readyz", headers={
+      "X-Request-Id": "not one token",
+    })
+    assert_eq((head.code, body.json()), (200, { "ready": true }))
+    guard head.headers.get("X-Request-Id") is Some(made) else {
+      fail("no request id")
+    }
+    assert_true(made != "not one token" && made != "", msg=made)
+  })
+}
+
+///|
+async test "a file is sent as a part its field names, and read on the server" {
+  let root = @fs.tmpdir(prefix="serve-test-")
+  defer @fs.remove(root, recursive=true)
+  @fs.write_text("\{root}/photo", "small")
+  with_server(url => {
+    let answer = @serve.call(
+      url,
+      { "command": "echo", "photo": Json::string("\{root}/photo"), "n": 1 },
+      files=["photo"],
+      max_file~,
+    )
+    assert_eq(answer, { "command": "echo", "photo": "small", "n": 1 })
+  })
+}
+
+///|
+async test "a file past the limit is refused too_large: by the client before it is read, by the server once read past" {
+  let root = @fs.tmpdir(prefix="serve-test-")
+  defer @fs.remove(root, recursive=true)
+  @fs.write_text("\{root}/photo", "seventeen bytes!!")
+  with_server(url => {
+    let request : Json = {
+      "command": "echo",
+      "photo": Json::string("\{root}/photo"),
+    }
+    let refused = refusal(() => {
+      @serve.call(url, request, files=["photo"], max_file~) |> ignore
+    })
+    assert_eq(refused, Some(TooLarge(file="\{root}/photo", limit=max_file)))
+    // Sent anyway, the server refuses it.
+    let form = "--b\r\nContent-Disposition: form-data; name=\"request\"\r\n\r\n{\"command\":\"echo\",\"photo\":\"photo\"}\r\n--b\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"photo\"\r\n\r\nseventeen bytes!!\r\n--b--\r\n"
+    let (head, body) = @http.post_binary(url + "/echo", @utf8.encode(form), headers={
+      "Content-Type": "multipart/form-data; boundary=b",
+    })
+    assert_eq((head.code, body.json()), (413, { "code": "too_large" }))
+    // A body past the file's limit and the room beside it is refused as it
+    // is read.
+    let big = "x".repeat((max_file + @serve.ROOM).to_int() + 1)
+    let (head, _) = @http.post_text(url + "/echo", big)
+    assert_eq(head.code, 413)
+  })
+}
+
+///|
+async test "serve refuses an address other than loopback, and one it cannot listen on" {
+  let never = (_ : Json) => (200, Json::null())
+  let not_loopback = refusal(() => {
+    @serve.serve(
+      "0.0.0.0:0",
+      paths=[],
+      answer=request => never(request),
+      refused~,
+      listening=_ => (),
+      max_file~,
+    )
+  })
+  assert_eq(not_loopback, Some(NotLoopback("0.0.0.0:0")))
+  assert_true(@serve.loopback("127.0.0.1:7878"))
+  assert_true(@serve.loopback("[::1]:7878"))
+  assert_true(!@serve.loopback("127.evil:7878"))
+  with_server(url => {
+    let taken = url.strip_prefix("http://").unwrap().to_owned()
+    let failed = refusal(() => {
+      @serve.serve(
+        taken,
+        paths=[],
+        answer=request => never(request),
+        refused~,
+        listening=_ => (),
+        max_file~,
+      )
+    })
+    assert_true(failed is Some(ListenFailed(..)))
+  })
+}
+
+///|
+async test "a server that is not there is refused no_server" {
+  let refused = refusal(() => {
+    @serve.call("http://127.0.0.1:1", { "command": "echo" }, max_file~)
+    |> ignore
+  })
+  assert_true(refused is Some(NoServer(server="http://127.0.0.1:1", ..)))
+}
+
+///|
+test "help api lists each path with its command's line" {
+  let api = @serve.api("x", [("/db/export", "Answers the store whole.")])
+  assert_true(api.has_prefix("The paths `x serve` answers"), msg=api)
+  assert_true(
+    api.contains(
+      "- `POST /db/export`: `x db export`, Answers the store whole.\n",
+    ),
+    msg=api,
+  )
+}
+
+///|
+/// What `run` refused, if it did.
+async fn refusal(
+  run : async () -> Unit raise @serve.ServeError,
+) -> @serve.ServeError? {
+  run() catch {
+    error => return Some(error)
+  }
+  None
+}
