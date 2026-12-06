@@ -10,9 +10,16 @@ agent-cli's MoonBit version. agent-cli (`sunfmin/agent-cli`) is the rules, and t
 - the runtime of the capabilities (database, server, jobs, streams, sessions, operators, support);
 - release.
 
-What each agent-cli rule and part becomes, and the order the layers are built in, is decided in `docs/adr/`, starting at ADR 0001. Today the binary only names itself.
+What each agent-cli rule and part becomes, and the order the layers are built in, is decided in `docs/adr/`, starting at ADR 0001. Built so far: layer 1, the help library and the output contract; the binary itself only names itself.
+
+## Where things are
+
+- `help/`: the help library. A tool writes its help on its types (each command, an enum of refusal codes, a topic); the manual answers `--help`, `<command> --help`, `help <topic>` and `help all`, parses argv from the same description, and `check` is the one test that keeps it whole.
+- `output/`: the output contract: one JSON object on stdout, a refusal `{"error": "…"}` with exit 1, a broken pipe a quiet end.
+- `examples/plans/`: a tool wired to both; its tests run its real binary.
 
 ## Build and run
 
 - `moon run cmd/main`: runs the binary (MoonBit at the version `.moon-version` pins, native target).
+- `moon run examples/plans -- --help`: the example tool's index.
 - `./gate.sh`: everything a change must pass before it lands.
