@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "tide-cli's adapted topics hold only their MoonBit form.",
+  "source": "docs/adr/0003-the-language-independent-rules-move-to-a-home-both-read.md:7",
+  "why": "how tide-cli's manual is built, kept by a test once it embeds agent-cli's rules"
+}

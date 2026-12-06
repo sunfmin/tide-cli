@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**Lengths**: `proof_require: s.length() <= 10` and `a[0]` in a contracted body are refused (`unsupported primitive operator in logic body`). A bound on a text's or an array's length is a type whose only constructor checks it.",
+  "source": "docs/adr/0004-rust-parts-become-moonbit-packages-proofs-and-core-libraries.md:16",
+  "why": "what MoonBit, moon prove or agent-cli is today, the evidence a decision rests on, not a behaviour of tide-cli"
+}

@@ -1,54 +1,15 @@
 # tide-cli
 
-tide, an agent CLI, written in MoonBit and built for the native target. What it does and in what order is decided in `docs/adr/`.
+agent-cli's MoonBit version: the rules and the generator for command-line tools written in MoonBit, read first by an AI agent. What it holds and the order it is built in: `docs/adr/`, from ADR 0001.
 
 - **Toolchain:** the gate runs the moon at `$HOME/.moon/bin` and fails unless `moon version` prints what `.moon-version` holds. Moving the toolchain is a change of its own: update `.moon-version` in the same commit that makes the code pass on the new version.
-- **`./gate.sh` is "may land".** It runs format, check with warnings denied, the tests and a release build, all for native, then docfit and truefit.
-- **slimfit is not wired yet:** it has no MoonBit preset (slimfit#229). The tests run with `moon test` until it has one.
+- **`./gate.sh` is "may land".** Format, check with warnings denied, tests and a release build, all for native, then docfit and truefit.
+- **slimfit is not wired yet:** it has no MoonBit preset. Tests run with `moon test` until it has one.
+- **agent-cli is read, never changed here.** A change it needs is an issue on the `agent-cli` checkout.
 
-## Project Structure
+## MoonBit conventions
 
-- MoonBit packages are organized per directory; each directory contains a
-  `moon.pkg` file listing its dependencies. Each package has its files and
-  blackbox test files (ending in `_test.mbt`) and whitebox test files (ending in
-  `_wbtest.mbt`).
-
-- In the toplevel directory, there is a `moon.mod` file listing module
-  metadata.
-
-## Coding convention
-
-- MoonBit code is organized in block style, each block is separated by `///|`,
-  the order of each block is irrelevant. In some refactorings, you can process
-  block by block independently.
-
-- Try to keep deprecated blocks in file called `deprecated.mbt` in each
-  directory.
-
-## Tooling
-
-- `moon fmt` is used to format your code properly.
-
-- `moon ide` provides project navigation helpers like `peek-def`, `outline`, and
-  `find-references`. See $moonbit-agent-guide for details.
-
-- `moon info` is used to update the generated interface of the package, each
-  package has a generated interface file `.mbti`, it is a brief formal
-  description of the package. If nothing in `.mbti` changes, this means your
-  change does not bring the visible changes to the external package users, it is
-  typically a safe refactoring.
-
-- In the last step, run `moon info && moon fmt` to update the interface and
-  format the code. Check the diffs of `.mbti` file to see if the changes are
-  expected.
-
-- Run `moon test` to check tests pass. MoonBit supports snapshot testing; when
-  changes affect outputs, run `moon test --update` to refresh snapshots.
-
-- Prefer `assert_eq` or `assert_true(pattern is Pattern(...))` for results that
-  are stable or very unlikely to change. For snapshot tests that record
-  structured debugging output, derive `Debug` and use `debug_inspect`, rather
-  than deriving `Show` for debugging. For solid, well-defined results (e.g.
-  scientific computations), prefer assertion tests. You can use
-  `moon coverage analyze > uncovered.log` to see which parts of your code are
-  not covered by tests.
+- A package is a directory with a `moon.pkg`; blackbox tests end `_test.mbt`, whitebox tests `_wbtest.mbt`.
+- Code is in blocks separated by `///|`.
+- Last step of a change: `moon info && moon fmt`, then read the `.mbti` diff: a change there is a change to what the package offers.
+- `moon test --update` refreshes snapshots; prefer `assert_eq` for stable results.

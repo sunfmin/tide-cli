@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**Topics only some tools need dropped**: a capability is chosen per tool, so its topic stays.",
+  "source": "docs/adr/0002-each-agent-cli-topic-holds-is-adapted-or-does-not-apply.md:41",
+  "why": "a rejected option"
+}

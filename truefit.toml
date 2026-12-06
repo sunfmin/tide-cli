@@ -2,3 +2,34 @@
 # with the test that checks it (`truefit --help`).
 [promises]
 sources = ["CLAUDE.md", "docs/adr/*.md"]
+# moon test -v prints `[module] test <file>:<line> ("<name>") ok` for each test.
+tests = "PATH=$HOME/.moon/bin:$PATH moon test --target native -v 2>&1 | sed -n 's/.*(\"\\(.*\\)\") ok$/\\1/p'"
+
+[[promise]]
+name = "the-binary-names-itself-tide-cli"
+says = "the binary names itself `tide-cli`"
+source = "docs/adr/0001-tide-cli-is-agent-cli-s-moonbit-version-built-in-layers.md:5"
+check = ["test the binary names itself tide-cli"]
+
+# The manual that embeds agent-cli's rules is layer 2 (ADR 0001); it lands
+# with the pin of agent-cli's commit, `.agent-cli-rev`, and its tests.
+[[promise]]
+name = "embedded-rules-are-the-pinned-commit-s"
+says = "A test fails when the embedded text differs from the pinned commit's"
+source = "docs/adr/0003-the-language-independent-rules-move-to-a-home-both-read.md:7"
+kept = "tide-cli's manual is not built yet"
+kept_while_absent = [".agent-cli-rev"]
+
+[[promise]]
+name = "adapted-topics-hold-only-moonbit"
+says = "tide-cli's adapted topics hold only their MoonBit form."
+source = "docs/adr/0003-the-language-independent-rules-move-to-a-home-both-read.md:7"
+kept = "tide-cli's manual is not built yet"
+kept_while_absent = [".agent-cli-rev"]
+
+[[promise]]
+name = "a-topic-read-whole-names-no-rust"
+says = "Until agent-cli has split a topic, tide-cli reads it whole only if it names no Rust; for the rest, tide-cli's manual holds the MoonBit form alone."
+source = "docs/adr/0003-the-language-independent-rules-move-to-a-home-both-read.md:9"
+kept = "tide-cli's manual is not built yet"
+kept_while_absent = [".agent-cli-rev"]

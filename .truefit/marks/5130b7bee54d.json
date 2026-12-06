@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "Until agent-cli has split a topic, tide-cli reads it whole only if it names no Rust; for the rest, tide-cli's manual holds the MoonBit form alone.",
+  "source": "docs/adr/0003-the-language-independent-rules-move-to-a-home-both-read.md:9",
+  "why": "how tide-cli's manual is built, kept by a test once it embeds agent-cli's rules"
+}

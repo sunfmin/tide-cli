@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "sunfmin/tide/cmd/main"
+package "sunfmin/tide-cli/cmd/main"
 
 // Values
 
