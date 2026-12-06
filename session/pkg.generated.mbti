@@ -1,0 +1,62 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "sunfmin/tide-cli/session"
+
+import {
+  "moonbitlang/core/debug",
+  "sunfmin/tide-cli/db",
+}
+
+// Values
+pub const ACCESS_MS : Int64 = 900000
+
+pub const REFRESH_MS : Int64 = 2592000000
+
+pub fn hashed(String) -> String
+
+pub fn issue(@db.Tx, String, Keys, now? : Int64) -> Pair raise
+
+pub fn logout(@db.Store, String, dry_run~ : Bool, now? : Int64) -> Bool raise
+
+pub fn now() -> Int64
+
+pub fn refresh(@db.Store, String, Keys, now? : Int64) -> Pair raise
+
+pub fn revoke(@db.Store, String, dry_run~ : Bool, now? : Int64) -> Int32 raise
+
+pub let tables : String
+
+pub fn verify(@db.Store, String, Keys) -> Verified raise
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror SessionError {
+  NoKeys(String)
+  Expired
+  Bad(String)
+  Reused
+}
+
+// Types and methods
+pub struct Keys {
+  keys : Array[Bytes]
+}
+pub fn Keys::parse(String) -> Self raise SessionError
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Pair {
+  user : String
+  access : String
+  access_expires : Int64
+  refresh : String
+  refresh_expires : Int64
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Verified {
+  user : String
+  session : String
+}
+
+// Type aliases
+
+// Traits

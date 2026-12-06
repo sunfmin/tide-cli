@@ -1,0 +1,22 @@
+// The runtime of the capability `session`: a tool's users' sessions, every
+// rule of `tide-cli help sessions` but the login itself held here: the
+// pair a login issues, the access token signed and verified, the refresh
+// token kept as its hash and traded once, a session's chain ended by a
+// reuse, a logout or a revoke. `tide-cli add session` copies this package
+// into the tool as it is, each file headed as the skeleton's, its import of
+// `db` renamed to the tool's.
+// It rests on `db`, linked from SQLite's C amalgamation: native only.
+supported_targets = "+native"
+
+import {
+  "sunfmin/tide-cli/db",
+  "moonbitlang/x/crypto",
+  "moonbitlang/x/jwt",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/env",
+}
+
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+} for "test"
