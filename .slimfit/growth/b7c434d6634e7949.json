@@ -1,0 +1,10 @@
+{
+  "tree": "1ba4246d888f17910eb58d9e29991358450686d4+d1fba762150c532c",
+  "lines": 472,
+  "serves": "tide-cli#14",
+  "considered": "db's runtime and templates (ADR 0010) as the shape to copy, reused: sections, files_table, plan; moonbitlang/core/async/http's Server::run_forever, not used since cancellation cuts connections in flight; a hand list of requests for paths, replaced by Help::paths from the manual",
+  "reviewer": "codex:01a24b96-81ed-7dd0-83b3-b94776480a72:default",
+  "author": "claude-code:e05d6f15-ec96-53ca-b2b5-7c3bfe6a19e1:opus",
+  "cut": "In skeleton/templates/cmd/main/main.mbt.tmpl, build the manual once with capability sections around individual options and command entries, and share carry’s local dispatch with a conditional --server branch. In skeleton/templates/core/core.mbt.tmpl, use one Refusal::all list with capability sections around its entries. In skeleton/templates/service/service.mbt.tmpl, share signatures by gating only the caller and db parameters, and convert each Answer to status and JSON at one point. In serve/serve.mbt, return one optional temporary directory and remove the array and cleanup loop, since each multipart request creates at most one directory.",
+  "answer": "Made: serve/serve.mbt returns one optional temp dir, no array or loop; service converts an answer to status and JSON in one function, replied. Not made: one Refusal::all list, shared signatures and one manual with sectioned entries, because each generated tool's gate runs moon fmt --check and moon fmt writes a short list or signature on one line and a long one across lines, so the core-only and db-only forms must stay one-liners while the serve forms are multi-line; sectioning entries inside one form makes the tool fail its own gate (tried: the core tool's Refusal::all came out reformatted). Sharing carry was tried and reverted: tools with db or serve need it and sections have no 'either', so it came out 19 lines longer than the two it replaced."
+}

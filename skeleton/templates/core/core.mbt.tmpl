@@ -16,6 +16,35 @@ pub(all) enum Request {
 {{/db}}
 }
 
+{{#serve}}
+///|
+/// Who asks for a command, which `handle` decides from, never from the path
+/// it was sent to. `serve` listens on loopback only, without an
+/// authenticator, so every caller is `Anyone`, and so is a local run.
+#derive(Eq, Debug)
+pub(all) enum Caller {
+  Anyone
+}
+
+///|
+/// The largest file a command takes, in bytes: one larger is refused
+/// `too_large`, before it is read locally, and once the server has read
+/// past it when served.
+pub const MAX_FILE : Int64 = 10485760L
+
+///|
+/// The fields of `request` that hold a file's path on the caller's machine,
+/// which a client sends as parts of its body: none yet.
+pub fn Request::files(self : Request) -> Array[String] {
+  match self {
+    Doctor => []
+{{#db}}
+    Changes(..) | Db(_) => []
+{{/db}}
+  }
+}
+
+{{/serve}}
 {{#db}}
 ///|
 /// The verbs of `{{name}} db`.
@@ -48,17 +77,52 @@ pub(all) enum Refusal {
   /// `changes --since` names a cursor older than the changes kept.
   CursorExpired
 {{/db}}
+{{#serve}}
+  /// A method and path `serve` does not answer.
+  UnknownPath
+  /// A body sent to `serve` that is not a request.
+  BadRequest
+  /// `serve` given an address other than loopback.
+  NotLoopback
+  /// `serve` cannot listen on the address.
+  ListenFailed
+  /// `--server` cannot be reached.
+  NoServer
+  /// `/readyz` while `serve` drains.
+  NotReady
+  /// A file larger than `MAX_FILE`.
+  TooLarge
+{{/serve}}
 }
 
 ///|
 /// Every refusal, in the order the manual lists them.
 pub fn Refusal::all() -> Array[Refusal] {
+{{^serve}}
 {{^db}}
   [Usage]
 {{/db}}
 {{#db}}
   [Usage, BadStore, StoreNewer, CursorExpired]
 {{/db}}
+{{/serve}}
+{{#serve}}
+  [
+    Usage,
+{{#db}}
+    BadStore,
+    StoreNewer,
+    CursorExpired,
+{{/db}}
+    UnknownPath,
+    BadRequest,
+    NotLoopback,
+    ListenFailed,
+    NoServer,
+    NotReady,
+    TooLarge,
+  ]
+{{/serve}}
 }
 
 ///|
@@ -70,6 +134,15 @@ pub impl @help.Table for Refusal with fn code(self) {
     StoreNewer => "store_newer"
     CursorExpired => "cursor_expired"
 {{/db}}
+{{#serve}}
+    UnknownPath => "unknown_path"
+    BadRequest => "bad_request"
+    NotLoopback => "not_loopback"
+    ListenFailed => "listen_failed"
+    NoServer => "no_server"
+    NotReady => "not_ready"
+    TooLarge => "too_large"
+{{/serve}}
   }
 }
 
@@ -86,6 +159,22 @@ pub impl @help.Table for Refusal with fn help(self) {
     CursorExpired =>
       "`changes --since` names a cursor older than the changes the store keeps: read the store whole again, then follow on from the cursor it answers."
 {{/db}}
+{{#serve}}
+    UnknownPath =>
+      "A method and path `serve` does not answer (404): `{{name}} help api` lists those it does."
+    BadRequest =>
+      "The body sent to `serve` is not a request (400): send the whole request as JSON, as `{{name}} --server` does."
+    NotLoopback =>
+      "`serve` was given an address other than loopback: without an authenticator it listens on `127.0.0.1` only."
+    ListenFailed =>
+      "`serve` cannot listen on the address, such as a port in use: the message says why."
+    NoServer =>
+      "`--server` (`{{NAME}}_SERVER`) cannot be reached, or answered what is not an answer (502): check `{{name}} serve` runs there."
+    NotReady =>
+      "`serve` is draining, sent SIGTERM (503): it answers what it is answering, then ends."
+    TooLarge =>
+      "A file larger than `{{name}}` takes (413), {const:MAX_FILE} bytes: refused before it is read, or once the server has read past it."
+{{/serve}}
   }
 }
 
@@ -106,6 +195,10 @@ pub(all) struct Fault {
 pub(all) enum Answer {
   /// `doctor`'s answer: each finding with its fix.
   Doctor(findings~ : FixedArray[Finding])
+{{#serve}}
+  /// `serve`'s first line, once it listens: its URL.
+  Serving(url~ : String)
+{{/serve}}
 {{#db}}
   /// `changes`' answer: each change after `--since`, and the store's cursor
   /// to follow on from. Each change is its JSON as text: `moon prove`
@@ -156,8 +249,54 @@ pub fn Refusal::exit_code(
     StoreNewer => ExitCode::new(4)
     CursorExpired => ExitCode::new(5)
 {{/db}}
+{{#serve}}
+    UnknownPath => ExitCode::new(6)
+    BadRequest => ExitCode::new(7)
+    NotLoopback => ExitCode::new(8)
+    ListenFailed => ExitCode::new(9)
+    NoServer => ExitCode::new(10)
+    NotReady => ExitCode::new(11)
+    TooLarge => ExitCode::new(12)
+{{/serve}}
   }
 }
+{{#serve}}
+
+///|
+/// The HTTP status a refusal answers with, derived beside its exit code, so
+/// a served command and a local one refuse alike.
+pub fn Refusal::status(self : Refusal) -> Int32 {
+  match self {
+    Usage => 400
+{{#db}}
+    BadStore => 500
+    StoreNewer => 409
+    CursorExpired => 410
+{{/db}}
+    UnknownPath => 404
+    BadRequest => 400
+    NotLoopback => 400
+    ListenFailed => 500
+    NoServer => 502
+    NotReady => 503
+    TooLarge => 413
+  }
+}
+
+///|
+/// The HTTP status of an answer: 200, or the first fault's.
+pub fn Answer::status(self : Answer) -> Int32 {
+  match self {
+    Refused(faults~, ..) =>
+      if faults.length() > 0 {
+        faults[0].code.status()
+      } else {
+        500
+      }
+    _ => 200
+  }
+}
+{{/serve}}
 
 ///|
 /// The answer when the arguments did not parse: `message` says why.

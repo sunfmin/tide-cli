@@ -81,6 +81,9 @@ pub impl @json.FromJson for Fault with fn from_json(json, path) {
 pub impl ToJson for Answer with fn to_json(self) {
   match self {
     Doctor(findings~) => { "findings": ToJson::to_json(findings) }
+{{#serve}}
+    Serving(url~) => { "serving": ToJson::to_json(url) }
+{{/serve}}
 {{#db}}
     Changes(changes~, cursor~) =>
       {
@@ -102,6 +105,10 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
   }
   if object.get("findings") is Some(findings) {
     Doctor(findings=@json.from_json(findings, path~))
+{{#serve}}
+  } else if object.get("serving") is Some(String(url)) {
+    Serving(url~)
+{{/serve}}
 {{#db}}
   } else if object.get("changes") is Some(Array(changes)) &&
     object.get("cursor") is Some(String(cursor)) {

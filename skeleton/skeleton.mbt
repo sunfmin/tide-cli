@@ -1,7 +1,7 @@
 ///|
 /// The skeleton's version: what a file's header records, so `upgrade` can
 /// tell which skeleton wrote it.
-pub const VERSION : Int32 = 3
+pub const VERSION : Int32 = 4
 
 ///|
 /// The header's words, before the version and the hash.
@@ -72,6 +72,9 @@ let files_table : Array[(String, String, Kind, String)] = [
   ("db/moon.pkg", v_db_moon_pkg, Skeleton, "db"),
   ("db/db.mbt", v_db_db_mbt, Skeleton, "db"),
   ("db/db_test.mbt", v_db_db_test_mbt, Skeleton, "db"),
+  ("serve/moon.pkg", v_serve_moon_pkg, Skeleton, "serve"),
+  ("serve/serve.mbt", v_serve_serve_mbt, Skeleton, "serve"),
+  ("serve/serve_test.mbt", v_serve_serve_test_mbt, Skeleton, "serve"),
   (record_path, t_record, Record, ""),
 ]
 
@@ -115,32 +118,34 @@ fn filled(
 ///|
 /// `template` with its sections resolved for the capabilities `chosen`: the
 /// lines between a line `{{#<capability>}}` and a line `{{/<capability>}}`
-/// kept only with that capability, those after a line `{{^<capability>}}`
-/// only without it; the marking lines dropped.
+/// kept only with that capability, those between `{{^<capability>}}` and
+/// its `{{/<capability>}}` only without it; the marking lines dropped. A
+/// section may hold another: a line is kept when every section around it
+/// keeps it.
 fn sections(template : String, chosen : Array[String]) -> String {
   let kept = []
-  let mut dropping = false
+  let open : Array[Bool] = []
   for line in template.split("\n") {
     let mark = line.trim()
     if mark.has_prefix("{{") && mark.has_suffix("}}") && mark.length() > 5 {
       let capability = mark[3:mark.length() - 2].to_owned()
       match mark[2] {
         '#' => {
-          dropping = !chosen.contains(capability)
+          open.push(chosen.contains(capability))
           continue
         }
         '^' => {
-          dropping = chosen.contains(capability)
+          open.push(!chosen.contains(capability))
           continue
         }
         '/' => {
-          dropping = false
+          open.pop() |> ignore
           continue
         }
         _ => ()
       }
     }
-    if !dropping {
+    if open.iter().all(keep => keep) {
       kept.push(line)
     }
   }

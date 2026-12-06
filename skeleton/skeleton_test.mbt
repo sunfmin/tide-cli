@@ -241,3 +241,53 @@ test "a capability's modules go into moon.mod's import block, each once" {
     "name = \"plans\"\n\nimport {\n  \"moonbitstack/moondb@0.3.3\",\n  \"moonbitstack/moonsqlite@0.4.2\",\n}\n",
   )
 }
+
+///|
+test "add serve after db writes the runtime, both capabilities' sections nested, and no module" {
+  let files = plans()
+  guard @skeleton.add(files, "db", dir="plans") is Ok(db) else {
+    fail("refused")
+  }
+  for w in db.written {
+    files[w.path] = w.text
+  }
+  guard @skeleton.add(files, "serve", dir="plans") is Ok(plan) else {
+    fail("refused")
+  }
+  let paths = plan.written.map(w => w.path)
+  for
+    path in [
+      "serve/serve.mbt", "serve/serve_test.mbt", "serve/moon.pkg", "core/core.mbt",
+      "service/service.mbt", "cmd/main/main.mbt",
+    ] {
+    assert_true(paths.contains(path), msg=path)
+  }
+  assert_true(!paths.contains("moon.mod"))
+  assert_true(
+    written(plan, @skeleton.record_path).has_suffix(
+      "\ncapabilities = [\"db\", \"serve\"]\n",
+    ),
+  )
+  // A section inside another is kept only with both.
+  let service = written(plan, "service/service.mbt")
+  assert_true(
+    service.contains("handle(request, caller=Anyone, db~)"),
+    msg=service,
+  )
+  let main = written(plan, "cmd/main/main.mbt")
+  assert_true(main.contains("env=\"PLANS_SERVER\""), msg=main)
+  assert_true(
+    main.contains("commands=[Doctor, Changes, Db, Serve, Help]"),
+    msg=main,
+  )
+  assert_true(!main.contains("{{"), msg=main)
+  // Without db, serve's handle takes no store.
+  guard @skeleton.add(plans(), "serve", dir="plans") is Ok(alone) else {
+    fail("refused")
+  }
+  let service = written(alone, "service/service.mbt")
+  assert_true(
+    service.contains("replied(handle(request, caller=Anyone))\n"),
+    msg=service,
+  )
+}

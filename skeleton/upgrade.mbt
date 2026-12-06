@@ -31,6 +31,7 @@ pub(all) struct Plan {
 /// tool's `moon.mod`, at the versions tide-cli's own `moon.mod` pins.
 let capabilities : Array[(String, Array[String])] = [
   ("db", ["moonbitstack/moonsqlite", "moonbitstack/moondb"]),
+  ("serve", []),
 ]
 
 ///|

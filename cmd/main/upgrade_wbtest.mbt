@@ -199,17 +199,21 @@ async test "tide-cli add refuses a capability it does not add, writing nothing" 
   let dir = fresh(root)
   older(dir)
   let before = snapshot(dir)
-  let (code, out, _) = tide_cli(["add", "serve", "--dir", dir])
+  let (code, out, _) = tide_cli(["add", "jobs", "--dir", dir])
   assert_eq(code, 1)
   let answer = object(out)
   assert_eq(codes(answer), ["unknown_capability"])
   assert_eq(
     answer.get("error"),
-    Some(Json::string("`serve` is no capability tide-cli adds: it adds `db`")),
+    Some(
+      Json::string(
+        "`jobs` is no capability tide-cli adds: it adds `db`, `serve`",
+      ),
+    ),
   )
   assert_eq(snapshot(dir), before)
   // Every fault at once: no record, and no such capability.
-  let (code, out, _) = tide_cli(["add", "serve", "--dir", "\{root}/none"])
+  let (code, out, _) = tide_cli(["add", "jobs", "--dir", "\{root}/none"])
   assert_eq(code, 1)
   assert_eq(codes(object(out)), ["no_skeleton", "unknown_capability"])
 }
@@ -247,6 +251,55 @@ async test "tide-cli add db gives a new tool its store and the tool's gate stays
   assert_eq(listed(answered(["add", "db", "--dir", dir]), "written"), [])
   assert_eq(rules(doctor(dir)), [])
   // The tests `add` wrote run in the gate: the store's own, and the binary's.
+  let gate = @process.run(
+    "\{dir}/gate.sh",
+    [],
+    cwd=dir,
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=_ => true,
+  )
+  assert_eq(
+    gate.exit_code,
+    0,
+    msg="\{gate.stdout_text()}\n\{gate.stderr_text()}",
+  )
+}
+
+///|
+async test "tide-cli add serve gives a new tool its server and client and the tool's gate stays green" {
+  let root = scratch()
+  defer @fs.remove(root, recursive=true)
+  let dir = "\{root}/x"
+  let (code, out, _) = tide_cli(["new", "x", "--dir", dir])
+  assert_eq(code, 0, msg=out)
+  let written = listed(answered(["add", "serve", "--dir", dir]), "written")
+  assert_true(
+    written.contains(
+      (
+        "\{dir}/serve/serve.mbt",
+        "missing: this skeleton writes it with `serve`",
+      ),
+    ),
+  )
+  assert_eq(written.last().map(w => w.0), Some("\{dir}/tide-cli.toml"))
+  // Every file as the skeleton writes it with `serve`, which imports no
+  // module: the async runtime is moonbitlang/core's.
+  for file in @skeleton.files("x", chosen=["serve"]) {
+    if file.0 != @skeleton.record_path {
+      assert_eq(@fs.read_text("\{dir}/\{file.0}"), file.1, msg=file.0)
+    }
+  }
+  assert_true(
+    @fs.read_text("\{dir}/tide-cli.toml").contains(
+      "\ncapabilities = [\"serve\"]\n",
+    ),
+  )
+  // Added once: again, it writes nothing, and doctor finds no drift.
+  assert_eq(listed(answered(["add", "serve", "--dir", dir]), "written"), [])
+  assert_eq(rules(doctor(dir)), [])
+  // The tests `add` wrote run in the gate: the runtime's own, and the
+  // binary's, which start its server and stop it.
   let gate = @process.run(
     "\{dir}/gate.sh",
     [],

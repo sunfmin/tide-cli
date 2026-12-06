@@ -22,7 +22,7 @@ pub struct Arg {
 }
 pub fn Arg::flag(String, help~ : String, short? : Char) -> Self
 pub fn Arg::option(String, help~ : String, value_name? : String, default? : String, env? : String, values? : Array[(String, String)], short? : Char) -> Self
-pub fn Arg::positional(String, help~ : String, required? : Bool) -> Self
+pub fn Arg::positional(String, help~ : String, required? : Bool, values? : Array[(String, String)]) -> Self
 
 pub struct CommandHelp {
   // private fields
@@ -38,6 +38,7 @@ pub fn[C] Help::index(Self[C]) -> String raise Faults
 pub fn[C] Help::manual(Self[C]) -> String raise Faults
 pub fn[C : Command] Help::new(String, text~ : String, args? : Array[Arg], commands~ : Array[C]) -> Self[C]
 pub fn[C] Help::parse(Self[C], Array[String], env? : Map[String, String]) -> Parsed[C]
+pub fn[C] Help::paths(Self[C], served~ : (C) -> Bool) -> Array[(C, String, String)]
 pub fn[C] Help::reference(Self[C], Topic) -> String
 pub fn[C, T : Table] Help::table(Self[C], String, Array[T]) -> Self[C]
 pub fn[C] Help::topic(Self[C], Topic) -> Self[C]

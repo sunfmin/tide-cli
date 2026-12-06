@@ -84,7 +84,7 @@ fn refused_values(
     for value in matches.values.get(arg.name).unwrap_or([]) {
       if !arg.values.iter().any(accepted => accepted.0 == value) {
         refused.push(
-          "`--\{arg.name}` takes \{joined(arg.values.map(v => v.0))}, not `\{value}`",
+          "`\{named(arg)}` takes \{joined(arg.values.map(v => v.0))}, not `\{value}`",
         )
       }
     }
@@ -145,5 +145,14 @@ pub fn[C] Help::parse(
       Refused("\{why}; run `\{self.name} --help`")
     }
     Help(_) | Version(_) => Refused("run `\{self.name} --help`")
+  }
+}
+
+///|
+/// How a refusal names `arg`: `<name>` for a positional, else `--<name>`.
+fn named(arg : Arg) -> String {
+  match arg.kind {
+    Positional => "<\{arg.name}>"
+    _ => "--\{arg.name}"
   }
 }

@@ -14,3 +14,5 @@
 - **Drift**: where a tool's repository departs from the rules, as `tide-cli doctor` reads it from the tool's files: a finding of one rule, with its fix; `tide-cli next` answers each rule's findings as one task.
 - **Capability**: what a tool chooses beyond the core (`db`, `serve`, …); `tide-cli add` adds it, and tide-cli.toml's `capabilities` records it.
 - **Runtime**: a capability's code, kept in tide-cli as a package and copied into a tool that chose it, headed as the skeleton's.
+- **Caller**: who asks a tool for a command, an enum of the tool's core that `handle` takes beside the `Request` and decides from; without an authenticator every caller, and a local run, is `Anyone`.
+- **Path**: the `POST /<command>[/<verb>]` a served command answers on, derived from the manual each time, never listed by hand.

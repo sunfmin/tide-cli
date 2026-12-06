@@ -82,3 +82,15 @@ name = "capability-sections-kept-only-with-the-capability"
 says = "lines between `{{#db}}` and `{{/db}}` kept only with the capability, after `{{^db}}` only without it"
 source = "docs/adr/0010-a-capability-s-runtime-is-a-package-copied-into-the-tool.md:9"
 check = ["test the name fills every template and seeds and the record are not headed"]
+
+[[promise]]
+name = "a-command-added-to-the-manual-is-served"
+says = "A command added to the manual is served with no other edit"
+source = "docs/adr/0011-serve-s-runtime-derives-its-paths-from-the-manual-and-drains-on-cancellation.md:9"
+check = ["test paths: one per command a server answers and one per verb each with its line", "test tide-cli add serve gives a new tool its server and client and the tool's gate stays green"]
+
+[[promise]]
+name = "a-draining-server-answers-what-is-in-flight"
+says = "a request in flight is answered, and a connection already open answers `/readyz` `not_ready`"
+source = "docs/adr/0011-serve-s-runtime-derives-its-paths-from-the-manual-and-drains-on-cancellation.md:13"
+check = ["test tide-cli add serve gives a new tool its server and client and the tool's gate stays green"]
