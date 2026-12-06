@@ -1,0 +1,10 @@
+{
+  "tree": "935928db2243a7a0304a057d58142e3d93b8a6f2+d1fba762150c532c",
+  "lines": 268,
+  "serves": "tide-cli#15",
+  "considered": "serve/'s call and its http client (cannot read a response before its request body ends, so the stream client is the socket's own); a stream/ package holding the HTTP too (would split serve's request id, log line and drain); a list of stream commands in the binary (a second home beside the help)",
+  "reviewer": "codex:01a24bac-93be-73f1-9eaf-a620ba4bafb8:default",
+  "author": "claude-code:cc3979d8-c8fd-5ec7-b944-01e7d3492d06:opus",
+  "cut": "In skeleton/templates/cmd/main/main.mbt.tmpl, build one command list with capability-gated entries and keep one local stream runner with capability-gated `handle` arguments. In skeleton/templates/core/core.mbt.tmpl, build one `Refusal::all` list with capability-gated entries. In skeleton/templates/service/service.mbt.tmpl, share the stream-enabled `handle` signature and caller guard across the database and no-database cases. In serve/serve.mbt, match the optional `streamed` callback at dispatch and pass it to `Respond::stream`, removing both the stream-list normalization and the unreachable 500 branch.",
+  "answer": "serve.mbt: done, stream() takes the callback matched at dispatch, no normalization, no 500 branch. service.mbt.tmpl: done, one handle head for db and no-db, the stream signature once with db~ in a section. main.mbt.tmpl command lists and the local runner, and core.mbt.tmpl Refusal::all: not done, because every tool's gate runs moon fmt --check and moon fmt puts a list or a call on one line when it fits: [Doctor, Help] and [Usage] and @service.handle(request, input~, events~) are one line in some sets of capabilities and several in others, so a single multi-line form with gated entries fails fmt for the small sets (checked: each of the 8 sets of capabilities is generated and diffed against moon fmt)."
+}
