@@ -53,7 +53,7 @@ async test "a job is answered at once, queued, and its runner finishes it with i
 }
 
 ///|
-async test "a job past its lease reads lost, with no runner to notice, and is taken on after its last step done" {
+async test "a job past its lease reads lost with no runner to notice and is taken on after its last step done" {
   with_jobs(store => {
     let id = queue(store, { "command": "tick" })
     guard claim(store, Some(id), 1, 4) is Some(_) else { fail("not taken") }

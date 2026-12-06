@@ -129,7 +129,7 @@ async test "tide-cli upgrade brings a tool of an older skeleton to this one, its
 }
 
 ///|
-async test "tide-cli upgrade leaves a file whose header was deleted, and one edited under it" {
+async test "tide-cli upgrade leaves a file whose header was deleted and one edited under it" {
   let root = scratch()
   defer @fs.remove(root, recursive=true)
   let dir = fresh(root)
@@ -166,7 +166,7 @@ async test "tide-cli upgrade leaves a file whose header was deleted, and one edi
 }
 
 ///|
-async test "tide-cli upgrade refuses a tool with no skeleton or a newer one, writing nothing" {
+async test "tide-cli upgrade refuses a tool with no skeleton or a newer one and writes nothing" {
   let root = scratch()
   defer @fs.remove(root, recursive=true)
   let dir = fresh(root)
@@ -413,7 +413,7 @@ async test "tide-cli add jobs gives a tool with a store its jobs and the tool's 
 }
 
 ///|
-async test "tide-cli add jobs to a tool without a store adds db and stream with it, their seed and modules" {
+async test "tide-cli add jobs to a tool without a store adds db and stream with it and their seed and modules" {
   let root = scratch()
   defer @fs.remove(root, recursive=true)
   let dir = "\{root}/x"
@@ -456,7 +456,7 @@ async fn alive(pid : String) -> Bool {
 }
 
 ///|
-async test "tide-cli add postgres gives a new tool its store on Postgres and the tool's gate stays green, each test on a cluster of its own, removed after" {
+async test "tide-cli add postgres gives a new tool its store on Postgres and the tool's gate stays green; each test on a cluster of its own removed after" {
   let root = scratch()
   defer @fs.remove(root, recursive=true)
   let dir = "\{root}/x"
@@ -517,7 +517,7 @@ async test "tide-cli add postgres gives a new tool its store on Postgres and the
 }
 
 ///|
-async test "tide-cli add refuses a tool's second store, naming the one it has, writing nothing" {
+async test "tide-cli add refuses a tool's second store and names the one it has and writes nothing" {
   let root = scratch()
   defer @fs.remove(root, recursive=true)
   let dir = "\{root}/x"
@@ -717,7 +717,7 @@ async test "tide-cli add operators refuses a tool without a store or serve: it n
 }
 
 ///|
-async test "tide-cli add support gives a tool with db, serve, session and operators its support and the tool's gate stays green; a command added to Request without saying whether users run it does not compile" {
+async test "tide-cli add support gives a tool with db and serve and session and operators its support and the tool's gate stays green; a command added to Request without saying whether users run it does not compile" {
   let root = scratch()
   defer @fs.remove(root, recursive=true)
   let dir = "\{root}/x"

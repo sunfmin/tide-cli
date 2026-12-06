@@ -41,7 +41,7 @@ fn replied(
 }
 
 ///|
-async test "feedback opens a ticket with its attachments; a reply answers it, lands in the user's inbox and queues its push in the same write" {
+async test "feedback opens a ticket with its attachments; a reply answers it and lands in the user's inbox and queues its push in the same write" {
   with_support(store => {
     let ticket = @support.feedback(
       store,
@@ -107,7 +107,7 @@ async test "a reply whose write rolls back queues no push and lands in no inbox"
 }
 
 ///|
-async test "a ticket closed takes no reply, and the store refuses opening it again or deleting it" {
+async test "a ticket closed takes no reply and the store refuses opening it again or deleting it" {
   with_support(store => {
     let ticket = @support.feedback(store, user="u1", text="hi")
     assert_true(@support.close(store, ticket.id, dry_run=true))
@@ -181,7 +181,7 @@ async test "the inbox and its unread state are the store's: read on one device, 
 }
 
 ///|
-async test "a push is sent after its write commits, once; one its sender does not send stays queued" {
+async test "a push is sent once after its write commits; one its sender does not send stays queued" {
   with_support(store => {
     let ticket = @support.feedback(store, user="u1", text="hi")
     let sent = replied(store, ticket.id, "hello")
@@ -203,7 +203,7 @@ async test "a push is sent after its write commits, once; one its sender does no
 }
 
 ///|
-async test "a text or file past its limit is refused before anything is written; a tool's limits lower the runtime's, never raise them" {
+async test "a text or file past its limit is refused before anything is written; a tool's limits lower the runtime's and never raise them" {
   with_support(store => {
     let limits = @support.limits.lowered(
       text=5,

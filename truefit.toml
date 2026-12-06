@@ -57,13 +57,13 @@ check = ["test tide-cli doctor finds agent-cli newer than tide-cli's own pin"]
 name = "upgrade-reads-the-record-new-writes"
 says = "`new` writes tide-cli.toml, unheaded, holding the tool's name and the skeleton's version; `upgrade` and `add` read it, and raise its `skeleton` to theirs, last"
 source = "docs/adr/0008-a-tool-records-its-skeleton-in-tide-cli-toml.md:3"
-check = ["test new records the tool's name and this skeleton in tide-cli.toml", "test upgrade raises the record's skeleton, last, keeping the rest of it", "test tide-cli upgrade refuses a tool with no skeleton or a newer one, writing nothing"]
+check = ["test new records the tool's name and this skeleton in tide-cli.toml", "test upgrade raises the record's skeleton last and keeps the rest of it", "test tide-cli upgrade refuses a tool with no skeleton or a newer one and writes nothing"]
 
 [[promise]]
 name = "upgrade-never-writes-a-seed"
 says = "`moon.mod` is a seed, the tool's own, which `upgrade` never writes."
 source = "docs/adr/0008-a-tool-records-its-skeleton-in-tide-cli-toml.md:8"
-check = ["test tide-cli upgrade leaves a file whose header was deleted, and one edited under it"]
+check = ["test tide-cli upgrade leaves a file whose header was deleted and one edited under it"]
 
 [[promise]]
 name = "add-db-copies-the-runtime-with-its-tests"
@@ -99,19 +99,19 @@ check = ["test tide-cli add serve gives a new tool its server and client and the
 name = "a-job-past-its-lease-reads-lost"
 says = "a job past it reads `lost` with nothing running; each step checkpointed once done, so the runner that takes a lost job on skips what is done"
 source = "docs/adr/0013-a-job-is-a-row-its-runner-a-process-and-jobs-brings-db-and-stream.md:3"
-check = ["test a job past its lease reads lost, with no runner to notice, and is taken on after its last step done", "test tide-cli add jobs gives a tool with a store its jobs and the tool's gate stays green"]
+check = ["test a job past its lease reads lost with no runner to notice and is taken on after its last step done", "test tide-cli add jobs gives a tool with a store its jobs and the tool's gate stays green"]
 
 [[promise]]
 name = "add-jobs-adds-what-it-needs"
 says = "`jobs` needs a store and a stream, and `add jobs` adds `db` and `stream` with it"
 source = "docs/adr/0013-a-job-is-a-row-its-runner-a-process-and-jobs-brings-db-and-stream.md:11"
-check = ["test tide-cli add jobs to a tool without a store adds db and stream with it, their seed and modules"]
+check = ["test tide-cli add jobs to a tool without a store adds db and stream with it and their seed and modules"]
 
 [[promise]]
 name = "a-fresh-store-is-migrated-once"
 says = "Opening takes `pg_advisory_xact_lock` for each step and reads `store_version` again under it, so processes that open a fresh store at once migrate it once."
 source = "docs/adr/0014-postgres-is-db-s-interface-on-a-connection-per-transaction.md:7"
-check = ["test sessions that open one fresh database at once migrate it once", "test tide-cli add postgres gives a new tool its store on Postgres and the tool's gate stays green, each test on a cluster of its own, removed after"]
+check = ["test sessions that open one fresh database at once migrate it once", "test tide-cli add postgres gives a new tool its store on Postgres and the tool's gate stays green; each test on a cluster of its own removed after"]
 
 [[promise]]
 name = "changes-cursors-commit-in-order"
@@ -123,7 +123,7 @@ check = ["test changes --since a read's cursor misses none and repeats none", "t
 name = "a-tool-has-one-store"
 says = "A tool has one store: `add` refuses `one_store` when it would give a tool with one the other"
 source = "docs/adr/0014-postgres-is-db-s-interface-on-a-connection-per-transaction.md:11"
-check = ["test a tool has one store: add refuses the other store, naming the one it has", "test tide-cli add refuses a tool's second store, naming the one it has, writing nothing"]
+check = ["test a tool has one store: add refuses the other store and names the one it has", "test tide-cli add refuses a tool's second store and names the one it has and writes nothing"]
 
 [[promise]]
 name = "a-reused-refresh-token-ends-its-chain"
@@ -165,52 +165,52 @@ check = ["test tide-cli add operators gives a tool with db and serve its operato
 name = "the-store-refuses-to-change-the-audit"
 says = "The audit is a table whose triggers raise on every `UPDATE` and `DELETE`: the store refuses them, not the runtime."
 source = "docs/adr/0016-operators-hold-hashed-credentials-an-audit-the-store-keeps-and-plans-confirmed-once.md:7"
-check = ["test the audit is appended to, and the store refuses every update and delete of it"]
+check = ["test the audit is appended to and the store refuses every update and delete of it"]
 
 [[promise]]
 name = "a-plan-runs-once-while-it-holds"
 says = "Confirming reads it, decides the words again and compares them in the same write that runs the command, once; a refusal leaves that write before anything is written."
 source = "docs/adr/0016-operators-hold-hashed-credentials-an-audit-the-store-keeps-and-plans-confirmed-once.md:9"
-check = ["test a plan is confirmed once, by its operator, for its request, in its time, while it still holds; refused, nothing runs"]
+check = ["test a plan is confirmed once by its operator for its request in its time while it still holds; refused nothing runs"]
 
 [[promise]]
 name = "operators-needs-db-and-serve"
 says = "`operators` requires `db` and `serve`, refused `needs_capability`"
 source = "docs/adr/0016-operators-hold-hashed-credentials-an-audit-the-store-keeps-and-plans-confirmed-once.md:11"
-check = ["test add operators needs db and serve, and goes beside session either way; then written with its module", "test tide-cli add operators refuses a tool without a store or serve: it names what it lacks and writes nothing"]
+check = ["test add operators needs db and serve and goes beside session either way; then written with its module", "test tide-cli add operators refuses a tool without a store or serve: it names what it lacks and writes nothing"]
 
 [[promise]]
 name = "the-store-keeps-feedback-and-never-reopens-a-ticket"
 says = "The store's triggers refuse deleting a ticket and moving one back to `open`, or out of `closed`"
 source = "docs/adr/0017-support-keeps-tickets-and-the-inbox-in-db-and-puts-users-beside-operators.md:3"
-check = ["test a ticket closed takes no reply, and the store refuses opening it again or deleting it"]
+check = ["test a ticket closed takes no reply and the store refuses opening it again or deleting it"]
 
 [[promise]]
 name = "a-push-is-queued-if-and-only-if-its-reply-is"
 says = "The confirmed write inserts the reply, the inbox's message and its push together, so a push is queued if and only if its reply is"
 source = "docs/adr/0017-support-keeps-tickets-and-the-inbox-in-db-and-puts-users-beside-operators.md:5"
-check = ["test feedback opens a ticket with its attachments; a reply answers it, lands in the user's inbox and queues its push in the same write", "test a reply whose write rolls back queues no push and lands in no inbox", "test tide-cli add support gives a tool with db, serve, session and operators its support and the tool's gate stays green; a command added to Request without saying whether users run it does not compile"]
+check = ["test feedback opens a ticket with its attachments; a reply answers it and lands in the user's inbox and queues its push in the same write", "test a reply whose write rolls back queues no push and lands in no inbox", "test tide-cli add support gives a tool with db and serve and session and operators its support and the tool's gate stays green; a command added to Request without saying whether users run it does not compile"]
 
 [[promise]]
 name = "a-push-is-sent-after-its-commit"
 says = "after the commit the tool's sender is handed each queued push and marks it sent"
 source = "docs/adr/0017-support-keeps-tickets-and-the-inbox-in-db-and-puts-users-beside-operators.md:5"
-check = ["test a push is sent after its write commits, once; one its sender does not send stays queued"]
+check = ["test a push is sent once after its write commits; one its sender does not send stays queued"]
 
 [[promise]]
 name = "a-tool-s-limits-lower-the-runtime-s"
 says = "the service takes the least of each and the runtime's. A file is refused by its size, before it is read"
 source = "docs/adr/0017-support-keeps-tickets-and-the-inbox-in-db-and-puts-users-beside-operators.md:7"
-check = ["test a text or file past its limit is refused before anything is written; a tool's limits lower the runtime's, never raise them", "test tide-cli add support gives a tool with db, serve, session and operators its support and the tool's gate stays green; a command added to Request without saying whether users run it does not compile"]
+check = ["test a text or file past its limit is refused before anything is written; a tool's limits lower the runtime's and never raise them", "test tide-cli add support gives a tool with db and serve and session and operators its support and the tool's gate stays green; a command added to Request without saying whether users run it does not compile"]
 
 [[promise]]
 name = "support-needs-db-serve-session-and-operators"
 says = "`support` requires `db`, `serve`, `session` and `operators`, refused `needs_capability`"
 source = "docs/adr/0017-support-keeps-tickets-and-the-inbox-in-db-and-puts-users-beside-operators.md:9"
-check = ["test add support needs db, serve, session and operators; then written with its runtime and module", "test tide-cli add support gives a tool with db, serve, session and operators its support and the tool's gate stays green; a command added to Request without saying whether users run it does not compile"]
+check = ["test add support needs db and serve and session and operators; then written with its runtime and module", "test tide-cli add support gives a tool with db and serve and session and operators its support and the tool's gate stays green; a command added to Request without saying whether users run it does not compile"]
 
 [[promise]]
 name = "a-command-without-its-users-does-not-compile"
 says = "the core's `Request::users`, one exhaustive `match`, declares the commands a user runs"
 source = "docs/adr/0017-support-keeps-tickets-and-the-inbox-in-db-and-puts-users-beside-operators.md:11"
-check = ["test tide-cli add support gives a tool with db, serve, session and operators its support and the tool's gate stays green; a command added to Request without saying whether users run it does not compile"]
+check = ["test tide-cli add support gives a tool with db and serve and session and operators its support and the tool's gate stays green; a command added to Request without saying whether users run it does not compile"]

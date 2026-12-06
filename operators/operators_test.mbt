@@ -89,7 +89,7 @@ async test "a credential's issue and revoke are changes, with no token and nothi
 }
 
 ///|
-async test "the audit is appended to, and the store refuses every update and delete of it" {
+async test "the audit is appended to and the store refuses every update and delete of it" {
   with_operators(store => {
     @operators.audit(
       store,
@@ -130,7 +130,7 @@ async test "the audit is appended to, and the store refuses every update and del
 ///|
 
 ///|
-async test "a plan is confirmed once, by its operator, for its request, in its time, while it still holds; refused, nothing runs" {
+async test "a plan is confirmed once by its operator for its request in its time while it still holds; refused nothing runs" {
   with_operators(store => {
     let request : Json = { "command": "operator", "verb": "revoke" }
     let now = @operators.now()

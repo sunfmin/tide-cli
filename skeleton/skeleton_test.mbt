@@ -159,7 +159,7 @@ test "new records the tool's name and this skeleton in tide-cli.toml" {
 }
 
 ///|
-test "upgrade raises the record's skeleton, last, keeping the rest of it" {
+test "upgrade raises the record's skeleton last and keeps the rest of it" {
   let files = plans()
   files[@skeleton.record_path] = "# mine\nname = \"plans\"\nskeleton = 0\n"
   files.remove("gate.sh")
@@ -325,7 +325,7 @@ test "add postgres writes its runtime, the migrations seed and its modules, and 
 }
 
 ///|
-test "a tool has one store: add refuses the other store, naming the one it has" {
+test "a tool has one store: add refuses the other store and names the one it has" {
   for
     case in [
       ("db", "postgres", "postgres"),
@@ -406,7 +406,7 @@ test "add session needs db and serve: refused naming those the tool lacks; then 
 }
 
 ///|
-test "add operators needs db and serve, and goes beside session either way; then written with its module" {
+test "add operators needs db and serve and goes beside session either way; then written with its module" {
   let files = (capabilities : String) => {
     let files : Map[String, String] = Map([])
     files[@skeleton.record_path] = "name = \"x\"\nskeleton = 9\ncapabilities = [\{capabilities}]\n"
@@ -456,7 +456,7 @@ test "add operators needs db and serve, and goes beside session either way; then
 }
 
 ///|
-test "add support needs db, serve, session and operators; then written with its runtime and module" {
+test "add support needs db and serve and session and operators; then written with its runtime and module" {
   let files = (capabilities : String) => {
     let files : Map[String, String] = Map([])
     files[@skeleton.record_path] = "name = \"x\"\nskeleton = 9\ncapabilities = [\{capabilities}]\n"
