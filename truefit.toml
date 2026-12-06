@@ -229,7 +229,7 @@ name = "migrate"
 spec = "models/Migrate.tla"
 config = "models/Migrate.cfg"
 limit = 120
-commit = "526b7be41d03896c2770e79d03f10a864234bb4f"
+commit = "a3e238fc15c6a18280dd8624a2080db9d43a2b8b"
 covers = [
   { action = "Current", file = "postgres/postgres.mbt", function = "migrate" },
   { action = "Begin", file = "postgres/postgres.mbt", function = "migrate" },
