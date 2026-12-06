@@ -1,0 +1,215 @@
+///|
+/// `gate.sh` as skeleton 1 wrote it before the gate ran its tests under
+/// slimfit: a file of an older skeleton, its header's hash holding.
+let gate_sh_before_slimfit : String =
+  #|#!/bin/sh
+  #|# The definition of "may land": the same wherever it runs
+  #|# (`tide-cli help gate`).
+  #|set -eu
+  #|cd "$(dirname "$0")"
+  #|start=$(date +%s)
+  #|# The moon at $HOME/.moon/bin, at the version .moon-version pins, whatever
+  #|# the PATH of the shell that started it: moving it is a change of its own.
+  #|PATH="$HOME/.moon/bin:$PATH"
+  #|export PATH
+  #|want=$(cat .moon-version)
+  #|have=$(moon version)
+  #|[ "$have" = "$want" ] || { echo "gate: moon is '$have', .moon-version pins '$want'" >&2; exit 1; }
+  #|
+  #|moon fmt --check
+  #|# A warning is an error: a table's missing variant fails here.
+  #|moon check --deny-warn --target native
+  #|# The pure packages' contracts, alone, before the tests.
+  #|moon prove
+  #|# The tests, the real binary's among them. slimfit has no MoonBit preset
+  #|# yet: `slimfit check` takes this line's place once it has.
+  #|moon test --target native
+  #|moon build --target native --release
+  #|# The documents, each under its kind and within its budget.
+  #|docfit check
+  #|# Each promise an ADR makes, tied to the test that keeps it.
+  #|truefit contract
+  #|echo "gate: green in $(( $(date +%s) - start ))s" >&2
+  #|
+
+///|
+/// Makes the tool at `dir` one an older skeleton wrote: its `gate.sh` as
+/// skeleton 1 wrote it before slimfit, and its `service/service.mbt`
+/// missing.
+async fn older(dir : String) -> Unit {
+  @fs.write_text(
+    "\{dir}/gate.sh",
+    @skeleton.headed("gate.sh", gate_sh_before_slimfit),
+    create_mode=CreateOrTruncate,
+    permission=0o755,
+  )
+  @fs.remove("\{dir}/service/service.mbt")
+}
+
+///|
+/// What `tide-cli <args>` answers, exit 0, as one JSON object.
+async fn answered(args : Array[String]) -> Map[String, Json] {
+  let (code, out, err) = tide_cli(args)
+  assert_eq((code, err), (0, ""), msg=out)
+  object(out)
+}
+
+///|
+/// The paths of one list of an upgrade's answer, `written` or `left`, each
+/// with its `why`.
+fn listed(
+  answer : Map[String, Json],
+  list : String,
+) -> Array[(String, String)] raise {
+  guard answer.get(list) is Some(Array(items)) else {
+    fail("no \{list}: \{Json::object(answer).stringify()}")
+  }
+  items.map(item => {
+    guard item is Object(item) &&
+      item.get("path") is Some(String(path)) &&
+      item.get("why") is Some(String(why)) else {
+      fail("not a file: \{item.stringify()}")
+    }
+    (path, why)
+  })
+}
+
+///|
+/// Every file under `dir` but git's, by its path, with what it holds.
+async fn snapshot(dir : String) -> Map[String, String] {
+  let files : Map[String, String] = Map([])
+  async fn walk(rel : String) -> Unit {
+    let at = if rel == "" { dir } else { "\{dir}/\{rel}" }
+    for name in @fs.readdir(at, include_hidden=true, sort=true) {
+      let path = if rel == "" { name } else { "\{rel}/\{name}" }
+      match @fs.kind("\{dir}/\{path}") {
+        Directory => if name != ".git" && name != "_build" { walk(path) }
+        _ => files[path] = @fs.read_text("\{dir}/\{path}")
+      }
+    }
+  }
+  walk("")
+  files
+}
+
+///|
+async test "tide-cli upgrade brings a tool of an older skeleton to this one, its gate green" {
+  let root = scratch()
+  defer @fs.remove(root, recursive=true)
+  let dir = "\{root}/plans"
+  let (code, out, _) = tide_cli(["new", "plans", "--dir", dir])
+  assert_eq(code, 0, msg=out)
+  older(dir)
+  let answer = answered(["upgrade", "--dir", dir])
+  assert_eq(listed(answer, "written").map(w => w.0), [
+    "\{dir}/gate.sh",
+    "\{dir}/service/service.mbt",
+  ])
+  assert_eq(listed(answer, "left"), [])
+  for file in @skeleton.files("plans") {
+    assert_eq(@fs.read_text("\{dir}/\{file.0}"), file.1, msg=file.0)
+  }
+  // Run again, it writes nothing more, and doctor finds no drift.
+  let again = answered(["upgrade", "--dir", dir])
+  assert_eq(listed(again, "written"), [])
+  assert_eq(rules(doctor(dir)), [])
+  let gate = @process.run(
+    "\{dir}/gate.sh",
+    [],
+    cwd=dir,
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=_ => true,
+  )
+  assert_eq(
+    gate.exit_code,
+    0,
+    msg="\{gate.stdout_text()}\n\{gate.stderr_text()}",
+  )
+}
+
+///|
+async test "tide-cli upgrade leaves a file whose header was deleted, and one edited under it" {
+  let root = scratch()
+  defer @fs.remove(root, recursive=true)
+  let dir = fresh(root)
+  older(dir)
+  own(dir, "core/core.mbt", body => body + "\n///|\nlet own : Int = 1\n")
+  let edited = @fs.read_text("\{dir}/cmd/main/main.mbt") + "// edited\n"
+  @fs.write_text(
+    "\{dir}/cmd/main/main.mbt",
+    edited,
+    create_mode=CreateOrTruncate,
+  )
+  let before = snapshot(dir)
+  // --dry-run writes nothing, and answers what upgrade would.
+  let dry = answered(["upgrade", "--dir", dir, "--dry-run"])
+  assert_eq(snapshot(dir), before)
+  let answer = answered(["upgrade", "--dir", dir])
+  assert_eq(Json::object(answer), Json::object(dry))
+  assert_eq(listed(answer, "left"), [
+    (
+      "\{dir}/core/core.mbt",
+      "its header line was deleted: it is the tool's own, never written",
+    ),
+    (
+      "\{dir}/cmd/main/main.mbt",
+      "edited under its header: the hash it records no longer holds",
+    ),
+  ])
+  assert_eq(@fs.read_text("\{dir}/core/core.mbt"), before["core/core.mbt"])
+  assert_eq(@fs.read_text("\{dir}/cmd/main/main.mbt"), edited)
+  // No seed is written, however it differs from what new writes.
+  @fs.write_text("\{dir}/README.md", "# plans\n", create_mode=CreateOrTruncate)
+  assert_eq(listed(answered(["upgrade", "--dir", dir]), "written"), [])
+  assert_eq(@fs.read_text("\{dir}/README.md"), "# plans\n")
+}
+
+///|
+async test "tide-cli upgrade refuses a tool with no skeleton or a newer one, writing nothing" {
+  let root = scratch()
+  defer @fs.remove(root, recursive=true)
+  let dir = fresh(root)
+  older(dir)
+  @fs.write_text(
+    "\{dir}/tide-cli.toml",
+    "name = \"plans\"\nskeleton = \{@skeleton.VERSION + 1}\n",
+    create_mode=CreateOrTruncate,
+  )
+  let before = snapshot(dir)
+  let (code, out, _) = tide_cli(["upgrade", "--dir", dir])
+  assert_eq(code, 1)
+  assert_eq(codes(object(out)), ["newer_skeleton"])
+  @fs.remove("\{dir}/tide-cli.toml")
+  let (code, out, _) = tide_cli(["upgrade", "--dir", dir])
+  assert_eq(code, 1)
+  assert_eq(codes(object(out)), ["no_skeleton"])
+  before.remove("tide-cli.toml")
+  assert_eq(snapshot(dir), before)
+  // A directory that is not there holds no record either.
+  let (code, out, _) = tide_cli(["upgrade", "--dir", "\{root}/none"])
+  assert_eq(code, 1)
+  assert_eq(codes(object(out)), ["no_skeleton"])
+}
+
+///|
+async test "tide-cli add refuses every capability until one exists, writing nothing" {
+  let root = scratch()
+  defer @fs.remove(root, recursive=true)
+  let dir = fresh(root)
+  older(dir)
+  let before = snapshot(dir)
+  let (code, out, _) = tide_cli(["add", "db", "--dir", dir])
+  assert_eq(code, 1)
+  let answer = object(out)
+  assert_eq(codes(answer), ["unknown_capability"])
+  assert_eq(
+    answer.get("error"),
+    Some(Json::string("`db` is no capability: tide-cli has none yet")),
+  )
+  assert_eq(snapshot(dir), before)
+  // Every fault at once: no record, and no such capability.
+  let (code, out, _) = tide_cli(["add", "db", "--dir", "\{root}/none"])
+  assert_eq(code, 1)
+  assert_eq(codes(object(out)), ["no_skeleton", "unknown_capability"])
+}

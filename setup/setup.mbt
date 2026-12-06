@@ -1,8 +1,11 @@
 ///|
 /// What `tide-cli new` answers: the files it wrote and what the new tool
-/// still lacks, or the faults it refused for.
+/// still lacks; what `upgrade` and `add` answer: the files they wrote and
+/// left, each with why, its path under the tool's directory; or the faults
+/// a command refused for.
 pub enum Answer {
   New(written~ : Array[String], findings~ : Array[(String, String)])
+  Upgraded(@skeleton.Plan)
   Refused(Array[@skeleton.Fault])
 }
 
@@ -16,6 +19,22 @@ pub impl ToJson for Answer with fn to_json(self) {
           findings.map(f => {
             "finding": Json::string(f.0),
             "fix": Json::string(f.1),
+          }),
+        ),
+      }
+    Upgraded(plan) =>
+      {
+        "written": Json::array(
+          plan.written.map(w => {
+            "path": Json::string(w.path),
+            "why": Json::string(w.why),
+          }),
+        ),
+        "left": Json::array(
+          plan.left.map(l => {
+            "path": Json::string(l.path),
+            "why": Json::string(l.why),
+            "fix": Json::string(l.fix),
           }),
         ),
       }
@@ -165,4 +184,65 @@ async fn moon_findings() -> Array[(String, String)] {
       ),
     ]
   }
+}
+
+///|
+/// Brings the tool at `dir` to this tide-cli's skeleton (`@skeleton.upgrade`):
+/// each file written beside itself, then moved over it, the record last, so
+/// a kill midway leaves a tool the next run finishes. With `dry_run`, writes
+/// nothing and answers the same.
+pub async fn upgrade(dir : String, dry_run~ : Bool) -> Answer {
+  apply(@skeleton.upgrade(tool(dir), dir~), dir~, dry_run~)
+}
+
+///|
+/// What `upgrade` does to the tool at `dir`, with `capability` added
+/// (`@skeleton.add`).
+pub async fn add(capability : String, dir : String, dry_run~ : Bool) -> Answer {
+  apply(@skeleton.add(tool(dir), capability, dir~), dir~, dry_run~)
+}
+
+///|
+/// The files of the tool at `dir` as `read` reads them; none where `dir` is
+/// no directory, which `upgrade` then refuses as holding no record.
+async fn tool(dir : String) -> Map[String, String] {
+  if @fs.exists(dir) && @fs.kind(dir) is Directory {
+    read(dir)
+  } else {
+    Map([])
+  }
+}
+
+///|
+/// Writes `planned` into the tool at `dir`, unless `dry_run`: its answer,
+/// each path under `dir`.
+async fn apply(
+  planned : Result[@skeleton.Plan, Array[@skeleton.Fault]],
+  dir~ : String,
+  dry_run~ : Bool,
+) -> Answer {
+  let plan = match planned {
+    Ok(plan) => plan
+    Err(faults) => return Refused(faults)
+  }
+  if !dry_run {
+    for file in plan.written {
+      let path = "\{dir}/\{file.path}"
+      if parent(path) is Some(parent) {
+        @fs.mkdir(parent, recursive=true, allow_existing=true)
+      }
+      let beside = "\{path}.tide-cli-upgrade"
+      @fs.write_text(
+        beside,
+        file.text,
+        create_mode=CreateOrTruncate,
+        permission=if path.has_suffix(".sh") { 0o755 } else { 0o644 },
+      )
+      @fs.rename(beside, path, replace=true)
+    }
+  }
+  Upgraded({
+    written: plan.written.map(w => { ..w, path: "\{dir}/\{w.path}", }),
+    left: plan.left.map(l => { ..l, path: "\{dir}/\{l.path}", }),
+  })
 }

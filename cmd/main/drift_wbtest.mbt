@@ -117,12 +117,9 @@ async test "tide-cli doctor finds a skeleton file an older skeleton wrote" {
     answer[1].1,
     "`help/help.mbt` is as skeleton 0 wrote it, not as this tide-cli's skeleton 1 writes it",
   )
-  assert_true(answer[1].2.contains("`tide-cli upgrade`"), msg=answer[1].2)
-  assert_true(
-    answer[1].2.contains(
-      "`tide-cli new plans --dir <scratch>` writes it at `<scratch>/help/help.mbt`",
-    ),
-    msg=answer[1].2,
+  assert_eq(
+    answer[1].2,
+    "run `tide-cli upgrade`, which writes it as this tide-cli does",
   )
 }
 
