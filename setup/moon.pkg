@@ -1,5 +1,6 @@
-// `tide-cli new`'s effects: it reads the target, writes the skeleton there
-// and runs the programs that set the tool up.
+// tide-cli's effects: `new` reads the target, writes the skeleton there and
+// runs the programs that set the tool up; `doctor` and `next` read a tool's
+// files and agent-cli's newest commit.
 import {
   "sunfmin/tide-cli/skeleton",
   "moonbitlang/core/async/fs",

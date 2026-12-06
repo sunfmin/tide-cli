@@ -1,6 +1,7 @@
 import {
   "sunfmin/tide-cli/help",
   "sunfmin/tide-cli/setup",
+  "sunfmin/tide-cli/drift",
   "sunfmin/tide-cli/output",
   "sunfmin/tide-cli/rules",
   "moonbitlang/core/argparse",
@@ -8,6 +9,7 @@ import {
 }
 
 import {
+  "sunfmin/tide-cli/skeleton",
   "moonbitlang/core/async",
   "moonbitlang/core/async/fs",
   "moonbitlang/core/async/process",

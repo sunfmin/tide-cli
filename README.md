@@ -10,7 +10,7 @@ agent-cli's MoonBit version. agent-cli (`sunfmin/agent-cli`) is the rules, and t
 - the runtime of the capabilities (database, server, jobs, streams, sessions, operators, support);
 - release.
 
-What each agent-cli rule and part becomes, and the order the layers are built in, is decided in `docs/adr/`, starting at ADR 0001. Built so far: layer 1, the help library and the output contract; layer 2, tide-cli's own manual and the skill generated from it; and layer 3, `new`.
+What each agent-cli rule and part becomes, and the order the layers are built in, is decided in `docs/adr/`, starting at ADR 0001. Built so far: layer 1, the help library and the output contract; layer 2, tide-cli's own manual and the skill generated from it; layer 3, `new`; and layer 4, `doctor` and `next`.
 
 ## Where things are
 
@@ -18,8 +18,9 @@ What each agent-cli rule and part becomes, and the order the layers are built in
 - `output/`: the output contract: one JSON object on stdout, a refusal `{"error": "…"}` with exit 1, a broken pipe a quiet end.
 - `rules/`: the rules, tide-cli's manual: each topic's Markdown, agent-cli's read whole in `rules/agent-cli/` at the commit `.agent-cli-rev` pins, the rest tide-cli's own in `rules/topics/`. Its tests hold the copies to that commit and `skills/tide-cli/SKILL.md` to the manual, each naming the command that rewrites it.
 - `skeleton/`: what `tide-cli new` writes: each file's template under `skeleton/templates/`, `{{name}}` the tool's name, with tide-cli's own `help/` and `output/` copied as they are; the header that marks a file the skeleton's; the name's rule and the refusal codes.
-- `setup/`: `new`'s effects: it reads the target, writes the files and runs `git init`, `docfit init` and `truefit promise` there.
-- `cmd/main/`: the binary, `tide-cli`: `--help`, `help <topic>`, `help all` and `new`; its test runs `new` into a temp directory and the new tool's `./gate.sh` there.
+- `drift/`: `doctor` and `next`, pure: a tool's files in, each rule's findings with their fixes out, and the same as factorium's idle tasks.
+- `setup/`: the effects: `new` reads the target, writes the files and runs `git init`, `docfit init` and `truefit promise` there; `doctor` reads a tool's files and agent-cli's newest commit.
+- `cmd/main/`: the binary, `tide-cli`: `--help`, `help <topic>`, `help all`, `new`, `doctor` and `next`; its tests run `new` into a temp directory and the new tool's `./gate.sh` there, and `doctor` against fixture tools, one per finding.
 - `examples/plans/`: a tool wired to the help library and the output contract; its tests run its real binary.
 
 ## Build and run

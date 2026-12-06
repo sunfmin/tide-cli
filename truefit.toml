@@ -46,3 +46,9 @@ name = "a-release-says-its-tag-s-version"
 says = "A release's binary says its tag's version"
 source = "docs/adr/0006-tide-cli-is-released-for-macos-arm64-each-other-platform-on-a-host-of-its-own.md:7"
 check = ["test a release's binary says its tag's version"]
+
+[[promise]]
+name = "doctor-names-a-newer-agent-cli-commit"
+says = "`tide-cli doctor` names a newer agent-cli commit as drift"
+source = "docs/adr/0003-the-language-independent-rules-move-to-a-home-both-read.md:7"
+check = ["test tide-cli doctor finds agent-cli newer than tide-cli's own pin"]

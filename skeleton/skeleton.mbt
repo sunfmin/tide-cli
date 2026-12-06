@@ -229,3 +229,74 @@ pub fn findings(name : String) -> Array[(String, String)] {
 pub fn moon_version() -> String {
   v__moon_version.trim().to_owned()
 }
+
+///|
+/// What a skeleton file's header records: the skeleton's version and the
+/// hash of the body it heads.
+#derive(Eq, Debug)
+pub(all) struct Header {
+  version : Int32
+  hash : UInt64
+}
+
+///|
+/// A file headed as the skeleton's, read back: its header and the body
+/// under it, as `headed` was given it; `None` for a file not so headed.
+pub fn unheaded(path : String, text : String) -> (Header, String)? {
+  let comment = if path.has_suffix(".sh") { "#" } else { "//" }
+  let prefix = "\{comment} \{mark}"
+  let (shebang, rest) = if text.has_prefix("#!") {
+    guard text.find("\n") is Some(i) else { return None }
+    (text[:i + 1].to_owned(), text[i + 1:].to_owned())
+  } else {
+    ("", text)
+  }
+  guard rest.has_prefix(prefix) && rest.find("\n") is Some(end) else {
+    return None
+  }
+  let fields = rest[prefix.length():end].to_owned()
+  guard fields.find(", ") is Some(comma) else { return None }
+  guard decimal(fields[:comma].to_owned()) is Some(version) &&
+    hexadecimal(fields[comma + 2:].to_owned()) is Some(hash) else {
+    return None
+  }
+  let body = rest[end + 1:].to_owned()
+  let body = if path.has_suffix(".mbt") && body.has_prefix("\n") {
+    body[1:].to_owned()
+  } else {
+    body
+  }
+  Some(({ version, hash, }, shebang + body))
+}
+
+///|
+/// `text` read as a decimal number, if it is one.
+fn decimal(text : String) -> Int32? {
+  if text.length() == 0 || text.length() > 9 {
+    return None
+  }
+  let mut n = 0
+  for c in text {
+    guard c is ('0'..<='9') else { return None }
+    n = n * 10 + (c.to_int() - '0'.to_int())
+  }
+  Some(n)
+}
+
+///|
+/// `text` read as 16 hexadecimal digits, as `hex` writes them, if it is.
+fn hexadecimal(text : String) -> UInt64? {
+  if text.length() != 16 {
+    return None
+  }
+  let mut n = 0UL
+  for c in text {
+    let digit = match c {
+      '0'..<='9' => c.to_int() - '0'.to_int()
+      'a'..<='f' => c.to_int() - 'a'.to_int() + 10
+      _ => return None
+    }
+    n = (n << 4) | digit.to_uint64()
+  }
+  Some(n)
+}
