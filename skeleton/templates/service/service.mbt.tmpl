@@ -110,25 +110,19 @@ pub async fn serve(
     paths~,
     answer=body => {
       let request : @core.Request = @json.from_json(body) catch {
-        error => {
-          let answer = turned(
-            BadRequest("the body is not a `Request`: \{error}"),
+        error =>
+          return replied(
+            turned(BadRequest("the body is not a `Request`: \{error}")),
           )
-          return (answer.status(), ToJson::to_json(answer))
-        }
       }
 {{^db}}
-      let answer = handle(request, caller=Anyone)
+      replied(handle(request, caller=Anyone))
 {{/db}}
 {{#db}}
-      let answer = handle(request, caller=Anyone, db~)
+      replied(handle(request, caller=Anyone, db~))
 {{/db}}
-      (answer.status(), ToJson::to_json(answer))
     },
-    refused=refusal => {
-      let answer = turned(refusal)
-      (answer.status(), ToJson::to_json(answer))
-    },
+    refused=refusal => replied(turned(refusal)),
     listening=url => @serve.say(ToJson::to_json(@core.Answer::Serving(url~))),
     max_file=@core.MAX_FILE,
   ) catch {
@@ -158,6 +152,12 @@ pub async fn call(server : String, request : @core.Request) -> @core.Answer {
         "check `\{@core.binary} serve` runs there, and the URL",
       )
   }
+}
+
+///|
+/// `answer` as the server sends it: its status and its JSON.
+fn replied(answer : @core.Answer) -> (Int32, Json) {
+  (answer.status(), ToJson::to_json(answer))
 }
 
 ///|

@@ -306,10 +306,9 @@ async fn Respond::to(
         .unwrap_or("")
         .to_lower()
       let (status, body) = match self.request(body, content_type) {
-        Ok((request, files)) => {
-          defer (for dir in files {
-            @fs.remove(dir, recursive=true)
-          })
+        Ok((request, None)) => (self.answer)(request)
+        Ok((request, Some(dir))) => {
+          defer @fs.remove(dir, recursive=true)
           (self.answer)(request)
         }
         Err(refusal) => (self.refused)(refusal)
@@ -347,10 +346,10 @@ async fn Respond::request(
   self : Respond,
   body : Bytes,
   content_type : String,
-) -> Result[(Json, Array[String]), Refused] {
+) -> Result[(Json, String?), Refused] {
   guard content_type.has_prefix("multipart/form-data") else {
     return match parsed(body) {
-      Some(json) => Ok((json, []))
+      Some(json) => Ok((json, None))
       None => Err(BadRequest("the body is not JSON"))
     }
   }
@@ -367,7 +366,7 @@ async fn Respond::request(
     return Err(TooLarge(limit=self.max_file))
   }
   if files.is_empty() {
-    return Ok((Json::object(fields), []))
+    return Ok((Json::object(fields), None))
   }
   let dir = @fs.tmpdir(prefix="serve-")
   let request : Map[String, Json] = Map([])
@@ -382,7 +381,7 @@ async fn Respond::request(
       request[name] = Json::string(at)
     }
   }
-  Ok((Json::object(request), [dir]))
+  Ok((Json::object(request), Some(dir)))
 }
 
 ///|
