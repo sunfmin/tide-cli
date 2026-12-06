@@ -1,0 +1,52 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "sunfmin/tide-cli/drift"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "sunfmin/tide-cli/help",
+}
+
+// Values
+pub fn doctor(Array[Finding], unchecked~ : Array[String]) -> @json.Json
+
+pub fn findings(Map[String, String], newest_agent_cli~ : String?) -> Array[Finding]
+
+pub fn is_tide_cli(Map[String, String]) -> Bool
+
+pub fn next(Array[Finding], by~ : String, all~ : Bool) -> @json.Json
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct Finding {
+  rule : Rule
+  finding : String
+  fix : String
+  files : Array[String]
+}
+pub impl @json.ToJson for Finding
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Rule {
+  Edited
+  Skeleton
+  Gate
+  GateStep
+  Toolchain
+  Doctor
+  Version
+  Help
+  Output
+  Readme
+  Skill
+  AgentCliRev
+  AgentCli
+}
+pub fn Rule::all() -> Array[Self]
+pub impl @help.Table for Rule
+
+// Type aliases
+
+// Traits

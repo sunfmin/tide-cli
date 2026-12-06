@@ -8,3 +8,4 @@ target/
 .slimfit/out
 # Written by cmd/main's pre-build (scripts/version.sh).
 /cmd/main/version.mbt
+/drift/embedded_*.mbt

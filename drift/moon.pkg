@@ -1,0 +1,19 @@
+// `tide-cli doctor` and `next`, pure: a tool's files in, its drift from the
+// rules out, as findings and as tasks.
+import {
+  "sunfmin/tide-cli/help",
+  "sunfmin/tide-cli/skeleton",
+}
+
+// The agent-cli commit this tide-cli pins, which a tool's .agent-cli-rev is
+// held to.
+
+options(
+  "pre-build": [
+    {
+      "input": "../.agent-cli-rev",
+      "output": "embedded_agent_cli_rev.mbt",
+      "command": ":embed -i $input -o $output --name agent_cli_rev",
+    },
+  ],
+)

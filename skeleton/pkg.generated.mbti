@@ -26,6 +26,8 @@ pub fn max_name() -> Int32
 
 pub fn moon_version() -> String
 
+pub fn unheaded(String, String) -> (Header, String)?
+
 // Errors
 
 // Types and methods
@@ -36,6 +38,12 @@ pub struct Fault {
 }
 pub fn Fault::new(Refusal, name~ : String, dir~ : String) -> Self
 pub impl @json.ToJson for Fault
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Header {
+  version : Int32
+  hash : UInt64
+}
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Refusal {

@@ -1,0 +1,10 @@
+{
+  "tree": "95786a4c11ddd79e120fc8157a962084531c5793+2adb364d3d51b4bc",
+  "lines": 655,
+  "serves": "tide-cli#9",
+  "considered": "agent-cli's doctor (Rust, not reusable from MoonBit); setup/new's process runner (reused pattern, different answer shape); skeleton.headed (now shares header_prefix with unheaded); rules.mbt's help texts (doctor/next text lives there, once)",
+  "reviewer": "codex:01a24acc-6dfc-7963-bfc6-a019a3e5bee4:default",
+  "author": "claude-code:03359355-46e8-5df7-aa61-aad5eb041da3:opus",
+  "cut": "In drift/drift.mbt, put each rule’s order, code and help in one descriptor table and group findings once in that order so doctor and next can reuse the groups for output, counts and tasks. In skeleton/skeleton.mbt, share header prefix, shebang and separator handling between headed and unheaded. In cmd/main/drift_wbtest.mbt, give the existing tide_cli test runner an optional environment so the doctor helper can reuse its process invocation and output capture.",
+  "answer": "Done: findings are grouped once (grouped()) in Rule::all's order, and doctor's order, counts and next's tasks all reuse it; headed and unheaded share header_prefix; tide_cli takes an optional env and doctor's helper calls it. Kept code and help as two exhaustive matches on Rule rather than a descriptor table: a table is an enum whose missing variant fails moon check --deny-warn (ADR 0002), which a tuple table would lose. The rest is the 13 rules the issue asks for plus their native tests."
+}

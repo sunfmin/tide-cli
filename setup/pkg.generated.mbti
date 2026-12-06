@@ -9,6 +9,10 @@ import {
 // Values
 pub async fn new(String, dir~ : String, dry_run~ : Bool) -> Answer
 
+pub async fn newest_agent_cli() -> Result[String, String]
+
+pub async fn read(String) -> Map[String, String]
+
 // Errors
 
 // Types and methods

@@ -42,6 +42,32 @@ async fn new(args : @argparse.Matches) -> Unit {
 }
 
 ///|
+/// The tool `--dir` names, `.` when not given: its findings, and what
+/// could not be checked.
+async fn drift(
+  args : @argparse.Matches,
+) -> (Array[@drift.Finding], Array[String]) {
+  let dir = match value(args, "dir") {
+    "" => "."
+    dir => dir
+  }
+  let files = @setup.read(dir)
+  let unchecked = []
+  let newest = if @drift.is_tide_cli(files) {
+    match @setup.newest_agent_cli() {
+      Ok(commit) => Some(commit)
+      Err(why) => {
+        unchecked.push("agent_cli: \{why}")
+        None
+      }
+    }
+  } else {
+    None
+  }
+  (@drift.findings(files, newest_agent_cli=newest), unchecked)
+}
+
+///|
 /// Entry point of the tide-cli binary: its manual parses argv and answers.
 async fn main {
   let manual = @rules.manual()
@@ -55,5 +81,13 @@ async fn main {
     Refused(why) => @output.refuse(why)
     Run(Help, args) => help(manual, args)
     Run(New, args) => new(args)
+    Run(Doctor, args) => {
+      let (findings, unchecked) = drift(args)
+      @output.answer(@drift.doctor(findings, unchecked~))
+    }
+    Run(Next, args) => {
+      let all = args.flags.get("all") is Some(true)
+      @output.answer(@drift.next(drift(args).0, by="tide-cli \{version}", all~))
+    }
   }
 }
