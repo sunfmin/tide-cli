@@ -5,10 +5,12 @@ let unread : Array[String] = [
 ]
 
 ///|
-/// What `doctor` reads of a file: a moon module's, package's and source's,
-/// a script, a document, and the pins at the root.
+/// What `doctor`, `upgrade` and `add` read of a file: a moon module's,
+/// package's and source's, a script, a document, the pins at the root and
+/// the record `tide-cli new` wrote.
 fn readable(name : String) -> Bool {
   name == "moon.mod" ||
+  name == @skeleton.record_path ||
   name == "moon.pkg" ||
   name == ".moon-version" ||
   name == ".agent-cli-rev" ||
@@ -18,7 +20,7 @@ fn readable(name : String) -> Bool {
 }
 
 ///|
-/// The files of the tool at `dir` that `doctor` reads, by their paths
+/// The files of the tool at `dir` that `doctor` and `upgrade` read, by their paths
 /// relative to `dir`. It writes nothing.
 pub async fn read(dir : String) -> Map[String, String] {
   let files : Map[String, String] = Map([])

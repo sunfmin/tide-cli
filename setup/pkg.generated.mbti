@@ -7,17 +7,22 @@ import {
 }
 
 // Values
+pub async fn add(String, String, dry_run~ : Bool) -> Answer
+
 pub async fn new(String, dir~ : String, dry_run~ : Bool) -> Answer
 
 pub async fn newest_agent_cli() -> Result[String, String]
 
 pub async fn read(String) -> Map[String, String]
 
+pub async fn upgrade(String, dry_run~ : Bool) -> Answer
+
 // Errors
 
 // Types and methods
 pub enum Answer {
   New(written~ : Array[String], findings~ : Array[(String, String)])
+  Upgraded(@skeleton.Plan)
   Refused(Array[@skeleton.Fault])
 }
 pub impl @json.ToJson for Answer

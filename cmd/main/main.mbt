@@ -42,16 +42,37 @@ async fn new(args : @argparse.Matches) -> Unit {
 }
 
 ///|
+/// The tool's repository `--dir` names, `.` when not given.
+fn tool_dir(args : @argparse.Matches) -> String {
+  match value(args, "dir") {
+    "" => "."
+    dir => dir
+  }
+}
+
+///|
+/// Answers `upgrade`, or `add` when given a capability: what it wrote and
+/// left, or its refusal, exit 1.
+async fn upgrade(args : @argparse.Matches, capability? : String) -> Unit {
+  let dir = tool_dir(args)
+  let dry_run = args.flags.get("dry-run") is Some(true)
+  let answer = match capability {
+    Some(capability) => @setup.add(capability, dir, dry_run~)
+    None => @setup.upgrade(dir, dry_run~)
+  }
+  @output.answer(ToJson::to_json(answer))
+  if answer is Refused(_) {
+    @env.exit(1)
+  }
+}
+
+///|
 /// The tool `--dir` names, `.` when not given: its findings, and what
 /// could not be checked.
 async fn drift(
   args : @argparse.Matches,
 ) -> (Array[@drift.Finding], Array[String]) {
-  let dir = match value(args, "dir") {
-    "" => "."
-    dir => dir
-  }
-  let files = @setup.read(dir)
+  let files = @setup.read(tool_dir(args))
   let unchecked = []
   let newest = if @drift.is_tide_cli(files) {
     match @setup.newest_agent_cli() {
@@ -81,6 +102,8 @@ async fn main {
     Refused(why) => @output.refuse(why)
     Run(Help, args) => help(manual, args)
     Run(New, args) => new(args)
+    Run(Upgrade, args) => upgrade(args)
+    Run(Add, args) => upgrade(args, capability=value(args, "capability"))
     Run(Doctor, args) => {
       let (findings, unchecked) = drift(args)
       @output.answer(@drift.doctor(findings, unchecked~))

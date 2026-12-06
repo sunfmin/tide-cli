@@ -59,18 +59,18 @@ fn hex16(n : UInt64) -> String {
 }
 
 ///|
-test "the name fills every template, and seeds are not headed" {
+test "the name fills every template, and seeds and the record are not headed" {
   let files = @skeleton.files("plans")
   let paths = files.map(file => file.0)
   assert_true(paths.contains("skills/plans/SKILL.md"), msg=paths.join(" "))
   for file in files {
     assert_true(!file.1.contains("{{name}}"), msg=file.0)
     let headed = file.1.contains(@skeleton.mark)
-    let seed = [
+    let unheaded = [
       "moon.mod", ".moon-version", ".gitignore", "factorium.toml", "slimfit.toml",
-      "truefit.toml", "README.md", "skills/plans/SKILL.md",
+      "truefit.toml", "README.md", "skills/plans/SKILL.md", "tide-cli.toml",
     ].contains(file.0)
-    assert_eq((file.0, headed), (file.0, !seed))
+    assert_eq((file.0, headed), (file.0, !unheaded))
     assert_eq((file.0, file.2), (file.0, file.0.has_suffix(".sh")))
   }
 }
@@ -132,4 +132,53 @@ test "a header read back gives the version, the hash and the body it heads" {
     ),
     None,
   )
+}
+
+///|
+/// The files of the tool `plans` as `new` writes them, by their paths.
+fn plans() -> Map[String, String] {
+  let files : Map[String, String] = Map([])
+  for file in @skeleton.files("plans") {
+    files[file.0] = file.1
+  }
+  files
+}
+
+///|
+test "new records the tool's name and this skeleton in tide-cli.toml" {
+  let record = plans()[@skeleton.record_path]
+  assert_true(record.contains("\nname = \"plans\"\n"), msg=record)
+  assert_true(
+    record.contains("\nskeleton = \{@skeleton.VERSION}\n"),
+    msg=record,
+  )
+  guard @skeleton.upgrade(plans(), dir="plans") is Ok(plan) else {
+    fail("refused")
+  }
+  assert_eq(plan, { written: [], left: [], })
+}
+
+///|
+test "upgrade raises the record's skeleton, last, keeping the rest of it" {
+  let files = plans()
+  files[@skeleton.record_path] = "# mine\nname = \"plans\"\nskeleton = 0\n"
+  files.remove("gate.sh")
+  guard @skeleton.upgrade(files, dir="plans") is Ok(plan) else {
+    fail("refused")
+  }
+  assert_eq(plan.written.map(w => w.path), ["gate.sh", @skeleton.record_path])
+  assert_eq(
+    plan.written[1].text,
+    "# mine\nname = \"plans\"\nskeleton = \{@skeleton.VERSION}\n",
+  )
+}
+
+///|
+test "upgrade refuses a record whose name is no tool's" {
+  let files = plans()
+  files[@skeleton.record_path] = "name = \"Plans\"\nskeleton = 1\n"
+  guard @skeleton.upgrade(files, dir="plans") is Err(faults) else {
+    fail("not refused")
+  }
+  assert_eq(faults.map(f => f.code), [BadName])
 }

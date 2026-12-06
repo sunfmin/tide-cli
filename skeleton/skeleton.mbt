@@ -13,12 +13,27 @@ const MAX_NAME : Int32 = 40
 
 ///|
 /// Who writes a file of the new tool: the skeleton, headed and rewritten by
-/// `upgrade` while it holds what it was written with, or a seed, the tool's
-/// own from the start.
+/// `upgrade` while it holds what it was written with; a seed, the tool's
+/// own from the start; or the record, unheaded, which `upgrade` rewrites.
 priv enum Kind {
   Skeleton
   Seed
+  Record
 }
+
+///|
+/// Where a tool records what `new` made it from, which `upgrade` and `add`
+/// read.
+pub let record_path : String = "tide-cli.toml"
+
+///|
+/// The record of the tool `{{name}}`, at the skeleton `{{skeleton}}`.
+let t_record : String =
+  #|# What `tide-cli new` made this tool from: `tide-cli upgrade` and `add`
+  #|# read it, and rewrite `skeleton` when they bring the tool to theirs.
+  #|name = "{{name}}"
+  #|skeleton = {{skeleton}}
+  #|
 
 ///|
 /// Every file `new` writes, by its path in the new tool: its template, with
@@ -52,6 +67,7 @@ let files_table : Array[(String, String, Kind)] = [
   ("truefit.toml", t_truefit_toml, Seed),
   ("README.md", t_README_md, Seed),
   ("skills/{{name}}/SKILL.md", t_SKILL_md, Seed),
+  (record_path, t_record, Record),
 ]
 
 ///|
@@ -59,14 +75,23 @@ let files_table : Array[(String, String, Kind)] = [
 /// tool, what it holds, and whether it is executable. A skeleton file is
 /// headed by the line that marks it the skeleton's.
 pub fn files(name : String) -> Array[(String, String, Bool)] {
+  filled(name).map(file => (file.0, file.1, file.0.has_suffix(".sh")))
+}
+
+///|
+/// Each file of the tool `name` as `new` writes it, by its path, and who
+/// writes it.
+fn filled(name : String) -> Array[(String, String, Kind)] {
   files_table.map(file => {
     let path = file.0.replace_all(old="{{name}}", new=name)
-    let body = file.1.replace_all(old="{{name}}", new=name)
+    let body = file.1
+      .replace_all(old="{{name}}", new=name)
+      .replace_all(old="{{skeleton}}", new=VERSION.to_string())
     let text = match file.2 {
       Skeleton => headed(path, body)
-      Seed => body
+      Seed | Record => body
     }
-    (path, text, path.has_suffix(".sh"))
+    (path, text, file.2)
   })
 }
 
@@ -145,12 +170,22 @@ pub(all) enum Refusal {
   BadName
   NotEmpty
   NotADirectory
+  NoSkeleton
+  NewerSkeleton
+  UnknownCapability
 }
 
 ///|
 /// Every refusal, in the order the manual lists them.
 pub fn Refusal::all() -> Array[Refusal] {
-  [BadName, NotEmpty, NotADirectory]
+  [
+    BadName,
+    NotEmpty,
+    NotADirectory,
+    NoSkeleton,
+    NewerSkeleton,
+    UnknownCapability,
+  ]
 }
 
 ///|
@@ -159,6 +194,9 @@ pub impl @help.Table for Refusal with fn code(self) {
     BadName => "bad_name"
     NotEmpty => "not_empty"
     NotADirectory => "not_a_directory"
+    NoSkeleton => "no_skeleton"
+    NewerSkeleton => "newer_skeleton"
+    UnknownCapability => "unknown_capability"
   }
 }
 
@@ -170,6 +208,12 @@ pub impl @help.Table for Refusal with fn help(self) {
     NotEmpty =>
       "The target directory exists and holds something: `new` writes only into a directory that is missing or empty, so it never overwrites anything."
     NotADirectory => "The target is a file, not a directory."
+    NoSkeleton =>
+      "`upgrade` and `add` found no tide-cli.toml recording a `skeleton`: they rewrite only what `tide-cli new` wrote, and `tide-cli doctor` answers what a tool made by hand lacks."
+    NewerSkeleton =>
+      "tide-cli.toml records a skeleton newer than this tide-cli's, {const:SKELETON}: upgrade tide-cli first."
+    UnknownCapability =>
+      "`add` names a capability there is not. tide-cli has none yet: each comes with its own layer (ADR 0001)."
   }
 }
 
@@ -180,7 +224,7 @@ pub fn max_name() -> Int32 {
 }
 
 ///|
-/// One reason `new` refused: its code, what happened, its fix.
+/// One reason a command refused: its code, what happened, its fix.
 pub struct Fault {
   code : Refusal
   message : String
@@ -188,8 +232,16 @@ pub struct Fault {
 }
 
 ///|
-/// The fault of `refusal`, for the tool `name` at `dir`.
-pub fn Fault::new(refusal : Refusal, name~ : String, dir~ : String) -> Fault {
+/// The fault of `refusal`, for the tool `name` at `dir`: whose record names
+/// the skeleton `recorded`, for `newer_skeleton`; to which `add` adds
+/// `capability`, for `unknown_capability`.
+pub fn Fault::new(
+  refusal : Refusal,
+  name~ : String,
+  dir~ : String,
+  recorded~ : Int32 = 0,
+  capability~ : String = "",
+) -> Fault {
   let (message, fix) = match refusal {
     BadName =>
       (
@@ -205,6 +257,21 @@ pub fn Fault::new(refusal : Refusal, name~ : String, dir~ : String) -> Fault {
       (
         "`\{dir}` is a file",
         "give `--dir` a directory that is missing or empty",
+      )
+    NoSkeleton =>
+      (
+        "`\{dir}/\{record_path}` records no `skeleton`: `tide-cli new` did not make this tool, or made it before it wrote one",
+        "for a tool `tide-cli new` made, write `\{record_path}` holding `name = \"<the tool's name>\"` and `skeleton = 1`; for one made by hand, run `tide-cli doctor` and make each change by hand",
+      )
+    NewerSkeleton =>
+      (
+        "`\{dir}/\{record_path}` records skeleton \{recorded}; this tide-cli writes \{VERSION}",
+        "install the newest tide-cli, `sunfmin/tap/tide-cli`, and run it again",
+      )
+    UnknownCapability =>
+      (
+        "`\{capability}` is no capability: tide-cli has none yet",
+        "build the tool's own code for it until tide-cli's capabilities come, each with its layer (`tide-cli help capabilities`)",
       )
   }
   { code: refusal, message, fix, }

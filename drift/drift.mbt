@@ -231,7 +231,7 @@ fn skeleton_findings(files : Map[String, String]) -> Array[Finding] {
           found.push({
             rule: Skeleton,
             finding: "`\{path}` is as skeleton \{header.version} wrote it, not as this tide-cli's skeleton \{@skeleton.VERSION} writes it",
-            fix: "write it as this tide-cli does (`tide-cli upgrade` will; until it is built, \{fresh(name, path)})",
+            fix: "run `tide-cli upgrade`, which writes it as this tide-cli does",
             files: [path],
           })
         }

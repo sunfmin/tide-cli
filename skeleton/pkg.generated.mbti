@@ -10,6 +10,8 @@ import {
 // Values
 pub const VERSION : Int32 = 1
 
+pub fn add(Map[String, String], String, dir~ : String) -> Result[Plan, Array[Fault]]
+
 pub fn files(String) -> Array[(String, String, Bool)]
 
 pub fn findings(String) -> Array[(String, String)]
@@ -26,7 +28,11 @@ pub fn max_name() -> Int32
 
 pub fn moon_version() -> String
 
+pub let record_path : String
+
 pub fn unheaded(String, String) -> (Header, String)?
+
+pub fn upgrade(Map[String, String], dir~ : String) -> Result[Plan, Array[Fault]]
 
 // Errors
 
@@ -36,7 +42,7 @@ pub struct Fault {
   message : String
   fix : String
 }
-pub fn Fault::new(Refusal, name~ : String, dir~ : String) -> Self
+pub fn Fault::new(Refusal, name~ : String, dir~ : String, recorded? : Int32, capability? : String) -> Self
 pub impl @json.ToJson for Fault
 
 #derive(Eq, @debug.Debug)
@@ -46,13 +52,36 @@ pub(all) struct Header {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) struct Left {
+  path : String
+  why : String
+  fix : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Plan {
+  written : Array[Write]
+  left : Array[Left]
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) enum Refusal {
   BadName
   NotEmpty
   NotADirectory
+  NoSkeleton
+  NewerSkeleton
+  UnknownCapability
 }
 pub fn Refusal::all() -> Array[Self]
 pub impl @help.Table for Refusal
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Write {
+  path : String
+  text : String
+  why : String
+}
 
 // Type aliases
 
