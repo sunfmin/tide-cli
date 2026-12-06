@@ -97,14 +97,13 @@ Requeue ==
   /\ status' = "queued" /\ runner' = "none"
   /\ UNCHANGED <<lease, done, pc, at, proc, beaten, rerun, quiet>>
 
-Stall(r) == /\ Live(r) /\ proc' = [proc EXCEPT ![r] = "stalled"]
-            /\ UNCHANGED <<status, runner, lease, done, pc, at, beaten, rerun, quiet>>
-Resume(r) == /\ proc[r] = "stalled" /\ proc' = [proc EXCEPT ![r] = "live"]
-             /\ UNCHANGED <<status, runner, lease, done, pc, at, beaten, rerun, quiet>>
+\* A runner process stalled, resumed or killed: nothing else changes.
+Become(r, p) == /\ proc' = [proc EXCEPT ![r] = p]
+                /\ UNCHANGED <<status, runner, lease, done, pc, at, beaten, rerun, quiet>>
+Stall(r) == Live(r) /\ Become(r, "stalled")
+Resume(r) == proc[r] = "stalled" /\ Become(r, "live")
 \* At most one runner is killed, so one is left to take the job on.
-Kill(r) == /\ proc[r] # "dead" /\ \A o \in Runners : proc[o] # "dead"
-           /\ proc' = [proc EXCEPT ![r] = "dead"]
-           /\ UNCHANGED <<status, runner, lease, done, pc, at, beaten, rerun, quiet>>
+Kill(r) == proc[r] # "dead" /\ (\A o \in Runners : proc[o] # "dead") /\ Become(r, "dead")
 
 Next ==
   \/ \E r \in Runners :

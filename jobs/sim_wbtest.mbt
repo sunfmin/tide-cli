@@ -161,8 +161,7 @@ async fn simulate(seed : UInt64, limit : Int32) -> Array[Json] {
                 } else if job.begin("\{r.at}", true) == "done" {
                   r.at += 1
                 } else {
-                  rerun[r.at - 1] = rerun[r.at - 1] ||
-                    sim_read(store, id).done[r.at - 1]
+                  rerun[r.at - 1] = rerun[r.at - 1] || s.done[r.at - 1]
                   r.pc = "body"
                 }
               },

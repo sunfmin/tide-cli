@@ -1,7 +1,7 @@
 {
-  "commit": "2557b0e539338ba96c97d7455bc43145397ff7e5",
+  "commit": "d512abec1306331017ca5a3a0f0943e5882dba99",
   "date": "2026-12-06",
-  "inputs": "177cc0bfd60e7d048c7de0878f5b41a3b2de2c1e00fd9055156cf6921a6972a4",
+  "inputs": "9666352eaaa2cc6a64d7f12dd9a84f003c3b789d7e708681681e113e498656ce",
   "result": "passes",
   "traces": {
     "accept": [
@@ -17,7 +17,7 @@
         "breaks": "AJobPastItsLeaseReadsLost",
         "file": ".truefit/traces/lease/reject/rerun-a-done-step.jsonl",
         "result": "disallowed",
-        "step": 37
+        "step": 9
       }
     ]
   }
