@@ -13,8 +13,5 @@ import {
   "moonbitlang/core/async/process",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/json",
-}
-
-import {
   "moonbitlang/core/string",
-} for "test"
+}

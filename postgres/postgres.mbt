@@ -446,48 +446,16 @@ fn config(url : String) -> @client.Config raise StoreError {
     raise bad("names no host: the driver connects over TCP, to a host and port")
   }
   let database = if database == "" { user } else { database }
-  match (password, root_cert) {
-    (Some(password), Some(cert)) =>
-      @client.Config::Config(
-        host,
-        port~,
-        user~,
-        database~,
-        password~,
-        ssl_mode~,
-        ssl_root_cert=cert,
-        application_name~,
-      )
-    (Some(password), None) =>
-      @client.Config::Config(
-        host,
-        port~,
-        user~,
-        database~,
-        password~,
-        ssl_mode~,
-        application_name~,
-      )
-    (None, Some(cert)) =>
-      @client.Config::Config(
-        host,
-        port~,
-        user~,
-        database~,
-        ssl_mode~,
-        ssl_root_cert=cert,
-        application_name~,
-      )
-    (None, None) =>
-      @client.Config::Config(
-        host,
-        port~,
-        user~,
-        database~,
-        ssl_mode~,
-        application_name~,
-      )
-  }
+  @client.Config::Config(
+    host,
+    port~,
+    user~,
+    database~,
+    password?,
+    ssl_mode~,
+    ssl_root_cert?=root_cert,
+    application_name~,
+  )
 }
 
 ///|
@@ -506,14 +474,7 @@ pub fn redacted(url : String) -> String {
 ///|
 /// `text` read as a port, if it is one.
 fn port_of(text : String) -> Int32? {
-  if text.length() == 0 || text.length() > 5 {
-    return None
-  }
-  let mut n = 0
-  for c in text {
-    guard c is ('0'..<='9') else { return None }
-    n = n * 10 + (c.to_int() - '0'.to_int())
-  }
+  let n = @string.parse_int(text) catch { _ => 0 }
   if n > 0 && n < 65536 {
     Some(n)
   } else {
