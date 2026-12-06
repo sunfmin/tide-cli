@@ -240,11 +240,11 @@ let upgrade_text : String =
 let add_text : String =
   #|Adds one capability to a tool `tide-cli new` made: what `upgrade` does, with the capability chosen too.
   #|
-  #|tide-cli adds {const:CAPABILITIES}; the others come each with its own layer, and until then `add` refuses them with `unknown_capability`, writing nothing, and a tool builds what it needs by the rules of [capabilities](help:capabilities).
+  #|tide-cli adds {const:CAPABILITIES}; others are refused `unknown_capability`, writing nothing, until their layer comes.
   #|
-  #|It records the capability in tide-cli.toml's `capabilities`, which `upgrade` reads after, and writes the skeleton's files as they are with it: the capability's runtime, tide-cli's own package copied as it is with its tests, and its sections of `core`, `service` and `cmd/main`, each as its topic says: `db` ([database](help:database)), `serve` ([serve](help:serve)), `stream` ([streams](help:streams)) and `jobs` ([jobs](help:jobs)). A capability brings those it needs: `jobs` adds `db` and `stream` when the tool has not chosen them. It also writes the capabilities' seeds where missing, for `db` `core/migrations.mbt`, the tool's own list of migration steps, and imports their modules in `moon.mod`, pinned as tide-cli pins them. Adding a capability the tool has is an upgrade.
+  #|It records the capability in tide-cli.toml's `capabilities`, and writes the skeleton's files as they are with it: the capability's runtime, tide-cli's own package copied as it is with its tests, and its sections of `core`, `service` and `cmd/main`, each as its topic says, which [capabilities](help:capabilities) links. A capability brings those it needs: `jobs` adds `db` and `stream` when the tool has not chosen them. It also writes the capabilities' seeds where missing, for `db` `core/migrations.mbt`, the tool's own list of migration steps, and imports their modules in `moon.mod`, pinned as tide-cli pins them. Adding a capability the tool has is an upgrade.
   #|
-  #|It answers as `upgrade` does, and refuses as it does or with `unknown_capability`, every fault at once.
+  #|It answers as `upgrade` does, and refuses every fault at once, each as the table of refusals says.
 
 ///|
 /// What `tide-cli doctor` does, for its help.

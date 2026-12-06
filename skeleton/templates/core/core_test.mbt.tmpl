@@ -155,3 +155,60 @@ test "the jobs' requests and answers read back; a timed-out wait exits 19" {
   assert_eq(@core.Refusal::JobFailed.exit_code().get(), 18)
 }
 {{/jobs}}
+{{#session}}
+
+///|
+test "the sessions' requests and answers read back, a dry run left out false" {
+  for
+    request in [
+      @core.Request::Login,
+      Session(Refresh(refresh="r")),
+      Session(Logout(refresh="r", dry_run=true)),
+      Session(Revoke(user="u", dry_run=false)),
+    ] {
+    assert_eq(round_trip(request), request)
+  }
+  let revoke : @core.Request = @json.from_json(
+    @json.parse("{\"command\":\"session\",\"verb\":\"revoke\",\"user\":\"u\"}"),
+  )
+  assert_eq(revoke, Session(Revoke(user="u", dry_run=false)))
+  let session = @core.Answer::Session(
+    user="u",
+    access="a",
+    access_expires=1L,
+    refresh="r",
+    refresh_expires=2L,
+  )
+  assert_eq(
+    ToJson::to_json(session).stringify(),
+    "{\"user\":\"u\",\"access\":\"a\",\"access_expires\":1,\"refresh\":\"r\",\"refresh_expires\":2}",
+  )
+  assert_eq(round_trip(session), session)
+  let ended = @core.Answer::Ended(changed=true, sessions=2)
+  assert_true(
+    ToJson::to_json(ended)
+    .stringify()
+    .contains("\"undo\":null,\"irreversible\":"),
+  )
+  assert_eq(round_trip(ended), ended)
+}
+
+///|
+test "anyone runs only the open commands, a user all but another's revoke, the operator all" {
+  let revoke = (user : String) => {
+    @core.Request::Session(Revoke(user~, dry_run=false))
+  }
+  assert_eq(@core.Caller::Anyone.refusal(Doctor), Some(NoCredential))
+  assert_eq(@core.Caller::Anyone.refusal(Login), None)
+  assert_eq(@core.Caller::Anyone.refusal(Session(Refresh(refresh="r"))), None)
+  assert_eq(@core.Caller::Anyone.refusal(revoke("u")), Some(NoCredential))
+  assert_eq(@core.Caller::User("u").refusal(Doctor), None)
+  assert_eq(@core.Caller::User("u").refusal(revoke("u")), None)
+  assert_eq(@core.Caller::User("u").refusal(revoke("v")), Some(Forbidden))
+  assert_eq(@core.Caller::Operator.refusal(revoke("v")), None)
+  assert_eq(@core.Refusal::NoCredential.exit_code().get(), 21)
+  assert_eq(@core.Refusal::NoSessionKeys.exit_code().get(), 27)
+  assert_eq(@core.Refusal::BadCredential.status(), 401)
+  assert_eq(@core.Refusal::Forbidden.status(), 403)
+}
+{{/session}}

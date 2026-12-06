@@ -199,7 +199,7 @@ async test "tide-cli add refuses a capability it does not add, writing nothing" 
   let dir = fresh(root)
   older(dir)
   let before = snapshot(dir)
-  let (code, out, _) = tide_cli(["add", "session", "--dir", dir])
+  let (code, out, _) = tide_cli(["add", "operators", "--dir", dir])
   assert_eq(code, 1)
   let answer = object(out)
   assert_eq(codes(answer), ["unknown_capability"])
@@ -207,13 +207,13 @@ async test "tide-cli add refuses a capability it does not add, writing nothing" 
     answer.get("error"),
     Some(
       Json::string(
-        "`session` is no capability tide-cli adds: it adds `db`, `postgres`, `serve`, `stream`, `jobs`",
+        "`operators` is no capability tide-cli adds: it adds `db`, `postgres`, `serve`, `stream`, `jobs`, `session`",
       ),
     ),
   )
   assert_eq(snapshot(dir), before)
   // Every fault at once: no record, and no such capability.
-  let (code, out, _) = tide_cli(["add", "session", "--dir", "\{root}/none"])
+  let (code, out, _) = tide_cli(["add", "operators", "--dir", "\{root}/none"])
   assert_eq(code, 1)
   assert_eq(codes(object(out)), ["no_skeleton", "unknown_capability"])
 }
@@ -539,4 +539,78 @@ async test "tide-cli add refuses a tool's second store, naming the one it has, w
     ),
   )
   assert_eq(snapshot(dir), before)
+}
+
+///|
+async test "tide-cli add session gives a tool with db and serve its sessions and the tool's gate stays green" {
+  let root = scratch()
+  defer @fs.remove(root, recursive=true)
+  let dir = "\{root}/x"
+  let (code, out, _) = tide_cli(["new", "x", "--dir", dir])
+  assert_eq(code, 0, msg=out)
+  for capability in ["db", "serve"] {
+    let (code, out, _) = tide_cli(["add", capability, "--dir", dir])
+    assert_eq(code, 0, msg=out)
+  }
+  let written = listed(answered(["add", "session", "--dir", dir]), "written")
+  assert_true(
+    written.contains(
+      (
+        "\{dir}/session/session.mbt",
+        "missing: this skeleton writes it with `db`, `serve`, `session`",
+      ),
+    ),
+  )
+  assert_eq(written.last().map(w => w.0), Some("\{dir}/tide-cli.toml"))
+  for file in @skeleton.files("x", chosen=["db", "serve", "session"]) {
+    if file.0 != "moon.mod" && file.0 != @skeleton.record_path {
+      assert_eq(@fs.read_text("\{dir}/\{file.0}"), file.1, msg=file.0)
+    }
+  }
+  // The runtime imports the tool's own `db`, and `moonbitlang/x` as
+  // tide-cli pins it.
+  assert_true(@fs.read_text("\{dir}/session/moon.pkg").contains("\"x/db\""))
+  assert_true(
+    @fs.read_text("\{dir}/moon.mod").contains("\"moonbitlang/x@0.5.10\""),
+  )
+  assert_true(
+    @fs.read_text("\{dir}/tide-cli.toml").contains(
+      "\ncapabilities = [\"db\", \"serve\", \"session\"]\n",
+    ),
+  )
+  assert_eq(listed(answered(["add", "session", "--dir", dir]), "written"), [])
+  assert_eq(rules(doctor(dir)), [])
+  // The runtime's tests, and the binary's: a refresh token used twice
+  // refused and its pair after; a revoke refusing a token in its time on a
+  // second server sharing the store; a rotated key; no token in plaintext.
+  tool_gate(dir)
+}
+
+///|
+async test "tide-cli add session refuses a tool without a store or serve: it names what it lacks and writes nothing" {
+  let root = scratch()
+  defer @fs.remove(root, recursive=true)
+  let dir = "\{root}/x"
+  let (code, out, _) = tide_cli(["new", "x", "--dir", dir])
+  assert_eq(code, 0, msg=out)
+  for step in [("", "`db` and `serve`"), ("db", "`serve`")] {
+    if step.0 != "" {
+      let (code, out, _) = tide_cli(["add", step.0, "--dir", dir])
+      assert_eq(code, 0, msg=out)
+    }
+    let before = snapshot(dir)
+    let (code, out, _) = tide_cli(["add", "session", "--dir", dir])
+    assert_eq(code, 1)
+    let answer = object(out)
+    assert_eq(codes(answer), ["needs_capability"])
+    assert_eq(
+      answer.get("error"),
+      Some(
+        Json::string(
+          "`add session` needs \{step.1}, which `\{dir}` has not chosen",
+        ),
+      ),
+    )
+    assert_eq(snapshot(dir), before)
+  }
 }

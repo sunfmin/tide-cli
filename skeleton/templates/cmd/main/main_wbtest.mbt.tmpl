@@ -362,7 +362,11 @@ async fn follows(db : String, via : Array[String]) -> Unit {
   let (code, err) = streamed([..via, "changes", "--follow"], (feed, out) => {
     feed.close()
     changed(db, "a")
-    let first = next_line(out)
+    let mut first = next_line(out)
+    // A session a test started is a change too, before it.
+    while first.contains("\"kind\":\"session\"") {
+      first = next_line(out)
+    }
     assert_true(first.has_prefix("{\"event\":{"), msg=first)
     assert_true(first.contains("\"id\":\"a\""), msg=first)
     changed(db, "b")
@@ -530,30 +534,61 @@ struct Served {
   err : String
   /// The arguments that reach the store it serves, for a local run.
   here : Array[String]
+  /// The arguments that send a user's access token with a command, none
+  /// without sessions.
+  access : Array[String]
+  /// The same token as a request's header line, empty without sessions.
+  authorization : String
 }
+{{#session}}
+
+///|
+/// The keys the tests' servers and local runs sign and verify with.
+let test_keys : String = "test-key-0123456789abcdef0123456789abcdef"
+
+///|
+/// A session of `user` started in the store at `db`, as the tool's login
+/// starts one once it has verified them: its pair.
+async fn issued(db : String, user : String) -> @session.Pair {
+  let store = @db.open(db, migrations=@core.migrations, tables=@session.tables)
+  defer store.close()
+  let keys = @session.Keys::parse(test_keys)
+  store.write(dry_run=false, tx => @session.issue(tx, user, keys)).0
+}
+{{/session}}
 
 ///|
 /// Runs `body` against a `{{name}} serve` of its own, started on a free
 /// loopback port, and stops it after. Its first line, `{"serving": "<url>"}`,
 /// is read as the process prints it: a caller waits for it.
 async fn with_served(body : async (Served) -> Unit) -> Unit {
-{{#postgres}}
+{{#store}}
   with_store(db => served(["--db", db], body))
+{{/store}}
+{{^store}}
+  served([], body)
+{{/store}}
 }
 
 ///|
 /// Runs `body` against a `{{name}} serve` given `here`, the arguments that
 /// reach its store, and stops it after.
+{{#session}}
+/// Its keys are the tests', and so are a local run's; `body` is given the
+/// access token of a session of the user `u1`.
+{{/session}}
 async fn served(here : Array[String], body : async (Served) -> Unit) -> Unit {
-{{/postgres}}
   let root = @fs.tmpdir(prefix="{{name}}-serve-")
   defer @fs.remove(root, recursive=true)
-{{#db}}
-  let here = ["--db", "\{root}/{{name}}.db"]
-{{/db}}
-{{^store}}
-  let here = []
-{{/store}}
+{{^session}}
+  let (access, authorization) = ([], "")
+{{/session}}
+{{#session}}
+  @env.set_env_var("{{NAME}}_SESSION_KEYS", test_keys)
+  let token = issued(here[1], "u1").access
+  let access = ["--access", token]
+  let authorization = "Authorization: Bearer \{token}\r\n"
+{{/session}}
   let exe = binary()
   let (out, written) = @process.read_from_process()
   @async.with_task_group(group => {
@@ -573,7 +608,14 @@ async fn served(here : Array[String], body : async (Served) -> Unit) -> Unit {
       serving.get("serving") is Some(String(url)) else {
       fail("not its serving line: \{@utf8.decode(line)}")
     }
-    body({ url, pid: process.pid, err: "\{root}/err.log", here, })
+    body({
+      url,
+      pid: process.pid,
+      err: "\{root}/err.log",
+      here,
+      access,
+      authorization,
+    })
     terminate(process.pid)
     process.wait() |> ignore
   })
@@ -626,7 +668,9 @@ async test "every command answers through --server the JSON and exit code it ans
       }
 {{/jobs}}
       let (code, out, _) = run([..argv, ..served.here])
-      let (remote, answer, err) = run(["--server", served.url, ..argv])
+      let (remote, answer, err) = run(
+        ["--server", served.url, ..served.access, ..argv],
+      )
       assert_eq(err, "", msg=command.1)
       assert_eq(
         (remote, @json.parse(answer)),
@@ -740,7 +784,7 @@ async test "sent SIGTERM, serve answers readyz not_ready and the request in flig
     defer flight.close()
     flight.write(
       @utf8.encode(
-        "POST /doctor HTTP/1.1\r\nHost: x\r\nContent-Length: \{body.length()}\r\n\r\n" +
+        "POST /doctor HTTP/1.1\r\nHost: x\r\n\{served.authorization}Content-Length: \{body.length()}\r\n\r\n" +
         body[:5].to_owned(),
       ),
     )
@@ -775,7 +819,7 @@ async test "sent SIGTERM, serve answers readyz not_ready and the request in flig
 
 ///|
 async test "through --server a stream's lines arrive as on a local run, stdin sent as it is read" {
-  with_served(served => counts(["--server", served.url]))
+  with_served(served => counts(["--server", served.url, ..served.access]))
 }
 {{#store}}
 
@@ -783,7 +827,7 @@ async test "through --server a stream's lines arrive as on a local run, stdin se
 async test "through --server changes --follow prints each change as it commits, and the server's stream ends once its client left" {
   with_served(served => {
     let db = served.here[1]
-    follows(db, ["--server", served.url])
+    follows(db, ["--server", served.url, ..served.access])
     // Its next event finds the client gone: the request ends, logged.
     let ended = () => @fs.read_text(served.err).contains("\"/changes\"")
     for i = 0; i < 200 && !ended(); i = i + 1 {
@@ -800,11 +844,145 @@ async test "through --server changes --follow prints each change as it commits, 
 ///|
 async test "through --server a job is queued, run by the runner the server spawns, and waited for" {
   with_served(served => {
-    assert_eq(
-      answered(["--server", served.url, "tick", "--steps", "2", "--wait"]),
-      { "ticked": 2 },
-    )
+    let via = ["--server", served.url, ..served.access]
+    assert_eq(answered([..via, "tick", "--steps", "2", "--wait"]), {
+      "ticked": 2,
+    })
   })
 }
 {{/jobs}}
 {{/serve}}
+{{#session}}
+
+///|
+/// What the binary answers `args`: its exit code and its JSON.
+async fn ran(args : Array[String]) -> (Int32, Json) {
+  let (code, out, _) = run(args)
+  (code, @json.parse(out))
+}
+
+///|
+/// Whether `answer` is a logout's or a revoke's, `changed` as given and
+/// `sessions` ended, irreversible.
+fn ended(answer : Json, changed : Bool, sessions : Int32) -> Bool {
+  let text = answer.stringify()
+  text.has_prefix(
+    "{\"changed\":\{changed},\"sessions\":\{sessions},\"undo\":null,\"irreversible\":",
+  )
+}
+
+///|
+async test "a revoke refuses an access token still in its time, on a second server process sharing the store" {
+  with_served(first => {
+    served(first.here, second => {
+      let pair = issued(first.here[1], "u2")
+      let access = ["--access", pair.access]
+      // Each server takes it, verified against the store they share.
+      for server in [first.url, second.url] {
+        assert_eq(
+          ran(["--server", server, ..access, "doctor"]),
+          (0, { "findings": [] }),
+        )
+      }
+      // Another user may not revoke it: forbidden, exit 25.
+      let theirs = ["--server", first.url, ..first.access]
+      let (code, answer) = ran([..theirs, "session", "revoke", "--user", "u2"])
+      assert_eq((code, fault_code(answer)), (25, "forbidden"))
+      // Its dry run ends nothing; the user's own revoke, on the first
+      // server, ends its session.
+      let revoke = ["--server", first.url, ..access, "session", "revoke"]
+      let (code, answer) = ran([..revoke, "--user", "u2", "--dry-run"])
+      assert_true(code == 0 && ended(answer, true, 1), msg=answer.stringify())
+      assert_eq(ran(["--server", second.url, ..access, "doctor"]).0, 0)
+      let (code, answer) = ran([..revoke, "--user", "u2"])
+      assert_true(code == 0 && ended(answer, true, 1), msg=answer.stringify())
+      // The second server refuses it, still in its time: 401, exit 23.
+      let (code, answer) = ran(["--server", second.url, ..access, "doctor"])
+      assert_eq((code, fault_code(answer)), (23, "bad_credential"))
+      let (head, _) = @http.post_json(
+        second.url + "/doctor",
+        { "command": "doctor" },
+        headers={ "Authorization": "Bearer \{pair.access}" },
+      )
+      assert_eq(head.code, 401)
+      // Another user's session is untouched.
+      assert_eq(ran(["--server", second.url, ..first.access, "doctor"]).0, 0)
+    })
+  })
+}
+
+///|
+async test "a refresh token used twice is refused refresh_reused, and the pair it was traded for is refused after" {
+  with_served(served => {
+    let pair = issued(served.here[1], "u2")
+    let refresh = ["--server", served.url, "session", "refresh", "--refresh"]
+    let (code, next) = ran([..refresh, pair.refresh])
+    assert_eq(code, 0, msg=next.stringify())
+    guard next is Object(fields) &&
+      fields.get("user") is Some(String("u2")) &&
+      fields.get("access") is Some(String(access)) &&
+      fields.get("refresh") is Some(String(token)) &&
+      fields.get("access_expires") is Some(Number(_)) &&
+      fields.get("refresh_expires") is Some(Number(_)) else {
+      fail(next.stringify())
+    }
+    assert_eq(ran(["--server", served.url, "--access", access, "doctor"]).0, 0)
+    let (code, answer) = ran([..refresh, pair.refresh])
+    assert_eq((code, fault_code(answer)), (24, "refresh_reused"))
+    let doctor = ["--server", served.url, "--access", access, "doctor"]
+    let (code, answer) = ran(doctor)
+    assert_eq((code, fault_code(answer)), (23, "bad_credential"))
+    let (code, answer) = ran([..refresh, token])
+    assert_eq((code, fault_code(answer)), (23, "bad_credential"))
+  })
+}
+
+///|
+async test "a path that takes a token refuses none no_credential and a forged one bad_credential; logout ends its session; login is the tool's own" {
+  with_served(served => {
+    let (code, answer) = ran(["--server", served.url, "doctor"])
+    assert_eq((code, fault_code(answer)), (21, "no_credential"))
+    let forged = ["--server", served.url, "--access", "x.y.z", "doctor"]
+    let (code, answer) = ran(forged)
+    assert_eq((code, fault_code(answer)), (23, "bad_credential"))
+    // An open path's caller is anyone, whatever its body names.
+    let (head, body) = @http.post_json(served.url + "/login", {
+      "command": "doctor",
+    })
+    assert_eq((head.code, fault_code(body.json())), (401, "no_credential"))
+    let (code, answer) = ran(["--server", served.url, "login"])
+    assert_eq((code, fault_code(answer)), (26, "no_login"))
+    // Logout's dry run, here, ends nothing; through the server it ends the
+    // session, and again it changes nothing.
+    let pair = issued(served.here[1], "u2")
+    let logout = ["session", "logout", "--refresh", pair.refresh]
+    let (code, answer) = ran([..logout, "--dry-run", ..served.here])
+    assert_true(code == 0 && ended(answer, true, 1), msg=answer.stringify())
+    let doctor = ["--server", served.url, "--access", pair.access, "doctor"]
+    assert_eq(ran(doctor).0, 0)
+    let (code, answer) = ran(["--server", served.url, ..logout])
+    assert_true(code == 0 && ended(answer, true, 1), msg=answer.stringify())
+    let (code, answer) = ran(doctor)
+    assert_eq((code, fault_code(answer)), (23, "bad_credential"))
+    let (code, answer) = ran([..logout, ..served.here])
+    assert_true(code == 0 && ended(answer, false, 0), msg=answer.stringify())
+  })
+}
+
+///|
+async test "serve with no key is refused no_session_keys, exit 27, before it listens" {
+  let started = @process.run(
+    binary(),
+    ["serve", "--listen", "127.0.0.1:0"],
+    extra_env={ "{{NAME}}_SESSION_KEYS": "" },
+    stdin=Empty,
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=_ => true,
+  )
+  assert_eq(
+    (started.exit_code, fault_code(@json.parse(started.stdout_text()))),
+    (27, "no_session_keys"),
+  )
+}
+{{/session}}

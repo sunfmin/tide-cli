@@ -124,3 +124,27 @@ name = "a-tool-has-one-store"
 says = "A tool has one store: `add` refuses `one_store` when it would give a tool with one the other"
 source = "docs/adr/0014-postgres-is-db-s-interface-on-a-connection-per-transaction.md:11"
 check = ["test a tool has one store: add refuses the other store, naming the one it has", "test tide-cli add refuses a tool's second store, naming the one it has, writing nothing"]
+
+[[promise]]
+name = "a-reused-refresh-token-ends-its-chain"
+says = "Logging out, revoking, or a refresh token used again ends the chain, by marking the row ended in one write."
+source = "docs/adr/0015-a-session-is-a-chain-of-refresh-tokens-in-db-verified-by-every-request.md:3"
+check = ["test a refresh token used twice is refused refresh_reused and the pair it was traded for is refused after", "test logout ends the session's chain; again it changes nothing; its dry run ends nothing", "test tide-cli add session gives a tool with db and serve its sessions and the tool's gate stays green"]
+
+[[promise]]
+name = "a-revoke-is-refused-on-every-server"
+says = "a chain ended on one server is refused on every server sharing the store, in the token's time"
+source = "docs/adr/0015-a-session-is-a-chain-of-refresh-tokens-in-db-verified-by-every-request.md:5"
+check = ["test revoke ends every session of the user and its access tokens are refused by another process's store; its dry run ends nothing", "test tide-cli add session gives a tool with db and serve its sessions and the tool's gate stays green"]
+
+[[promise]]
+name = "every-session-key-verifies"
+says = "the runtime tries each of `<NAME>_SESSION_KEYS` in turn, going on past a failed signature only"
+source = "docs/adr/0015-a-session-is-a-chain-of-refresh-tokens-in-db-verified-by-every-request.md:7"
+check = ["test a key is rotated by putting the new one first: old tokens verify and new ones are signed by it", "test a token forged or tampered with is bad_credential; one past its time is credential_expired"]
+
+[[promise]]
+name = "add-session-refuses-what-it-lacks"
+says = "`add` refuses a tool without them `needs_capability`, naming what it lacks"
+source = "docs/adr/0015-a-session-is-a-chain-of-refresh-tokens-in-db-verified-by-every-request.md:9"
+check = ["test add session needs db and serve: refused naming those the tool lacks; then written with its module", "test tide-cli add session refuses a tool without a store or serve: it names what it lacks and writes nothing"]

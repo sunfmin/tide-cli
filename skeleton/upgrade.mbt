@@ -28,17 +28,20 @@ pub(all) struct Plan {
 
 ///|
 /// The capabilities `add` adds, each with the modules it imports into the
-/// tool's `moon.mod`, at the versions tide-cli's own `moon.mod` pins, and
-/// the capabilities it needs, which `add` adds with it: `jobs` keeps its
-/// jobs in the store, and `job follow` is a stream. `postgres` imports
+/// tool's `moon.mod`, at the versions tide-cli's own `moon.mod` pins; the
+/// capabilities it brings, which `add` adds with it: `jobs` keeps its jobs
+/// in the store, and `job follow` is a stream; and those it requires, which
+/// `add` refuses it without: `session` keeps its sessions in `db`'s store
+/// and authenticates `serve`'s requests. `postgres` imports
 /// `moonbitlang/async` for its driver's sake: at the version pinned here,
 /// the driver runs on `moonbitlang/core/async`, as the tool does.
-let capabilities : Array[(String, Array[String], Array[String])] = [
-  ("db", ["moonbitstack/moonsqlite", "moonbitstack/moondb"], []),
-  ("postgres", ["moonbit-community/postgres", "moonbitlang/async"], []),
-  ("serve", [], []),
-  ("stream", [], []),
-  ("jobs", [], ["db", "stream"]),
+let capabilities : Array[(String, Array[String], Array[String], Array[String])] = [
+  ("db", ["moonbitstack/moonsqlite", "moonbitstack/moondb"], [], []),
+  ("postgres", ["moonbit-community/postgres", "moonbitlang/async"], [], []),
+  ("serve", [], [], []),
+  ("stream", [], [], []),
+  ("jobs", [], ["db", "stream"], []),
+  ("session", ["moonbitlang/x"], [], ["db", "serve"]),
 ]
 
 ///|
@@ -108,7 +111,8 @@ fn importing(moon_mod : String, modules : Array[String]) -> String {
   let lines = modules
     .filter(m => !moon_mod.contains("\"\{m}@"))
     .map(m => {
-      let from = v_moon_mod.find("\"\{m}@").unwrap_or(0)
+      // A line of the import block: its comment names modules too.
+      let from = v_moon_mod.find("\n  \"\{m}@").map(i => i + 3).unwrap_or(0)
       let pin = v_moon_mod[from:].split(",").next().unwrap_or("")
       "  \{pin},\n"
     })
@@ -274,8 +278,8 @@ fn chosen_list(chosen : Array[String]) -> String {
 /// capability added, and each it needs that the tool has not chosen before
 /// it, their seeds written where missing and their modules imported; or
 /// every fault, `unknown_capability` among them, and `one_store` when it
-/// would give a tool with one store the other. Adding one the tool has is
-/// an upgrade.
+/// would give a tool with one store the other, and `needs_capability` when
+/// the tool lacks one it requires. Adding one the tool has is an upgrade.
 pub fn add(
   files : Map[String, String],
   capability : String,
@@ -290,7 +294,13 @@ pub fn add(
     faults.push(Fault::new(UnknownCapability, name="", dir~, capability~))
   }
   match (tool, known) {
-    (Some((name, _, chosen)), Some((_, _, needs))) if faults.is_empty() => {
+    (Some((name, _, chosen)), Some((_, _, needs, requires))) if faults.is_empty() => {
+      let lacks = requires.filter(c => !chosen.contains(c))
+      if !lacks.is_empty() {
+        return Err([
+          Fault::new(NeedsCapability, name~, dir~, capability~, lacks~),
+        ])
+      }
       let adding = [..needs, capability].filter(c => !chosen.contains(c))
       let has = chosen.filter(c => stores.contains(c))
       match

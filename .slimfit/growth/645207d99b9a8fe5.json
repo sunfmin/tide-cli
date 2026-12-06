@@ -1,0 +1,10 @@
+{
+  "tree": "8445a779b797347c18fe43145cf0487995d632b1+d1fba762150c532c",
+  "lines": 337,
+  "serves": "tide-cli#19",
+  "considered": "Reusing jobs/'s synchronous db writes and refusal plumbing for session/ (done); a revocations table (dropped: the session row read on each request refuses the same tokens); adding db and serve from add session (refused instead, as the topic says)",
+  "reviewer": "codex:01a24c06-d786-7ca1-aa9c-4dffbfb94ef9:default",
+  "author": "claude-code:0b443229-c01a-54b7-af1f-f00e8a2cae6b:opus",
+  "cut": "In skeleton/templates/cmd/main/main.mbt.tmpl, build the command list once with capability-gated entries in the existing order and use one @serve.api call with conditional arguments. In skeleton/templates/service/service.mbt.tmpl, share body decoding and caller authentication between the JSON and streaming handlers, keeping decoding first and preserving their response formats. In skeleton/templates/core/core.mbt.tmpl, declare Caller once, gate only Operator and User, and group the four 401 cases. In serve/serve.mbt, merge the successful request arms and defer cleanup only when an upload directory exists. In session/session.mbt, encode each signing key once for validation and storage, and reuse the refresh-token hash for both lookup and update.",
+  "answer": "Made: service.mbt.tmpl's authenticated() now decodes the body first and authenticates, shared by both handlers; core.mbt.tmpl declares Caller once with Operator and User gated, and one 401 arm; serve.mbt merges the two Ok arms with a conditional defer, and asked() is one Option chain; session.mbt encodes each key once and refresh() reuses its hash. Not made: main.mbt.tmpl's single gated command list and single @serve.api call, because the generated tool's gate runs moon fmt --check and moon fmt joins a short multi-line list or call onto one line (tried: [a, b] and f(1, 2) were rejoined), so one multi-line form would leave the smaller tools (e.g. core+serve) format-dirty; each form is the one the formatter writes for that capability set. Every combination was regenerated, checked and fmt-checked; the session tools' tests passed (62/62, 72/72)."
+}

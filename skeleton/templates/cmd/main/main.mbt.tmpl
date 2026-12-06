@@ -17,6 +17,10 @@ enum Command {
   Tick
   Job
 {{/jobs}}
+{{#session}}
+  Login
+  Session
+{{/session}}
 {{#serve}}
   Serve
 {{/serve}}
@@ -161,6 +165,49 @@ impl @help.Command for Command with fn help(self) {
         stream=true,
       )
 {{/jobs}}
+{{#session}}
+    Login =>
+      @help.CommandHelp::new(
+        "login",
+        group=by_the_agent,
+        text=(
+          #|Logs a user in: `{{name}}`'s own, not written yet, so it refuses `no_login`.
+          #|
+          #|How a user proves who they are is decided in the tool's own auth record. Once it has verified them, it starts their session and answers `{"user": "…", "access": "…", "access_expires": <ms>, "refresh": "…", "refresh_expires": <ms>}`: the access token, sent with each command as `--access`, good for 15 minutes; the refresh token, traded once for the next pair with `session refresh`, good for 30 days. Any caller may call it.
+        ),
+      )
+    Session =>
+      @help.CommandHelp::new(
+        "session",
+        group=by_the_agent,
+        text=(
+          #|The sessions a login starts (`tide-cli help sessions`).
+          #|
+          #|`refresh --refresh <token>` trades the refresh token for the next pair, answered as `login` answers it, marking it used. A token used again is a stolen copy: refused `refresh_reused`, and its whole session ended, so its user logs in again. `logout --refresh <token>` ends its session; `revoke --user <id>` ends every session of the user, so each access token issued to them up to now is refused on every server sharing the store. Both answer `{"changed": true|false, "sessions": <n>, "undo": null, "irreversible": "…"}`: irreversible, and `--dry-run` answers the same and ends nothing. `refresh` and `logout` take the refresh token as their credential; `revoke` takes the user's own access token, or runs here as the operator.
+        ),
+        args=[
+          @help.Arg::positional("verb", help="What of the sessions.", values=[
+            ("refresh", "Trade a refresh token for the next pair."),
+            ("logout", "End a refresh token's session."),
+            ("revoke", "End every session of a user."),
+          ]),
+          @help.Arg::option(
+            "refresh",
+            help="For `refresh` and `logout`, the refresh token.",
+            value_name="TOKEN",
+          ),
+          @help.Arg::option(
+            "user",
+            help="For `revoke`, the user's id.",
+            value_name="ID",
+          ),
+          @help.Arg::flag(
+            "dry-run",
+            help="For `logout` and `revoke`, answer what it would end, and end nothing.",
+          ),
+        ],
+      )
+{{/session}}
 {{#serve}}
     Serve =>
       @help.CommandHelp::new(
@@ -221,6 +268,10 @@ fn manual() -> @help.Help[Command] {
 {{#serve}}
       #|Every command runs here, or on the `{{name}} serve` that `--server` or `{{NAME}}_SERVER` names, with the same answer.
       #|
+{{#session}}
+      #|Its users log in with `{{name}} login`, and send the access token it answers with each command to a server, as `--access` or `{{NAME}}_ACCESS`; run here, a command's caller is the operator, who holds the store. The keys that sign and verify the tokens are `{{NAME}}_SESSION_KEYS`, separated by commas: the first signs, every one verifies, so a key is rotated by putting the new one first.
+      #|
+{{/session}}
 {{/serve}}
       #|Every command answers one JSON object on stdout. A refusal is `{"error": "…", "faults": [{"code": "…", "message": "…", "fix": "…"}]}`, its exit code the first fault's; each code is one of:
       #|
@@ -303,8 +354,17 @@ fn manual() -> @help.Help[Command] {
         value_name="URL",
         env="{{NAME}}_SERVER",
       ),
+{{#session}}
+      @help.Arg::option(
+        "access",
+        help="The access token `login` or `session refresh` answered, sent with each command to `--server`.",
+        value_name="TOKEN",
+        env="{{NAME}}_ACCESS",
+      ),
+{{/session}}
     ],
 {{#store}}
+{{^session}}
 {{^stream}}
     commands=[Doctor, Changes, Db, Serve, Help],
 {{/stream}}
@@ -316,6 +376,31 @@ fn manual() -> @help.Help[Command] {
     commands=[Doctor, Changes, Db, Count, Tick, Job, Serve, Help],
 {{/jobs}}
 {{/stream}}
+{{/session}}
+{{#session}}
+{{^stream}}
+    commands=[Doctor, Changes, Db, Login, Session, Serve, Help],
+{{/stream}}
+{{#stream}}
+{{^jobs}}
+    commands=[Doctor, Changes, Db, Count, Login, Session, Serve, Help],
+{{/jobs}}
+{{#jobs}}
+    commands=[
+      Doctor,
+      Changes,
+      Db,
+      Count,
+      Tick,
+      Job,
+      Login,
+      Session,
+      Serve,
+      Help,
+    ],
+{{/jobs}}
+{{/stream}}
+{{/session}}
 {{/store}}
 {{^store}}
 {{^stream}}
@@ -337,6 +422,7 @@ fn manual() -> @help.Help[Command] {
   .topic(
     @help.Topic::new(
       "api",
+{{^session}}
 {{^stream}}
       @serve.api(@core.binary, paths(manual).map(path => (path.1, path.2))),
 {{/stream}}
@@ -347,6 +433,17 @@ fn manual() -> @help.Help[Command] {
         streams=streams(manual),
       ),
 {{/stream}}
+{{/session}}
+{{#session}}
+      @serve.api(
+        @core.binary,
+        paths(manual).map(path => (path.1, path.2)),
+{{#stream}}
+        streams=streams(manual),
+{{/stream}}
+        open=@core.open_paths,
+      ),
+{{/session}}
     ),
   )
 {{/serve}}
@@ -485,6 +582,10 @@ async fn main {
 {{^store}}
     Run(Doctor, args) => finish(carry(Doctor, args))
 {{/store}}
+{{#session}}
+    Run(Login, args) => finish(carry(Login, args))
+    Run(Session, args) => session(args)
+{{/session}}
     Run(Serve, args) => serve(manual, args)
 {{/serve}}
     Run(Help, args) => help(manual, args)
@@ -532,7 +633,8 @@ fn store(args : @argparse.Matches) -> String {
 
 ///|
 /// Carries `request` to `handle`: to the server `--server` names when it
-/// names one, else in this process, its caller `Anyone`.
+/// names one, else in this process, its caller `Anyone`, or the
+/// operator with sessions.
 async fn carry(
   request : @core.Request,
   args : @argparse.Matches,
@@ -542,9 +644,19 @@ async fn carry(
     "" => @service.handle(request, caller=Anyone)
 {{/store}}
 {{#store}}
+{{^session}}
     "" => @service.handle(request, caller=Anyone, db=store(args))
+{{/session}}
+{{#session}}
+    "" => @service.handle(request, caller=Operator, db=store(args), keys=keys())
+{{/session}}
 {{/store}}
+{{^session}}
     server => @service.call(server, request)
+{{/session}}
+{{#session}}
+    server => @service.call(server, request, access=value(args, "access"))
+{{/session}}
   }
 }
 
@@ -563,6 +675,9 @@ async fn serve(manual : @help.Help[Command], args : @argparse.Matches) -> Unit {
 {{#store}}
     db=store(args),
 {{/store}}
+{{#session}}
+    keys=keys(),
+{{/session}}
   )
   if refused is Some(answer) {
     finish(answer)
@@ -603,10 +718,28 @@ async fn stream(request : @core.Request, args : @argparse.Matches) -> Unit {
         @service.handle(request, caller=Anyone, input~, events~)
 {{/store}}
 {{#store}}
+{{^session}}
         @service.handle(request, caller=Anyone, db=store(args), input~, events~)
+{{/session}}
+{{#session}}
+        @service.handle(
+          request,
+          caller=Operator,
+          db=store(args),
+          keys=keys(),
+          input~,
+          events~,
+        )
+{{/session}}
 {{/store}}
       })
+{{^session}}
     server => @service.call_stream(server, request)
+{{/session}}
+{{#session}}
+    server =>
+      @service.call_stream(server, request, access=value(args, "access"))
+{{/session}}
   }
 {{/serve}}
   exit(answer)
@@ -726,3 +859,32 @@ fn whole(text : String) -> Int32? {
   }
 }
 {{/jobs}}
+{{#session}}
+
+///|
+/// The keys that sign and verify the sessions' tokens:
+/// `{{NAME}}_SESSION_KEYS`, out of the tool's secrets, never an argument.
+fn keys() -> String {
+  @env.get_env_vars().get("{{NAME}}_SESSION_KEYS").unwrap_or("")
+}
+
+///|
+/// `session <verb>`: `refresh` and `logout` take `--refresh`, `revoke`
+/// takes `--user`; here or on the server `--server` names.
+async fn session(args : @argparse.Matches) -> Unit {
+  let dry_run = args.flags.get("dry-run") is Some(true)
+  let verb : @core.SessionVerb = match
+    (value(args, "verb"), value(args, "refresh"), value(args, "user")) {
+    ("refresh", refresh, _) if refresh != "" => Refresh(refresh~)
+    ("logout", refresh, _) if refresh != "" => Logout(refresh~, dry_run~)
+    ("revoke", _, user) if user != "" => Revoke(user~, dry_run~)
+    ("revoke", _, _) =>
+      return finish(@core.Answer::usage("`session revoke` takes `--user`"))
+    (verb, _, _) =>
+      return finish(
+        @core.Answer::usage("`session \{verb}` takes `--refresh <token>`"),
+      )
+  }
+  finish(carry(Session(verb), args))
+}
+{{/session}}

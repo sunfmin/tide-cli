@@ -19,7 +19,7 @@ fn refused(refusal : @serve.Refused) -> (Int32, Json) {
 ///|
 /// Runs `body` against a server on a free loopback port that answers
 /// `POST /echo` and `POST /db/export` with the request it was sent, each
-/// file field with what its file holds, and streams `POST /count`: an event
+/// file field with what its file holds and a bearer token with its path, and streams `POST /count`: an event
 /// `{"read": <bytes>}` for each chunk it reads, then `{"bytes": <all>}`;
 /// `body` is given the server's URL.
 async fn with_server(body : async (String) -> Unit) -> Unit {
@@ -29,11 +29,15 @@ async fn with_server(body : async (String) -> Unit) -> Unit {
       @serve.serve(
         "127.0.0.1:0",
         paths=["/echo", "/db/export"],
-        answer=request => {
+        answer=(request, asked) => {
           guard request is Object(fields) else { return (400, request) }
           let echoed : Map[String, Json] = Map([])
           for key, value in fields {
             echoed[key] = value
+          }
+          if asked.bearer is Some(token) {
+            echoed["bearer"] = Json::string(token)
+            echoed["path"] = Json::string(asked.path)
           }
           if fields.get("photo") is Some(String(at)) && at.has_prefix("/") {
             echoed["photo"] = Json::string(@fs.read_text(at))
@@ -44,8 +48,12 @@ async fn with_server(body : async (String) -> Unit) -> Unit {
         listening=at => url.val = at,
         max_file~,
         streams=["/count"],
-        streamed=(_, input, output) => {
+        streamed=(_, asked, input, output) => {
           let mut bytes = 0
+          if asked.bearer is Some(token) {
+            let event : Json = { "event": { "bearer": Json::string(token) } }
+            output.write(@utf8.encode(event.stringify() + "\n"))
+          }
           while input.read() is Some(chunk) {
             bytes += chunk.length()
             let event : Json = { "event": { "read": chunk.length() } }
@@ -155,12 +163,12 @@ async test "a file past the limit is refused too_large: by the client before it 
 
 ///|
 async test "serve refuses an address other than loopback, and one it cannot listen on" {
-  let never = (_ : Json) => (200, Json::null())
+  let never = (_ : Json, _ : @serve.Asked) => (200, Json::null())
   let not_loopback = refusal(() => {
     @serve.serve(
       "0.0.0.0:0",
       paths=[],
-      answer=request => never(request),
+      answer=(request, asked) => never(request, asked),
       refused~,
       listening=_ => (),
       max_file~,
@@ -176,7 +184,7 @@ async test "serve refuses an address other than loopback, and one it cannot list
       @serve.serve(
         taken,
         paths=[],
-        answer=request => never(request),
+        answer=(request, asked) => never(request, asked),
         refused~,
         listening=_ => (),
         max_file~,
@@ -327,4 +335,51 @@ test "help api marks a stream's path" {
   )
   assert_true(api.contains("- `POST /doctor`: `x doctor`, Says.\n"), msg=api)
   assert_true(api.contains("`application/x-ndjson`"), msg=api)
+}
+
+///|
+async test "a caller's bearer token reaches the tool with its path, called or streamed" {
+  with_server(url => {
+    let answer = @serve.call(
+      url,
+      { "command": "db", "verb": "export" },
+      max_file~,
+      bearer="t0k3n",
+    )
+    assert_eq(answer, {
+      "command": "db",
+      "verb": "export",
+      "bearer": "t0k3n",
+      "path": "/db/export",
+    })
+    // None without one.
+    let answer = @serve.call(url, { "command": "echo" }, max_file~)
+    assert_eq(answer, { "command": "echo" })
+    let (out, written) = @io.memory_pipe()
+    @async.with_task_group(group => {
+      let answer = group.spawn(() => {
+        @serve.call_stream(
+          url,
+          { "command": "count" },
+          empty(),
+          written,
+          bearer="t0k3n",
+        )
+      })
+      assert_eq(line(out), Some("{\"event\":{\"bearer\":\"t0k3n\"}}"))
+      assert_eq(line(out), Some("{\"bytes\":0}"))
+      assert_eq(answer.wait(), Some({ "bytes": 0 }))
+    })
+  })
+}
+
+///|
+test "help api with open paths says every other takes a bearer token" {
+  let api = @serve.api("x", [("/doctor", "Says.")], open=["/login"])
+  assert_true(
+    api.contains("the open ones, `POST /login`, which any caller may call"),
+    msg=api,
+  )
+  assert_true(api.contains("`Authorization: Bearer <token>`"), msg=api)
+  assert_true(!@serve.api("x", []).contains("Bearer"))
 }

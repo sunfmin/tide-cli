@@ -41,6 +41,29 @@ pub impl ToJson for Request with fn to_json(self) {
       }
     }
 {{/jobs}}
+{{#session}}
+    Login => { "command": "login" }
+    Session(Refresh(refresh~)) =>
+      {
+        "command": "session",
+        "verb": "refresh",
+        "refresh": Json::string(refresh),
+      }
+    Session(Logout(refresh~, dry_run~)) =>
+      {
+        "command": "session",
+        "verb": "logout",
+        "refresh": Json::string(refresh),
+        "dry_run": Json::boolean(dry_run),
+      }
+    Session(Revoke(user~, dry_run~)) =>
+      {
+        "command": "session",
+        "verb": "revoke",
+        "user": Json::string(user),
+        "dry_run": Json::boolean(dry_run),
+      }
+{{/session}}
   }
 }
 
@@ -73,6 +96,11 @@ pub impl @json.FromJson for Request with fn from_json(json, path) {
     "job" if object.get("verb") is Some(String(verb)) =>
       Job(job_verb(verb, object, path))
 {{/jobs}}
+{{#session}}
+    "login" => Login
+    "session" if object.get("verb") is Some(String(verb)) =>
+      Session(session_verb(verb, object, path))
+{{/session}}
     _ => raise path.error("no command `\{command}`")
   }
 }
@@ -101,6 +129,28 @@ fn job_verb(
   }
 }
 {{/jobs}}
+{{#session}}
+
+///|
+/// The verb `verb` of `session`, its token or user read from `object`; a
+/// `dry_run` left out is false.
+fn session_verb(
+  verb : String,
+  object : Map[String, Json],
+  path : @json.JsonPath,
+) -> SessionVerb raise @json.JsonDecodeError {
+  let dry_run = object.get("dry_run") is Some(True)
+  match (verb, object.get("refresh"), object.get("user")) {
+    ("refresh", Some(String(refresh)), _) => Refresh(refresh~)
+    ("logout", Some(String(refresh)), _) => Logout(refresh~, dry_run~)
+    ("revoke", _, Some(String(user))) => Revoke(user~, dry_run~)
+    _ =>
+      raise path.error(
+        "`session \{verb}` names its `refresh` token, or `revoke` its `user`",
+      )
+  }
+}
+{{/session}}
 
 ///|
 pub impl ToJson for Finding with fn to_json(self) {
@@ -189,6 +239,23 @@ pub impl ToJson for Answer with fn to_json(self) {
     Jobs(jobs~) => { "jobs": ToJson::to_json(jobs.map(parsed)) }
     Ticked(steps~) => { "ticked": Json::number(steps.to_double()) }
 {{/jobs}}
+{{#session}}
+    Session(user~, access~, access_expires~, refresh~, refresh_expires~) =>
+      {
+        "user": Json::string(user),
+        "access": Json::string(access),
+        "access_expires": Json::number(access_expires.to_double()),
+        "refresh": Json::string(refresh),
+        "refresh_expires": Json::number(refresh_expires.to_double()),
+      }
+    Ended(changed~, sessions~) =>
+      {
+        "changed": Json::boolean(changed),
+        "sessions": Json::number(sessions.to_double()),
+        "undo": Json::null(),
+        "irreversible": Json::string(irreversible),
+      }
+{{/session}}
     Refused(error~, faults~) =>
       { "error": ToJson::to_json(error), "faults": ToJson::to_json(faults) }
   }
@@ -239,6 +306,24 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
     object.get("status") is Some(String("queued")) {
     Queued(job~)
 {{/jobs}}
+{{#session}}
+  } else if object.get("access") is Some(String(access)) &&
+    object.get("refresh") is Some(String(refresh)) &&
+    object.get("user") is Some(String(user)) &&
+    object.get("access_expires") is Some(Number(access_expires, ..)) &&
+    object.get("refresh_expires") is Some(Number(refresh_expires, ..)) {
+    Session(
+      user~,
+      access~,
+      access_expires=access_expires.to_int64(),
+      refresh~,
+      refresh_expires=refresh_expires.to_int64(),
+    )
+  } else if object.get("irreversible") is Some(String(_)) &&
+    object.get("changed") is Some(changed) &&
+    object.get("sessions") is Some(Number(sessions, ..)) {
+    Ended(changed=changed is True, sessions=sessions.to_int())
+{{/session}}
   } else if object.get("error") is Some(String(error)) &&
     object.get("faults") is Some(faults) {
     Refused(error~, faults=@json.from_json(faults, path~))
@@ -270,6 +355,13 @@ pub fn[T : @json.FromJson] optional_from(
     Some(json) => Some(@json.from_json(json, path~))
   }
 }
+{{#session}}
+
+///|
+/// Why a session ended cannot be taken back, which `session logout` and
+/// `revoke` answer.
+let irreversible : String = "a session ended cannot be started again: its user logs in again"
+{{/session}}
 {{#store}}
 
 ///|
