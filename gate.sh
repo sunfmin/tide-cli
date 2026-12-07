@@ -12,6 +12,9 @@ have=$(moon version)
 
 moon fmt --check
 moon check --deny-warn --target native
+# Alone, before the tests: beside them it shares the cores, and its time
+# measures them (`tide-cli help gate`).
+moon prove
 # The tests, run by slimfit, which holds them to .slimfit/baseline.json
 # (`slimfit help factorium`).
 slimfit check
