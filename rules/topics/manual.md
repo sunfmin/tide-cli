@@ -7,6 +7,7 @@ A tool whose help is not on the help package yet is moved onto it first, in a co
 - Help is Markdown, written on the type that is each fact's one home: the enum of the tool's commands implements `Command`, each variant answering its `CommandHelp` (its name, its group, its text, its arguments); an enum of refusal codes implements `Table`; a topic is a `Topic`. `Help::new` assembles them, `.topic`, `.table` and `.constant` add the rest; nothing is copied by hand.
 - A fact left out is a failure, never a silent gap: a command or a refusal code whose variant has no arm in its `match` fails `moon check --deny-warn`, and a command without text fails `check`.
 - The same description parses argv (`Help::parse`), so help and parser never disagree.
+- A command's verbs are the `values` of its positional `verb` ([handle](help:handle) shows the code).
 - An option that takes several values is declared `repeatable=true` (`--flow a --flow b`), never a comma list; `args.values` holds them in order.
 - The answer is the Markdown as written, never wrapped. Write each paragraph on one line.
 

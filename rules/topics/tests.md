@@ -5,6 +5,8 @@ Test on every change, and before anything else when something is reported broken
 ## Where tests go
 
 - `moon test --target native` runs them: a blackbox test of a package's public functions in a `_test.mbt` file, a whitebox test in a `_wbtest.mbt` file.
+- Run one file by its path, `moon test --target native core/core_test.mbt`, and one test by adding `-f '<name>'`, a glob over the test's whole name, never a file's.
+- A run that matches no test prints `Total tests: 0, passed: 0, failed: 0.` and exits 0: a red or a green counts only with its number of tests read.
 - A test crosses the seam a caller crosses: a pure package's public functions, or the binary's arguments, stdout and exit code. One that reaches a private part, or breaks on a refactor that kept behaviour, tests past the interface: move it to the seam.
 - Run the real binary, the one `moon build --target native` builds, with `@process.run` in an `async test`; assert its JSON and its exit code.
 - An expected value comes from outside the code: a literal worked by hand, the spec's example, the other CLI's real output. Prefer `assert_eq` for a stable result; an `inspect` snapshot is refreshed by `moon test --update`, so read its diff as you would code. A `@quickcheck` property states a property (a round trip, an order, a bound); one that recomputes the answer the code's way passes by construction.
@@ -27,5 +29,5 @@ Test on every change, and before anything else when something is reported broken
 ## Red, green, refactor
 
 - One behaviour per cycle, a tracer bullet: one failing test at one seam, the least code that passes it, then the next. Tests written all ahead test a shape you imagined.
-- Red is seen, not assumed: run it and read it fail on its own assertion, not on a compile error or a missing stand-in. Where the test or check already exists, break the code or its input once and watch that one go red, naming what you broke. In a pure package the red may be a contract `moon prove` refuses ([prove](help:prove)).
+- Red is seen, not assumed: run it and read it fail on its own assertion, not on a compile error or a missing stand-in. Where the test or check already exists, break the code or its input once and watch that one go red, naming what you broke.
 - Refactor only on green, with the tests as they are; the gate runs after.

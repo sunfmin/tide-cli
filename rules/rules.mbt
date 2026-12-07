@@ -152,7 +152,7 @@ let text : String =
   #|
   #|`tide-cli` answers its help in Markdown on stdout rather than as a JSON object: the one exception it makes to [the output contract](help:output). A refusal is one JSON object, `{"error": "…"}`, and exit 1. Its skill is this whole manual, not a few lines sending the agent here, so an agent without the tool installed still has every rule.
   #|
-  #|The rules are agent-cli's, the same rules for a tool written in Rust: where a rule holds for MoonBit as agent-cli words it, its topic is agent-cli's text; otherwise it is the rule in its MoonBit form. `tide-cli new` sets a tool up whole, its gate green as written; `tide-cli upgrade` brings it to a newer tide-cli's skeleton, and `add` adds a capability to it, with its runtime; `tide-cli doctor` answers how a tool has drifted from these rules, and `tide-cli next` the same as tasks. A tool is released by tide-cli's own `packaging/release.sh`, which its `[cut]` runs ([gate](help:gate)).
+  #|The rules are agent-cli's, the same rules for a tool written in Rust: where a rule holds for MoonBit as agent-cli words it, its topic is agent-cli's text; otherwise it is the rule in its MoonBit form. A tool is released by tide-cli's own `packaging/release.sh`, which its `[cut]` runs ([gate](help:gate)).
 
 ///|
 /// `tide-cli`'s manual: its own text, its commands, and every rule as a
@@ -174,7 +174,11 @@ pub fn manual() -> @help.Help[Command] {
   for topic in topics() {
     help.topic(@help.Topic::new(topic.0, topic.2)) |> ignore
   }
-  help.constant("MAX_OPTIONS", MAX_OPTIONS)
+  // `///|`, which separates blocks, is `moon fmt`'s to write, not the reader's.
+  let example = example_verbs.replace_all(old="///|\n", new="")
+  help
+  .constant("MAX_OPTIONS", MAX_OPTIONS)
+  .constant("EXAMPLE_VERBS", example.trim_end(chars="\n"))
 }
 
 ///|

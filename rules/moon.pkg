@@ -12,7 +12,8 @@ import {
 } for "test"
 
 // Each topic's Markdown, embedded when the package is built. Those under
-// agent-cli/ are agent-cli's, at the commit .agent-cli-rev pins.
+// agent-cli/ are agent-cli's, at the commit .agent-cli-rev pins. The code
+// `handle` shows is the package verbs/, compiled and tested there.
 
 options(
   "pre-build": [
@@ -25,6 +26,11 @@ options(
       "input": "agent-cli/words.md",
       "output": "embedded_words.mbt",
       "command": ":embed -i $input -o $output --name md_words",
+    },
+    {
+      "input": "verbs/verbs.mbt",
+      "output": "embedded_example_verbs.mbt",
+      "command": ":embed -i $input -o $output --name example_verbs",
     },
     {
       "input": "topics/alignment.md",
