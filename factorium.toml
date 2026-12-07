@@ -2,6 +2,10 @@
 [gate]
 fast = "./gate.sh"
 fast_limit = 600
+# The tools cmd/main's tests write, each gated whole: 94% of its CPU, too
+# slow for every landing (measured 2026-12-07: 612s of 652s).
+slow = "./slow.sh"
+slow_limit = 900
 regenerated = [".slimfit/baseline.json", ".docfit/baseline.json", ".truefit/models/*.json", ".truefit/sim.reached.json"]
 
 # The fits' tasks and tide-cli's drift from its own rules, filed as issues

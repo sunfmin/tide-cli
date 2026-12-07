@@ -217,28 +217,7 @@ async test "tide-cli new sets a tool up whose gate is green as written" {
   assert_true(!said.contains("slimfit"), msg=said)
   assert_true(@fs.exists("\{dir}/.slimfit/baseline.json"), msg=said)
   assert_true(@fs.exists("\{dir}/docfit.toml"), msg=said)
-  let gate = @process.run(
-    "\{dir}/gate.sh",
-    [],
-    cwd=dir,
-    stdout=Collect,
-    stderr=Collect,
-    accepted_exit_code=_ => true,
-  )
-  assert_eq(
-    gate.exit_code,
-    0,
-    msg="\{gate.stdout_text()}\n\{gate.stderr_text()}",
-  )
-  // Its time, for the issue: the new tool's gate from an empty _build.
-  println(
-    gate
-    .stderr_text()
-    .split("\n")
-    .filter(l => l.has_prefix("gate: green"))
-    .collect()
-    .join(""),
-  )
+  tool_gate(dir)
 }
 
 ///|
