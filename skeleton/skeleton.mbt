@@ -1,7 +1,7 @@
 ///|
 /// The skeleton's version: what a file's header records, so `upgrade` can
 /// tell which skeleton wrote it.
-pub const VERSION : Int32 = 13
+pub const VERSION : Int32 = 14
 
 ///|
 /// The header's words, before the version and the hash.
@@ -48,6 +48,7 @@ let files_table : Array[(String, String, Kind, String)] = [
   (".moon-version", v__moon_version, Seed, ""),
   (".gitignore", t_gitignore, Seed, ""),
   ("gate.sh", t_gate_sh, Skeleton, ""),
+  ("scripts/moon-path", t_scripts_moon_path, Skeleton, ""),
   ("scripts/version.sh", v_scripts_version_sh, Skeleton, ""),
   ("packaging/release.sh", v_packaging_release_sh, Skeleton, ""),
   ("core/moon.pkg", t_core_moon_pkg, Skeleton, ""),
@@ -232,9 +233,12 @@ pub fn headed(path : String, body : String) -> String {
 
 ///|
 /// The header of the file at `path` up to its version: the mark, in that
-/// file's comment.
+/// file's comment, `//` in MoonBit's and C's files, `#` in the shell's.
 fn header_prefix(path : String) -> String {
-  let comment = if path.has_suffix(".sh") { "#" } else { "//" }
+  let slashes = path.has_suffix(".mbt") ||
+    path.has_suffix(".c") ||
+    path.has_suffix("moon.pkg")
+  let comment = if slashes { "//" } else { "#" }
   "\{comment} \{mark}"
 }
 

@@ -101,7 +101,7 @@ async test "every template under templates/ is written" {
     }
   })
   assert_eq(missing, [])
-  assert_eq(seen, 18)
+  assert_eq(seen, 19)
 }
 
 ///|
@@ -568,4 +568,32 @@ test "new writes the release: tide-cli's packaging/release.sh and a [cut] for th
     fail("no gate.sh")
   }
   assert_true(gate.contains("\npackaging/release.sh dry\n"), msg=gate)
+}
+
+///|
+test "one file names where moon is, and the gate, truefit and the idle line source it" {
+  let files = @skeleton.files("plans")
+  let text = (path : String) => {
+    files.iter().find_first(f => f.0 == path).map(f => f.1).unwrap_or("")
+  }
+  // packaging/release.sh, tide-cli's own as it is, installs moon there on
+  // the tap's runner, which has none.
+  let naming = files.filter(f => {
+    f.1.contains(".moon/bin") && f.0 != "packaging/release.sh"
+  })
+  assert_eq(naming.map(f => f.0), ["scripts/moon-path"])
+  // Sourced, never run: headed as a shell script is, not executable.
+  guard @skeleton.unheaded(naming[0].0, naming[0].1) is Some(_) else {
+    fail(naming[0].1)
+  }
+  assert_true(!naming[0].2)
+  assert_true(text("gate.sh").contains("\n. scripts/moon-path\n"))
+  assert_true(
+    text("truefit.toml").contains("\ntests = \". scripts/moon-path && moon "),
+  )
+  assert_true(
+    text("factorium.toml").contains(
+      "\n[idle]\ntasks = \". scripts/moon-path && ",
+    ),
+  )
 }

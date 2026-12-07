@@ -69,7 +69,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Gate => "There is no `gate.sh`, the one definition of \"may land\"."
     GateStep => "`gate.sh` lacks one of the steps [gate](help:gate) names."
     Toolchain =>
-      "There is no `.moon-version`, or `gate.sh` does not hold `moon version` to it."
+      "There is no `.moon-version`, `gate.sh` does not hold `moon version` to it, or `factorium.toml`'s `[idle] tasks` does not source `scripts/moon-path`, so under factorium's daemon, whose PATH has no moon, slimfit cannot build or test."
     Release =>
       "No `packaging/release.sh`, no `[cut]` in `factorium.toml`, or `gate.sh` runs no `packaging/release.sh dry`."
     Doctor => "No source of the tool names a command `\"doctor\"`."
@@ -170,6 +170,7 @@ pub fn findings(
   let found = []
   found.push_iter(skeleton_findings(files).iter())
   found.push_iter(gate_findings(files).iter())
+  found.push_iter(idle_findings(files).iter())
   found.push_iter(release_findings(files).iter())
   found.push_iter(binary_findings(files).iter())
   found.push_iter(document_findings(files).iter())
@@ -312,6 +313,26 @@ fn gate_findings(files : Map[String, String]) -> Array[Finding] {
     })
   }
   found
+}
+
+///|
+/// `factorium.toml`'s `[idle] tasks`, where it has one: run by factorium's
+/// daemon, whose PATH has no moon, it finds moon only through
+/// `scripts/moon-path`.
+fn idle_findings(files : Map[String, String]) -> Array[Finding] {
+  let factorium = files.get("factorium.toml").unwrap_or("")
+  let tasks = factorium.split("\n").any(line => line.trim().has_prefix("tasks"))
+  if !tasks || factorium.contains(". scripts/moon-path &&") {
+    return []
+  }
+  [
+    {
+      rule: Toolchain,
+      finding: "`factorium.toml`'s `[idle] tasks` does not source `scripts/moon-path`, so slimfit finds no moon under factorium's daemon, whose PATH has none",
+      fix: "start `tasks` with `. scripts/moon-path && ` and run `tide-cli upgrade`, which writes `scripts/moon-path` (\{fresh(tool_name(files), "factorium.toml")})",
+      files: ["factorium.toml"],
+    },
+  ]
 }
 
 ///|
