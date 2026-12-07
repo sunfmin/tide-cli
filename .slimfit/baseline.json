@@ -12,6 +12,16 @@
   },
   "loosened": [],
   "kept": [],
+  "kept_files": [
+    {
+      "suite": "moonbit",
+      "file": "skeleton/skeleton.mbt",
+      "prod_lines": 398,
+      "commits_90d": 24,
+      "commits_total": 24,
+      "reason": "Deep enough: a small interface (files, headed/unheaded/hash, good_name, Refusal/Fault, upgrade/add) hides filling templates, resolving capability sections, and writing and reading back hashed headers. Its churn is each capability or skeleton bump adding its rows to files_table, Refusal and Fault::new: the one home of which files a tool gets and why tide-cli refuses. Splitting the refusals into a file of their own would move lines, not deepen the module."
+    }
+  ],
   "measured": {
     "moonbit": {
       "uncovered_lines": 159,
