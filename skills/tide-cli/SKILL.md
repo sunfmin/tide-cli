@@ -12,7 +12,7 @@ An agent knows a tool by three things: its `--help`, its stdout, its exit code. 
 
 `tide-cli` answers its help in Markdown on stdout rather than as a JSON object: the one exception it makes to [the output contract](help:output). A refusal is one JSON object, `{"error": "…"}`, and exit 1. Its skill is this whole manual, not a few lines sending the agent here, so an agent without the tool installed still has every rule.
 
-The rules are agent-cli's, the same rules for a tool written in Rust: where a rule holds for MoonBit as agent-cli words it, its topic is agent-cli's text; otherwise it is the rule in its MoonBit form. A tool is released by tide-cli's own `packaging/release.sh`, which its `[cut]` runs ([gate](help:gate)).
+The rules are agent-cli's, the same rules for a tool written in Rust: a topic is agent-cli's rules in words that name no language, then their form in MoonBit, under `In MoonBit`; where agent-cli's words hold what a MoonBit tool does otherwise, the topic is its MoonBit form alone. A tool is released by tide-cli's own `packaging/release.sh`, which its `[cut]` runs ([gate](help:gate)).
 
 ## Usage
 
@@ -241,16 +241,22 @@ Every command prints exactly one JSON object on stdout, or a stream command one 
 - A failure is `{"error": "…"}` and a non-zero exit. Warnings go to stderr.
 - An expected outcome is an answer with exit 0, not an error.
 - An error names every fault at once, each with the line that fixes it.
+- A stream command prints one `{"event": …}` per line before its answer, and its exit code is derived from that last line ([streams](help:streams)).
 - Any exception to these is named in the top-level help.
-- tide-cli's `output` package is the one writer: `@output.answer(json)` prints the answer, `@output.refuse(message)` prints `{"error": …}` and exits 1, `@output.markdown(text)` prints help. A reader that closes early ends the tool quietly, nothing on stderr.
 
 #### Refusals
 
-- Every refusal is a variant of one enum in a pure package, its table of refusal codes: it implements the help package's `Table`, its `code` the snake_case code the tool prints, its `help` the variant's help, and the variant carries what its fix needs.
+- Every refusal is an entry of one table in a pure package, its table of refusal codes: its code is the entry's name, its help is written on the entry, and it carries what its fix needs.
 - The answer names the fix as a key, not inside prose: `{"error": "<summary>", "faults": [{"code", "message", "fix"}]}`. `doctor` answers `findings`, each `{"finding", "fix"}`.
 - A refused command changes nothing.
 - Collect every fault before answering; stop early only where past a fault nothing more can be known (a broken byte stream).
 - A command whose job is to fail a hook (a `check`) may exit non-zero on its finding: give it its own exit code, distinct from refusals, keep the refusal's shape, and name it in the top-level help. Exit codes are constants, placed in help by a placeholder.
+- The exit code, and for a served command the HTTP status, is derived from the refusal in the pure package, never chosen where it is printed ([handle](help:handle)).
+
+#### In MoonBit
+
+- The table of refusal codes is one enum in a pure package: it implements the help package's `Table`, its `code` the snake_case code the tool prints, its `help` the variant's help, and the variant carries what its fix needs.
+- tide-cli's `output` package is the one writer: `@output.answer(json)` prints the answer, `@output.refuse(message)` prints `{"error": …}` and exits 1, `@output.markdown(text)` prints help. A reader that closes early ends the tool quietly, nothing on stderr.
 
 ### `tide-cli help compose`
 
@@ -258,41 +264,48 @@ A command's answer may become another command's input: a command that takes one 
 
 - It takes the answer as one JSON object, from a file argument, `-` for stdin, so `a | b -` composes them. Its type is the producing command's answer type itself, from that tool's pure package: never a second schema of the same answer.
 - An answer meant to be read by another program (on another machine, by another version) names its kind, `<tool>.<answer>`, and its format's version, beside its fields: `{"kind": "…", "version": <n>, …}`. The version is raised whenever a field is renamed, removed or changes meaning.
-- The reader refuses an unknown kind, an unknown version and an unknown field, each with its code and fix (`bad_input`, `unknown_kind`, `unknown_version`, `unknown_field`), and never ignores one: the specification is generous, its reading strict. Its `FromJson` is written by hand and refuses a key it does not know.
+- The reader refuses an unknown kind, an unknown version and an unknown field, each with its code and fix, and never ignores one: the specification is generous, its reading strict.
 - A key that names a thing the next command takes as an argument is named as that argument: an answer's `id` feeds `--id`, not `entry_id`.
-- A tool reads another command's answer in one place, one function of its effect package; JSON parsed from stdin anywhere else is drift.
+- The runtime's `input` is the one reader: it reads a type of the pure package that names its kind and version, refusing with the runtime's codes `bad_input`, `unknown_kind`, `unknown_version` and `unknown_field`, and the producer's answer holds that type stamped, printing its kind and version. The skeleton's `db` pattern composes `add` into `get -` so.
+- A source that parses JSON from stdin other than through that reader is drift, `compose` ([alignment](help:alignment)). doctor reads its code, not its comments or string literals, and one file at a time: a read of stdin in one file passed to a parse in another goes unseen.
 
 #### Another machine
 
 A tool reaches no other machine itself: how bytes get to another machine is its caller's choice, not the tool's.
 
 - A tool reads and writes the machine it runs on. Another machine is reached by its caller, through a pipe, `<tool> … | ssh <host> <tool> … -`, or through the tool's own `serve` and its HTTP transport ([serve](help:serve)).
-- A tool never runs a remote shell or copy program: `ssh`, `scp`, `sftp`, `rsync` or the like. A tool whose job is to call a service's API over HTTP is not caught by this rule. Its tests drive what they like.
+- A tool never runs a remote shell or copy program: `ssh`, `scp`, `sftp`, `rsync` or the like. A tool whose job is to call a service's API over HTTP is not caught by this rule.
+- A source that runs one of them is drift, `remote_shell` ([alignment](help:alignment)), named by its file and line; its tests drive what they like.
 
 #### Flags
 
 A flag's name means one thing in every tool, and a command does one job: an agent guesses what a flag does from its name, and each option doubles the cases to test.
 
 - A new job is a new command, not a flag on an old one. A command takes at most 9 options of its own, its positional arguments, the global options it inherits and its field flags aside; past it, split the command.
-- A command that writes a record takes a flag per field, made from the tool's one table of the record's fields: `provider add <name> --auth-url <URL> --port <PORT> …`. A field flag takes a value and sets that one field; it never chooses what the command does, so a switch, or a value that picks a mode (`--format`, `--mode`), is an option of its own.
+- A command that writes a record takes a flag per field, each under the help library's heading of fields, made from the tool's one table of the record's fields: `provider add <name> --auth-url <URL> --port <PORT> …`. A field flag takes a value and sets that one field; it never chooses what the command does, so a switch, or a value that picks a mode (`--format`, `--mode`), is an option of its own wherever it is listed, and `check` counts every switch.
 - What a tool can detect is no flag: it reads the terminal, the file or the store itself rather than ask.
 - `-` names stdin where a file is taken; `--` ends the options, so an argument after it is never read as one.
-- The shared flags mean the same everywhere: `--dry-run`, which writes nothing and answers what the write would; `--db <PATH>`, global, the store, else `<NAME>_DB`, else the XDG data directory's; `--all`, every one, not only those the command answers without it. There is no `--json`: every answer is JSON already.
+- The shared flags mean the same everywhere, and a tool takes each from the help library, never declared by hand: `--dry-run`, which writes nothing and answers what the write would; `--db <PATH>`, global, the store, else `<NAME>_DB`, else the XDG data directory's; `--all`, every one, not only those the command answers without it. There is no `--json`: every answer is JSON already.
+- The help library's `check` refuses a shared flag declared by hand and a command past the bound, naming the command and its count; a value-taking option under the heading of fields is not counted.
+
+#### In MoonBit
+
+- The reader's `FromJson` is written by hand and refuses a key it does not know.
+- tide-cli's runtime has no `input` yet: a tool reads another command's answer in one function of its effect package, refusing with those same codes, and parses JSON from stdin nowhere else. tide-cli's `doctor` reads neither `compose` nor `remote_shell` yet.
+- tide-cli's help package has no heading of fields and no shared flags: a tool declares `--dry-run`, `--db` and `--all` itself, as the skeleton does, each meaning what is said above, and `@help.check` neither counts options nor refuses a flag declared by hand.
 
 ### `tide-cli help manual`
 
-Help is the only manual, written with tide-cli's help package, where each fact's help is written on the type that is its one home.
+Help is the only manual, written with the help library, which assembles it from where each fact lives.
 
-A tool whose help is not on the help package yet is moved onto it first, in a commit of its own, before the change that touches its help, every command's and refusal code's text moved where its fact lives.
+A tool whose help is not on the help library yet (a hand-written text of its own on a command, or a help string) is moved onto it first, in a commit of its own, before the change that touches its help: the library pinned to a commit, and every existing command's and refusal code's text moved where its fact lives.
 
 #### Where it lives
 
-- Help is Markdown, written on the type that is each fact's one home: the enum of the tool's commands implements `Command`, each variant answering its `CommandHelp` (its name, its group, its text, its arguments); an enum of refusal codes implements `Table`; a topic is a `Topic`. `Help::new` assembles them, `.topic`, `.table` and `.constant` add the rest; nothing is copied by hand.
-- A fact left out is a failure, never a silent gap: a command or a refusal code whose variant has no arm in its `match` fails `moon check --deny-warn`, and a command without text fails `check`.
-- The same description parses argv (`Help::parse`), so help and parser never disagree.
-- A command's verbs are the `values` of its positional `verb` ([handle](help:handle) shows the code).
-- An option that takes several values is declared `repeatable=true` (`--flow a --flow b`), never a comma list; `args.values` holds them in order.
-- The answer is the Markdown as written, never wrapped. Write each paragraph on one line.
+- Help is Markdown, written on the type that is each fact's one home: a subcommand's declaration, a refusal code's entry in its table, a topic's type. It is assembled when the tool is built; nothing is copied by hand.
+- The types list the facts: the command tree and a table's entries, never a collection made at link time. A fact left out is a failure, never a silent gap: an entry without help does not compile, a command without text fails `check`.
+- A test refuses a malformed command tree (a clashing flag, a duplicate name), which the argument parser otherwise refuses only when a run reaches it.
+- The answer is the Markdown as written: no rendering, no wrapping, no width. Write each paragraph on one line.
 
 #### What it answers
 
@@ -304,15 +317,27 @@ A tool whose help is not on the help package yet is moved onto it first, in a co
 
 #### What it never does
 
-- A number, an exit code or a code list is written once, in code, and placed in help by a placeholder, its name in braces after `const:` for a constant (`Help::constant`), after `table:` for a table (`Help::table`). A message names a topic by `Help::reference`, never by its name written out.
-- Help names nothing its reader cannot open: no decision record numbers, no repository paths, no internal documents. The reader has only the binary.
+- A number, an exit code or a code list is written once, in code, and placed in help by a placeholder. A message names a topic by its topic reference, never by its name written out.
+- The help library leaves a placeholder inside a constant's value as written: substitute it yourself, and a test asserts no help text holds `{const:`.
+- Help names nothing its reader cannot open: no ADR numbers, no repository paths, no internal documents. The reader has the binary and its help, nothing else.
 
 #### Shipping it
 
 - Every tool ships `skills/<tool>/SKILL.md`: a description of when to use it and a few lines that send the agent to `--help`, the index, nothing more.
-- `@help.check(manual())` in a test is the one test that keeps the manual whole: every command has text and a group, every argument and refusal code has help, every placeholder and topic link names something, every topic opens with a sentence, none is named `all` and no two share a name. It names every fault at once.
+- The help library's `check` is the one test that keeps the manual whole: every command has text and a group, every placeholder and topic link names something, every topic opens with a sentence, none is named `all`, no shared flag is declared by hand, and no command takes more than 9 options of its own, its field flags aside ([compose](help:compose)).
 - When a command changes, its help changes in the same commit.
 - Test it as a stranger: from `--help` and the command's `--help` alone, could an agent that never saw the tool run it?
+
+#### In MoonBit
+
+- The help library is tide-cli's help package, copied into the tool by `tide-cli new` and kept by `upgrade`.
+- The enum of the tool's commands implements `Command`, each variant answering its `CommandHelp` (its name, its group, its text, its arguments); an enum of refusal codes implements `Table`; a topic is a `Topic`. `Help::new` assembles them, `.topic`, `.table` and `.constant` add the rest.
+- A command or a refusal code whose variant has no arm in its `match` fails `moon check --deny-warn`, and a command without text fails `@help.check`.
+- The same description parses argv (`Help::parse`), so help and parser never disagree.
+- A command's verbs are the `values` of its positional `verb` ([handle](help:handle) shows the code).
+- An option that takes several values is declared `repeatable=true` (`--flow a --flow b`), never a comma list; `args.values` holds them in order.
+- A placeholder is the name of a constant in braces after `const:` (`Help::constant`), of a table after `table:` (`Help::table`); a message names a topic by `Help::reference`.
+- `@help.check(manual())` in a test is the help library's `check`: every command has text and a group, every argument and refusal code has help, every placeholder and topic link names something, every topic opens with a sentence, none is named `all` and no two share a name. It names every fault at once; it does not count options or read shared flags ([compose](help:compose)).
 
 ### `tide-cli help state`
 
@@ -327,23 +352,47 @@ The process holds nothing: the truth lives in the world (files, other CLIs, the 
 - A write is whole: to a temp file beside the target, flushed, renamed over it, so a kill leaves the old file or the new. A write to the tool's own database is one transaction instead.
 - Writes that may run at once take an exclusive lock on a file of its own (the rename replaces the target's inode); a read needs none. Without a lock, the help says to run one at a time.
 - Writing what is already there changes nothing, version included, and answers `"changed": false`.
-- A write to the tool's own store that changed something appends its changes in its transaction, and a read answers the store's cursor, so a caller follows on from it ([database](help:database)).
-- A write answers `changed` and takes `--dry-run`, which answers what the write would and writes nothing. It decides from its arguments alone, reading no credential or environment, so it runs and is tested without them; a write to the tool's own database decides from the store too. A tool that only reads needs no dry run.
+- A write to the tool's own store that changed something appends its changes in its transaction, and a read answers the store's cursor, so a caller follows on from it with `changes --since` ([database](help:database)).
+- A write answers `changed` and takes `--dry-run`, which answers what the write would and writes nothing. It decides from its arguments alone, reading no credential or environment, so it runs and is tested without them; a write to the tool's own database decides from the store too ([database](help:database)). A tool that only reads needs no dry run.
 - A write that changed something answers `undo` beside `changed`: the command lines, in order, that put the world back as it was, built in the pure package from what the write decided. A write that changed nothing answers no `undo`, and `--dry-run` answers the `undo` the write would. Each line is itself a write of the tool, under these same rules: idempotent, with `--dry-run`, answering its own `undo`. An agent that may not ask acts on a write it can take back ([beliefs](help:beliefs)); to make a delete undoable, keep what it deletes.
-- An `undo` line never carries a secret value: a command line lands in argv and in its caller's logs. A write whose undo would restore one keeps what it replaces or deletes sealed, never in plaintext, and its line names that copy without its value (`<tool> restore <ref>`); a write that keeps no sealed copy is irreversible, as below.
-- A write that cannot be undone (it sent something out, it deleted what it holds no copy of) says so in its help, and answers `"undo": null` with `irreversible` saying why; its `--dry-run` answers the same, so the caller knows before it runs.
+- An `undo` line never carries a secret value: a command line lands in argv and in its caller's logs. A write whose undo would restore one keeps what it replaces or deletes sealed, never in plaintext, and its line names that copy without its value (`<tool> restore <ref>`); a write that keeps no sealed copy is irreversible, as below. A line that reads the value on stdin is no undo: whoever runs it holds no copy to give.
+- A write that cannot be undone (it sent something out, it deleted what it holds no copy of) says so in its help, and answers `"undo": null` with `irreversible` saying why; its `--dry-run` answers the same, so the caller knows before it runs. The runtime's `job cancel` and `job resume` answer the same field.
+
+#### In MoonBit
+
+- tide-cli's runtime has no `Undo` type: a write's `Answer` writes `undo`, or `"undo": null` with `irreversible`, in its `ToJson`, as the skeleton's `core/json.mbt` does.
 
 ### `tide-cli help handle`
 
-A command is data: argv is parsed into a `Request`, one function `handle` answers it with an `Answer`, and the CLI only carries them.
+A command is data: the parser turns it into a `Request`, one function `handle` answers it with an `Answer`, and the CLI only carries them.
 
-- `Request` and `Answer` are enums in a pure package. The `Answer` is the JSON the command prints ([output](help:output)); a refusal is an `Answer` too.
-- Every command runs through one function, `async fn handle(Request) -> Answer`, in the effect package ([packages](help:packages)).
-- The binary is: parse (`Help::parse`), `Request`, a transport, `Answer`, print, exit code. The transport is in-process (a call to `handle`) or HTTP to a server's `handle` ([serve](help:serve)); nothing else differs.
+- `Request` and `Answer` are types of a pure package, each read and written as JSON. The `Answer` is the JSON the command prints ([output](help:output)); a refusal is an `Answer` too.
+- Every command runs through one function, `handle(Request) -> Answer`, in an effect library package: the package that reads the world, asks the pure packages, and acts.
+- The binary is: parse, `Request`, a transport, `Answer`, print, exit code. The transport is in-process (a call to `handle`) or HTTP to a server's `handle` ([serve](help:serve)); nothing else differs.
 - The HTTP API's bodies are `Request` and `Answer` themselves: there is no second schema of the API to keep in step.
-- The exit code and the HTTP status are both derived from the refusal, in the pure package that holds the refusal codes, so a local run and a remote call answer the same JSON and exit code.
+- The exit code and the HTTP status are both derived from the refusal, in the pure package that holds the refusal codes, so a local run and a remote call answer the same: same JSON, same exit code.
 
-#### A command with verbs
+#### Their JSON
+
+The skeleton's core package gives each the JSON shape below; a new command keeps it, and a template written by hand copies it.
+
+- A `Request` is tagged: the command's name, in snake case, under `command`, and its fields beside it. `doctor` is `{"command": "doctor"}`; `add` is `{"command": "add", "text": "…", "id": null, "dry_run": false}`.
+- A command with verbs holds a type of its own, tagged `verb`, its verb's name in snake case: both tags in one object, `{"command": "session", "verb": "refresh", "refresh": "<token>"}`. The tag is `verb` whatever the tool calls its verbs.
+- A command with verbs and fields common to every verb keeps those fields once, beside its verbs, still one object: `{"command": "store", "verb": "push", "dry_run": false, "dir": null}`, never the verb an object of its own nested under a field's name.
+- An `Answer` is untagged: each kind prints its fields alone, `{"findings": […]}` for `doctor`, with no tag naming it. JSON read back is the first kind whose fields fit it, so a kind whose JSON another would also read goes ahead of that other.
+- A refusal is `{"error": "<summary>", "faults": [{"code", "message", "fix"}]}` ([output](help:output)), each `code` a refusal's name in snake case, `"usage"`.
+
+#### Which machine it reads
+
+- `handle` reads only the machine it runs on. Run locally, that is the caller's; served, the server's.
+- A command that needs the caller's machine (its files, its CLIs, its environment) has the client read it and put what it read in the `Request`, as the effect package passes what it read to a pure package. `handle` then decides from the `Request`, wherever it runs.
+- Each command's help says which side it reads: the caller's machine, through the `Request`, or the machine `handle` runs on.
+
+#### In MoonBit
+
+`Help::parse` parses argv into the `Request`; `Request` and `Answer` are enums in a pure package, and `async fn handle(Request) -> Answer` is in the effect package ([packages](help:packages)).
+
+##### A command with verbs
 
 `Help::parse` refuses a verb not among the `values`; `value` is the skeleton's, in `cmd/main/main.mbt`, where `core`'s types are `@core.Request` and `@core.NoteVerb`.
 
@@ -396,21 +445,13 @@ pub fn note(args : @argparse.Matches) -> Result[Request, String] {
 }
 ```
 
-#### Their JSON
+##### Their JSON
 
-`derive(ToJson)` writes an enum as `["Add",{"text":"hi","dry_run":false}]`, and its tagging options are deprecated, so `Request` and `Answer` implement `ToJson` and `FromJson` by hand, in the shape below, and a round-trip test holds each variant to it.
+`derive(ToJson)` writes an enum as `["Add",{"text":"hi","dry_run":false}]`, and its tagging options are deprecated, so `Request` and `Answer` implement `ToJson` and `FromJson` by hand, in the shape above, and a round-trip test holds each variant to it.
 
-- A `Request` is one object, the command's name in snake case under `command` and its fields beside it. `doctor` is `{"command": "doctor"}`; `add` is `{"command": "add", "text": "…", "id": null, "dry_run": false}`.
-- A command with verbs holds an enum of its own in one variant, its verb under `verb` in the same object: `{"command": "session", "verb": "refresh", "refresh": "<token>"}`. The key is `verb` whatever the tool calls its verbs. Fields common to every verb are kept once, beside the verb, in the same object.
+- A command with verbs holds an enum of its own in one variant.
 - An optional field is its value or `null`, never MoonBit's array: `ToJson::to_json` on an `Option` writes `Some(4)` as `[4]` and `None` as `[]`, in a `Request` and an `Answer` alike. `core/json.mbt` writes one with `optional_json` and reads it back with `optional_from`, which reads `null` or no field as `None`.
-- An `Answer` prints its fields alone, `{"findings": […]}` for `doctor`, with no tag naming it. Its `FromJson` reads the first variant whose fields fit, so a variant whose JSON another would also read goes ahead of that other.
-- A refusal is the variant `Refused`, `{"error": "<summary>", "faults": [{"code", "message", "fix"}]}` ([output](help:output)), each `code` a refusal's code in snake case, `"usage"`.
-
-#### Which machine it reads
-
-- `handle` reads only the machine it runs on. Run locally, that is the caller's; served, the server's.
-- A command that needs the caller's machine (its files, its CLIs, its environment) has the client read it and put what it read in the `Request`, as the effect package passes what it read to a pure package. `handle` then decides from the `Request`, wherever it runs.
-- Each command's help says which side it reads: the caller's machine, through the `Request`, or the machine `handle` runs on.
+- A refusal is the `Answer`'s variant `Refused`.
 
 ### `tide-cli help capabilities`
 
@@ -443,29 +484,45 @@ A tool's own code is its `Request` and `Answer`, its `handle`, its list of migra
 
 A tool with `db` keeps its own data in one SQLite database that belongs to `handle`, not to a server, so a local run and a served one read and write the same way.
 
-`tide-cli add db` adds the capability to a tool `tide-cli new` made: the runtime `db/`, which holds every rule below, its tests, and the store's commands, so the tool writes only its migrations (`core/migrations.mbt`) and its writes, each through `store.write`.
+A tool chooses one store when it is built: `db`, SQLite, for a tool whose data lives on the machine it runs on, a CLI's; `postgres`, below, for a tool that runs as many `serve` processes, on one machine or more, reading and writing the same data at once. Its migration steps are written in one SQL dialect, so a tool has one store, never both.
 
-A tool chooses one store when it is built: `db`, SQLite, for a tool whose data lives on the machine it runs on; `postgres`, below, for a tool that runs as many `serve` processes reading and writing the same data at once. Its migration steps are written in one SQL dialect, so a tool has one store, never both.
-
-- SQLite through `moonbitstack/moonsqlite`, which vendors it, at the one version the tool pins; the journal in WAL mode.
+- SQLite built into the tool, at the one version the runtime pins; the journal in WAL mode.
 - A write is one transaction: the database's data is never written by temp file and rename ([state](help:state)), and a kill leaves the transaction whole or not begun.
-- A write that reads first takes the write lock first: its transaction is `BEGIN IMMEDIATE`. A deferred one reads under a shared lock, and when another write commits before it writes, SQLite refuses it `database is locked` at once, whatever the busy timeout, since what it read is stale.
+- A write that reads first takes the write lock first: its transaction is immediate. A deferred one reads under a shared lock, and when another write commits before it writes, SQLite refuses it `database is locked` at once, whatever the busy timeout, since what it read is stale. Served, writes come at once from many requests; the skeleton's `add` takes the lock first, its dry run, which writes nothing, does not.
 - The default path is in the XDG data directory, `$XDG_DATA_HOME/<name>/<name>.db` (`~/.local/share` when unset); `--db <path>` or the environment variable `<NAME>_DB` overrides it.
 - `handle` reads it again on each request, holding nothing between them.
-- A write's `--dry-run` ([state](help:state)) runs the write's own transaction, its reads and its decision, and rolls it back: it answers as the write would, from what the store holds, and reads no credential, no network, no environment but what finds the store.
+- A write's `--dry-run` ([state](help:state)) runs the write's own transaction, its reads and its decision, and neither writes nor commits: it answers as the write would, `not_found`, `changed` or the id a new row would get, from what the store holds. It opens the store as every command does, migrating it, and reads nothing else: no credential, no network, no environment but what finds the store. The skeleton's `add` is one, its test holding that the store has no row of it after.
 
 #### Migrations
 
-- Opening the database migrates it, idempotently. Its version is SQLite's `user_version`; the steps are an ordered list in a pure package, step `n` taking the store from version `n - 1` to `n`, each step and its `user_version` written in one transaction. Processes that open it at once each wait their turn, so it is made and migrated once.
+- Opening the database migrates it, idempotently. Its version is SQLite's `user_version`; the steps are an ordered list in a pure package, step `n` taking the store from version `n - 1` to `n`, each step and its `user_version` written in one transaction. Processes and threads that open it at once, a store not yet made included, each wait their turn, so it is made and migrated once and nothing opens it first to warm it.
 - A store at a version newer than the binary knows is refused: `store_newer`, its fix to upgrade the tool. It is never written by an older binary.
 - Steps are only appended: a released step is never edited, since stores already past it will not run it again.
 
 #### Changes
 
-- A write that changed something appends, in its own transaction, one row per thing it changed to a table `changes`: `{cursor, at, kind, id, from, to}`, `from` and `to` its JSON before and after, `null` for one created or deleted. A write that changed nothing and a `--dry-run` append nothing.
-- The cursor is opaque: a string the tool hands out and takes back, which a caller never compares or parses.
-- A read answers the store's cursor beside its data, read in the same transaction. A caller reads once whole, then `<name> changes --since <cursor>`, missing no change and seeing none twice; `--follow` makes it a stream ([streams](help:streams)).
-- Changes are kept for a retention the store's config holds; a write prunes those older as it appends, and a `--since` older than what is kept is refused `cursor_expired`, its fix to read the store whole again.
+A store keeps what its writes changed, and anyone reads it from a cursor on: a caller that must notice a change, an agent waiting for one or a GUI showing it at once, follows the changes instead of reading the whole store again and again.
+
+- A write that changed something (`"changed": true`) appends, in its own transaction, one row per thing it changed to the runtime's table `changes`: `{cursor, at, kind, id, from, to}`, `kind` the tool's name for the thing (`entry`), `id` its id as text, `from` and `to` its JSON before and after, `null` for one created or deleted, its personal fields masked as answers mask them ([operators](help:operators)). A write that changed nothing (`"changed": false`) and a `--dry-run` append nothing, and a reader never sees a change whose write did not commit. A write that commits without appending is drift `agent-cli doctor` names, `changes` ([alignment](help:alignment)).
+- The cursor is opaque: a string the tool hands out and takes back, which a caller never compares or parses. On the table `changes` it is the row's `seq`, which only grows, as text.
+- A read answers the store's cursor beside its data, read in the same transaction (on Postgres the read's transaction is `REPEATABLE READ`, one snapshot for both): the skeleton's `get` and `db export` do. A caller reads once whole, then `changes --since` that cursor, missing no change and seeing none twice.
+- `<name> changes [--since <cursor>] [--kind <kind>] [--limit N]` answers `{"changes": […], "cursor"}`: the changes after the cursor, oldest first, at most 100 unless `--limit` says, and the cursor to pass next; with no `--since`, every change kept. With `--follow` it is a stream ([streams](help:streams)): one event per change as its write commits, read every 20 ms as `job follow` reads, no daemon; its reader ends it, `closed` at the next change it cannot print. Served, `/changes` is a stream path of `help api`. Every tool with a store has it, answered by the runtime, whose stores bring `stream` for it: one that mounts none is drift `agent-cli doctor` names, `changes`, its fix to mount it, then append in each write, as one task ([alignment](help:alignment)).
+- Changes are kept 7 days, unless the store's config says otherwise (`changes.retention_days` of `runtime_config`). A write prunes those older as it appends; no daemon does. A `--since` older than what is kept is refused `cursor_expired`, its fix to read the store whole again and take that read's cursor.
+- On Postgres, sequence values commit out of order: a reader past seq N+1 would skip an N that commits after it read. So an append first takes the table's lock, `LOCK TABLE changes IN EXCLUSIVE MODE`, held to its commit, and changes commit in the order of their seqs; readers do not wait for it. On SQLite the one writer orders them.
+- A tool whose store is an append-only log keeps no table `changes`: its log is its changes, each event one change, `{cursor, at, kind, id, event, data}`, the event's type and data in place of `from` and `to`, its cursor the log's position. A log never pruned never answers `cursor_expired`. Every change has `cursor`, `at`, `kind` and `id`.
+- A tool whose store is its own, not the runtime's (an event log on a driver), is not asked for `changes`: its log is its history. One that mounts a `changes` command of its own all the same, taking `--since`, `--kind`, `--limit` and `--follow` and answering as above, keeps it whole: each of its writes records its change in the transaction it commits; on a log, writing the event is that record. A write that records its change some other way the doctor cannot read is a departure from `changes`, its decision record saying how ([alignment](help:alignment)).
+- Only the store's changes are recorded: files and other CLIs are the world, not the tool's ([state](help:state)). The runtime's own tables, of jobs, sessions, operators and support, append none: a job has `job follow`, and an operator's write its row of the audit.
+
+#### The runtime's tables
+
+A store holds the runtime's tables beside the tool's: `runtime_config`, `changes`, and with `jobs`, `session`, `operators` or `support` that feature's tables; on Postgres `store_version` too. The store answers which tables are the tool's own, which the runtime's, and which a wipe empties, derived from the runtime's migration steps, so a tool never names a table of the runtime's by hand nor lists the schema itself.
+
+A tool's "delete all the user's data" (a wipe) does, with each:
+
+- Its own tables, as the store answers them: deletes their rows.
+- `changes`: deletes its rows, since its `from` and `to` hold the user's data. Its cursor still only grows, so a follower's cursor stays valid.
+- `runtime_config`, and Postgres's `store_version`: never touches them. They hold the store's versions, not the user's data; a store with them deleted would migrate its tables again over the ones it holds. The runtime refuses a delete of their rows, or a truncate on Postgres: `runtime_config is the runtime's: a tool never deletes its rows`, failing the whole wipe's transaction.
+- The tables of jobs, sessions, operators and support: leaves them to their own commands ([jobs](help:jobs), [sessions](help:sessions), [operators](help:operators), [support](help:support)).
 
 #### Export
 
@@ -473,13 +530,26 @@ The schema is declared in code, and a `db` command answers the whole store as JS
 
 #### Postgres
 
-`postgres` is the same store on Postgres, through `moonbit-community/postgres`, each rule above held the Postgres way.
+The runtime's `postgres` is the same store on Postgres, each rule above held the Postgres way. Its client is synchronous, as the rest of the runtime is: a tool has no async runtime of its own.
 
-- `--db <URL>` or `<NAME>_DB` is its connection string; it has no default, and with neither it is refused `no_store_url`.
-- Its version is the one row of a table `store_version`; each migration step takes a transaction-scoped advisory lock (`pg_advisory_xact_lock`) and reads the version again, so servers that open it at once migrate it once.
-- A write that reads first locks what it decides from before it reads: `SELECT … FOR UPDATE` for rows that exist, `LOCK TABLE … IN SHARE ROW EXCLUSIVE MODE` when it decides from rows that may not.
-- `tide-cli add postgres` adds it as `add db` adds SQLite; a refusal never shows the URL's password.
-- Its tests run on a throwaway cluster of their own, `initdb` into a temp directory and `pg_ctl` started there on a free loopback port, since `moonbit-community/postgres` connects over TCP only, stopped and removed when the test ends: no container, no account, no server shared between tests.
+- `--db <URL>`, the shared flag for a URL in place of the one for a path, or `<NAME>_DB` is its connection string (`postgres://user@host/db`, or `host=/run/postgresql dbname=db`). It has no default: with neither, `no_store_url`.
+- Opening it migrates it with the tool's same ordered steps. Its version is the one row of the table `store_version`; each step and its version are one transaction that first takes a transaction-scoped advisory lock (`pg_advisory_xact_lock`) and reads the version again, so servers that open it at once wait their turn and it is migrated once. A store newer than the binary is refused, `store_newer`.
+- A write is one transaction: a kill or a lost connection rolls it back, so it is whole or not begun.
+- A write that reads first locks what it decides from before it reads, under Postgres's default isolation, read committed: `SELECT … FOR UPDATE` for rows that exist, `LOCK TABLE <table> IN SHARE ROW EXCLUSIVE MODE` when it decides from rows that may not (the next number, a name not yet taken). Without it, two servers decide from the same read and both write.
+- A write's `--dry-run` runs the write's own transaction and rolls it back.
+- With `jobs`, the job tables are migrated after the tool's steps, their version kept in `runtime_config` as SQLite's are, and the runtime's jobs run there.
+- `<name> db export` answers the same JSON as SQLite's, the tables of its schema but `store_version`: an integer or a float a number, a boolean a boolean, `bytea` lowercase hex, any other type its text.
+- Its tests run on a throwaway cluster of their own: a temp dir holding a copy (a clone where the filesystem has them) of a data directory `initdb` made once per host and Postgres version in the user's cache, `pg_ctl` starting it on a unix socket there, stopped and removed when the test ends. No container, no account, no server shared between tests. `tests/postgres.sh`, agent-cli's own, which `agent-cli new --with postgres` writes, and `upgrade` writes for a tool whose manifest takes the runtime's `cluster` without `postgres` (its tests run on a database of another's), names the Postgres they run, refusing a host without it with the line that installs it, and starts and stops a cluster, first removing this user's System V shared-memory segments a killed postmaster left (none attached, its creator dead), so killed runs never use up the host's; the runtime's `cluster` is one, for a test. The skeleton's tests start one each, and its gate one more for its server.
+- How many of those tests run at once is capped by a test group of the test runner's, in a file `new`, `add postgres` and `upgrade` write and `doctor` finds missing: each cluster takes one System V shared-memory segment, a macOS host has 32 in all (`kern.sysv.shmmni`), and the test runner otherwise runs as many tests as the host has cores, so two runs side by side fail with `could not create shared memory segment: No space left on device`. A test of the tool's own that starts a cluster belongs under the group's filter; the file says the cap and how it was measured.
+
+#### In MoonBit
+
+`tide-cli add db` adds the capability to a tool `tide-cli new` made: the runtime `db/`, its tests, and the store's commands, so the tool writes only its migrations (`core/migrations.mbt`) and its writes, each through `store.write`.
+
+- SQLite is `moonbitstack/moonsqlite`, which vendors it, pinned in the tool's `moon.mod`. An immediate transaction is `BEGIN IMMEDIATE`.
+- tide-cli's runtime is async throughout, on `moonbitlang/async`, its stores too: where the rules above say the runtime is synchronous, with no async runtime, that is agent-cli's own runtime.
+- On Postgres the client is `moonbit-community/postgres`, a pure MoonBit async client and pool; `tide-cli add postgres` adds it as `add db` adds SQLite, and a refusal never shows the URL's password.
+- That client connects over TCP only, so a test's throwaway cluster listens on a free loopback port, not a unix socket: `initdb` into a temp directory and `pg_ctl` started there, stopped and removed when the test ends.
 
 ### `tide-cli help serve`
 
@@ -530,85 +600,249 @@ A tool with `serve` answers its `handle` over HTTP too, so a client on another m
 
 A tool with `jobs` runs a long command as a job: a row of its database, run by a process of its own, answered at once and followed later.
 
-`tide-cli add jobs` adds the capability to a tool `tide-cli new` made, with `db` and `stream`, which it needs: the runtime `jobs/`, the queue, the runner, its lease and its steps, with its tests; and `tick`, the example job, for the tool's own to replace. A job command's code runs each step through `job.step` and emits through `job.emit`.
-
 - Each command declares itself quick or a job, in its pure package; its help says which.
-- A job command answers at once `{"job": "<id>", "status": "queued"}` with exit 0. With `--wait` it waits and answers the job's final `Answer`; `--timeout <seconds>` bounds the wait, and a timeout answers the job's state, `"timed_out": true`, under an exit code of its own.
-- A job is a row of the tool's database, run by `<name> job run <id>` in its own process, spawned detached with `moonbitlang/async`'s `process` by the CLI or by `serve`, with the same code.
-- Its subcommands: `job list`, `show`, `wait`, `follow`, `cancel`, `resume`. `run` is the binary's own, never sent to a server. `follow` is a stream ([streams](help:streams)): the job's events, kept in the database as its command emits them, then its answer.
+- A job command answers at once `{"job": "<id>", "status": "queued"}` with exit 0. With `--wait` it waits and answers the job's final `Answer`; `--timeout <seconds>` bounds the wait, and a timeout answers the job's state, `"timed_out": true`, under an exit code of its own: the runtime's `TIMED_OUT`, 3.
+- A job is a row of the tool's database, run by `<name> job run <id>` in its own process: spawned detached by the CLI, or by `serve`, with the same code.
+- Its subcommands: `job list`, `show`, `wait`, `follow`, `cancel`, `resume`. Served, `wait` is a long poll; `run` is the binary's own, never sent to a server. `follow` is a stream ([streams](help:streams)): the job's events, kept in the database as its command emits them, then its answer.
+- The job tables are the runtime's, migrated after the tool's own steps, their version kept in the table `runtime_config`.
 
 #### Lost and resumed
 
-- The runner beats a lease in the job's row. A job past its lease is lost, and any command that reads it answers so: none has to be running to notice.
+- The runner beats a lease in the job's row, 10 seconds unless `<NAME>_JOB_LEASE_MS` says otherwise. A job past its lease is lost, and any command that reads it answers so: none has to be running to notice.
 - A job is written in idempotent steps, each checkpointed in the database, so the runner that takes a lost job on continues from the last one done.
-- A runner takes the job it was spawned for, else the oldest job queued or lost; `job resume <id>` queues a lost job again and spawns its runner at once.
+- A runner takes the job it was spawned for, else the oldest job queued or lost, so the next runner to take a job also takes a killed runner's: on any process, or any server sharing a Postgres store. `job resume <id>` queues a lost job again and spawns its runner at once.
 - A step that cannot be repeated (a payment, a message sent) fails the job if it was lost there, with the fix: run it again.
 - `serve` resumes its own lost jobs when it starts.
 
 #### How many run
 
 - At most N jobs run at once: by default half the cores, set by a flag or `<NAME>_JOBS` and kept in the database's config. The rest queue.
-- Each runner, as it ends, takes the next queued job. There is no daemon: the queue is the database, and the runners are processes.
+- Each runner, as it ends, takes the next queued job. There is no daemon: the queue is the database, and the runners are processes and threads, never an async runtime.
+- On Postgres ([database](help:database)) the queue and the cap are every server's: a runner takes a job in a transaction that holds the job table, so each job is taken by one runner and the cap counts them all.
+
+#### In MoonBit
+
+`tide-cli add jobs` adds the capability to a tool `tide-cli new` made, with `db` and `stream`, which it needs: the runtime `jobs/`, the queue, the runner, its lease and its steps, with its tests; and `tick`, the example job, for the tool's own to replace. A job command's code runs each step through `job.step` and emits through `job.emit`.
+
+- A runner is a process spawned detached with `moonbitlang/async`'s `process`, and its work is async tasks of `moonbitlang/async`: where the rules above say never an async runtime, that is agent-cli's own runtime.
 
 ### `tide-cli help streams`
 
 A tool with `stream` has commands whose output is a stream: one JSON event per line, the last line its answer.
 
-`tide-cli add stream` adds the capability to a tool `tide-cli new` made: the runtime `stream/`, its events, `closed` and its run here, and with `serve` the HTTP of streams in `serve/`, each with its tests; and `count`, the example stream, for the tool's own to replace. With `db`, `changes` is a stream, whose events `--follow` emits.
-
-- Each command declares itself a stream or not, once, in its help (`stream=true`): its page says so, the binary runs it as one, and `serve` streams its path.
+- Each command declares itself a stream or not; its help says which.
 - A stream command's stdout is NDJSON: one `{"event": …}` per line, then its `Answer` as the last line. The exit code is derived from that last line, as any command's is from its answer ([output](help:output)).
-- Its `handle` also takes a reader and an event sink. Locally the reader is stdin and the sink is stdout. The reader is fed a chunk at a time, so a stdin of any length streams through in bounded memory.
+- Its `handle` also takes a reader and an event sink. Locally the reader is stdin and the sink is stdout. The reader is fed a chunk at a time, never read to its end at once, so a stdin of any length streams through in bounded memory.
 - An event that cannot be written, its reader gone (`| head -1`, a client that left), refuses `closed`: the command stops there and the process ends quietly, nothing on stderr.
-- Remotely, the client sends a chunked request body, the `Request` as its first line and then stdin as it is read, and the server answers a chunked body, status 200, each line as it is emitted: both NDJSON, the answer byte for byte what the CLI prints locally. Both bodies flow at once, over `moonbitlang/async`'s HTTP.
+- Remotely, the client sends a chunked request body, the `Request` as its first line and then stdin as it is read, and the server answers a chunked body, status 200, each line as it is emitted: both NDJSON, the answer byte for byte what the CLI prints locally. Both bodies flow at once, so the client is the runtime's own socket, not an HTTP client that sends a whole body before it reads. Once the command has answered, the server shuts its side and reads the rest of stdin, dropped, until the client ends it or closes, a few seconds at most, then closes: closing with stdin unread would reset the connection, and the client would lose the end of the answer. The client closes as soon as it has the answer, so a stdin that never ends (a terminal's) does not keep the stream open.
 - `<name> help api` marks each stream's path.
-- `job follow` streams a job's events by reading them from the database ([jobs](help:jobs)), and `changes --follow` the store's changes as their writes commit, polling the store ([database](help:database)). Served, a follow whose client left ends at its next event.
-- No SSE, no WebSocket. A browser client, once one exists, gets an SSE encoding derived from the same events.
+- `job follow` streams a job's events by reading them from the database ([jobs](help:jobs)): the runner keeps each event its command emits as a row.
+- `changes --follow` streams the store's changes as their writes commit, read from the database the same way ([database](help:database)): every tool with a store has it, whether or not it chose `stream`.
+- No SSE, no WebSocket. A browser client, once one exists, gets an SSE encoding derived from the same events, `changes --follow`'s among them.
+
+#### In MoonBit
+
+`tide-cli add stream` adds the capability to a tool `tide-cli new` made: the runtime `stream/`, its events, `closed` and its run here, and with `serve` the HTTP of streams in `serve/`, each with its tests; and `count`, the example stream, for the tool's own to replace.
+
+- A command declares itself a stream once, in its help (`stream=true`): its page says so, the binary runs it as one, and `serve` streams its path.
+- Both bodies flow at once, over `moonbitlang/async`'s HTTP.
 
 ### `tide-cli help sessions`
 
 A tool with `session` keeps its users' sessions: its login issues a short access token and a refresh token, any of its servers verifies the access token, and the refresh token is traded once for the next pair.
 
-`tide-cli add session` adds it to a tool with `db` and `serve` (else `needs_capability`): the runtime `session/`, every rule below but the login, left a stub refusing `no_login`.
+The capability needs a store, `db` or `postgres`, and `serve`: on Postgres every server behind the load balancer verifies, refreshes and revokes the sessions any of them issued ([serve](help:serve)).
 
-- How a user proves who they are is the tool's own login command, decided in its own decision record on auth. Once it has verified the user, it issues a session and answers `{"user", "access", "access_expires", "refresh", "refresh_expires"}`, times in milliseconds since the epoch.
-- The access token is signed and short-lived; the refresh token is random bytes, and the store keeps only its hash, never the token.
-- `session refresh --refresh <token>` trades the token for a new pair, marking it used. The token used again is a stolen copy: it is refused `refresh_reused`, and its whole chain is ended, so its user logs in again.
-- `session logout --refresh <token>` ends the session's chain; `session revoke --user <id>` ends every session of the user and refuses every access token issued to them up to now, on every server sharing the store. Both take `--dry-run` and are irreversible ([state](help:state)).
-- A missing token is refused `no_credential`, an expired one `credential_expired`, and a forged or revoked one `bad_credential`, each 401.
-- The signing keys come from the environment, `<NAME>_SESSION_KEYS`, out of the tool's secrets: the first key signs and every key verifies, so a key is rotated by putting the new one first.
+#### Issuing
+
+- How a user proves who they are (a password, a code sent to them, another service's token) is the tool's own login command, decided in its own decision record on auth. Once it has verified the user, it has the runtime issue the user a session and answers it, `{"user", "access", "access_expires", "refresh", "refresh_expires"}`, times in milliseconds since the epoch.
+- The access token is signed (HMAC-SHA256) and lasts 15 minutes: a server verifies it with the key, then reads one row of the store, its user's last revoke. The refresh token is 32 random bytes; the store keeps only its SHA-256, never the token, and it lasts 30 days. The tool may set both lifetimes.
+- The login is open: the tool lists its path among its authenticator's open commands, since its caller has no token yet.
+
+#### The session command
+
+The tool mounts the runtime's `session` command in its command tree and its `Request`, and has the runtime answer it:
+
+- `session refresh --refresh <token>`, open: trades the token for a new pair, marking it used. The token used again is a stolen copy (RFC 9700): it is refused `refresh_reused`, and its whole chain, every refresh token since the login, the caller's newest too, is ended. Its user logs in again.
+- `session logout --refresh <token>`, open, the token its proof: ends the session's chain.
+- `session revoke --user <id>`: ends every session of the user, and refuses every access token issued to them up to now, on every server sharing the store. Who may revoke is `handle`'s to decide, from the caller's identity.
+- Logout and revoke take `--dry-run` and are irreversible ([state](help:state)); a session issued answers `"undo": null`, since its undo, a logout, needs its refresh token, a secret no undo line carries.
+
+Over HTTP each verb has its path, `POST /session/refresh`, `/session/logout` and `/session/revoke`, and its body is the tool's whole `Request` ([serve](help:serve)): the tool's own tag names `session`, and the session command's tag, `verb`, the subcommand, beside its flags, `--dry-run` as `"dry_run": <bool>`, false when left out. The path routes and authenticates; the body is the command `handle` takes. With the skeleton's `Request`, tagged `command`, the bodies are:
+
+- refresh, sent with no `Authorization`, answering the shape the login does: `{"command": "session", "verb": "refresh", "refresh": "<token>"}`
+- logout, sent with no `Authorization`: `{"command": "session", "verb": "logout", "refresh": "<token>", "dry_run": false}`
+- revoke, sent with `Authorization: Bearer <access>`: `{"command": "session", "verb": "revoke", "user": "<id>", "dry_run": false}`
+
+`<name> help openapi` describes them.
+
+The session command answers, untagged, one of two: issued, `{"user", "access", "access_expires", "refresh", "refresh_expires", "changed": true, "undo": null, "irreversible"}`, for a refresh, and ended, `{"ended", "changed", "undo", "irreversible"}`, for a logout or revoke, `"ended": 0, "changed": false` and no `undo` or `irreversible` when it ended nothing. The tool's `Answer` holds that reply as one of its kinds, ahead of any kind that would read its JSON; a refusal answers the refused shape, as every command's does.
+
+An access token is not revoked by a logout: it admits until it expires, at most its lifetime. A revoke moves its user's "not before" to now, and a server refuses every access token issued before it.
+
+#### A client
+
+A client, the tool's `remote` build or an app in another language, holds both tokens and keeps the session alive itself:
+
+- On the wire, it sends each command to its path with its body, as "The session command" lists them.
+- A client build takes the runtime's session command and its answers alone, with no store.
+- It refreshes before `access_expires`, or on a call refused `credential_expired` and then sends that call again, once. It keeps the new refresh token at once: the old one is used up.
+- One refresh at a time per session: two sent at once with the same token are a replay, and the second ends the whole chain, `refresh_reused`. A client with several calls in flight shares one refresh among them.
+- A refresh refused `refresh_reused`, `bad_credential` (the session ended) or `credential_expired` (the refresh token is past its 30 days) is final: the client drops both tokens and sends its user to the login again.
+
+#### Verifying
+
+- The runtime's bearer authenticator is the tool's authenticator ([serve](help:serve)), given the tool's open commands, such as `/login`: its identity is the user an access token in `Authorization: Bearer <access>` names, and none for a caller of an open command. `/session/refresh` and `/session/logout` are open without being listed.
+- A missing token is refused `no_credential`, an expired one `credential_expired`, and a forged, unknown-key or revoked one `bad_credential`, each 401.
+
+#### Keys
+
+- The signing keys come from the environment, `<NAME>_SESSION_KEYS`, out of the tool's secrets (its optokens profile): `<id>=<key>`, comma-separated, each key at least 32 random bytes in base64 (`openssl rand -base64 32`). Without it the sessions are refused `no_session_keys`; a malformed list `bad_session_keys`.
+- The first key signs and every key verifies, the token naming its key's id. To rotate, put the new key first and keep the old after it until the access tokens it signed have expired, then drop it; every server gets the same list.
+
+#### The store
+
+- The session tables are the runtime's, migrated after the tool's own steps, their version kept in the table `runtime_config`: `session_refresh`, one row per refresh token, by hash, with its chain, user, expiry and whether it was used or ended, and `session_revoked`, each revoked user's "not before". Expired rows are dropped as sessions are issued.
+- A refresh locks the token's row before it decides, so two servers given the same token at once rotate it once and see the second as the replay.
+
+#### In MoonBit
+
+`tide-cli add session` adds it to a tool with `db` and `serve` (else `needs_capability`): the runtime `session/`, every rule above but the login, left a stub refusing `no_login`.
+
+- The access token is a JWT of `moonbitlang/x`'s `jwt`, the refresh token random bytes from core's `env.rand`, its hash `moonbitlang/x`'s `crypto`.
 
 ### `tide-cli help operators`
 
-A tool with `operators` is run by its operators, the people of its back office and the AI they drive, through its client.
+A tool with `operators` is run by its operators, the people of its back office and the AI they drive, through its client (`remote`, [serve](help:serve)): each holds a credential of their own with a role, each command declares the role it needs, every write is a row of an audit only ever appended to, and an irreversible command answers its plan before it runs.
 
-`tide-cli add operators` adds it to a tool with `db` and `serve`: the runtime `operators/`, every rule below. Beside `session`, users run only their own commands.
+The capability needs a store, `db` or `postgres`, and `serve`: `agent-cli new --with operators` and `add operators` bring `serve`, and `db` when the tool has neither store. It is the runtime's part `operators`. Its credentials are an operator's, apart from the users' sessions ([sessions](help:sessions)): a tool may have both, and then its server's authenticator verifies either, an operator's credential first, a user dispatched as `user:<id>` with the least role.
 
-- `operator issue --operator <name> --role <role>` issues one person a credential, shown once; the store keeps only its hash. `operator revoke` ends every credential of a person, or the one `--credential` names, `operator list` lists them, never a token.
-- The roles are ordered, least first, each admitting every command the roles before it admit. Each command declares the least role that may call it, in one exhaustive `match` over the tool's `Request`, which fails to compile without it, and a caller below it is refused `role_needed` (403) before `handle` runs.
-- Every call of a write, answered or refused, is one row of an audit table that refuses every update and delete. A request carries no secret, since its row keeps it whole.
-- Without `--confirm`, an irreversible command answers its plan, `{"plan", "plan_id", "plan_expires", "confirm", "changed": false}`, and changes nothing; with `--confirm <plan-id>` beside the same arguments it runs only if the same operator, command, request and plan still hold, once. Otherwise it is refused, `no_plan`, `plan_used`, `plan_expired` or `plan_changed`, and nothing runs.
-- Every field of an answer that holds personal information is marked in the tool's code, typed `Personal`, and masked unless revealed: `--reveal` sends the fields whole to a role that may see them, and the call is a row of the audit.
+#### Credentials and roles
+
+- `operator issue --operator <name> --role <role> [--days 30]` issues one person a credential, `op_` and 32 random bytes; the store keeps only its SHA-256. The answer shows the token once.
+- The roles are `reader`, `support` and `admin` unless the tool gives its own, least first: each admits every command the roles before it admit. A role the list lacks is refused `unknown_role`.
+- `operator revoke --operator <name>` ends every credential of a person, on every server sharing the store; `operator list` lists them, never a token. A revoked credential is refused `bad_credential`, an expired one `credential_expired`.
+- The `operator` command needs the tool's highest role. The first admin is issued in the process, on the host that holds the store: a local run is the operator `local:<login>`, with the highest role.
+
+#### Each command's needs
+
+- The tool's `Request` declares, for each of its commands, in one match that names every one, whether it reads, writes or is irreversible, and the least role that may call it; and gives an irreversible command's `--confirm` out. The runtime's `operator` command declares its own; the tool's match delegates to it.
+- Every command runs through the runtime's dispatch, which takes the operator, the path and the request and calls `handle`: a role below the one the command needs is refused `role_needed` (403), naming the role it needs, before `handle` runs.
+- The server's authenticator is the runtime's guard: its identity is the operator, `{name, role, ai_session}`, from the request's `X-Operator-Token`, or none for a caller of an open command, which the tool runs without dispatch. The call carries the command's path.
+
+#### The audit
+
+- Every call of a write, and every call that asks to reveal its personal fields (below), answered or refused, is one row of `operator_audit`: `{at, who, role, ai_session, command, request, answer, plan, revealed}`, the request's JSON without its `--confirm`, the answer's first 1024 bytes with its personal fields masked, the plan it answered or ran, and whether the answer was given whole. A read that does not reveal is not audited.
+- The table refuses every update and delete (a trigger on each store, truncate too on Postgres): it is only ever appended to. A row that cannot be written is logged instead, one JSON line on stderr.
+- `operator audit [--operator <name>] [--limit 100]` answers it, newest first.
+- A request carries no secret: its audit row keeps it whole. A file it carries ([serve](help:serve), "Files") is kept as `{part, name, content_type, bytes}`, `bytes` its length, never its bytes; the plan of an irreversible command hashes the request so too. An answer's secret, a credential its caller is answered once, is marked in its schema, `"x-secret": true`, and its audit row keeps it `[redacted]`: `operator issue`'s `token` is so marked.
+
+#### Irreversible commands: plan, then confirm
+
+- `handle` takes a mode beside the request: plan answers what the command would do, as its `--dry-run` does, and changes nothing; run does it.
+- Without `--confirm`, an irreversible command answers `{"plan": <its answer as a plan>, "plan_id": "plan_…", "plan_expires", "confirm": "--confirm <plan_id>", "changed": false}`. With `--confirm <plan-id>` beside the same arguments, the runtime plans it again and runs it only when the same operator, command, request and plan hold, within 5 minutes unless the tool says, once. A plan id starts with `plan_`, as a credential starts with `op_`, so `--confirm` never reads it as a flag. Otherwise it is refused: `no_plan` (404), `plan_used`, `plan_expired` or `plan_changed` (409), and nothing runs.
+- A plan is compared as JSON: what the world would see done, never a time or anything else that changes between two plans of the same world. A plan that changed is one the operator has not read.
+- The command takes the runtime's `--confirm` among its arguments and in its `Request`.
+
+#### The client
+
+- The client sends the operator's headers with every call: `X-Operator-Token` from `<NAME>_OPERATOR_TOKEN`, else that field of the optokens profile named after the tool (`optokens get <name> --field <NAME>_OPERATOR_TOKEN`), and `X-AI-Session` from `<NAME>_AI_SESSION`, the id of the AI session that runs it, which its audit row keeps.
+- A tool whose secrets are in its project's profile, named otherwise (one profile per repo, the tool a binary in it), sends the same headers, the credential read from `optokens get <profile> --field <NAME>_OPERATOR_TOKEN`. The variable keeps the tool's name.
+- A client build takes the runtime's `operator` command, its answers and the headers alone, with no store.
+
+#### Personal fields
+
+An answer read by the AI that drives a client leaves the server: its personal information goes to the model's maker, and abroad. So every personal field is masked unless revealed.
+
+- A tool marks each field of its `Answer` types that holds personal information in its JSON Schema, `"x-personal": "<kind>"`, on the field or on a type of its own; `help openapi` shows the mark. The kinds: `phone` keeps its last 4 digits (`*******5678`), `email` the first character and the domain (`z***@example.com`), `name` its first character (`张**`); any other kind, `text` for free text among them, is replaced whole, `[redacted]`.
+- The runtime's dispatch masks the answer of every command, by the marks of its `Answer` type, in any kind it could be, and an irreversible command's plan too, before it leaves. A mark on a field that is not text makes the answer `unredactable` (500), and nothing of it is sent.
+- `--reveal`, a global argument of the tool's, sends `X-Reveal: true`: the fields come whole to a role that may reveal them, the tool's highest unless it says, and the call is a row of the audit, `revealed` true. A role below it is refused `reveal_forbidden` (403), and that call is a row too.
+
+#### The models that may drive a client
+
+- A server whose operators may only reach some models (one in China admits only the models registered there) lists them in `<NAME>_AI_MODELS`, comma-separated, or in its code. A client then declares its model, `X-AI-Model` from `<NAME>_AI_MODEL`, which the operator's headers carry; one not listed, or none declared, is refused `model_not_allowed` (403) before any command runs. With no list, any model is admitted.
+
+#### In MoonBit
+
+`tide-cli add operators` adds it to a tool with `db` and `serve`: the runtime `operators/`. Beside `session`, users run only their own commands.
+
+- Each command's needs are one exhaustive `match` over the tool's `Request`, which `moon check --deny-warn` fails without an arm for every command.
+- A personal field is typed `Personal` in the tool's code.
 
 ### `tide-cli help support`
 
-A tool with `support` answers its users: a user sends feedback from the app, which opens a ticket; the operators read, reply to and close tickets; a reply lands in the user's inbox, and the tool pushes it to their devices.
+A tool with `support` answers its users: a user sends feedback from the app, with screenshots and diagnostics, which opens a ticket; the operators read, reply to and close tickets; a reply lands in the user's inbox, beside the tool's own system messages, and the tool pushes it to their devices.
 
-`tide-cli add support` adds it to a tool with `db`, `serve`, `session` ([sessions](help:sessions)) and `operators` ([operators](help:operators)): the runtime `support/`, every rule below but the push sender, the tool's own.
+The capability needs a store, `db` or `postgres`, `session`, whose users send feedback and own an inbox, and `operators`, who answer: `agent-cli new --with support` and `add support` bring them, with `serve`, and `db` when the tool has neither store. It is the runtime's part `support`. This topic is the contract of every client of it, an app in another language among them: `<name> help openapi` derives the same paths, bodies and answers from the runtime's types.
 
-- Its verbs, each `POST /support/<verb>`: `feedback`, `inbox` and `read`, a user's; `tickets`, `show` and `attachment`, an operator's to read; `reply`, an operator's and irreversible, planned before it is confirmed; `close`, an operator's.
-- A ticket is `open` until support replies, `answered` once it has, and `closed` once `close` closed it. Feedback is never withdrawn, and a ticket never opened again.
-- The inbox and its unread state are the backend's, so every device of the user reads the same; the tool's own system messages sit beside support's replies.
-- The text of feedback and of a reply is bounded, and so are its screenshot and diagnostics file, by size, before either is read, by limits of the tool's core that may lower the runtime's, never raise them.
-- A confirmed reply queues its push inside the reply's transaction, so a push is queued if and only if its reply is; the tool sends what it queued after the commit.
-- What the user gave is personal ([operators](help:operators)): an operator reads it masked unless revealed. What support wrote is never masked.
+#### The command
+
+The tool mounts the runtime's `support` command in its command tree; the binary reads it, with its files, into the tool's `Request`, within the limits below, and `handle` has the runtime answer it, given who calls and the mode ([operators](help:operators)). The tool's `Answer` holds the runtime's reply ahead of any kind that would read its JSON; the tool's declaration of each command's needs delegates to the runtime's for `support`.
+
+Who calls is one of three, from the tool's caller: a user, for a user's session; an operator, for an operator's credential or a local run; anyone, for an open command. A user is dispatched as an operator of the least role ([operators](help:operators)), so the role admits them, and the runtime refuses what is not theirs: `forbidden`.
+
+#### Paths, bodies and answers
+
+Each verb is `POST /support/<verb>`. Its body is the tool's whole `Request`: the tool's own tag names `support`, and the support command's tag, `verb`, the subcommand, beside its flags. With the skeleton's `Request`, tagged `command`:
+
+- `/support/feedback`, a user's: `multipart/form-data`, the part `request` `{"command": "support", "verb": "feedback", "text": "<text>", "screenshot": ["screenshot", …], "diagnostics": "diagnostics"}`, each file the name of its part, and a part `screenshot` for each screenshot, in order, and one part `diagnostics`, each with its `filename` and `Content-Type` ([serve](help:serve), "Files"); `screenshot` and `diagnostics` are left out when there are none. It answers `{"submitted": <ticket>, "attachments": <n>, "changed": true, "undo": null, "irreversible"}`.
+- `/support/inbox`: `{"command": "support", "verb": "inbox"}`, a user's own, or `"user": "<id>"` beside it, an operator's to give. It answers `{"messages": [{"id", "kind", "ticket", "text", "at", "read"}], "unread": <n>}`, oldest first: `kind` is `reply`, support's reply to the ticket `ticket`, or `system`, the tool's own, `ticket` null; `read` whether its user marked it; `unread` how many are not.
+- `/support/read`, a user's: `{"command": "support", "verb": "read", "message": <id>, "dry_run": false}`. It answers `{"read": <id>, "changed": true, "undo": null, "irreversible"}`, or `{"read": <id>, "changed": false}` when it was read before. A message not in the caller's inbox is refused `no_message` (404).
+- `/support/tickets`, an operator's, the role `reader`: `{"command": "support", "verb": "tickets", "state": "open", "user": "<id>", "limit": 100}`, each filter left out for any. It answers `{"tickets": [{"id", "user", "state", "text", "attachments", "replies", "at"}]}`, newest first, `state` `open`, `answered` or `closed`.
+- `/support/show`, an operator's, `reader`: `{"command": "support", "verb": "show", "ticket": <id>}`. It answers `{"ticket": {"id", "user", "state", "text", "at", "closed", "attachments": [{"id", "kind", "name", "content_type", "bytes"}], "replies": [{"message", "text", "at", "read"}]}}`, `kind` `screenshot` or `diagnostics`.
+- `/support/attachment`, an operator's, `reader`: `{"command": "support", "verb": "attachment", "attachment": <id>}`. It answers `{"ticket", "attachment": {…}, "base64"}`, the file's bytes in base64.
+- `/support/reply`, an operator's, `support`, irreversible: `{"command": "support", "verb": "reply", "ticket": <id>, "text": "<reply>"}`, and `"confirm": "<plan_id>"` to send it. Without it, it answers the plan, `{"plan": {"replied": <ticket>, "user", "text", "changed": true, "undo": null, "irreversible"}, "plan_id", "plan_expires", "confirm", "changed": false}`, and sends nothing; with it, the plan's answer ([operators](help:operators), "Irreversible commands").
+- `/support/close`, an operator's, `support`: `{"command": "support", "verb": "close", "ticket": <id>, "dry_run": false}`. It answers `{"closed": <ticket>, "changed": true, "undo": null, "irreversible"}`, or `{"closed": <ticket>, "changed": false}` when it was closed.
+
+Times are milliseconds since the epoch. A user sends with `Authorization: Bearer <access>` ([sessions](help:sessions)), an operator with `X-Operator-Token` ([operators](help:operators)). A ticket of no such id is refused `no_ticket`, an attachment `no_attachment` (404); an operator's inbox without `user`, `no_user` (400).
+
+#### Limits
+
+- The text of feedback and of a reply is trimmed and at most 4000 characters: none is `empty_text`, more `text_too_long`. At most 5 screenshots, each `image/…`, and one diagnostics file of any type, each at most 8 MiB: `too_many_screenshots`, `not_an_image`, `too_large` (413).
+- They are the runtime's limits, which a constant of the tool's core may lower, each of them, never raise. The binary reads files with them, the server is held to them, and the tool's API takes them, the file's size and the number of screenshots, so a server refuses a sixth part `screenshot` `bad_request` and bounds the body by every part.
+
+#### Tickets and the inbox
+
+- A ticket is `open` until support replies, `answered` once it has, and `closed` once `close` closed it; a reply to a closed ticket still reaches its user and leaves it closed. Feedback is never withdrawn, and a ticket never opened again: the user's next feedback opens another.
+- The inbox and its unread state are the backend's, so every device of the user reads the same. The tool may put a message of its own, `kind` `system`, such as a renewal's reminder, beside support's replies; it pushes nothing.
+- A tool that deletes a user's account deletes their support with it, by the runtime's call for it, never by naming its tables: `Support::delete_user` deletes the user's tickets, those tickets' files and their inbox in one transaction, and answers how many of each; `Support::delete_user_in` does the same with the tool's own transaction, the one that deletes the rest of the account, and goes with its commit or rollback. On Postgres the tool begins that transaction on the client itself (`BEGIN`), since a `postgres::Transaction` lends no client.
+- Feedback is not a row of the audit, as a refresh is not: its request holds what the user gave and their files, which a row would keep whole. A mark read, a reply and a close are.
+
+#### Replies are pushed by the tool
+
+The runtime has no push. The tool gives it a push of its own, which a confirmed reply calls once, inside the reply's transaction, before it commits, with the store's connection in that transaction, SQLite's or Postgres's: the push queues with it in the tool's own table, so a push is queued if and only if its reply is. Its refusal rolls the reply back, and the reply answers it. A plan never calls it. The tool sends what it queued after the commit, its own job.
+
+#### Personal fields
+
+What the user gave is personal ([operators](help:operators), "Personal fields"): a ticket's `text`, each attachment's `name` and an attachment's `base64` are marked `text`, and an operator reads them `[redacted]` unless `--reveal` by a role that may. What support wrote, a reply's text and its plan, is never masked: the person reads a reply whole before confirming it.
+
+#### The store
+
+The support tables are the runtime's, migrated after the tool's own steps, their version kept in `runtime_config`: `support_ticket`, `support_attachment`, the files' bytes beside their ticket, and `support_message`, the inbox.
+
+#### In MoonBit
+
+`tide-cli add support` adds it to a tool with `db`, `serve`, `session` ([sessions](help:sessions)) and `operators` ([operators](help:operators)): the runtime `support/`, every rule above but the push sender, the tool's own.
 
 ### `tide-cli help alignment`
 
-A tool is kept aligned with these rules by tide-cli itself: it reads a tool's repository and answers how it has drifted, each drift with its fix.
+A tool is kept aligned with these rules by agent-cli itself: it reads a tool's repository and answers how it has drifted, each drift with its fix.
 
-- `tide-cli doctor` answers the drift (its `--help` lists the rules it reads), `tide-cli next --all` the same as tasks.
-- Not read yet, and checked by hand meanwhile: a public function of a pure package that `moon prove` can read and has no contract; a pure package doing I/O; a write with no `undo` or `--dry-run`. A deliberate departure is to be declared in the tool's own file at its root, with the rule it departs from and the decision record that decides it, which must exist; until `doctor` reads that file, a departure is answered by its finding. One only written in a decision record's prose is drift: prose cannot be checked.
+- `agent-cli doctor` reads any tool's repository and answers its drift from the current rules, each finding with its rule and its fix: from `agent-cli.toml` and the skeleton's headers where `agent-cli new` made the tool, from the repository alone where it was made by hand.
+- A deliberate departure is declared in the tool's `agent-cli.toml`, a `[[departure]]` with `rule`, the code `doctor` names, and `adr`, the path of the decision record that decides it, which must exist. A declared departure is no drift. One only written in a decision record's prose is drift: prose cannot be checked.
+- Of [state](help:state)'s rules for writes, `doctor` reads one part from the source, `state`: a tool whose sources (its tests aside) answer `changed`, a boolean field or key so named, writes, but not where the source shows the key's value to be a number (a count and no write's answer) or binds it to no boolean, and then some source must build an `undo` or an `irreversible`, and some command take `--dry-run`. It reads the tool whole, not each write: it does not see a write that answers no `undo` beside one that does, nor whether an `undo` puts the world back, a write is idempotent and whole, or an `undo` line carries a secret. Those the tool's tests hold.
+- What a write appends to the store's changes ([database](help:database)) is held by `doctor`, not by a type: the store hands a tool its driver's connection, whose transactions commit and whose statements commit alone, so no type of the runtime's can refuse a write that skips the call. `doctor` reads it from the source, `changes`: in a tool with a store, each function, its tests aside, that commits a transaction must append in it, else it is drift naming its file, line and function, with the fix. A function appends too when it calls a function of its package that appends, itself or through such a call. It does not see a write that commits outside a transaction.
+- `agent-cli next --all` answers the same drift as tasks, in the form factorium's idle runs file (as `slimfit`, `truefit` and `docfit next --all` do): one per drift that lands alone, the skeleton's as one. agent-cli never files an issue itself.
+- Each file `agent-cli new` writes, but `agent-cli.toml`, is headed `generated by agent-cli, do not edit`, with the skeleton's version and the hash of what it holds. While it holds that, it is the skeleton's. To make it the tool's own, delete the line; edited under the line, it is neither, and `doctor` says so. `tests/postgres.sh` is never the tool's own when only its manifest's take of the runtime's `cluster` keeps it, `postgres` unchosen: unheaded, it is a hand copy that nothing keeps at the tool's pin, and `doctor` says so, `upgrade` writing it headed. The hash is no content: one whose rest is what this agent-cli writes, at its pins or at the pins the tool holds, or what the tool's older skeleton wrote at those pins where this machine holds its templates, is the skeleton's whatever its header's hash, so a pin set by hand under the header is `agent-cli upgrade`'s to rewrite, header and all, not an edit. A tool made by hand, no `skeleton` in its `agent-cli.toml`, has the files it keeps headed (and an unheaded `tests/postgres.sh` its `cluster` alone keeps) read the same way: stale or edited, `doctor` says so, its fix what `agent-cli new` writes there, since `upgrade` writes nothing for it; a file it lacks or keeps unheaded is its own affair.
+- `agent-cli upgrade`, with `--dry-run` to only say what it would do, rewrites whole each file still the skeleton's, as this agent-cli writes it, the help library and the runtime pinned to its commit, and, if it wrote any, records the skeleton's version in `agent-cli.toml`. A file whose rest under its header is what this agent-cli writes is current whatever skeleton its header names: a raise that changes only what the tool lacks, a template of another capability, is neither a `doctor` finding nor a write. What the tool's own files need, it only reports: a root manifest of the tool's own that lacks a dependency the skeleton's member manifests take from the workspace is a finding naming the line to add, as the skeleton's root writes it, and `doctor` answers the same, `workspace_dependency`, on a tree already so. A member manifest still the skeleton's that this skeleton writes without a dependency a source of the tool's own in its package still uses is written all the same, as every file of the skeleton's is, and is a finding naming the manifest, the dependency and those sources, `dropped_dependency` in `doctor`: drop the uses, or make the manifest the tool's own and keep the dependency there.
+- `agent-cli add <capability>` is `upgrade` with one more capability chosen ([capabilities](help:capabilities)): on a tool whose files are all still the skeleton's, it writes what `agent-cli new --with` them all writes.
+
+#### In MoonBit
+
+tide-cli does for a MoonBit tool what the rules above say agent-cli does: `tide-cli doctor`, `next --all`, `upgrade` and `add`, the tool's `tide-cli.toml` in place of `agent-cli.toml`, each file of the skeleton headed `generated by tide-cli, do not edit`.
+
+- `tide-cli doctor --help` lists the rules it reads. It reads neither `state` nor `changes` yet, nor a `[[departure]]`: until it does, a departure is answered by its finding.
+- Not read yet, and checked by hand meanwhile: a public function of a pure package that `moon prove` can read and has no contract; a pure package doing I/O; a write with no `undo` or `--dry-run`.
 
 ### `tide-cli help every-tool`
 
@@ -616,7 +850,11 @@ Every tool has a `doctor`, a command that changes nothing, and a stamped `--vers
 
 - `doctor`: reads everything, changes nothing, names the fix of each finding.
 - A command that says what would happen and changes nothing.
-- `--version` stamped by a pre-build of the binary's package, which writes the version from `moon.mod` and `git rev-parse` into a generated `.mbt`: `1.2.3` for a release, otherwise `1.2.3+<commits>.g<commit>[.dirty]`.
+- `--version` stamped when it is built: `1.2.3` for a release, otherwise `1.2.3+<commits>.g<commit>[.dirty]`.
+
+#### In MoonBit
+
+- `--version` is stamped by a pre-build of the binary's package, which writes the version from `moon.mod` and `git rev-parse` into a generated `.mbt`.
 
 ### `tide-cli help tests`
 
@@ -626,44 +864,57 @@ Test on every change, and before anything else when something is reported broken
 
 #### Where tests go
 
-- `moon test --target native` runs them: a blackbox test of a package's public functions in a `_test.mbt` file, a whitebox test in a `_wbtest.mbt` file.
-- Run one file by its path, `moon test --target native core/core_test.mbt`, and one test by adding `-f '<name>'`, a glob over the test's whole name, never a file's.
-- A run that matches no test prints `Total tests: 0, passed: 0, failed: 0.` and exits 0: a red or a green counts only with its number of tests read.
 - A test crosses the seam a caller crosses: a pure package's public functions, or the binary's arguments, stdout and exit code. One that reaches a private part, or breaks on a refactor that kept behaviour, tests past the interface: move it to the seam.
-- Run the real binary, the one `moon build --target native` builds, with `@process.run` in an `async test`; assert its JSON and its exit code.
-- An expected value comes from outside the code: a literal worked by hand, the spec's example, the other CLI's real output. Prefer `assert_eq` for a stable result; an `inspect` snapshot is refreshed by `moon test --update`, so read its diff as you would code. A `@quickcheck` property states a property (a round trip, an order, a bound); one that recomputes the answer the code's way passes by construction.
+- Run the real binary, the one built for the test, as a process; assert its JSON and its exit code.
+- An expected value comes from outside the code: a literal worked by hand, the spec's example, the other CLI's real output. A property test states a property (a round trip, an order, a bound); one that recomputes the answer the code's way passes by construction.
 - A refusal has a test asserting its fix; a write, one that runs it twice, one that kills it midway, and, where it locks, one of many processes at once.
-- With `serve`, the binary's tests run in the process and against one server on one store: no test counts on a store of its own, it writes values no other test writes, and reads back the ids it was answered.
-- Where the tool can check something of its own repo (its README, its skill), a test checks it there.
+- With `serve` the gate runs the binary's tests twice: in the process, and against one server on one store, in parallel ([serve](help:serve)). So no test counts on a store of its own: it writes values no other test writes, and reads back the ids it was answered, never ids from 1 or an empty list. That server, and each command the gate runs to issue the tests' credentials, runs with `HOME` an empty directory of the gate's own, so nothing installed for whoever runs the gate (a LaunchAgent, a config file) reaches its answers.
+- Where the tool can check something of its own repo (its README), the gate runs it there.
 
 #### Stand-ins
 
-- Stand in for each external CLI with a program placed first on `PATH`: a script, or a package of the module built as an executable. Its state is one JSON file; it records calls and injects failures.
+- Stand in for each external CLI with a program of the tool's repository placed first on `PATH` (or a script, where the tool's siblings use one). Its state is one JSON file; it records calls and injects failures.
 - Stand-ins and real code share the same constants.
-- That stand-in, a temp directory (`@fs.tmpdir`), and the clock and seed passed in are the only fakes; a package of your own runs as it is.
+- Run under `env_clear` with only its own directory on `PATH`, a script stand-in has no coreutils: it reads stdin with the shell's `read`, or the test adds `/bin`.
+- That stand-in, a temp directory, and the clock and seed passed in are the only fakes; a package of your own runs as it is.
 - A stand-in is as awkward as the real system where the tool depends on it: unique ids, pages, an order its docs do not promise. What the tool relies on (an order, a filter) it does itself in a pure package, and the stand-in serves out of order to prove it.
-- A stand-in for a metered system carries a table of what each call costs, measured on the real system, in one place the tests and the docs both read, and each command's test asserts what it spent beside the calls it made.
+- A stand-in for a metered system (a budget of requests an hour or a day, reads, writes, money) carries a table of what each call costs, measured on the real system, in one place the tests and the docs both read, and sums what each run spends. Each command's test asserts what it spent beside the calls it made, and a test writes the repo's `docs/budget.md` (command, calls, each cost) and fails when the file differs, so the gate fails a change that spends more without the table saying so. A batch call the real system offers is used, and its row shows it.
 
 #### Fixtures
 
+- A fixture that is itself a project of the build tool stands alone, its dependencies locked, and runs from a copy under the system's temp dir, its build output there too: in the source tree it joins the enclosing project and leaves build output, and under the build directory a walker honouring `.gitignore` never sees it.
 - A fixture git repo inside the source tree finds the enclosing repo and the user's config: its test sets `GIT_CEILING_DIRECTORIES` to the fixture's parent, `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=1`.
 
 #### Red, green, refactor
 
 - One behaviour per cycle, a tracer bullet: one failing test at one seam, the least code that passes it, then the next. Tests written all ahead test a shape you imagined.
-- Red is seen, not assumed: run it and read it fail on its own assertion, not on a compile error or a missing stand-in. Where the test or check already exists, break the code or its input once and watch that one go red, naming what you broke.
+- Red is seen, not assumed: run it and read it fail on its own assertion, not on a compile error or a missing stand-in. Where the test or check already exists, break the code or its input once (a constant, a format width, a scratch copy of a file it reads) and watch that one go red, naming what you broke. In a pure package the red may be a refinement the prover refuses ([the prover](help:prove)).
 - Refactor only on green, with the tests as they are; the gate runs after.
+
+#### In MoonBit
+
+- `moon test --target native` runs them: a blackbox test of a package's public functions in a `_test.mbt` file, a whitebox test in a `_wbtest.mbt` file.
+- Run one file by its path, `moon test --target native core/core_test.mbt`, and one test by adding `-f '<name>'`, a glob over the test's whole name, never a file's.
+- A run that matches no test prints `Total tests: 0, passed: 0, failed: 0.` and exits 0: a red or a green counts only with its number of tests read.
+- The real binary is the one `moon build --target native` builds, run with `@process.run` in an `async test`.
+- Prefer `assert_eq` for a stable result; an `inspect` snapshot is refreshed by `moon test --update`, so read its diff as you would code. A property test is a `@quickcheck` property.
+- A stand-in may be a package of the module built as an executable. The temp directory is `@fs.tmpdir`.
+- In a pure package the red may be a contract `moon prove` refuses ([prove](help:prove)).
 
 ### `tide-cli help diagnose`
 
 When a tool is reported broken, build the loop before any theory: one command that goes red on the symptom.
 
-- First one command, already run, that goes red on the symptom as reported (its JSON key, its exit code, a stand-in's recorded call), the same each run, in seconds, unattended: a failing test, the binary on a fixture input, a `@quickcheck` property, or `git bisect run` when it once worked. Reading source for a cause before that command exists is the failure the loop prevents.
+- First one command, already run, that goes red on the symptom as reported (its JSON key, its exit code, a stand-in's recorded call), the same each run, in seconds, unattended: a failing test, the binary on a fixture input, a property test, or `git bisect run` when it once worked. Reading source for a cause before that command exists is the failure the loop prevents.
 - A failure that comes and goes: pin the clock and seed passed in, loop it, run it in parallel, until it goes red often enough to chase. With no loop after trying, say so, naming what you tried.
-- Minimise: cut the input, the flags and the stand-in's state one at a time, rerunning the loop after each cut, until every part left is needed for red.
+- Minimise: cut the input, the flags and the stand-in's state one at a time, rerunning the loop after each cut, until every part left is needed for red; for a property, its test's shrinking does it.
 - Rank three to five causes, each with what it predicts, and test them in order, one change at a time. A probe writes to stderr under one tag, never to stdout, whose one JSON object it would break.
 - The minimised repro becomes the regression test at the seam where the bug happens, red before the fix and green after; then the first loop runs again. Where no seam reaches it, that is the finding: the change says so, never a test faked nearby.
 - Done when the first loop is green, the regression test is in, a search for the probe's tag finds nothing, and the change names the cause found.
+
+#### In MoonBit
+
+- A property test is a `@quickcheck` property.
 
 ### `tide-cli help gate`
 

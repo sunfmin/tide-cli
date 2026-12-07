@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "agent-cli has split its topics (commit bff4a70): each one's common part is `help/common/<name>.md`, its Rust form `help/<name>.md`; `release` has no common part, `beliefs` and `words` are common only.",
+  "source": "docs/adr/0003-the-language-independent-rules-move-to-a-home-both-read.md:9",
+  "why": "facts of agent-cli's split and the reasons tide-cli keeps six topics its own; the parts' behaviour is held by the promises of lines 7 and 9"
+}

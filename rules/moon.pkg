@@ -11,21 +11,97 @@ import {
   "moonbitlang/core/env",
 } for "test"
 
-// Each topic's Markdown, embedded when the package is built. Those under
-// agent-cli/ are agent-cli's, at the commit .agent-cli-rev pins. The code
-// `handle` shows is the package verbs/, compiled and tested there.
+// Each part of each topic's Markdown, embedded when the package is built.
+// Those under agent-cli/ are agent-cli's common parts, at the commit
+// .agent-cli-rev pins; those under topics/ tide-cli's own. The code `handle`
+// shows is the package verbs/, compiled and tested there.
 
 options(
   "pre-build": [
     {
+      "input": "agent-cli/alignment.md",
+      "output": "embedded_common_alignment.mbt",
+      "command": ":embed -i $input -o $output --name common_alignment",
+    },
+    {
       "input": "agent-cli/beliefs.md",
-      "output": "embedded_beliefs.mbt",
-      "command": ":embed -i $input -o $output --name md_beliefs",
+      "output": "embedded_common_beliefs.mbt",
+      "command": ":embed -i $input -o $output --name common_beliefs",
+    },
+    {
+      "input": "agent-cli/compose.md",
+      "output": "embedded_common_compose.mbt",
+      "command": ":embed -i $input -o $output --name common_compose",
+    },
+    {
+      "input": "agent-cli/database.md",
+      "output": "embedded_common_database.mbt",
+      "command": ":embed -i $input -o $output --name common_database",
+    },
+    {
+      "input": "agent-cli/diagnose.md",
+      "output": "embedded_common_diagnose.mbt",
+      "command": ":embed -i $input -o $output --name common_diagnose",
+    },
+    {
+      "input": "agent-cli/every-tool.md",
+      "output": "embedded_common_every_tool.mbt",
+      "command": ":embed -i $input -o $output --name common_every_tool",
+    },
+    {
+      "input": "agent-cli/handle.md",
+      "output": "embedded_common_handle.mbt",
+      "command": ":embed -i $input -o $output --name common_handle",
+    },
+    {
+      "input": "agent-cli/jobs.md",
+      "output": "embedded_common_jobs.mbt",
+      "command": ":embed -i $input -o $output --name common_jobs",
+    },
+    {
+      "input": "agent-cli/manual.md",
+      "output": "embedded_common_manual.mbt",
+      "command": ":embed -i $input -o $output --name common_manual",
+    },
+    {
+      "input": "agent-cli/operators.md",
+      "output": "embedded_common_operators.mbt",
+      "command": ":embed -i $input -o $output --name common_operators",
+    },
+    {
+      "input": "agent-cli/output.md",
+      "output": "embedded_common_output.mbt",
+      "command": ":embed -i $input -o $output --name common_output",
+    },
+    {
+      "input": "agent-cli/sessions.md",
+      "output": "embedded_common_sessions.mbt",
+      "command": ":embed -i $input -o $output --name common_sessions",
+    },
+    {
+      "input": "agent-cli/state.md",
+      "output": "embedded_common_state.mbt",
+      "command": ":embed -i $input -o $output --name common_state",
+    },
+    {
+      "input": "agent-cli/streams.md",
+      "output": "embedded_common_streams.mbt",
+      "command": ":embed -i $input -o $output --name common_streams",
+    },
+    {
+      "input": "agent-cli/support.md",
+      "output": "embedded_common_support.mbt",
+      "command": ":embed -i $input -o $output --name common_support",
+    },
+    {
+      "input": "agent-cli/tests.md",
+      "output": "embedded_common_tests.mbt",
+      "command": ":embed -i $input -o $output --name common_tests",
     },
     {
       "input": "agent-cli/words.md",
-      "output": "embedded_words.mbt",
-      "command": ":embed -i $input -o $output --name md_words",
+      "output": "embedded_common_words.mbt",
+      "command": ":embed -i $input -o $output --name common_words",
     },
     {
       "input": "verbs/verbs.mbt",

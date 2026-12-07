@@ -1,12 +1,8 @@
-A command is data: argv is parsed into a `Request`, one function `handle` answers it with an `Answer`, and the CLI only carries them.
+## In MoonBit
 
-- `Request` and `Answer` are enums in a pure package. The `Answer` is the JSON the command prints ([output](help:output)); a refusal is an `Answer` too.
-- Every command runs through one function, `async fn handle(Request) -> Answer`, in the effect package ([packages](help:packages)).
-- The binary is: parse (`Help::parse`), `Request`, a transport, `Answer`, print, exit code. The transport is in-process (a call to `handle`) or HTTP to a server's `handle` ([serve](help:serve)); nothing else differs.
-- The HTTP API's bodies are `Request` and `Answer` themselves: there is no second schema of the API to keep in step.
-- The exit code and the HTTP status are both derived from the refusal, in the pure package that holds the refusal codes, so a local run and a remote call answer the same JSON and exit code.
+`Help::parse` parses argv into the `Request`; `Request` and `Answer` are enums in a pure package, and `async fn handle(Request) -> Answer` is in the effect package ([packages](help:packages)).
 
-## A command with verbs
+### A command with verbs
 
 `Help::parse` refuses a verb not among the `values`; `value` is the skeleton's, in `cmd/main/main.mbt`, where `core`'s types are `@core.Request` and `@core.NoteVerb`.
 
@@ -14,18 +10,10 @@ A command is data: argv is parsed into a `Request`, one function `handle` answer
 {const:EXAMPLE_VERBS}
 ```
 
-## Their JSON
+### Their JSON
 
-`derive(ToJson)` writes an enum as `["Add",{"text":"hi","dry_run":false}]`, and its tagging options are deprecated, so `Request` and `Answer` implement `ToJson` and `FromJson` by hand, in the shape below, and a round-trip test holds each variant to it.
+`derive(ToJson)` writes an enum as `["Add",{"text":"hi","dry_run":false}]`, and its tagging options are deprecated, so `Request` and `Answer` implement `ToJson` and `FromJson` by hand, in the shape above, and a round-trip test holds each variant to it.
 
-- A `Request` is one object, the command's name in snake case under `command` and its fields beside it. `doctor` is `{"command": "doctor"}`; `add` is `{"command": "add", "text": "…", "id": null, "dry_run": false}`.
-- A command with verbs holds an enum of its own in one variant, its verb under `verb` in the same object: `{"command": "session", "verb": "refresh", "refresh": "<token>"}`. The key is `verb` whatever the tool calls its verbs. Fields common to every verb are kept once, beside the verb, in the same object.
+- A command with verbs holds an enum of its own in one variant.
 - An optional field is its value or `null`, never MoonBit's array: `ToJson::to_json` on an `Option` writes `Some(4)` as `[4]` and `None` as `[]`, in a `Request` and an `Answer` alike. `core/json.mbt` writes one with `optional_json` and reads it back with `optional_from`, which reads `null` or no field as `None`.
-- An `Answer` prints its fields alone, `{"findings": […]}` for `doctor`, with no tag naming it. Its `FromJson` reads the first variant whose fields fit, so a variant whose JSON another would also read goes ahead of that other.
-- A refusal is the variant `Refused`, `{"error": "<summary>", "faults": [{"code", "message", "fix"}]}` ([output](help:output)), each `code` a refusal's code in snake case, `"usage"`.
-
-## Which machine it reads
-
-- `handle` reads only the machine it runs on. Run locally, that is the caller's; served, the server's.
-- A command that needs the caller's machine (its files, its CLIs, its environment) has the client read it and put what it read in the `Request`, as the effect package passes what it read to a pure package. `handle` then decides from the `Request`, wherever it runs.
-- Each command's help says which side it reads: the caller's machine, through the `Request`, or the machine `handle` runs on.
+- A refusal is the `Answer`'s variant `Refused`.

@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "`capabilities` holds the runtime a dependency pinned to a commit, never copied, where tide-cli copies it into the tool (ADR 0010).",
+  "source": "docs/adr/0003-the-language-independent-rules-move-to-a-home-both-read.md:15",
+  "why": "reasons tide-cli keeps six topics its own, facts of agent-cli's design; the parts' behaviour is held by the promises of lines 7 and 9"
+}

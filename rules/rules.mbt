@@ -4,52 +4,105 @@
 const MAX_OPTIONS : Int32 = 9
 
 ///|
-/// Where a topic's Markdown comes from.
+/// Where a part of a topic's Markdown comes from.
 #derive(Eq, Debug)
 pub enum Source {
-  /// agent-cli's own file, read whole at the commit `.agent-cli-rev` pins:
-  /// a topic that holds for MoonBit as it is and names no Rust.
+  /// agent-cli's common part of the topic, its rules in words that name no
+  /// language, read as it is at the commit `.agent-cli-rev` pins, but for
+  /// its links to the topics tide-cli names otherwise (`agent_cli_names`).
   AgentCli
-  /// tide-cli's own, the rule in its MoonBit form.
+  /// tide-cli's own: the topic's MoonBit form after a common part, or the
+  /// whole topic where agent-cli's common part holds what a MoonBit tool
+  /// does otherwise.
   TideCli
 }
 
 ///|
-/// Each topic, in the order the manual lists them: its name, where its
-/// Markdown comes from, and the Markdown, embedded when the package is built
-/// from `agent-cli/<name>.md` or `topics/<name>.md`.
-pub fn topics() -> Array[(String, Source, String)] {
+/// A topic of the manual: its name, and its parts, in the order the manual
+/// answers them.
+pub struct Topic {
+  name : String
+  parts : Array[(Source, String)]
+}
+
+///|
+/// The topics tide-cli names otherwise than agent-cli does, which a common
+/// part links to: agent-cli's name, then tide-cli's. tide-cli reads no common
+/// part of these, so every common part it reads has the topic's name.
+let agent_cli_names : Array[(String, String)] = [
+  ("crates", "packages"),
+  ("flux", "prove"),
+]
+
+///|
+/// The topic's Markdown, as the manual answers it: its parts in order, a
+/// common part's links to a topic tide-cli names otherwise led to tide-cli's
+/// name.
+pub fn Topic::markdown(self : Topic) -> String {
+  let parts = self.parts.map(part => {
+    let mut text = part.1.trim_end(chars="\n").to_owned()
+    if part.0 is AgentCli {
+      for pair in agent_cli_names {
+        text = text.replace_all(old="(help:\{pair.0})", new="(help:\{pair.1})")
+      }
+    }
+    text
+  })
+  parts.join("\n\n") + "\n"
+}
+
+///|
+/// Each topic, in the order the manual lists them, each part embedded when
+/// the package is built, from `agent-cli/<name>.md` or `topics/<name>.md`.
+pub fn topics() -> Array[Topic] {
   [
-    ("beliefs", AgentCli, md_beliefs),
-    ("packages", TideCli, md_packages),
-    ("prove", TideCli, md_prove),
-    ("output", TideCli, md_output),
-    ("compose", TideCli, md_compose),
-    ("manual", TideCli, md_manual),
-    ("state", TideCli, md_state),
-    ("handle", TideCli, md_handle),
-    ("capabilities", TideCli, md_capabilities),
-    ("database", TideCli, md_database),
-    ("serve", TideCli, md_serve),
-    ("jobs", TideCli, md_jobs),
-    ("streams", TideCli, md_streams),
-    ("sessions", TideCli, md_sessions),
-    ("operators", TideCli, md_operators),
-    ("support", TideCli, md_support),
-    ("alignment", TideCli, md_alignment),
-    ("every-tool", TideCli, md_every_tool),
-    ("tests", TideCli, md_tests),
-    ("diagnose", TideCli, md_diagnose),
-    ("gate", TideCli, md_gate),
-    ("words", AgentCli, md_words),
-    ("checklist", TideCli, md_checklist),
+    common("beliefs", common_beliefs),
+    own("packages", md_packages),
+    own("prove", md_prove),
+    split("output", common_output, md_output),
+    split("compose", common_compose, md_compose),
+    split("manual", common_manual, md_manual),
+    split("state", common_state, md_state),
+    split("handle", common_handle, md_handle),
+    own("capabilities", md_capabilities),
+    split("database", common_database, md_database),
+    own("serve", md_serve),
+    split("jobs", common_jobs, md_jobs),
+    split("streams", common_streams, md_streams),
+    split("sessions", common_sessions, md_sessions),
+    split("operators", common_operators, md_operators),
+    split("support", common_support, md_support),
+    split("alignment", common_alignment, md_alignment),
+    split("every-tool", common_every_tool, md_every_tool),
+    split("tests", common_tests, md_tests),
+    split("diagnose", common_diagnose, md_diagnose),
+    own("gate", md_gate),
+    common("words", common_words),
+    own("checklist", md_checklist),
   ]
 }
 
 ///|
-/// The words that name Rust or its tools. A topic read whole from agent-cli
-/// names none of them, and neither does a topic of tide-cli's own, so no
-/// topic tells a MoonBit tool's reader to run cargo.
+/// A topic that is agent-cli's common part alone.
+fn common(name : String, text : String) -> Topic {
+  { name, parts: [(AgentCli, text)], }
+}
+
+///|
+/// A topic that is agent-cli's common part, then its MoonBit form.
+fn split(name : String, common : String, moonbit : String) -> Topic {
+  { name, parts: [(AgentCli, common), (TideCli, moonbit)], }
+}
+
+///|
+/// A topic that is tide-cli's own whole.
+fn own(name : String, text : String) -> Topic {
+  { name, parts: [(TideCli, text)], }
+}
+
+///|
+/// The words that name Rust or its tools. No topic's Markdown names one, so
+/// none tells a MoonBit tool's reader to run cargo.
 let rust_words : Array[String] = [
   "cargo", "crate", "Crate", "Flux", "flux", "clap", "serde", "Rust", "rustup", "proptest",
   "build.rs",
@@ -152,7 +205,7 @@ let text : String =
   #|
   #|`tide-cli` answers its help in Markdown on stdout rather than as a JSON object: the one exception it makes to [the output contract](help:output). A refusal is one JSON object, `{"error": "…"}`, and exit 1. Its skill is this whole manual, not a few lines sending the agent here, so an agent without the tool installed still has every rule.
   #|
-  #|The rules are agent-cli's, the same rules for a tool written in Rust: where a rule holds for MoonBit as agent-cli words it, its topic is agent-cli's text; otherwise it is the rule in its MoonBit form. A tool is released by tide-cli's own `packaging/release.sh`, which its `[cut]` runs ([gate](help:gate)).
+  #|The rules are agent-cli's, the same rules for a tool written in Rust: a topic is agent-cli's rules in words that name no language, then their form in MoonBit, under `In MoonBit`; where agent-cli's words hold what a MoonBit tool does otherwise, the topic is its MoonBit form alone. A tool is released by tide-cli's own `packaging/release.sh`, which its `[cut]` runs ([gate](help:gate)).
 
 ///|
 /// `tide-cli`'s manual: its own text, its commands, and every rule as a
@@ -172,7 +225,7 @@ pub fn manual() -> @help.Help[Command] {
     .constant("SKELETON", @skeleton.VERSION)
     .constant("CAPABILITIES", @skeleton.added())
   for topic in topics() {
-    help.topic(@help.Topic::new(topic.0, topic.2)) |> ignore
+    help.topic(@help.Topic::new(topic.name, topic.markdown())) |> ignore
   }
   // `///|`, which separates blocks, is `moon fmt`'s to write, not the reader's.
   let example = example_verbs.replace_all(old="///|\n", new="")

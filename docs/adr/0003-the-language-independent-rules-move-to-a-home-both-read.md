@@ -6,7 +6,15 @@ Today no topic's file is free of Rust: of agent-cli's topic files (its crate age
 
 So agent-cli splits each topic: its language-independent rules in a file of their own, which agent-cli's manual still includes, and its Rust form in another. tide-cli reads those files at the agent-cli commit it pins, from agent-cli's public repository, and embeds them in its manual when it is built (moon's `:embed` pre-build). A test fails when the embedded text differs from the pinned commit's, and `tide-cli doctor` names a newer agent-cli commit as drift. tide-cli's adapted topics hold only their MoonBit form.
 
-Until agent-cli has split a topic, tide-cli reads it whole only if it names no Rust; for the rest, tide-cli's manual holds the MoonBit form alone. The split is an issue on the `agent-cli` checkout; agent-cli is not changed from here.
+agent-cli has split its topics (commit bff4a70): each one's common part is `help/common/<name>.md`, its Rust form `help/<name>.md`; `release` has no common part, `beliefs` and `words` are common only. A tide-cli topic is its parts, as agent-cli's is: the common part read at the pinned commit, then its MoonBit form, under `In MoonBit`. A link to a topic tide-cli names otherwise (`crates`, `flux`) is led to tide-cli's name (`packages`, `prove`), and a test fails when a MoonBit form holds a line of its common part.
+
+Six topics stay tide-cli's own whole, because their common part states agent-cli's own design as a rule for every language:
+
+- `packages` and `serve` say there is no async runtime, where tide-cli's runs on moonbitlang/async (ADR 0005), and add a one-line entry point and three builds.
+- `prove`, `gate` and `checklist` hold Flux's verify script, its toolchain and a release of five platforms, where tide-cli proves with `moon prove` and is released as ADR 0006 says.
+- `capabilities` holds the runtime a dependency pinned to a commit, never copied, where tide-cli copies it into the tool (ADR 0010).
+
+The common parts tide-cli reads still name agent-cli's own commands, and those of `database` and `jobs` its synchronous runtime: their MoonBit form says what tide-cli does in their place. Moving those sentences into agent-cli's Rust parts, so the six can be read too, is an issue on the `agent-cli` checkout; agent-cli is not changed from here.
 
 ## Considered Options
 

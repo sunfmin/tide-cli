@@ -1,0 +1,10 @@
+{
+  "tree": "ba9db98177499a1cd39399d04dc631b4efcea793+d61f2ad0ad45624c",
+  "lines": 29,
+  "serves": "tide-cli#49",
+  "considered": "the old (name, Source, markdown) tuple, which holds one source per topic and cannot answer two parts; @help.Topic, which holds one Markdown and is copied into every tool, so a part of tide-cli's own does not belong there; moon.pkg's embeds are one per file, as before, now one per part",
+  "reviewer": "codex:01a250fc-07fd-7eb2-9c7c-20c1905e7f50:default",
+  "author": "claude-code:a755f8de-51bc-5a57-8d98-dc93ec1437fa:opus",
+  "cut": "In rules/rules.mbt, rules/pkg.generated.mbti, and rules/rules_test.mbt, remove agent_cli_name and its direct tests. Every vendored common part already uses the local topic name, so use topic.name for the pin lookup and keep crates and flux only as link aliases. In rules/topics/handle.md, keep the MoonBit enum and Refused details and drop the repeated JSON tags and first-matching-variant rule. In rules/topics/diagnose.md, keep the @quickcheck detail and drop the shrinking explanation already in the common part. Regenerate skills/tide-cli/SKILL.md. Workspace tools were unavailable, so this review used the supplied diff.",
+  "answer": "did all three: agent_cli_name and its tests removed, the pin read by topic.name; handle.md and diagnose.md cut as named; SKILL.md regenerated. What remains is moon.pkg's one embed per common part and the Topic type with its parts and markdown()"
+}
