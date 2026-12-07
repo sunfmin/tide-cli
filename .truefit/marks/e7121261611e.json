@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "stdout is the same bytes on every host, as the output contract is what an agent reads: `output` puts stdout in binary mode before it prints (`output/stdout.c`, carried into every tool), so Windows writes `\\n` as Linux does.",
+  "source": "docs/adr/0018-linux-and-windows-build-on-github-s-runners-intel-macos-has-no-moon.md:10",
+  "why": "stdout's bytes on every host, which a Windows run breaks if output is not in binary mode"
+}

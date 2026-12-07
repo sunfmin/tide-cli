@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Tests write the version stamp to a file, remove roots with `rm -rf` (git's objects are read-only), compare answers as JSON, take `C:\\` paths as absolute, and expect no SIGPIPE.",
+  "source": "docs/adr/0018-linux-and-windows-build-on-github-s-runners-intel-macos-has-no-moon.md:12",
+  "why": "a record of CI runs or of how tide-cli's tests are written, not a promise of tide-cli"
+}

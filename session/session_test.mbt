@@ -192,6 +192,20 @@ async test "a token forged or tampered with is bad_credential; one past its time
       refused(() => @session.verify(store, old.access, keys) |> ignore),
       Expired,
     )
+    // The signature is checked before the time: one past its time under no
+    // listed key is forged, not expired.
+    let old_forged = login(
+      store,
+      "u1",
+      keys="unlisted-key-0123456789abcdef0123456",
+      now=@session.now() - 86400000L,
+    )
+    guard refused(() => {
+        @session.verify(store, old_forged.access, keys) |> ignore
+      })
+      is Bad(_) else {
+      fail("a token past its time under an unlisted key was not refused bad")
+    }
     assert_eq(
       refused(() => {
         @session.refresh(store, old.refresh, keys, now=old.refresh_expires)

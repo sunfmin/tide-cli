@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**Linux**: the first `main` run, 47686022170, failed 19 of 138 tests: `initdb` off `PATH`, the fits (macOS only) and `lipo`. With postgresql on `PATH` and those tests stopping short where the fits do not run, Linux passes, in 47694747484 too.",
+  "source": "docs/adr/0018-linux-and-windows-build-on-github-s-runners-intel-macos-has-no-moon.md:7",
+  "why": "a record of CI runs or of how tide-cli's tests are written, not a promise of tide-cli"
+}

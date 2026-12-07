@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "A `Store` holds only where the store is.",
+  "source": "docs/adr/0014-postgres-is-db-s-interface-on-a-connection-per-transaction.md:5",
+  "why": "the shape of the runtime's interface or a type, a description the compiler keeps, not a behaviour of a run"
+}

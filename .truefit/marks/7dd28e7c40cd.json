@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**Cross-linking from the Mac**: `libmoonbitrun.o` is arm64 Mach-O only (ADR 0006).",
+  "source": "docs/adr/0018-linux-and-windows-build-on-github-s-runners-intel-macos-has-no-moon.md:20",
+  "why": "a considered option the ADR turned down, not a behaviour of tide-cli"
+}

@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**`job follow` only with `stream`**, as `changes --follow`: following a job is the rule itself, not an option of it.",
+  "source": "docs/adr/0013-a-job-is-a-row-its-runner-a-process-and-jobs-brings-db-and-stream.md:16",
+  "why": "a considered option the ADR turned down, not a behaviour of tide-cli"
+}

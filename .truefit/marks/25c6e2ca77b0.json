@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**A revocations table, a user and a time**: an access token's chain is read anyway, and a revoke that ends every chain refuses the same tokens.",
+  "source": "docs/adr/0015-a-session-is-a-chain-of-refresh-tokens-in-db-verified-by-every-request.md:15",
+  "why": "a considered option the ADR turned down, not a behaviour of tide-cli"
+}

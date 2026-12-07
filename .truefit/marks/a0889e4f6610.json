@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "The runtime tries each of `<NAME>_SESSION_KEYS` in turn, going on only past `InvalidToken(\"JWT signature verification failed\")`; the first key signs.",
+  "source": "docs/adr/0009-sessions-sign-with-moonbitlang-x-jwt-and-take-os-random-bytes.md:14",
+  "why": "how a tool's session runtime verifies and signs, which a run could break"
+}

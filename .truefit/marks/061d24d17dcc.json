@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "`moonbitlang/x` keeps its comparison private, and says generated code \"is not guaranteed constant-time on every backend\"; `spec.eq` carries the same caveat.",
+  "source": "docs/adr/0009-sessions-sign-with-moonbitlang-x-jwt-and-take-os-random-bytes.md:16",
+  "why": "what moonbitlang/x and mooncrypt say of themselves, promises of other libraries"
+}

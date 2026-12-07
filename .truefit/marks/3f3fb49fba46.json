@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "A revoke ends every chain of its user and needs no table of its own.",
+  "source": "docs/adr/0015-a-session-is-a-chain-of-refresh-tokens-in-db-verified-by-every-request.md:5",
+  "why": "what a revoke ends, which a run could break"
+}

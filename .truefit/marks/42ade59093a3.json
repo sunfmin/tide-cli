@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "The runtime knows a job's command only as JSON: the tool's `service` turns it back into a `Request`, runs it, and keeps its `Answer`'s JSON.",
+  "source": "docs/adr/0013-a-job-is-a-row-its-runner-a-process-and-jobs-brings-db-and-stream.md:5",
+  "why": "the shape of the runtime's interface or a type, a description the compiler keeps, not a behaviour of a run"
+}

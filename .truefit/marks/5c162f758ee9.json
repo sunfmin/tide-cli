@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "The driver connects over TCP only, so its tests' throwaway cluster listens on a free loopback port, its unix socket off.",
+  "source": "docs/adr/0014-postgres-is-db-s-interface-on-a-connection-per-transaction.md:9",
+  "why": "a property of another system (the Postgres driver, moonbitlang's download site), not a behaviour of tide-cli"
+}

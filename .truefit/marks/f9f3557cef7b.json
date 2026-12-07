@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**The runtime's `Tx` taking and answering `moondb`'s values**, as `db/` does: a conversion of every value both ways, when the tool's SQL already differs (`$1` for `?`).",
+  "source": "docs/adr/0014-postgres-is-db-s-interface-on-a-connection-per-transaction.md:16",
+  "why": "a considered option the ADR turned down, not a behaviour of tide-cli"
+}
