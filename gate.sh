@@ -4,8 +4,7 @@
 set -eu
 cd "$(dirname "$0")"
 start=$(date +%s)
-PATH="$HOME/.moon/bin:$PATH"
-export PATH
+. scripts/moon-path
 
 want=$(cat .moon-version)
 have=$(moon version)

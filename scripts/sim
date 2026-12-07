@@ -5,8 +5,7 @@
 # fails.
 set -eu
 cd "$(dirname "$0")/.."
-PATH="$HOME/.moon/bin:$PATH"
-export PATH
+. scripts/moon-path
 migrate=$(moon run --target native sim -- "$1")
 printf '%s\n' "$migrate" | grep -v '^{"verdict"' || true
 verdict=$(printf '%s\n' "$migrate" | tail -n 1)

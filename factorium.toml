@@ -11,9 +11,10 @@ regenerated = [".slimfit/baseline.json", ".docfit/baseline.json", ".truefit/mode
 # The fits' tasks and tide-cli's drift from its own rules, filed as issues
 # while the host is idle.
 # The version lines come first: factorium reads the answers as one run of
-# JSON from the first `{` line.
+# JSON from the first `{` line. The daemon's PATH has no moon: slimfit's
+# moonbit suite builds and tests with the one scripts/moon-path names.
 [idle]
-tasks = "tide-cli --version && slimfit --version && truefit --version && docfit --version && slimfit next --all --sample 5 && truefit next --all && docfit next --all && tide-cli next --all"
+tasks = ". scripts/moon-path && tide-cli --version && slimfit --version && truefit --version && docfit --version && slimfit next --all --sample 5 && truefit next --all && docfit next --all && tide-cli next --all"
 every = 86400
 limit = 600
 
