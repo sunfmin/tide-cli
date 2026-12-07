@@ -18,9 +18,11 @@ moon prove
 # The tests, run by slimfit, which holds them to .slimfit/baseline.json
 # (`slimfit help factorium`).
 slimfit check
-moon build --target native --release
-# What the cut releases, built into a temporary directory (ADR 0006).
+# What the cut releases, built into a temporary directory (ADR 0006). First,
+# as it renews a stale version stamp: the build after it then reuses
+# cmd/main's, one release build per gate.
 packaging/release.sh dry
+moon build --target native --release
 docfit check
 truefit contract >/dev/null
 echo "gate: green in $(( $(date +%s) - start ))s" >&2

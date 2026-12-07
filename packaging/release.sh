@@ -55,9 +55,11 @@ ARCHS=arm64
 # .moon-version holds, and dry checks the moonc here is this one, so the two
 # cannot drift apart unseen.
 MOONC=1.0.0-rc1+3c0520448
-# The binary's version, written by cmd/main's pre-build; moon does not run it
-# again when only RELEASE_VERSION changes, so build removes it before and
-# after.
+# The binary's version, written by cmd/main's pre-build. moon runs it again
+# only when the stamp is missing (its input is moon.mod), so build removes a
+# stamp that is not the one this build wants, and a release's build removes
+# its own after: a development build on an unchanged tree reuses the last
+# one (tide-cli#50).
 STAMP=cmd/main/version.mbt
 
 usage() {
@@ -111,19 +113,21 @@ moon_installed() {
 build() {
     moon_installed
     if [ -n "$1" ]; then export RELEASE_VERSION="$1"; else unset RELEASE_VERSION; fi
-    rm -f "$STAMP"
+    rm -rf "$2"
+    mkdir -p "$2"
+    sh scripts/version.sh moon.mod "$2/version.mbt"
+    cmp -s "$2/version.mbt" "$STAMP" || rm -f "$STAMP"
+    rm -f "$2/version.mbt"
     built=$(moon build --target native --release cmd/main) || {
         rm -f "$STAMP"
         exit 1
     }
-    rm -f "$STAMP"
+    [ -z "$1" ] || rm -f "$STAMP"
     exe=$(printf '%s\n' "$built" | sed -n 's/^.* native  *\(\/.*main\.exe\)$/\1/p')
     [ -f "$exe" ] || {
         echo "release: moon build named no main.exe: $built" >&2
         exit 1
     }
-    rm -rf "$2"
-    mkdir -p "$2"
     cp "$exe" "$2/$NAME"
     archs=$(lipo -archs "$2/$NAME")
     [ "$archs" = "$ARCHS" ] || {
