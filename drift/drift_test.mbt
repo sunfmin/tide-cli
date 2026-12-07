@@ -1,0 +1,429 @@
+///|
+/// The files of a tool `plans` as `tide-cli new` writes them, by path.
+fn fresh() -> Map[String, String] {
+  let files : Map[String, String] = Map([])
+  for file in @skeleton.files("plans") {
+    files[file.0] = file.1
+  }
+  files
+}
+
+///|
+/// Makes the skeleton's file at `path` the tool's own, its header deleted,
+/// then rewrites what it holds with `edit`.
+fn own(
+  files : Map[String, String],
+  path : String,
+  edit : (String) -> String,
+) -> Unit {
+  let text = files[path]
+  let body = match @skeleton.unheaded(path, text) {
+    Some((_, body)) => body
+    None => text
+  }
+  files[path] = edit(body)
+}
+
+///|
+/// The drift of `files`, read as a tool's (no newest agent-cli).
+fn drift(files : Map[String, String]) -> Array[@drift.Finding] {
+  @drift.findings(files, newest_agent_cli=None)
+}
+
+///|
+/// The rules of `findings`, as their codes.
+fn codes(findings : Array[@drift.Finding]) -> Array[String] {
+  findings.map(f => @help.Table::code(f.rule))
+}
+
+///|
+test "a tool fresh from tide-cli new has no drift" {
+  let found = drift(fresh())
+  assert_eq(found, [])
+  let answer = @drift.next(found, by="tide-cli test", all=false)
+  assert_eq(answer, {
+    "by": "tide-cli test",
+    "counts": {},
+    "next": "nothing to do: `tide-cli doctor` finds no drift",
+    "task": Json::null(),
+  })
+}
+
+///|
+test "a skeleton file edited under its header is edited, not the skeleton's" {
+  let files = fresh()
+  files["core/core.mbt"] = files["core/core.mbt"] + "\n///|\nlet x = 1\n"
+  let found = drift(files)
+  assert_eq(codes(found), ["edited"])
+  assert_eq(
+    found[0].finding,
+    "`core/core.mbt` is headed as the skeleton's and was edited under its header",
+  )
+  assert_eq(found[0].files, ["core/core.mbt"])
+  assert_true(
+    found[0].fix.has_prefix(
+      "make it the tool's own by deleting its header line",
+    ),
+  )
+}
+
+///|
+test "a skeleton file of an older skeleton, or one this skeleton does not write" {
+  let files = fresh()
+  let path = "help/help.mbt"
+  let ours = @skeleton.unheaded(path, files[path]).unwrap().1
+  files[path] = @skeleton.headed(path, ours + "\n///|\nlet older = 1\n").replace(
+    old="skeleton \{@skeleton.VERSION},",
+    new="skeleton 0,",
+  )
+  files["core/old.mbt"] = @skeleton.headed(
+    "core/old.mbt", "///|\nlet old = 1\n",
+  )
+  let found = drift(files)
+  assert_eq(codes(found), ["skeleton", "skeleton"])
+  assert_eq(
+    found[0].finding,
+    "`core/old.mbt` is headed as skeleton \{@skeleton.VERSION}'s, and this tide-cli's skeleton \{@skeleton.VERSION} writes no such file",
+  )
+  assert_eq(
+    found[0].fix,
+    "delete it, or make it the tool's own by deleting its header line",
+  )
+  assert_eq(
+    found[1].finding,
+    "`help/help.mbt` is as skeleton 0 wrote it, not as this tide-cli's skeleton \{@skeleton.VERSION} writes it",
+  )
+  assert_eq(
+    found[1].fix,
+    "run `tide-cli upgrade`, which writes it as this tide-cli does",
+  )
+}
+
+///|
+test "no gate.sh is a gate finding, and no release dry is asked of it" {
+  let files = fresh()
+  files.remove("gate.sh")
+  let found = drift(files)
+  assert_eq(codes(found), ["gate"])
+  assert_eq(found[0].files, ["gate.sh"])
+  assert_true(
+    found[0].fix.contains(
+      "`tide-cli new plans --dir <scratch>` writes it at `<scratch>/gate.sh`",
+    ),
+    msg=found[0].fix,
+  )
+}
+
+///|
+test "each step gate.sh lacks is a finding of its own" {
+  for
+    step in [
+      ("moon fmt --check", "moon fmt --check"),
+      ("moon check --deny-warn", "moon check --deny-warn --target native"),
+      ("moon prove", "moon prove"),
+      ("slimfit check", "slimfit check"),
+      ("moon build --release", "moon build --target native --release"),
+      ("docfit check", "docfit check"),
+      ("truefit contract", "truefit contract"),
+    ] {
+    let files = fresh()
+    own(files, "gate.sh", gate => {
+      gate.replace(old="\n\{step.1}\n", new="\n# \{step.1}\n")
+    })
+    let found = drift(files)
+    assert_eq(
+      found,
+      [
+        {
+          rule: GateStep,
+          finding: "`gate.sh` does not run `\{step.0}`",
+          fix: "add `\{step.0}` to `gate.sh` where `tide-cli help gate` places it",
+          files: ["gate.sh"],
+        },
+      ],
+      msg=step.0,
+    )
+  }
+}
+
+///|
+test "the moon unpinned: no .moon-version, or gate.sh not holding moon to it" {
+  let files = fresh()
+  files.remove(".moon-version")
+  let found = drift(files)
+  assert_eq(codes(found), ["toolchain"])
+  assert_eq(found[0].files, [".moon-version"])
+  let files = fresh()
+  own(files, "gate.sh", gate => {
+    gate
+    .split("\n")
+    .filter(line => !line.contains(".moon-version"))
+    .collect()
+    .join("\n")
+  })
+  let found = drift(files)
+  assert_eq(codes(found), ["toolchain"])
+  assert_eq(
+    found[0].finding,
+    "`gate.sh` does not hold `moon version` to `.moon-version`",
+  )
+}
+
+///|
+test "an [idle] tasks line that does not source scripts/moon-path" {
+  let files = fresh()
+  files["factorium.toml"] = files["factorium.toml"].replace(
+    old=". scripts/moon-path && ",
+    new="",
+  )
+  let found = drift(files)
+  assert_eq(codes(found), ["toolchain"])
+  assert_eq(found[0].files, ["factorium.toml"])
+  assert_true(
+    found[0].fix.has_prefix("start `tasks` with `. scripts/moon-path && `"),
+  )
+  // No tasks line, nothing to source it.
+  files["factorium.toml"] = files["factorium.toml"]
+    .split("\n")
+    .filter(line => !line.trim().has_prefix("tasks"))
+    .collect()
+    .join("\n")
+  assert_eq(drift(files), [])
+}
+
+///|
+test "the release: no release script, no [cut], and no release dry in the gate" {
+  let files = fresh()
+  files.remove("packaging/release.sh")
+  files["factorium.toml"] = files["factorium.toml"].replace(
+    old="[cut]",
+    new="[uncut]",
+  )
+  own(files, "gate.sh", gate => {
+    gate
+    .split("\n")
+    .filter(line => !line.contains("release.sh dry"))
+    .collect()
+    .join("\n")
+  })
+  let found = drift(files)
+  assert_eq(codes(found), ["release", "release", "release"])
+  assert_eq(found.map(f => f.files), [
+    ["packaging/release.sh"],
+    ["factorium.toml"],
+    ["gate.sh"],
+  ])
+  assert_true(found[1].fix.contains("`sunfmin/tap/plans`"), msg=found[1].fix)
+}
+
+///|
+test "no doctor command names the tool's commands as its fix's files" {
+  let files = fresh()
+  for path in ["cmd/main/main.mbt", "core/json.mbt"] {
+    own(files, path, text => {
+      text.replace_all(old="\"doctor\"", new="\"status\"")
+    })
+  }
+  let found = drift(files)
+  assert_eq(codes(found), ["doctor"])
+  assert_true(found[0].files.contains("cmd/main/main.mbt"))
+  assert_true(found[0].files.iter().all(p => p.has_prefix("cmd/")))
+}
+
+///|
+test "a --version not stamped, by its package or by no source answering it" {
+  let files = fresh()
+  own(files, "cmd/main/moon.pkg", pkg => {
+    let at = pkg.find("// `--version`").unwrap_or(pkg.length())
+    pkg[:at].to_owned()
+  })
+  let found = drift(files)
+  assert_eq(codes(found), ["version"])
+  assert_eq(
+    found[0].finding,
+    "the binary's `--version` is not stamped by a pre-build of cmd/main",
+  )
+  assert_eq(found[0].files, ["cmd/main/moon.pkg"])
+}
+
+///|
+test "without cmd/main, the binaries are the packages that make an executable" {
+  let files = fresh()
+  let main = @skeleton.unheaded("cmd/main/moon.pkg", files["cmd/main/moon.pkg"]).unwrap().1.replace(
+    old="pkgtype(kind: \"executable\")",
+    new="",
+  )
+  files.remove("cmd/main/moon.pkg")
+  // Its imports kept, by a package that makes no executable.
+  files["lib/moon.pkg"] = main
+  let found = drift(files)
+  assert_eq(codes(found), ["version"])
+  assert_eq(
+    found[0].finding,
+    "the tool has no binary package, so no stamped `--version`",
+  )
+  assert_eq(found[0].files, ["cmd/main/moon.pkg"])
+  // An executable elsewhere, stamped as cmd/main's was.
+  files["app/moon.pkg"] = main + "\noptions(\"is-main\": true)\n"
+  files["bin/moon.pkg"] = "options(kind: \"executable\")\n"
+  let found = drift(files)
+  assert_eq(codes(found), [])
+  files.remove("app/moon.pkg")
+  let found = drift(files)
+  assert_eq(codes(found), ["version"])
+  assert_eq(
+    found[0].finding,
+    "the binary's `--version` is not stamped by a pre-build of bin",
+  )
+  assert_eq(found[0].files, ["bin/moon.pkg"])
+}
+
+///|
+test "the help library and the output contract unused" {
+  let files = fresh()
+  for path in ["cmd/main/moon.pkg", "core/moon.pkg"] {
+    own(files, path, pkg => {
+      pkg
+      .replace(old="  \"plans/help\",\n", new="")
+      .replace(old="  \"plans/output\",\n", new="")
+    })
+  }
+  let found = drift(files)
+  assert_eq(codes(found), ["help", "output"])
+  assert_eq(
+    found[0].finding,
+    "no package imports `plans/help`, the help library",
+  )
+  assert_eq(
+    found[1].finding,
+    "no package imports `plans/output`, the output contract",
+  )
+}
+
+///|
+test "no README and no skill" {
+  let files = fresh()
+  files.remove("README.md")
+  files.remove("skills/plans/SKILL.md")
+  let found = drift(files)
+  assert_eq(codes(found), ["readme", "skill"])
+  assert_eq(found.map(f => f.files), [["README.md"], ["skills/plans/SKILL.md"]])
+  assert_true(found[1].fix.has_prefix("write `skills/plans/SKILL.md`"))
+}
+
+///|
+test "a tool's .agent-cli-rev is held to this tide-cli's pin" {
+  let files = fresh()
+  files[".agent-cli-rev"] = "0".repeat(40) + "\n"
+  let found = drift(files)
+  assert_eq(codes(found), ["agent_cli_rev"])
+  let prefix = "`.agent-cli-rev` names agent-cli \{"0".repeat(40)}; this tide-cli pins "
+  assert_true(found[0].finding.has_prefix(prefix), msg=found[0].finding)
+  let pinned = found[0].finding[prefix.length():].to_owned()
+  assert_true(pinned != "0".repeat(40) && pinned != "")
+  assert_true(found[0].fix.contains("write \{pinned} to `.agent-cli-rev`"))
+  files[".agent-cli-rev"] = "\{pinned}\n"
+  assert_eq(drift(files), [])
+}
+
+///|
+test "tide-cli's own .agent-cli-rev is held to agent-cli's newest commit" {
+  let files : Map[String, String] = {
+    "moon.mod": "name = \"sunfmin/tide-cli\"\n",
+    ".agent-cli-rev": "0".repeat(40) + "\n",
+  }
+  assert_true(@drift.is_tide_cli(files))
+  assert_true(!@drift.is_tide_cli(fresh()))
+  let agent_cli = (newest : String?) => {
+    @drift.findings(files, newest_agent_cli=newest).filter(f => {
+      f.rule == AgentCli || f.rule == AgentCliRev
+    })
+  }
+  let newest = "1".repeat(40)
+  assert_eq(agent_cli(Some(newest)), [
+    {
+      rule: AgentCli,
+      finding: "agent-cli's newest commit is \{newest}; `.agent-cli-rev` pins \{"0".repeat(40)}",
+      fix: "read agent-cli's changes since \{"0".repeat(40)}, then, in a commit of its own, write \{newest} to `.agent-cli-rev`, run `TIDE_CLI_RULES=write moon test --target native rules` and adapt the topics they change",
+      files: [".agent-cli-rev"],
+    },
+  ])
+  assert_eq(agent_cli(Some("0".repeat(40))), [])
+  assert_eq(agent_cli(None), [])
+}
+
+///|
+test "doctor answers each finding, each rule's count and what it left unchecked" {
+  let files = fresh()
+  files.remove("README.md")
+  files["core/core.mbt"] = files["core/core.mbt"] + "\n///|\nlet x = 1\n"
+  files["help/help.mbt"] = files["help/help.mbt"] + "\n///|\nlet x = 1\n"
+  let found = drift(files)
+  assert_eq(codes(found), ["edited", "edited", "readme"])
+  let answer = @drift.doctor(found, unchecked=["agent_cli: unread"])
+  guard answer is Object(answer) else { fail(answer.stringify()) }
+  assert_eq(answer.get("counts"), Some({ "edited": 2, "readme": 1 }))
+  assert_eq(answer.get("unchecked"), Some(["agent_cli: unread"]))
+  assert_eq(
+    answer.get("findings"),
+    Some(Json::array(found.map(ToJson::to_json))),
+  )
+  assert_eq(ToJson::to_json(found[2]), {
+    "rule": "readme",
+    "finding": "there is no `README.md`",
+    "fix": Json::string(found[2].fix),
+    "files": Json::array([Json::string("README.md")]),
+  })
+}
+
+///|
+test "next answers a task per rule, its fixes and files each once" {
+  let files = fresh()
+  files.remove("README.md")
+  files["core/core.mbt"] = files["core/core.mbt"] + "\n///|\nlet x = 1\n"
+  files["help/help.mbt"] = files["help/help.mbt"] + "\n///|\nlet x = 1\n"
+  let found = drift(files)
+  let edited = found.filter(f => f.rule == Edited)
+  let all = @drift.next(found, by="tide-cli test", all=true)
+  guard all is Object(all) && all.get("tasks") is Some(Array(tasks)) else {
+    fail(all.stringify())
+  }
+  assert_eq(all.get("by"), Some(Json::string("tide-cli test")))
+  assert_eq(all.get("counts"), Some({ "drift-edited": 2, "drift-readme": 1 }))
+  assert_eq(
+    all.get("next"),
+    Some(
+      Json::string(
+        "do each task by its steps, then check its accept and commit",
+      ),
+    ),
+  )
+  assert_eq(tasks.length(), 2)
+  assert_eq(tasks[0], {
+    "kind": "drift-edited",
+    "summary": "2 files: \{@help.Table::help(@drift.Rule::Edited)}",
+    "files": ["core/core.mbt", "help/help.mbt"],
+    "evidence": [edited[0].finding, edited[1].finding],
+    "steps": Json::string(
+      "\{edited[0].fix}; \{edited[1].fix}; then run `./gate.sh` and commit",
+    ),
+    "accept": "`tide-cli doctor` answers no `edited` finding of these files",
+  })
+  guard tasks[1] is Object(readme) else { fail(tasks[1].stringify()) }
+  assert_eq(
+    readme.get("summary"),
+    Some(Json::string("there is no `README.md`")),
+  )
+  // Two findings with one fix and one file: each once.
+  let twice = [found[2], found[2]]
+  guard @drift.next(twice, by="t", all=false) is Object(first) &&
+    first.get("task") is Some(Object(task)) else {
+    fail("no task")
+  }
+  assert_eq(task.get("files"), Some(["README.md"]))
+  assert_eq(
+    task.get("steps"),
+    Some(Json::string("\{found[2].fix}; then run `./gate.sh` and commit")),
+  )
+  assert_eq(first.get("tasks"), None)
+}
