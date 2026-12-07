@@ -174,6 +174,32 @@ test "upgrade raises the record's skeleton last and keeps the rest of it" {
 }
 
 ///|
+test "upgrade brings the help package to a tool of the previous skeleton" {
+  let files = plans()
+  let previous = @skeleton.VERSION - 1
+  let package_files = ["help/help.mbt", "help/parse.mbt"]
+  for path in package_files {
+    files[path] = @skeleton.headed(path, "///|\nlet older : Int = 1\n").replace(
+      old="skeleton \{@skeleton.VERSION},",
+      new="skeleton \{previous},",
+    )
+  }
+  files[@skeleton.record_path] = "name = \"plans\"\nskeleton = \{previous}\n"
+  guard @skeleton.upgrade(files, dir="plans") is Ok(plan) else {
+    fail("refused")
+  }
+  assert_eq(plan.left.length(), 0)
+  assert_eq(
+    plan.written.map(w => w.path),
+    package_files + [@skeleton.record_path],
+  )
+  for path in package_files {
+    assert_eq(written(plan, path), plans()[path])
+    assert_true(written(plan, path).contains("repeatable"), msg=path)
+  }
+}
+
+///|
 test "upgrade refuses a record whose name is no tool's" {
   let files = plans()
   files[@skeleton.record_path] = "name = \"Plans\"\nskeleton = 1\n"
