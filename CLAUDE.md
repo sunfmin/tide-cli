@@ -5,7 +5,7 @@ agent-cli's MoonBit version: the rules and the generator for command-line tools 
 - **Toolchain:** the gate runs the moon at `$HOME/.moon/bin` and fails unless `moon version` prints what `.moon-version` holds. Moving the toolchain is a change of its own: update `.moon-version` in the same commit that makes the code pass on the new version.
 - **`./gate.sh` is "may land".** Format, check with warnings denied, tests and a release build, all for native, then docfit and truefit.
 - **`./slow.sh` is the slow gate, run at promotion:** cmd/main's tests with the tools they write each gated whole, which gate.sh's run leaves out (`TIDE_CLI_TOOL_GATES`).
-- **The tests run under slimfit:** the gate runs `slimfit check` in place of `moon test`, held to `.slimfit/baseline.json`. MoonBit has no mutation tool, so no mutants run.
+- **The tests run under slimfit:** the gate runs `slimfit check` in place of `moon test`, held to `.slimfit/baseline.json`. Mutants run at promotion, picked by a second agent, none at a landing (`mutants_target`, `slimfit help factorium`).
 - **What runs at once is simulated and modelled:** `sim/` runs `postgres/`'s own `migrate` against a stand-in store, and `jobs/sim_wbtest.mbt` two runners on one job against a store whose leases it ages, the order of their steps and their crashes chosen from a seed (`scripts/sim`, run by `truefit sim`); `models/Migrate.tla` and `models/Lease.tla` are their designs, checked by `truefit model`, the simulations' runs their traces.
 - **agent-cli is read, never changed here.** A change it needs is an issue on the `agent-cli` checkout.
 

@@ -7,6 +7,6 @@ root = "."
 coverage_slack = 1
 growth_allowance = 50
 
-# The mutants of everything since the base run at promotion, none at a
-# landing (`slimfit help factorium`); MoonBit has no mutation tool yet.
+# The mutants of everything since the base run at promotion, picked by a
+# second agent, none at a landing (`slimfit help factorium`).
 mutants_target = "origin/main"
