@@ -9,10 +9,10 @@ async fn pinned() -> String {
 }
 
 ///|
-/// A topic's Markdown at agent-cli's commit `rev`, read from its public
-/// repository.
+/// A topic's language-independent rules at agent-cli's commit `rev`,
+/// `help/common/<name>.md`, read from its public repository.
 async fn at_agent_cli(rev : String, name : String) -> String {
-  let url = "https://raw.githubusercontent.com/sunfmin/agent-cli/\{rev}/crates/agent-cli-rules/src/help/\{name}.md"
+  let url = "https://raw.githubusercontent.com/sunfmin/agent-cli/\{rev}/crates/agent-cli-rules/src/help/common/\{name}.md"
   let got = @process.run(
     "curl",
     ["-fsSL", "--retry", "2", url],
