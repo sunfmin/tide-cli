@@ -1,0 +1,16 @@
+{
+  "tree": "83728e967d1d6ac94860fcd668082892ac7246c7+20e49e69e5e97feb",
+  "picker": "codex:01a25122-7ad6-7ff0-97a3-16d6524742f4:default",
+  "author": "claude-code:65c28df5-b97a-5133-bc81-88ee83ae0958:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "rules/rules.mbt:44:8: replace part.0 is AgentCli with true in Topic::markdown [m-a7cd1901f9723389]",
+        "why": "The alias test exercises a common part, leaving open whether a MoonBit part containing the same link would be rewritten too.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 55
+}
