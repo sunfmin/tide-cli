@@ -43,19 +43,25 @@ check = ["test the binary names itself tide-cli"]
 name = "embedded-rules-are-the-pinned-commit-s"
 says = "A test fails when the embedded text differs from the pinned commit's"
 source = "docs/adr/0003-the-language-independent-rules-move-to-a-home-both-read.md:7"
-check = ["test a topic read whole is agent-cli's at the pinned commit"]
+check = ["test a common part is agent-cli's at the pinned commit"]
 
 [[promise]]
 name = "adapted-topics-hold-only-moonbit"
 says = "tide-cli's adapted topics hold only their MoonBit form."
 source = "docs/adr/0003-the-language-independent-rules-move-to-a-home-both-read.md:7"
-check = ["test tide-cli's own topics hold only their MoonBit form"]
+check = ["test a MoonBit part holds no line of its common part", "test no topic names Rust"]
 
 [[promise]]
-name = "a-topic-read-whole-names-no-rust"
-says = "Until agent-cli has split a topic, tide-cli reads it whole only if it names no Rust; for the rest, tide-cli's manual holds the MoonBit form alone."
+name = "a-topic-is-its-common-part-then-its-moonbit-form"
+says = "A tide-cli topic is its parts, as agent-cli's is: the common part read at the pinned commit, then its MoonBit form, under `In MoonBit`."
 source = "docs/adr/0003-the-language-independent-rules-move-to-a-home-both-read.md:9"
-check = ["test a topic read whole from agent-cli names no Rust", "test tide-cli's own topics hold only their MoonBit form"]
+check = ["test a topic answers its common part, then its MoonBit form"]
+
+[[promise]]
+name = "a-moonbit-form-holds-no-line-of-its-common-part"
+says = "a test fails when a MoonBit form holds a line of its common part."
+source = "docs/adr/0003-the-language-independent-rules-move-to-a-home-both-read.md:9"
+check = ["test a MoonBit part holds no line of its common part"]
 
 [[promise]]
 name = "a-new-tool-s-gate-runs-its-tests-under-slimfit"

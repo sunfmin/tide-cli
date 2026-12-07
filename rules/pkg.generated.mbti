@@ -7,13 +7,15 @@ import {
 }
 
 // Values
+pub fn agent_cli_name(String) -> String
+
 pub fn manual() -> @help.Help[Command]
 
 pub fn rust_named(String) -> Array[String]
 
 pub fn skill() -> String raise @help.Faults
 
-pub fn topics() -> Array[(String, Source, String)]
+pub fn topics() -> Array[Topic]
 
 // Errors
 
@@ -32,6 +34,12 @@ pub enum Source {
   AgentCli
   TideCli
 }
+
+pub struct Topic {
+  name : String
+  parts : Array[(Source, String)]
+}
+pub fn Topic::markdown(Self) -> String
 
 // Type aliases
 

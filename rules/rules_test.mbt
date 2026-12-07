@@ -36,25 +36,30 @@ test "the manual is whole" {
 /// name or the name of its MoonBit form (`crates` is `packages`, `flux` is
 /// `prove`); `release` does not apply yet.
 test "the manual holds every topic tide-cli keeps, in agent-cli's order" {
-  assert_eq(@rules.topics().map(topic => topic.0), [
+  assert_eq(@rules.topics().map(topic => topic.name), [
     "beliefs", "packages", "prove", "output", "compose", "manual", "state", "handle",
     "capabilities", "database", "serve", "jobs", "streams", "sessions", "operators",
     "support", "alignment", "every-tool", "tests", "diagnose", "gate", "words", "checklist",
   ])
+  assert_eq(@rules.agent_cli_name("packages"), "crates")
+  assert_eq(@rules.agent_cli_name("prove"), "flux")
+  assert_eq(@rules.agent_cli_name("output"), "output")
 }
 
 ///|
-async test "a topic read whole is agent-cli's at the pinned commit" {
+async test "a common part is agent-cli's at the pinned commit" {
   let rev = pinned()
   let write = @env.get_env_var("TIDE_CLI_RULES") == Some("write")
   let drifted = []
   for topic in @rules.topics() {
-    guard topic.1 is AgentCli else { continue }
-    let theirs = at_agent_cli(rev, topic.0)
-    if write {
-      @fs.write_text("rules/agent-cli/\{topic.0}.md", theirs)
-    } else if theirs != topic.2 {
-      drifted.push(topic.0)
+    for part in topic.parts {
+      guard part.0 is AgentCli else { continue }
+      let theirs = at_agent_cli(rev, @rules.agent_cli_name(topic.name))
+      if write {
+        @fs.write_text("rules/agent-cli/\{topic.name}.md", theirs)
+      } else if theirs != part.1 {
+        drifted.push(topic.name)
+      }
     }
   }
   assert_eq(
@@ -65,24 +70,48 @@ async test "a topic read whole is agent-cli's at the pinned commit" {
 }
 
 ///|
-test "a topic read whole from agent-cli names no Rust" {
+test "no topic names Rust" {
   for topic in @rules.topics() {
-    if topic.1 is AgentCli {
-      assert_eq((topic.0, @rules.rust_named(topic.2)), (topic.0, []))
+    assert_eq(
+      (topic.name, @rules.rust_named(topic.markdown())),
+      (topic.name, []),
+    )
+  }
+  assert_eq(@rules.rust_named("Run cargo test on the crate."), [
+    "cargo", "crate",
+  ])
+}
+
+///|
+test "a MoonBit part holds no line of its common part" {
+  for topic in @rules.topics() {
+    let common = topic.parts
+      .filter(part => part.0 is AgentCli)
+      .map(part => part.1.split("\n").map(line => line.to_owned()).collect())
+      .flatten()
+    for part in topic.parts {
+      guard part.0 is TideCli else { continue }
+      let copied = part.1
+        .split("\n")
+        .map(line => line.to_owned())
+        .filter(line => line.trim() != "" && common.contains(line))
+        .collect()
+      assert_eq((topic.name, copied), (topic.name, []))
     }
   }
 }
 
 ///|
-test "tide-cli's own topics hold only their MoonBit form" {
-  for topic in @rules.topics() {
-    if topic.1 is TideCli {
-      assert_eq((topic.0, @rules.rust_named(topic.2)), (topic.0, []))
-    }
-  }
-  assert_eq(@rules.rust_named("Run cargo test on the crate."), [
-    "cargo", "crate",
-  ])
+test "a topic answers its common part, then its MoonBit form" {
+  let database = @rules.topics().filter(topic => topic.name == "database")[0]
+  let markdown = database.markdown()
+  let changes = markdown.find("## Changes").unwrap()
+  let moonbit = markdown.find("## In MoonBit").unwrap()
+  assert_true(changes < moonbit)
+  assert_true(markdown.contains("<name> changes [--since <cursor>]"))
+  let tests = @rules.topics().filter(topic => topic.name == "tests")[0]
+  assert_true(tests.markdown().contains("(help:prove)"))
+  assert_true(!tests.markdown().contains("(help:flux)"))
 }
 
 ///|
