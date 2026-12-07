@@ -42,8 +42,11 @@ pub let tables : String =
   #|INSERT OR IGNORE INTO store_config VALUES ('job_lease_ms', 10000), ('jobs_max', 0);
 
 ///|
-/// Now, in milliseconds since the epoch, as SQLite reads its clock.
-let now : String = "CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)"
+/// Now, in milliseconds since the epoch, as SQLite reads its clock; or, when
+/// the store's config holds `job_clock_ms`, that: a clock its holder moves,
+/// as the simulation of a lease does, so the wall clock never reaches it.
+let now : String = "COALESCE((SELECT value FROM store_config WHERE key = 'job_clock_ms'), " +
+  "CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER))"
 
 ///|
 /// A job's status as a reader sees it: a running job past its lease is
