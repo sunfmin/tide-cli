@@ -69,7 +69,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Gate => "There is no `gate.sh`, the one definition of \"may land\"."
     GateStep => "`gate.sh` lacks one of the steps [gate](help:gate) names."
     Toolchain =>
-      "There is no `.moon-version`, `gate.sh` does not hold `moon version` to it, or `factorium.toml`'s `[idle] tasks` does not source `scripts/moon-path`, so under factorium's daemon, whose PATH has no moon, slimfit cannot build or test."
+      "No `.moon-version`, `gate.sh` not holding `moon version` to it, or an `[idle]` not sourcing scripts/moon-path."
     Release =>
       "No `packaging/release.sh`, no `[cut]` in `factorium.toml`, or `gate.sh` runs no `packaging/release.sh dry`."
     Doctor => "No source of the tool names a command `\"doctor\"`."
