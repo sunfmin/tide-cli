@@ -282,9 +282,14 @@ async test "tide-cli add serve gives a new tool its server and client and the to
 }
 
 ///|
-/// The gate of the tool at `dir`, run whole: green, or its output. Not run
+/// The gate of the tool at `dir`, run whole: green, or its output. Run only
+/// by `slow.sh`, the slow gate at promotion (`tool_gates_wanted`), and not
 /// on a host without the fits it runs (`fits_here`).
 async fn tool_gate(dir : String) -> Unit {
+  if !tool_gates_wanted() {
+    println("not run: the gate of \{dir}, which slow.sh runs")
+    return
+  }
   if !fits_here() {
     println("not run: the gate of \{dir}, this host has no fits")
     return
@@ -302,6 +307,24 @@ async fn tool_gate(dir : String) -> Unit {
     0,
     msg="\{gate.stdout_text()}\n\{gate.stderr_text()}",
   )
+  // Its time: the tool's gate from an empty _build.
+  println(
+    gate
+    .stderr_text()
+    .split("\n")
+    .filter(l => l.has_prefix("gate: green"))
+    .collect()
+    .join(""),
+  )
+}
+
+///|
+/// Whether this run is the slow gate's, which runs each written tool's
+/// gate: `slow.sh` sets `TIDE_CLI_TOOL_GATES=1`. Run at every landing they
+/// were 94% of cmd/main's CPU (`slow.sh`), and what they hold, a tool's
+/// own tests passing as written, is held before the base moves.
+fn tool_gates_wanted() -> Bool {
+  @env.get_env_var("TIDE_CLI_TOOL_GATES") is Some("1")
 }
 
 ///|
