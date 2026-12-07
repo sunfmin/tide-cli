@@ -7,8 +7,6 @@ import {
 }
 
 // Values
-pub fn agent_cli_name(String) -> String
-
 pub fn manual() -> @help.Help[Command]
 
 pub fn rust_named(String) -> Array[String]

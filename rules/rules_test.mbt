@@ -41,9 +41,6 @@ test "the manual holds every topic tide-cli keeps, in agent-cli's order" {
     "capabilities", "database", "serve", "jobs", "streams", "sessions", "operators",
     "support", "alignment", "every-tool", "tests", "diagnose", "gate", "words", "checklist",
   ])
-  assert_eq(@rules.agent_cli_name("packages"), "crates")
-  assert_eq(@rules.agent_cli_name("prove"), "flux")
-  assert_eq(@rules.agent_cli_name("output"), "output")
 }
 
 ///|
@@ -54,7 +51,7 @@ async test "a common part is agent-cli's at the pinned commit" {
   for topic in @rules.topics() {
     for part in topic.parts {
       guard part.0 is AgentCli else { continue }
-      let theirs = at_agent_cli(rev, @rules.agent_cli_name(topic.name))
+      let theirs = at_agent_cli(rev, topic.name)
       if write {
         @fs.write_text("rules/agent-cli/\{topic.name}.md", theirs)
       } else if theirs != part.1 {

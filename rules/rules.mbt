@@ -26,24 +26,13 @@ pub struct Topic {
 }
 
 ///|
-/// The topics tide-cli names otherwise than agent-cli does: agent-cli's
-/// name, then tide-cli's.
+/// The topics tide-cli names otherwise than agent-cli does, which a common
+/// part links to: agent-cli's name, then tide-cli's. tide-cli reads no common
+/// part of these, so every common part it reads has the topic's name.
 let agent_cli_names : Array[(String, String)] = [
   ("crates", "packages"),
   ("flux", "prove"),
 ]
-
-///|
-/// The name agent-cli gives the topic tide-cli names `name`: its common
-/// part's file name.
-pub fn agent_cli_name(name : String) -> String {
-  for pair in agent_cli_names {
-    if pair.1 == name {
-      return pair.0
-    }
-  }
-  name
-}
 
 ///|
 /// The topic's Markdown, as the manual answers it: its parts in order, a
