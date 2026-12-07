@@ -1,10 +1,18 @@
 A command is data: argv is parsed into a `Request`, one function `handle` answers it with an `Answer`, and the CLI only carries them.
 
 - `Request` and `Answer` are enums in a pure package. The `Answer` is the JSON the command prints ([output](help:output)); a refusal is an `Answer` too.
-- Every command runs through one function, `async fn handle(Request) -> Answer`, in the effect package: the package that reads the world, asks the pure packages, and acts.
+- Every command runs through one function, `async fn handle(Request) -> Answer`, in the effect package ([packages](help:packages)).
 - The binary is: parse (`Help::parse`), `Request`, a transport, `Answer`, print, exit code. The transport is in-process (a call to `handle`) or HTTP to a server's `handle` ([serve](help:serve)); nothing else differs.
 - The HTTP API's bodies are `Request` and `Answer` themselves: there is no second schema of the API to keep in step.
-- The exit code and the HTTP status are both derived from the refusal, in the pure package that holds the refusal codes, so a local run and a remote call answer the same: same JSON, same exit code.
+- The exit code and the HTTP status are both derived from the refusal, in the pure package that holds the refusal codes, so a local run and a remote call answer the same JSON and exit code.
+
+## A command with verbs
+
+`Help::parse` refuses a verb not among the `values`; `value` is the skeleton's, in `cmd/main/main.mbt`, where `core`'s types are `@core.Request` and `@core.NoteVerb`.
+
+```moonbit
+{const:EXAMPLE_VERBS}
+```
 
 ## Their JSON
 

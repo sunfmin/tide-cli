@@ -5,12 +5,13 @@ A pure package opts in with `"proof-enabled": true` in its `moon.pkg`, and the g
 ## What to prove
 
 - Prove two kinds of rule: **bounds** (never negative, never past a limit) and **order** (this step only after that one; this step last). `moon prove` proves a function's `proof_require` and `proof_ensure` on integers, and its loops' invariants.
-- A function without a contract is not checked, and neither is a call from one: a caller with no contract may pass what its callee's contract refuses, and the proof stays green. So every public function of a pure package carries a contract wherever `moon prove` can read its body.
+- A function without a contract is not checked, and neither is a call from one: a caller with no contract may pass what its callee's contract refuses, and the proof stays green.
 - Know its edge. A contract proves what a call requires, not that the call happens: make the last step the only thing that can produce the return value.
 - The proof starts at what the effect package reports, not at the world: contract what crosses into the pure package, and let the effect package refuse what does not fit.
 - Lengths are out of its reach: `s.length()` or `a[0]` in a contracted body is refused (`unsupported primitive operator in logic body`). A bound on a text's or an array's length is a type whose only constructor checks it ([packages](help:packages)).
+- So are some field types: a struct's named field or an enum's payload holding an `Array`, `Map`, `Set`, `Json` or the package's own tuple struct fails the whole package, `unbound type symbol 'array'` (`'map'`, …); an `Array` passes only where the package also uses `FixedArray`. Write a `FixedArray` for an `Array`, a `FixedArray` of pairs for a `Map`, and `struct Name { text : String }` for `struct Name(String)`. A struct that must hold a `Map` itself is a tuple struct, `priv struct Index(Map[String, Int])`, in no field, payload or contracted body.
 - What a contract cannot say, say with `@quickcheck`, its generator started at the edges random input rarely reaches, or a broken rule stays green.
-- Write the contract before the body that meets it, and run `moon prove` to see it refuse the code as it stands, or a broken body (a limit one past, an empty value let through, swapped arms): a contract never seen to fail proves nothing new.
+- Write the contract before the body that meets it, and run `moon prove` to see it refuse the code as it stands, or a broken body (a limit one past, swapped arms): a contract never seen to fail proves nothing new.
 - Prove the tool's own decisions: a limit, a count, a transition, a refusal. A proof that nothing overflows proves little.
 
 ## When a function does not prove
