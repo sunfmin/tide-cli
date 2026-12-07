@@ -1,0 +1,17 @@
+{
+  "tip": "83728e967d1d6ac94860fcd668082892ac7246c7",
+  "from": "f23ebd3001206e6c069914a3eb64c97edea364bd",
+  "pool": 2,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "rules/rules.mbt:51:22: replace + with - in Topic::markdown [m-76efffbb79544cda]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "rules/rules.mbt:44:8: replace part.0 is AgentCli with false in Topic::markdown [m-40b2a0503d17a4be]",
+        "outcome": "killed"
+      }
+    ]
+  }
+}
