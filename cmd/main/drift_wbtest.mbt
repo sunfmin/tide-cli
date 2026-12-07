@@ -406,3 +406,34 @@ async test "tide-cli next --all answers in the form of agent-cli's, which factor
   let (_, out, _) = tide_cli(["next", "--dir", dir])
   assert_eq(object(out).get("task"), Some(tasks[0]))
 }
+
+///|
+async test "tide-cli doctor finds a tool without its release" {
+  let root = scratch()
+  defer @async.protect_from_cancel(() => remove_scratch(root))
+  let dir = fresh(root)
+  @fs.remove("\{dir}/packaging/release.sh")
+  own(dir, "gate.sh", gate => {
+    gate.replace(old="\npackaging/release.sh dry\n", new="\n")
+  })
+  let factorium = @fs.read_text("\{dir}/factorium.toml")
+  let cut = factorium.find("\n# A release:").unwrap()
+  @fs.write_text(
+    "\{dir}/factorium.toml",
+    factorium[:cut + 1].to_owned(),
+    create_mode=CreateOrTruncate,
+  )
+  let answer = found(doctor(dir))
+  assert_eq(answer.map(f => f.0), ["release", "release", "release"])
+  assert_true(
+    answer[0].1.contains("no `packaging/release.sh`"),
+    msg=answer[0].1,
+  )
+  assert_true(answer[0].2.contains("`tide-cli upgrade`"), msg=answer[0].2)
+  assert_true(answer[1].1.contains("no `[cut]`"), msg=answer[1].1)
+  assert_true(answer[1].2.contains("`sunfmin/tap/plans`"), msg=answer[1].2)
+  assert_true(
+    answer[2].1.contains("`packaging/release.sh dry`"),
+    msg=answer[2].1,
+  )
+}

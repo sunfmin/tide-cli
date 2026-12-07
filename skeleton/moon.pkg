@@ -10,7 +10,7 @@ import {
 
 // What `tide-cli new` writes, embedded when the package is built: each
 // template under templates/, tide-cli's own help and output packages, which
-// the new tool's binary is built on, its runtimes of `db`, `postgres`,
+// the new tool's binary is built on, its release script, its runtimes of `db`, `postgres`,
 // `serve`, `stream`, `jobs`, `session`, `operators` and `support`, the
 // moon
 // .moon-version pins, and moon.mod, whose imports pin each capability's
@@ -142,6 +142,11 @@ options(
       "input": "../scripts/version.sh",
       "output": "embedded_v_scripts_version_sh.mbt",
       "command": ":embed -i $input -o $output --name v_scripts_version_sh",
+    },
+    {
+      "input": "../packaging/release.sh",
+      "output": "embedded_v_packaging_release_sh.mbt",
+      "command": ":embed -i $input -o $output --name v_packaging_release_sh",
     },
     {
       "input": "../.moon-version",

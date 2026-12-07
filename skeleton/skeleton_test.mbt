@@ -512,3 +512,34 @@ test "add support needs db and serve and session and operators; then written wit
     Some(true),
   )
 }
+
+///|
+test "new writes the release: tide-cli's packaging/release.sh and a [cut] for the tool's formula" {
+  let files = @skeleton.files("my-plans")
+  guard files.iter().find_first(f => f.0 == "packaging/release.sh")
+    is Some((_, script, executable)) else {
+    fail("no packaging/release.sh")
+  }
+  assert_true(executable)
+  // tide-cli's own script, as it is: it reads the tool's name from moon.mod.
+  guard @skeleton.unheaded("packaging/release.sh", script) is Some((_, body)) else {
+    fail("not headed")
+  }
+  assert_true(body.has_prefix("#!/bin/sh\n"), msg=body)
+  assert_true(body.contains("\nNAME=${NAME##*/}\n"), msg=body)
+  assert_true(!body.contains("NAME=tide-cli"), msg=body)
+  guard files.iter().find_first(f => f.0 == "factorium.toml")
+    is Some((_, factorium, _)) else {
+    fail("no factorium.toml")
+  }
+  assert_true(
+    factorium.contains(
+      "\n[cut]\nsteps = [\"packaging/release.sh cut $FACTORIUM_VERSION\"]\nformula = \"sunfmin/tap/my-plans\"\nlimit = ",
+    ),
+    msg=factorium,
+  )
+  guard files.iter().find_first(f => f.0 == "gate.sh") is Some((_, gate, _)) else {
+    fail("no gate.sh")
+  }
+  assert_true(gate.contains("\npackaging/release.sh dry\n"), msg=gate)
+}

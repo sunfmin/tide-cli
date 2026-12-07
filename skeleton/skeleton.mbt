@@ -1,7 +1,7 @@
 ///|
 /// The skeleton's version: what a file's header records, so `upgrade` can
 /// tell which skeleton wrote it.
-pub const VERSION : Int32 = 11
+pub const VERSION : Int32 = 12
 
 ///|
 /// The header's words, before the version and the hash.
@@ -39,15 +39,17 @@ let t_record : String =
 /// Every file `new` writes, by its path in the new tool: its template, with
 /// `{{name}}` the tool's name, who writes it, and the capability that needs
 /// it, empty for every tool, `store` for either store. A capability's files are written by `add`. tide-cli's own help and
-/// output packages, its `scripts/version.sh` and its `.moon-version` are
-/// copied as they are: the new tool's binary is built and stamped as
-/// tide-cli's is, at the moon tide-cli is.
+/// output packages, its `scripts/version.sh`, its `packaging/release.sh`
+/// and its `.moon-version` are copied as they are: the new tool's binary
+/// is built, stamped and released as tide-cli's is, at the moon tide-cli
+/// is.
 let files_table : Array[(String, String, Kind, String)] = [
   ("moon.mod", t_moon_mod, Seed, ""),
   (".moon-version", v__moon_version, Seed, ""),
   (".gitignore", t_gitignore, Seed, ""),
   ("gate.sh", t_gate_sh, Skeleton, ""),
   ("scripts/version.sh", v_scripts_version_sh, Skeleton, ""),
+  ("packaging/release.sh", v_packaging_release_sh, Skeleton, ""),
   ("core/moon.pkg", t_core_moon_pkg, Skeleton, ""),
   ("core/core.mbt", t_core_core_mbt, Skeleton, ""),
   ("core/json.mbt", t_core_json_mbt, Skeleton, ""),
