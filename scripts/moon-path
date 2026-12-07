@@ -1,0 +1,7 @@
+# Sourced (`. scripts/moon-path`), never run: puts the moon this repo builds
+# with, the one at $HOME/.moon/bin, first on PATH, whatever the PATH of what
+# started the caller (the gates, the simulations, factorium's [idle] tasks
+# under the daemon's launchd PATH). The one place that says where moon is;
+# gate.sh holds it to .moon-version.
+PATH="$HOME/.moon/bin:$PATH"
+export PATH

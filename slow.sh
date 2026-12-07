@@ -6,8 +6,7 @@
 # 2026-12-07 with /usr/bin/time, each test alone: 612s of 652s).
 set -eu
 cd "$(dirname "$0")"
-PATH="$HOME/.moon/bin:$PATH"
-export PATH
+. scripts/moon-path
 start=$(date +%s)
 TIDE_CLI_TOOL_GATES=1 moon test --target native -p sunfmin/tide-cli/cmd/main
 echo "slow: green in $(( $(date +%s) - start ))s" >&2
