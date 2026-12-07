@@ -1,13 +1,14 @@
 Help is the only manual, written with tide-cli's help package, where each fact's help is written on the type that is its one home.
 
-A tool whose help is not on the help package yet (a usage string or a help text of its own) is moved onto it first, in a commit of its own, before the change that touches its help, and every existing command's and refusal code's text moved where its fact lives.
+A tool whose help is not on the help package yet is moved onto it first, in a commit of its own, before the change that touches its help, every command's and refusal code's text moved where its fact lives.
 
 ## Where it lives
 
 - Help is Markdown, written on the type that is each fact's one home: the enum of the tool's commands implements `Command`, each variant answering its `CommandHelp` (its name, its group, its text, its arguments); an enum of refusal codes implements `Table`; a topic is a `Topic`. `Help::new` assembles them, `.topic`, `.table` and `.constant` add the rest; nothing is copied by hand.
-- The types list the facts. A fact left out is a failure, never a silent gap: a command or a refusal code whose variant has no arm in its `match` fails `moon check --deny-warn`, and a command without text fails `check`.
-- The same description parses argv (`Help::parse`), so the help and the parser never disagree.
-- The answer is the Markdown as written: no rendering, no wrapping, no width. Write each paragraph on one line.
+- A fact left out is a failure, never a silent gap: a command or a refusal code whose variant has no arm in its `match` fails `moon check --deny-warn`, and a command without text fails `check`.
+- The same description parses argv (`Help::parse`), so help and parser never disagree.
+- An option that takes several values is declared `repeatable=true` (`--flow a --flow b`), never a comma list; `args.values` holds them in order.
+- The answer is the Markdown as written, never wrapped. Write each paragraph on one line.
 
 ## What it answers
 
@@ -20,7 +21,7 @@ A tool whose help is not on the help package yet (a usage string or a help text 
 ## What it never does
 
 - A number, an exit code or a code list is written once, in code, and placed in help by a placeholder, its name in braces after `const:` for a constant (`Help::constant`), after `table:` for a table (`Help::table`). A message names a topic by `Help::reference`, never by its name written out.
-- Help names nothing its reader cannot open: no decision record numbers, no repository paths, no internal documents. The reader has the binary and its help, nothing else.
+- Help names nothing its reader cannot open: no decision record numbers, no repository paths, no internal documents. The reader has only the binary.
 
 ## Shipping it
 

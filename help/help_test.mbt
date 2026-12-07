@@ -246,3 +246,91 @@ test "a stream's page says it is one, and its help answers so" {
   assert_true(@help.Command::help(Tail).stream())
   assert_true(!@help.Command::help(Tool::Run).stream())
 }
+
+///|
+/// A command with an option given any number of times, one of them with
+/// listed values, and an option given once.
+enum Repeated {
+  Replay
+}
+
+///|
+impl @help.Command for Repeated with fn help(_) {
+  @help.CommandHelp::new(
+    "replay",
+    group="Run by the agent",
+    text="Replays flows.",
+    args=[
+      @help.Arg::option("flow", help="A flow to replay.", repeatable=true),
+      @help.Arg::option("on", help="Where.", repeatable=true, values=[
+        ("ios", "A phone."),
+        ("web", "A browser."),
+      ]),
+      @help.Arg::option("seed", help="The seed."),
+    ],
+  )
+}
+
+///|
+/// What `replay <argv>` is read as.
+fn replay(argv : Array[String]) -> @help.Parsed[Repeated] {
+  @help.Help::new("tool", text="Does it.", commands=[Replay]).parse(
+    ["replay"] + argv,
+  )
+}
+
+///|
+test "a repeatable option answers every value in the order given" {
+  for flows in ([[], ["b"], ["b", "a", "b"]] : Array[Array[String]]) {
+    let argv = []
+    for flow in flows {
+      argv.push("--flow")
+      argv.push(flow)
+    }
+    guard replay(argv) is Run(Replay, args) else {
+      fail("refused: \{argv.join(" ")}")
+    }
+    assert_eq(args.values.get("flow").unwrap_or([]), flows)
+  }
+}
+
+///|
+test "an option not repeatable is refused when given twice" {
+  guard replay(["--seed", "1", "--seed", "2"]) is Refused(why) else {
+    fail("seed was taken twice")
+  }
+  inspect(
+    why,
+    content="argument '--seed' cannot be used multiple times; run `tool --help`",
+  )
+}
+
+///|
+test "a repeatable option with values refuses a bad one in second place" {
+  assert_true(replay(["--on", "ios", "--on", "web"]) is Run(Replay, _))
+  guard replay(["--on", "ios", "--on", "tv"]) is Refused(why) else {
+    fail("tv was taken")
+  }
+  inspect(why, content="`--on` takes `ios`, `web`, not `tv`")
+}
+
+///|
+test "a command's --help marks only its repeatable options" {
+  guard replay(["--help"]) is Answer(page) else { fail("no help") }
+  assert_true(
+    page.has_suffix(
+      (
+        #|- `--flow <flow>`: A flow to replay.
+        #|  - Repeatable: give it once per value
+        #|- `--on <on>`: Where.
+        #|  - Repeatable: give it once per value
+        #|  - Values:
+        #|    - `ios`: A phone.
+        #|    - `web`: A browser.
+        #|- `--seed <seed>`: The seed.
+        #|
+      ),
+    ),
+    msg=page,
+  )
+}

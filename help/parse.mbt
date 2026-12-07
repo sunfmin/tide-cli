@@ -14,11 +14,12 @@ fn parser_args(
   for arg in args {
     match arg.kind {
       Flag => flags.push(@argparse.FlagArg(arg.name, short?=arg.short, global~))
-      Valued =>
+      Valued(repeatable~) =>
         options.push(
           @argparse.OptionArg(
             arg.name,
             short?=arg.short,
+            action=if repeatable { Append } else { Set },
             env?=arg.env.map(env => env[:]),
             default_values?=arg.default.map(default => [default]),
             global~,
