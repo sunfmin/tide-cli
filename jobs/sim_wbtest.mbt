@@ -3,7 +3,7 @@
 // a runner's claim, its step begun or checkpointed, its run finished, its
 // beat; time passing; `job resume`; a runner stalled, resumed or killed. The
 // runtime's own functions run each event against a store; the clock is the
-// simulation's, moved by setting every lease back. Each event prints one JSON
+// simulation's, the store's `job_clock_ms`, moved only by time passing. Each event prints one JSON
 // line in the shape models/Lease.tla reads, then the verdict.
 
 ///|
@@ -16,7 +16,7 @@ let sim_steps : Int32 = 2
 
 ///|
 /// The lease, and how far time moves at once: a lease beaten is past after
-/// two moves, and never at one, wherever the wall clock is.
+/// two moves, never at one, and never at its edge.
 let sim_lease_ms : Int32 = 1500
 
 ///|
@@ -100,9 +100,14 @@ fn sim_read(store : @db.Store, id : String) -> SimStore raise {
 }
 
 ///|
-/// Runs the seed `seed` for at most `limit` events; answers its lines, the
+/// Runs the seed `seed` for at most `limit` events, waiting `delay` ms
+/// after each move of time as a slow host might; answers its lines, the
 /// verdict last.
-async fn simulate(seed : UInt64, limit : Int32) -> Array[Json] {
+async fn simulate(
+  seed : UInt64,
+  limit : Int32,
+  delay~ : Int32 = 0,
+) -> Array[Json] {
   let lines : Array[Json] = []
   let root = @fs.tmpdir(prefix="tide-cli-sim-")
   defer @fs.remove(root, recursive=true)
@@ -112,6 +117,7 @@ async fn simulate(seed : UInt64, limit : Int32) -> Array[Json] {
     tx.execute("UPDATE store_config SET value = ? WHERE key = 'job_lease_ms'", [
       Int(sim_lease_ms),
     ])
+    tx.execute("INSERT INTO store_config VALUES ('job_clock_ms', 0)", [])
   })
   |> ignore
   let id = queue(store, {})
@@ -226,7 +232,7 @@ async fn simulate(seed : UInt64, limit : Int32) -> Array[Json] {
           () => {
             store.write(dry_run=false, tx => {
               tx.execute(
-                "UPDATE jobs SET lease_until = lease_until - ? WHERE lease_until IS NOT NULL",
+                "UPDATE store_config SET value = value + ? WHERE key = 'job_clock_ms'",
                 [Int(sim_tick_ms)],
               )
             })
@@ -258,6 +264,9 @@ async fn simulate(seed : UInt64, limit : Int32) -> Array[Json] {
         })
         return lines
       }
+    }
+    if event == "tick" && delay > 0 {
+      @async.sleep(delay)
     }
     let after = sim_read(store, id)
     let holds = (after.seen == "lost") ==
@@ -344,4 +353,15 @@ async test "the simulation of a job's lease keeps a-job-past-its-lease-reads-los
       }
     }
   }
+}
+
+///|
+/// The wall clock does not reach the simulation: a seed run on a host slow
+/// enough for a lease to pass between a move of time and the next read
+/// prints the lines it prints at full speed.
+async test "a seed decides the simulation of a job's lease however slow the host" {
+  let seed = 1UL
+  let fast = simulate(seed, 60)
+  assert_true(fast.iter().any(l => l is { "event": "tick", .. }))
+  assert_eq(simulate(seed, 60, delay=600), fast)
 }
