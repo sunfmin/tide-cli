@@ -1,0 +1,34 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "sunfmin/tide-cli/rules/verbs"
+
+import {
+  "moonbitlang/core/argparse",
+  "moonbitlang/core/debug",
+  "sunfmin/tide-cli/help",
+}
+
+// Values
+pub fn note(@argparse.Matches) -> Result[Request, String]
+
+// Errors
+
+// Types and methods
+pub(all) enum Command {
+  Note
+}
+pub impl @help.Command for Command
+
+#derive(Eq, @debug.Debug)
+pub(all) enum NoteVerb {
+  Add(text~ : String)
+  Remove(id~ : String)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Request {
+  Note(NoteVerb)
+}
+
+// Type aliases
+
+// Traits

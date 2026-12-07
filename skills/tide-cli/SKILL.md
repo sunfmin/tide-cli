@@ -12,7 +12,7 @@ An agent knows a tool by three things: its `--help`, its stdout, its exit code. 
 
 `tide-cli` answers its help in Markdown on stdout rather than as a JSON object: the one exception it makes to [the output contract](help:output). A refusal is one JSON object, `{"error": "…"}`, and exit 1. Its skill is this whole manual, not a few lines sending the agent here, so an agent without the tool installed still has every rule.
 
-The rules are agent-cli's, the same rules for a tool written in Rust: where a rule holds for MoonBit as agent-cli words it, its topic is agent-cli's text; otherwise it is the rule in its MoonBit form. `tide-cli new` sets a tool up whole, its gate green as written; `tide-cli upgrade` brings it to a newer tide-cli's skeleton, and `add` adds a capability to it, with its runtime; `tide-cli doctor` answers how a tool has drifted from these rules, and `tide-cli next` the same as tasks. A tool is released by tide-cli's own `packaging/release.sh`, which its `[cut]` runs ([gate](help:gate)).
+The rules are agent-cli's, the same rules for a tool written in Rust: where a rule holds for MoonBit as agent-cli words it, its topic is agent-cli's text; otherwise it is the rule in its MoonBit form. A tool is released by tide-cli's own `packaging/release.sh`, which its `[cut]` runs ([gate](help:gate)).
 
 ## Usage
 
@@ -183,7 +183,7 @@ Six beliefs, from which every other rule follows.
 
 A tool is one moon module in MoonBit: pure packages decide, one effect package acts, a thin binary carries the command to it.
 
-- **Pure packages**, as many as the domain has parts. No I/O: a pure package imports nothing that reads or writes the world (`moonbitlang/core/env`, `moonbitlang/core/async` and its packages). Clock, environment and randomness arrive as arguments. Each sets `"proof-enabled": true` in its `moon.pkg` ([prove](help:prove)).
+- **Pure packages**, as many as the domain has parts. No I/O: a pure package imports nothing that reads or writes the world (`moonbitlang/core/env`, `moonbitlang/core/async` and its packages). Clock, environment and randomness arrive as arguments. Each is proved ([prove](help:prove)).
 - **One effect package**, holding `async fn handle(Request) -> Answer` ([handle](help:handle)). It reads the world, asks the pure packages what to do, and does it.
 - **One binary package**, `cmd/main`, `pkgtype(kind: "executable")`: parse, `Request`, the transport, `Answer`, print, exit code. moon names the executable after its directory, so the tool's name is given where the binary is installed.
 
@@ -194,14 +194,12 @@ A tool is one moon module in MoonBit: pure packages decide, one effect package a
 - A bound is a type whose only constructor checks it (a key's length, a value's size, a version from 1): a struct whose fields are private to its package. Every later function takes the type, so nothing out of bounds gets past the edge.
 - When a format is small (a file format, a number kind), own its reader in a pure package rather than depend on a library `moon prove` cannot check, and record why in a decision. Refuse past a fixed width (`too_large`) rather than add a big-number dependency or wrap.
 - A reader the effect package feeds a chunk at a time lets it choose: whole below a threshold, streamed above, never the whole of stdin read before it decides.
-- The answer is printed by the one writer of [the output contract](help:output), a broken pipe a quiet end.
 
 #### Deep packages
 
 - A pure package earns its place by depth: much deciding behind few functions, where its interface is all a caller must know, contracts, call order and refusals included.
 - Run the deletion test: were the package gone, would every caller re-check what its contracts and types now carry? If not, it only passes through; fold it into its caller.
 - When a package's shape is in question, design it twice: sketch two unlike interfaces (the fewest functions; the effect package's commonest call made one line) and keep the one whose contracts stay smallest while callers need nothing more.
-- Read the `.mbti` diff that `moon info` writes after each change: a change there is a change to what the package offers.
 
 #### Dependencies
 
@@ -218,12 +216,13 @@ A pure package opts in with `"proof-enabled": true` in its `moon.pkg`, and the g
 #### What to prove
 
 - Prove two kinds of rule: **bounds** (never negative, never past a limit) and **order** (this step only after that one; this step last). `moon prove` proves a function's `proof_require` and `proof_ensure` on integers, and its loops' invariants.
-- A function without a contract is not checked, and neither is a call from one: a caller with no contract may pass what its callee's contract refuses, and the proof stays green. So every public function of a pure package carries a contract wherever `moon prove` can read its body.
+- A function without a contract is not checked, and neither is a call from one: a caller with no contract may pass what its callee's contract refuses, and the proof stays green.
 - Know its edge. A contract proves what a call requires, not that the call happens: make the last step the only thing that can produce the return value.
 - The proof starts at what the effect package reports, not at the world: contract what crosses into the pure package, and let the effect package refuse what does not fit.
 - Lengths are out of its reach: `s.length()` or `a[0]` in a contracted body is refused (`unsupported primitive operator in logic body`). A bound on a text's or an array's length is a type whose only constructor checks it ([packages](help:packages)).
+- So are some field types: a struct's named field or an enum's payload holding an `Array`, `Map`, `Set`, `Json` or the package's own tuple struct fails the whole package, `unbound type symbol 'array'` (`'map'`, …); an `Array` passes only where the package also uses `FixedArray`. Write a `FixedArray` for an `Array`, a `FixedArray` of pairs for a `Map`, and `struct Name { text : String }` for `struct Name(String)`. A struct that must hold a `Map` itself is a tuple struct, `priv struct Index(Map[String, Int])`, in no field, payload or contracted body.
 - What a contract cannot say, say with `@quickcheck`, its generator started at the edges random input rarely reaches, or a broken rule stays green.
-- Write the contract before the body that meets it, and run `moon prove` to see it refuse the code as it stands, or a broken body (a limit one past, an empty value let through, swapped arms): a contract never seen to fail proves nothing new.
+- Write the contract before the body that meets it, and run `moon prove` to see it refuse the code as it stands, or a broken body (a limit one past, swapped arms): a contract never seen to fail proves nothing new.
 - Prove the tool's own decisions: a limit, a count, a transition, a refusal. A proof that nothing overflows proves little.
 
 #### When a function does not prove
@@ -242,7 +241,6 @@ Every command prints exactly one JSON object on stdout, or a stream command one 
 - A failure is `{"error": "…"}` and a non-zero exit. Warnings go to stderr.
 - An expected outcome is an answer with exit 0, not an error.
 - An error names every fault at once, each with the line that fixes it.
-- A stream command prints one `{"event": …}` per line before its answer, and its exit code is derived from that last line ([streams](help:streams)).
 - Any exception to these is named in the top-level help.
 - tide-cli's `output` package is the one writer: `@output.answer(json)` prints the answer, `@output.refuse(message)` prints `{"error": …}` and exits 1, `@output.markdown(text)` prints help. A reader that closes early ends the tool quietly, nothing on stderr.
 
@@ -253,7 +251,6 @@ Every command prints exactly one JSON object on stdout, or a stream command one 
 - A refused command changes nothing.
 - Collect every fault before answering; stop early only where past a fault nothing more can be known (a broken byte stream).
 - A command whose job is to fail a hook (a `check`) may exit non-zero on its finding: give it its own exit code, distinct from refusals, keep the refusal's shape, and name it in the top-level help. Exit codes are constants, placed in help by a placeholder.
-- The exit code, and for a served command the HTTP status, is derived from the refusal in the pure package, never chosen where it is printed ([handle](help:handle)).
 
 ### `tide-cli help compose`
 
@@ -293,6 +290,7 @@ A tool whose help is not on the help package yet is moved onto it first, in a co
 - Help is Markdown, written on the type that is each fact's one home: the enum of the tool's commands implements `Command`, each variant answering its `CommandHelp` (its name, its group, its text, its arguments); an enum of refusal codes implements `Table`; a topic is a `Topic`. `Help::new` assembles them, `.topic`, `.table` and `.constant` add the rest; nothing is copied by hand.
 - A fact left out is a failure, never a silent gap: a command or a refusal code whose variant has no arm in its `match` fails `moon check --deny-warn`, and a command without text fails `check`.
 - The same description parses argv (`Help::parse`), so help and parser never disagree.
+- A command's verbs are the `values` of its positional `verb` ([handle](help:handle) shows the code).
 - An option that takes several values is declared `repeatable=true` (`--flow a --flow b`), never a comma list; `args.values` holds them in order.
 - The answer is the Markdown as written, never wrapped. Write each paragraph on one line.
 
@@ -340,10 +338,63 @@ The process holds nothing: the truth lives in the world (files, other CLIs, the 
 A command is data: argv is parsed into a `Request`, one function `handle` answers it with an `Answer`, and the CLI only carries them.
 
 - `Request` and `Answer` are enums in a pure package. The `Answer` is the JSON the command prints ([output](help:output)); a refusal is an `Answer` too.
-- Every command runs through one function, `async fn handle(Request) -> Answer`, in the effect package: the package that reads the world, asks the pure packages, and acts.
+- Every command runs through one function, `async fn handle(Request) -> Answer`, in the effect package ([packages](help:packages)).
 - The binary is: parse (`Help::parse`), `Request`, a transport, `Answer`, print, exit code. The transport is in-process (a call to `handle`) or HTTP to a server's `handle` ([serve](help:serve)); nothing else differs.
 - The HTTP API's bodies are `Request` and `Answer` themselves: there is no second schema of the API to keep in step.
-- The exit code and the HTTP status are both derived from the refusal, in the pure package that holds the refusal codes, so a local run and a remote call answer the same: same JSON, same exit code.
+- The exit code and the HTTP status are both derived from the refusal, in the pure package that holds the refusal codes, so a local run and a remote call answer the same JSON and exit code.
+
+#### A command with verbs
+
+`Help::parse` refuses a verb not among the `values`; `value` is the skeleton's, in `cmd/main/main.mbt`, where `core`'s types are `@core.Request` and `@core.NoteVerb`.
+
+```moonbit
+/// In `core`: one variant per command, its verbs an enum of their own.
+#derive(Eq, Debug)
+pub(all) enum Request {
+  Note(NoteVerb)
+}
+
+#derive(Eq, Debug)
+pub(all) enum NoteVerb {
+  Add(text~ : String)
+  Remove(id~ : String)
+}
+
+/// In `cmd/main`, as all below.
+pub(all) enum Command {
+  Note
+}
+
+pub impl @help.Command for Command with fn help(self) {
+  match self {
+    Note =>
+      @help.CommandHelp::new(
+        "note",
+        group="Run by the agent",
+        text="Adds or removes a note.",
+        args=[
+          @help.Arg::positional("verb", help="What to do.", values=[
+            ("add", "Takes `--text`."),
+            ("remove", "Takes `--id`."),
+          ]),
+          @help.Arg::option("text", help="The note's text."),
+          @help.Arg::option("id", help="The note's id."),
+        ],
+      )
+    // …
+  }
+}
+
+/// `Run(Note, args)` as its `Request`, or a `usage` refusal's message.
+pub fn note(args : @argparse.Matches) -> Result[Request, String] {
+  match (value(args, "verb"), value(args, "text"), value(args, "id")) {
+    ("add", text, _) if text != "" => Ok(Note(Add(text~)))
+    ("remove", _, id) if id != "" => Ok(Note(Remove(id~)))
+    ("add", _, _) => Err("`note add` takes `--text <text>`")
+    _ => Err("`note remove` takes `--id <id>`")
+  }
+}
+```
 
 #### Their JSON
 
@@ -368,11 +419,10 @@ Every tool has the core; a database, a server, jobs, streams, sessions, operator
 - **The core**, in every tool: the pure packages, `handle` ([handle](help:handle)), the help, the gate, the fits (slimfit, truefit, docfit).
 - **The capabilities**: `db` ([database](help:database)), `postgres`, the same store on Postgres for many servers sharing one database ([database](help:database)), `serve` ([serve](help:serve)), `jobs` ([jobs](help:jobs)), `stream` ([streams](help:streams)), `session` ([sessions](help:sessions)), `operators` ([operators](help:operators)), `support` ([support](help:support)). A tool has one store, `db` or `postgres`, never both. `jobs` needs a store; `session` and `operators` need a store and `serve`; `support` needs a store, `serve`, `session` and `operators`.
 - The rules of the database, HTTP and listening hold only for a tool with a store or `serve`; a core tool has none of them.
-- A tool records its choice in a file at its root, so what it chose is read, never guessed.
 
 #### The libraries
 
-On MoonBit's native target each capability rests on one library, pinned in the tool's `moon.mod`:
+On MoonBit's native target each capability but `support` rests on one library, pinned in the tool's `moon.mod`:
 
 - `db`: `moonbitstack/moonsqlite@0.4.3`, SQLite vendored, so no host library is needed.
 - `postgres`: `moonbit-community/postgres@0.1.4`, a pure MoonBit async client and pool.
@@ -380,13 +430,12 @@ On MoonBit's native target each capability rests on one library, pinned in the t
 - `jobs`: a row in the store, its runner a process of `moonbitlang/async`'s `process`.
 - `stream`: one JSON line per event over `moonbitlang/async`'s HTTP and stdout.
 - `session`, `operators`: `moonbitlang/x`'s `jwt` and `crypto`, and core's `env.rand`.
-- `support`: `db`'s tables.
 
 That runtime is async throughout: `handle` is an `async fn`, the binary's `main` too.
 
 #### The runtime
 
-What every tool would otherwise write again (opening and migrating the store, the HTTP transport and server, the job runner, the stream) belongs in one runtime, kept in tide-cli, with only the capabilities a tool chose. `tide-cli add <capability>` copies a capability's runtime into the tool, each file headed as the skeleton's, records the choice in tide-cli.toml's `capabilities`, and imports the capability's library; `tide-cli upgrade` rewrites the copy when tide-cli's changes. Until tide-cli adds a capability (`tide-cli add --help` lists those it does), a tool that needs it builds it on the library above, in its effect package, by the rules of its topic.
+What every tool would otherwise write again (opening and migrating the store, the HTTP transport and server, the job runner, the stream) belongs in one runtime, kept in tide-cli, with only the capabilities a tool chose. `tide-cli add <capability>` copies it into the tool and records the choice, and `tide-cli upgrade` rewrites the copy. Until tide-cli adds a capability (`tide-cli add --help` lists those it does), a tool that needs it builds it on the library above, in its effect package, by the rules of its topic.
 
 A tool's own code is its `Request` and `Answer`, its `handle`, its list of migrations, its commands. The runtime's copy is never edited in the tool: code edited in each tool cannot be brought back to one home.
 
@@ -558,10 +607,8 @@ A tool with `support` answers its users: a user sends feedback from the app, whi
 
 A tool is kept aligned with these rules by tide-cli itself: it reads a tool's repository and answers how it has drifted, each drift with its fix.
 
-- `tide-cli doctor` reads any tool's repository and answers its drift from the current rules, each finding with its rule and its fix: a file of the skeleton edited under its header or not as this tide-cli writes it, a missing step of the gate, a binary with no `doctor` or no stamped `--version`, a tool off the help library or the output contract, no README or skill, a `.agent-cli-rev` other than the commit tide-cli pins, and, in tide-cli's own repository, a newer agent-cli commit. It reads the files alone, so a tool made by hand is read as one `new` made.
+- `tide-cli doctor` answers the drift (its `--help` lists the rules it reads), `tide-cli next --all` the same as tasks.
 - Not read yet, and checked by hand meanwhile: a public function of a pure package that `moon prove` can read and has no contract; a pure package doing I/O; a write with no `undo` or `--dry-run`. A deliberate departure is to be declared in the tool's own file at its root, with the rule it departs from and the decision record that decides it, which must exist; until `doctor` reads that file, a departure is answered by its finding. One only written in a decision record's prose is drift: prose cannot be checked.
-- `tide-cli next --all` answers the same drift as tasks, in the form factorium's idle runs file, one per rule; a tool's `factorium.toml` runs it in `[idle]` after `tide-cli --version`. tide-cli never files an issue itself.
-- Each file `tide-cli new` writes is headed `generated by tide-cli, do not edit`, with the hash of what it holds. While it holds that, it is tide-cli's, and `upgrade` rewrites it whole; to make it the tool's own, delete the line. One whose rest is what this tide-cli writes is current whatever skeleton its header names.
 
 ### `tide-cli help every-tool`
 
@@ -580,6 +627,8 @@ Test on every change, and before anything else when something is reported broken
 #### Where tests go
 
 - `moon test --target native` runs them: a blackbox test of a package's public functions in a `_test.mbt` file, a whitebox test in a `_wbtest.mbt` file.
+- Run one file by its path, `moon test --target native core/core_test.mbt`, and one test by adding `-f '<name>'`, a glob over the test's whole name, never a file's.
+- A run that matches no test prints `Total tests: 0, passed: 0, failed: 0.` and exits 0: a red or a green counts only with its number of tests read.
 - A test crosses the seam a caller crosses: a pure package's public functions, or the binary's arguments, stdout and exit code. One that reaches a private part, or breaks on a refactor that kept behaviour, tests past the interface: move it to the seam.
 - Run the real binary, the one `moon build --target native` builds, with `@process.run` in an `async test`; assert its JSON and its exit code.
 - An expected value comes from outside the code: a literal worked by hand, the spec's example, the other CLI's real output. Prefer `assert_eq` for a stable result; an `inspect` snapshot is refreshed by `moon test --update`, so read its diff as you would code. A `@quickcheck` property states a property (a round trip, an order, a bound); one that recomputes the answer the code's way passes by construction.
@@ -602,7 +651,7 @@ Test on every change, and before anything else when something is reported broken
 #### Red, green, refactor
 
 - One behaviour per cycle, a tracer bullet: one failing test at one seam, the least code that passes it, then the next. Tests written all ahead test a shape you imagined.
-- Red is seen, not assumed: run it and read it fail on its own assertion, not on a compile error or a missing stand-in. Where the test or check already exists, break the code or its input once and watch that one go red, naming what you broke. In a pure package the red may be a contract `moon prove` refuses ([prove](help:prove)).
+- Red is seen, not assumed: run it and read it fail on its own assertion, not on a compile error or a missing stand-in. Where the test or check already exists, break the code or its input once and watch that one go red, naming what you broke.
 - Refactor only on green, with the tests as they are; the gate runs after.
 
 ### `tide-cli help diagnose`
@@ -622,7 +671,6 @@ One `gate.sh` is the definition of "may land", the same wherever it runs.
 
 It runs the moon at `$HOME/.moon/bin`, and fails unless `moon version` prints what `.moon-version` pins: moving the toolchain is a change of its own. Then, all for the native target: `moon fmt --check`, `moon check --deny-warn`, `moon prove`, the tests, run by `slimfit check` in place of `moon test`, and a release build, `moon build --release`, then `packaging/release.sh dry`, the build the tool's `[cut]` releases (the script's header says each mode); then the other fits: `docfit check` and `truefit contract`. It trusts nobody's `PATH` but the toolchain's.
 
-- A warning is an error: `--deny-warn` is what makes a table's missing variant ([packages](help:packages)) fail.
 - `moon prove` runs alone, before the tests: beside them it shares the cores, and its time measures them.
 - The last step of a change, before the gate: `moon info && moon fmt`, then read the `.mbti` diff.
 

@@ -1,0 +1,6 @@
+// A command with two verbs, from its help to its `Request`: verbs.mbt is the
+// example `tide-cli help handle` prints, embedded by rules/moon.pkg.
+import {
+  "sunfmin/tide-cli/help",
+  "moonbitlang/core/argparse",
+}
