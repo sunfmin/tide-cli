@@ -35,6 +35,7 @@ pub(all) enum Rule {
   Gate
   GateStep
   Toolchain
+  Release
   Doctor
   Version
   Help

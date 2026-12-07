@@ -1,19 +1,23 @@
 #!/bin/sh
-# One version of tide-cli, for macOS arm64 only (ADR 0006): this repo builds
-# it; sunfmin/homebrew-tap's release workflow, run with `archs=arm64`, signs,
-# notarizes and publishes it. factorium.toml's cut step runs
-# `packaging/release.sh cut $FACTORIUM_VERSION` in a worktree at the base's
-# tip, then factorium tags what it left at HEAD and `brew upgrade`s the formula.
+# One version of the tool this repository builds, for macOS arm64 only
+# (tide-cli's ADR 0006): this repo builds it; sunfmin/homebrew-tap's release
+# workflow, run with `archs=arm64`, signs, notarizes and publishes it. The
+# tool's name is the last part of moon.mod's `name`, so tide-cli and every
+# tool `tide-cli new` makes run this same script. factorium.toml's cut step
+# runs `packaging/release.sh cut $FACTORIUM_VERSION` in a worktree at the
+# base's tip, then factorium tags what it left at HEAD and `brew upgrade`s
+# the formula.
 #
 #   release.sh build <vX.Y.Z[-pre]> <outdir>
 #                             install the moon .moon-version pins when
 #                             $HOME/.moon/bin has none (the tap's runner has
-#                             none) and update its registry index, build cmd/main for native with the tag's
-#                             version stamped (RELEASE_VERSION, read by
-#                             scripts/version.sh; moon.mod is not edited), check
-#                             it is arm64 and `tide-cli --version` says it:
-#                             <outdir> holds `tide-cli` and the formula
-#                             `tide-cli.rb`, its url and sha256 left as @URL@
+#                             none) and update its registry index, build
+#                             cmd/main for native with the tag's version
+#                             stamped (RELEASE_VERSION, read by
+#                             scripts/version.sh; moon.mod is not edited),
+#                             check it is arm64 and `<name> --version` says
+#                             it: <outdir> holds `<name>` and the formula
+#                             `<name>.rb`, its url and sha256 left as @URL@
 #                             and @SHA256@ for the tap to fill in. Signs
 #                             nothing, needs no secret.
 #   release.sh cut <vX.Y.Z>   build, push the tag to origin, run the tap's
@@ -26,10 +30,11 @@
 #   release.sh moon           install the moon .moon-version pins, as build
 #                             does, on this host: macOS arm64, Linux or
 #                             Windows (Git Bash, through moon's PowerShell
-#                             installer); what .github/workflows/platforms.yml
-#                             runs on each of GitHub's runners (ADR 0018)
+#                             installer); what a CI runner runs before the
+#                             tests (tide-cli's ADR 0018)
 #   release.sh dry [<outdir>] what the gate runs: build at the development form
-#                             X.Y.Z+<commits>.g<commit>[.dirty] into <outdir>
+#                             X.Y.Z+<commits>.g<commit>[.dirty] (X.Y.Z+0.dirty
+#                             before the first commit) into <outdir>
 #                             (a temporary directory, removed after, when none
 #                             is given),
 #                             check the formula, publish nothing
@@ -38,7 +43,10 @@ cd "$(dirname "$0")/.."
 PATH="$HOME/.moon/bin:$PATH"
 export PATH
 
-NAME=tide-cli
+NAME=$(sed -n 's/^name = "\(.*\)"$/\1/p' moon.mod)
+NAME=${NAME##*/}
+# The formula's class: the name in CamelCase, as Homebrew names it.
+CLASS=$(printf '%s\n' "$NAME" | awk -F- '{ for (i = 1; i <= NF; i++) printf "%s%s", toupper(substr($i, 1, 1)), substr($i, 2) }')
 REPO=https://github.com/sunfmin/$NAME
 TAP=sunfmin/homebrew-tap
 ARCHS=arm64
@@ -128,8 +136,9 @@ build() {
         exit 1
     }
     desc=$(sed -n 's/^description = "\(.*\)"$/\1/p' moon.mod)
+    [ -n "$desc" ] || desc=$NAME
     cat >"$2/$NAME.rb" <<FORMULA
-class TideCli < Formula
+class $CLASS < Formula
   desc "$desc"
   homepage "$REPO"
   url "@URL@"
@@ -183,7 +192,7 @@ push_tag() {
 }
 
 # latest_run <tag>: the id of the newest run of the tap's release.yml on
-# tide-cli <tag>, or nothing.
+# $NAME <tag>, or nothing.
 latest_run() {
     gh run list -R "$TAP" --workflow release.yml --event workflow_dispatch --limit 50 \
         --json databaseId,displayTitle \
@@ -215,8 +224,9 @@ dry)
         exit 1
     }
     build "" "$out"
-    printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+\+[0-9]+\.g[0-9a-f]+(\.dirty)?$' || {
-        echo "release: $out/$NAME --version says '$version', not X.Y.Z+<commits>.g<commit>[.dirty]" >&2
+    # +0.dirty: a repository with no commit yet, as `tide-cli new` leaves it.
+    printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+\+([0-9]+\.g[0-9a-f]+(\.dirty)?|0\.dirty)$' || {
+        echo "release: $out/$NAME --version says '$version', not X.Y.Z+<commits>.g<commit>[.dirty] or X.Y.Z+0.dirty" >&2
         exit 1
     }
     echo "release: dry ok ($NAME $version, $ARCHS, $out)"

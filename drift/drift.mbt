@@ -7,6 +7,7 @@ pub(all) enum Rule {
   Gate
   GateStep
   Toolchain
+  Release
   Doctor
   Version
   Help
@@ -26,6 +27,7 @@ pub fn Rule::all() -> Array[Rule] {
     Gate,
     GateStep,
     Toolchain,
+    Release,
     Doctor,
     Version,
     Help,
@@ -45,6 +47,7 @@ pub impl @help.Table for Rule with fn code(self) {
     Gate => "gate"
     GateStep => "gate_step"
     Toolchain => "toolchain"
+    Release => "release"
     Doctor => "doctor"
     Version => "version"
     Help => "help"
@@ -64,10 +67,11 @@ pub impl @help.Table for Rule with fn help(self) {
     Skeleton =>
       "A file headed as the skeleton's, its hash holding, is not what this tide-cli's skeleton writes: an older skeleton (or an older copy of tide-cli's `help/` and `output/`) wrote it, or this skeleton writes no such file."
     Gate => "There is no `gate.sh`, the one definition of \"may land\"."
-    GateStep =>
-      "`gate.sh` lacks one of its steps: `moon fmt --check`, `moon check --deny-warn`, `moon prove`, `slimfit check`, `moon build --release`, `docfit check`, `truefit contract`."
+    GateStep => "`gate.sh` lacks one of the steps [gate](help:gate) names."
     Toolchain =>
       "There is no `.moon-version`, or `gate.sh` does not hold `moon version` to it."
+    Release =>
+      "No `packaging/release.sh`, no `[cut]` in `factorium.toml`, or `gate.sh` runs no `packaging/release.sh dry`."
     Doctor => "No source of the tool names a command `\"doctor\"`."
     Version =>
       "The binary's `--version` is not stamped: its package has no pre-build writing the version, or no source answers `\"--version\"`."
@@ -166,6 +170,7 @@ pub fn findings(
   let found = []
   found.push_iter(skeleton_findings(files).iter())
   found.push_iter(gate_findings(files).iter())
+  found.push_iter(release_findings(files).iter())
   found.push_iter(binary_findings(files).iter())
   found.push_iter(document_findings(files).iter())
   found.push_iter(agent_cli_findings(files, newest_agent_cli).iter())
@@ -303,6 +308,45 @@ fn gate_findings(files : Map[String, String]) -> Array[Finding] {
       rule: Toolchain,
       finding: "`gate.sh` does not hold `moon version` to `.moon-version`",
       fix: "fail `gate.sh` unless `moon version` prints what `.moon-version` holds, as `tide-cli help gate` says",
+      files: ["gate.sh"],
+    })
+  }
+  found
+}
+
+///|
+/// Where a tool's release script is.
+let release_script : String = "packaging/release.sh"
+
+///|
+/// The release: `packaging/release.sh`, a `[cut]` in `factorium.toml`
+/// running it, and the gate running its `dry`.
+fn release_findings(files : Map[String, String]) -> Array[Finding] {
+  let found = []
+  let name = tool_name(files)
+  if !files.contains(release_script) {
+    found.push({
+      rule: Release,
+      finding: "there is no `\{release_script}`, which builds and releases the tool",
+      fix: "run `tide-cli upgrade`, which writes it (\{fresh(name, release_script)})",
+      files: [release_script],
+    })
+  }
+  let factorium = files.get("factorium.toml").unwrap_or("")
+  if !factorium.split("\n").any(line => line.trim() == "[cut]") {
+    found.push({
+      rule: Release,
+      finding: "`factorium.toml` has no `[cut]`, so factorium never releases the tool",
+      fix: "add the `[cut]` that `tide-cli new` writes, running `\{release_script} cut $FACTORIUM_VERSION` for the formula `sunfmin/tap/\{name}` (\{fresh(name, "factorium.toml")})",
+      files: ["factorium.toml"],
+    })
+  }
+  if files.get("gate.sh") is Some(gate) &&
+    !commands(gate).iter().any(line => line.contains("release.sh dry")) {
+    found.push({
+      rule: Release,
+      finding: "`gate.sh` does not run `\{release_script} dry`, so a change may land that the cut cannot build",
+      fix: "add `\{release_script} dry` to `gate.sh` after the release build, as `tide-cli help gate` places it",
       files: ["gate.sh"],
     })
   }
