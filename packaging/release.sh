@@ -59,7 +59,7 @@ MOONC=1.0.0-rc1+3c0520448
 # only when the stamp is missing (its input is moon.mod), so build removes a
 # stamp that is not the one this build wants, and a release's build removes
 # its own after: a development build on an unchanged tree reuses the last
-# one (tide-cli#50).
+# one.
 STAMP=cmd/main/version.mbt
 
 usage() {

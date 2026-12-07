@@ -42,7 +42,7 @@ It may refuse, naming every fault at once, writing nothing, and exiting 1 with `
 - `not_empty`: The target directory exists and holds something: `new` writes only into a directory that is missing or empty, so it never overwrites anything.
 - `not_a_directory`: The target is a file, not a directory.
 - `no_skeleton`: `upgrade` and `add` found no tide-cli.toml recording a `skeleton`: they rewrite only what `tide-cli new` wrote, and `tide-cli doctor` answers what a tool made by hand lacks.
-- `newer_skeleton`: tide-cli.toml records a skeleton newer than this tide-cli's, 14: upgrade tide-cli first.
+- `newer_skeleton`: tide-cli.toml records a skeleton newer than this tide-cli's, 15: upgrade tide-cli first.
 - `unknown_capability`: `add` names a capability tide-cli does not add yet: it adds `db`, `postgres`, `serve`, `stream`, `jobs`, `session`, `operators`, `support`; the others come each with its own layer (ADR 0001).
 - `one_store`: A tool has one store, `db` or `postgres`: `add` refuses what would give it the other, `jobs` (which brings `db`) among them.
 - `needs_capability`: `session` and `operators` need `db` and `serve`, and `support` all four, added first.
@@ -669,7 +669,7 @@ When a tool is reported broken, build the loop before any theory: one command th
 
 One `gate.sh` is the definition of "may land", the same wherever it runs.
 
-It runs the moon at `$HOME/.moon/bin`, and fails unless `moon version` prints what `.moon-version` pins: moving the toolchain is a change of its own. Then, all for the native target: `moon fmt --check`, `moon check --deny-warn`, `moon prove`, the tests, run by `slimfit check` in place of `moon test`, `packaging/release.sh dry`, the build the tool's `[cut]` releases (the script's header says each mode), then a release build of every package, `moon build --release`, which reuses the binary `dry` built; then the other fits: `docfit check` and `truefit contract`. It trusts nobody's `PATH` but the toolchain's.
+It runs the moon at `$HOME/.moon/bin`, and fails unless `moon version` prints what `.moon-version` pins: moving the toolchain is a change of its own. Then, all for the native target: `moon fmt --check`, `moon check --deny-warn`, `moon prove`, the tests, run by `slimfit check` in place of `moon test`, `packaging/release.sh dry`, the build the tool's `[cut]` releases (the script's header says each mode), then `moon build --release`, reusing its binary; then the other fits: `docfit check` and `truefit contract`. It trusts nobody's `PATH` but the toolchain's.
 
 - `moon prove` runs alone, before the tests: beside them it shares the cores, and its time measures them.
 - The last step of a change, before the gate: `moon info && moon fmt`, then read the `.mbti` diff.
