@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "every byte XORed and ORed, no early exit",
+  "source": "docs/adr/0009-sessions-sign-with-moonbitlang-x-jwt-and-take-os-random-bytes.md:10",
+  "why": "how mooncrypt's spec.eq compares, a property of another library"
+}

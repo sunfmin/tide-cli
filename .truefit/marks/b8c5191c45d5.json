@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**The headers' versions as the record**: a tool may delete every header, and the newest header is not the skeleton the tool was brought to; the record would be many facts, not one.",
+  "source": "docs/adr/0008-a-tool-records-its-skeleton-in-tide-cli-toml.md:7",
+  "why": "a considered option the ADR turned down, not a behaviour of tide-cli"
+}

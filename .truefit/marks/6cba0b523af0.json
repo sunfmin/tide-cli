@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**A user's place as a role below `viewer`**: a role admits every command below it, and `support tickets` is a `viewer`'s that no user may read.",
+  "source": "docs/adr/0017-support-keeps-tickets-and-the-inbox-in-db-and-puts-users-beside-operators.md:16",
+  "why": "a considered option the ADR turned down, not a behaviour of tide-cli"
+}

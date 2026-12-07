@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "The signature is checked before `exp`, so an expired token is `Expired` only under a key that verifies, and a forged one fails every key.",
+  "source": "docs/adr/0009-sessions-sign-with-moonbitlang-x-jwt-and-take-os-random-bytes.md:14",
+  "why": "the order of verify's checks, which a run could break: an expired forgery read as expired"
+}

@@ -243,6 +243,44 @@ says = "the core's `Request::users`, one exhaustive `match`, declares the comman
 source = "docs/adr/0017-support-keeps-tickets-and-the-inbox-in-db-and-puts-users-beside-operators.md:11"
 check = ["test tide-cli add support gives a tool with db and serve and session and operators its support and the tool's gate stays green; a command added to Request without saying whether users run it does not compile"]
 
+[[promise]]
+name = "the-first-session-key-signs"
+says = "The runtime tries each of `<NAME>_SESSION_KEYS` in turn, going on only past `InvalidToken(\"JWT signature verification failed\")`; the first key signs."
+source = "docs/adr/0009-sessions-sign-with-moonbitlang-x-jwt-and-take-os-random-bytes.md:14"
+check = ["test a key is rotated by putting the new one first: old tokens verify and new ones are signed by it", "test a token forged or tampered with is bad_credential; one past its time is credential_expired"]
+
+[[promise]]
+name = "a-forged-token-is-never-expired"
+says = "The signature is checked before `exp`, so an expired token is `Expired` only under a key that verifies, and a forged one fails every key."
+source = "docs/adr/0009-sessions-sign-with-moonbitlang-x-jwt-and-take-os-random-bytes.md:14"
+check = ["test a token forged or tampered with is bad_credential; one past its time is credential_expired"]
+
+[[promise]]
+name = "a-lease-is-beaten-only-by-its-runner"
+says = "Its row records its process id, read from the C library, so a lease is beaten only by the runner that holds it."
+source = "docs/adr/0013-a-job-is-a-row-its-runner-a-process-and-jobs-brings-db-and-stream.md:9"
+check = ["test a lease is beaten only by the runner that holds it"]
+why = "a beat is one UPDATE whose WHERE names the job, its runner's pid and `running`, run alone in one write transaction of the store: no order of runners can make it renew a lease another holds, so a test of the statement keeps it"
+why_forever = true
+
+[[promise]]
+name = "postgres-offers-db-s-names"
+says = "Its runtime `postgres/` offers what `db/` does by the same names (`open`, `Store::read`, `write`, `changes`, `dump`, `Tx::change`, `cursor`, the same `StoreError` and `no_store_url` beside it), and the tool imports it as `@db`"
+source = "docs/adr/0014-postgres-is-db-s-interface-on-a-connection-per-transaction.md:3"
+check = ["test tide-cli add postgres gives a new tool its store on Postgres and the tool's gate stays green; each test on a cluster of its own removed after"]
+
+[[promise]]
+name = "a-revoke-ends-every-chain-of-its-user"
+says = "A revoke ends every chain of its user and needs no table of its own."
+source = "docs/adr/0015-a-session-is-a-chain-of-refresh-tokens-in-db-verified-by-every-request.md:5"
+check = ["test revoke ends every session of the user and its access tokens are refused by another process's store; its dry run ends nothing"]
+
+[[promise]]
+name = "stdout-is-the-same-bytes-on-every-host"
+says = "stdout is the same bytes on every host, as the output contract is what an agent reads"
+source = "docs/adr/0018-linux-and-windows-build-on-github-s-runners-intel-macos-has-no-moon.md:10"
+check = ["test tide-cli --help answers the index, as help with no topic does"]
+
 # The simulations, both under each seed (scripts/sim): processes that open
 # one fresh Postgres store at once, running postgres/'s own `migrate` against
 # a stand-in of the store; then two runners taking on one job (jobs/), its

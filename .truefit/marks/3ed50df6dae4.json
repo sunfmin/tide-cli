@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "Its row records its process id, read from the C library, so a lease is beaten only by the runner that holds it.",
+  "source": "docs/adr/0013-a-job-is-a-row-its-runner-a-process-and-jobs-brings-db-and-stream.md:9",
+  "why": "a lease renewed by a runner that does not hold it would keep a lost job from reading lost"
+}

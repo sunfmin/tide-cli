@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "Its runtime `postgres/` offers what `db/` does by the same names (`open`, `Store::read`, `write`, `changes`, `dump`, `Tx::change`, `cursor`, the same `StoreError` and `no_store_url` beside it), and the tool imports it as `@db`: the store's commands, refusals and tests are the templates' `{{#store}}` sections, kept with either store, and only what differs (SQLite's default path, Postgres's URL with no default) is in `{{#db}}` or `{{#postgres}}`.",
+  "source": "docs/adr/0014-postgres-is-db-s-interface-on-a-connection-per-transaction.md:3",
+  "why": "a tool's templates compile and pass against either store only if postgres/ offers db/'s names"
+}

@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Intel macOS has no moon: cli.moonbitlang.com answers 403 for `moonbit-darwin-x86_64.tar.gz` at the pinned moonc, `latest` and `nightly`, and its installer refuses every Darwin but arm64.",
+  "source": "docs/adr/0018-linux-and-windows-build-on-github-s-runners-intel-macos-has-no-moon.md:14",
+  "why": "a property of another system (the Postgres driver, moonbitlang's download site), not a behaviour of tide-cli"
+}

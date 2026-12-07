@@ -84,6 +84,19 @@ async test "a job past its lease reads lost with no runner to notice and is take
 }
 
 ///|
+async test "a lease is beaten only by the runner that holds it" {
+  with_jobs(store => {
+    let id = queue(store, { "command": "tick" })
+    guard claim(store, Some(id), 1, 4) is Some(_) else { fail("not taken") }
+    expire(store, id)
+    beat(store, id, 2)
+    assert_eq(state(store, id).status, "lost")
+    beat(store, id, 1)
+    assert_eq(state(store, id).status, "running")
+  })
+}
+
+///|
 async test "a job lost in a step that cannot be repeated fails, saying which" {
   with_jobs(store => {
     let id = queue(store, { "command": "pay" })
