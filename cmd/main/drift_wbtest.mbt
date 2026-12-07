@@ -178,6 +178,27 @@ async test "tide-cli doctor finds the moon not pinned" {
 }
 
 ///|
+async test "tide-cli doctor finds an idle line that does not source scripts/moon-path" {
+  let root = scratch()
+  defer @async.protect_from_cancel(() => remove_scratch(root))
+  let dir = fresh(root)
+  // factorium.toml as skeleton 13 wrote it, a seed upgrade never rewrites.
+  let factorium = @fs.read_text("\{dir}/factorium.toml")
+  @fs.write_text(
+    "\{dir}/factorium.toml",
+    factorium.replace(old=". scripts/moon-path && ", new=""),
+    create_mode=CreateOrTruncate,
+  )
+  let answer = found(doctor(dir))
+  assert_eq(answer.map(f => f.0), ["toolchain"])
+  assert_true(answer[0].1.contains("`[idle] tasks`"), msg=answer[0].1)
+  assert_true(
+    answer[0].2.contains("start `tasks` with `. scripts/moon-path && `"),
+    msg=answer[0].2,
+  )
+}
+
+///|
 async test "tide-cli doctor finds no doctor command" {
   let root = scratch()
   defer @async.protect_from_cancel(() => remove_scratch(root))

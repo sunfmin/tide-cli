@@ -64,6 +64,11 @@ options(
       "command": ":embed -i $input -o $output --name t_gate_sh",
     },
     {
+      "input": "templates/scripts/moon-path.tmpl",
+      "output": "embedded_t_scripts_moon_path.mbt",
+      "command": ":embed -i $input -o $output --name t_scripts_moon_path",
+    },
+    {
       "input": "templates/gitignore.tmpl",
       "output": "embedded_t_gitignore.mbt",
       "command": ":embed -i $input -o $output --name t_gitignore",

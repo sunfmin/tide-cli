@@ -221,6 +221,54 @@ async test "tide-cli new sets a tool up whose gate is green as written" {
 }
 
 ///|
+/// The `[idle] tasks` line of the tool at `dir`, as its `factorium.toml`
+/// holds it.
+async fn idle_tasks(dir : String) -> String {
+  let factorium = @fs.read_text("\{dir}/factorium.toml")
+  for line in factorium.split("\n") {
+    if line.strip_prefix("tasks = \"") is Some(rest) {
+      return rest.trim_end(chars="\"").to_owned()
+    }
+  }
+  fail("no tasks line: \{factorium}")
+}
+
+///|
+async test "a new tool's idle line finds moon under the daemon's PATH, which has none" {
+  // factorium's daemon is launchd's on a Mac: no Windows host runs it.
+  if @env.get_env_var("OS") is Some("Windows_NT") {
+    println("not run: factorium runs no idle line on Windows")
+    return
+  }
+  let root = scratch()
+  defer @async.protect_from_cancel(() => remove_scratch(root))
+  let dir = fresh(root)
+  // Each program the line runs, a stand-in that needs moon, as slimfit's
+  // moonbit suite does to build and test.
+  let stubs = "\{root}/bin"
+  @fs.mkdir(stubs)
+  for program in ["tide-cli", "slimfit", "truefit", "docfit"] {
+    @fs.write_text(
+      "\{stubs}/\{program}",
+      "#!/bin/sh\nexec moon version >/dev/null\n",
+      permission=0o755,
+    )
+  }
+  let home = @env.get_env_var("HOME").unwrap_or("")
+  let ran = @process.run(
+    "/bin/sh",
+    ["-c", idle_tasks(dir)],
+    cwd=dir,
+    inherit_env=false,
+    extra_env={ "HOME": home, "PATH": "\{stubs}:/usr/bin:/bin" },
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=_ => true,
+  )
+  assert_eq(ran.exit_code, 0, msg=ran.stderr_text())
+}
+
+///|
 async test "tide-cli new --dry-run writes nothing" {
   let root = scratch()
   defer @async.protect_from_cancel(() => remove_scratch(root))
