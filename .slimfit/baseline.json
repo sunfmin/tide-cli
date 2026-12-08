@@ -28,6 +28,14 @@
       "commits_90d": 7,
       "commits_total": 7,
       "reason": "Deep enough: serve, call and call_stream, with path, api and say, hide HTTP, the drain, request ids, the log, multipart both ways, size bounds and chunked streams both at once. Server and client share the wire's form (path, parsed, the multipart naming), so splitting them would spread one format over two modules. Its churn is each capability's landing: files, streams, the bearer token"
+    },
+    {
+      "suite": "moonbit",
+      "file": "rules/rules.mbt",
+      "prod_lines": 245,
+      "commits_90d": 15,
+      "commits_total": 15,
+      "reason": "Deep enough: manual, skill and topics hide how a topic is assembled from agent-cli's common part and its MoonBit form, links renamed. Most of the file is the commands' help, whose one home is beside Command; its churn is that text changing with each command and capability, as the rules ask (help changes in the commit of its command). Moving the text to files of its own would move lines, not deepen the module"
     }
   ],
   "kept_spans": [
