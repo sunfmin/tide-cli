@@ -38,6 +38,14 @@
       "end": 113,
       "hash": "9f3762e8d3aa9285",
       "reason": "run through the built program by cmd/main's tests: 'tide-cli --help answers the index, as help with no topic does', 'tide-cli help refuses a topic that does not exist', 'tide-cli new refuses each fault at once, writing nothing', 'tide-cli doctor finds agent-cli newer than tide-cli's own pin' and 'tide-cli next --all answers in the form of agent-cli's, which factorium's idle reads' assert each command's answer and exit code"
+    },
+    {
+      "suite": "moonbit",
+      "file": "examples/plans/plans.mbt",
+      "start": 155,
+      "end": 212,
+      "hash": "43cb00d357936c97",
+      "reason": "run through the built program by examples/plans' tests: 'plans --help answers the index', 'plans help <topic> answers that topic', 'a refusal is one JSON object and exit 1' and 'an answer is one JSON object and exit 0' assert the dispatch, the refusals and the answers of this example tool, whose store is a stand-in"
     }
   ],
   "measured": {
