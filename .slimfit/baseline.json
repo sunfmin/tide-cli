@@ -64,6 +64,14 @@
       "reason": "run through the built program by examples/plans' tests: 'an answer is one JSON object and exit 0', 'a refusal is one JSON object and exit 1', 'plans help all answers the whole manual' and 'a broken pipe is a quiet end' assert stdout's bytes and the exit code, which a test's own process cannot: refuse exits it"
     }
   ],
+  "kept_levels": [
+    {
+      "suite": "moonbit",
+      "metric": "uncovered_lines",
+      "level": 346.0,
+      "reason": "The rise is the capabilities' runtimes, doctor, upgrade and add: 1416 to 6071 source lines, recorded in one step when the baseline was ratcheted at c316d5699d9c. The share uncovered fell meanwhile, 159 of 462 lines to 346 of 2184, and the count itself from 524. 164 of the 346 are kept spans that tests run through the built program; the rest are mostly single lines, the failure branches of hosts, sockets and Postgres"
+    }
+  ],
   "measured": {
     "moonbit": {
       "uncovered_lines": 346,
