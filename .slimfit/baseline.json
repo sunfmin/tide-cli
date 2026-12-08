@@ -54,6 +54,14 @@
       "end": 78,
       "hash": "fd889b0ba1bb3521",
       "reason": "run through the built program by cmd/main's tests: each 'tide-cli doctor finds ...' test asserts the findings of the files read, and 'tide-cli doctor finds agent-cli newer than tide-cli's own pin' the newest commit read from a stand-in repository, and unchecked where it cannot be read"
+    },
+    {
+      "suite": "moonbit",
+      "file": "output/output.mbt",
+      "start": 9,
+      "end": 34,
+      "hash": "afe3336214b3eeaf",
+      "reason": "run through the built program by examples/plans' tests: 'an answer is one JSON object and exit 0', 'a refusal is one JSON object and exit 1', 'plans help all answers the whole manual' and 'a broken pipe is a quiet end' assert stdout's bytes and the exit code, which a test's own process cannot: refuse exits it"
     }
   ],
   "measured": {
