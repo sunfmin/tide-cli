@@ -1,9 +1,9 @@
 ///|
-/// A tool `plans` as `tide-cli new` writes it, its files alone (no program
+/// A tool `name` as `tide-cli new` writes it, its files alone (no program
 /// run there), in a directory of its own under `root`.
-async fn fresh(root : String) -> String {
-  let dir = "\{root}/plans"
-  for file in @skeleton.files("plans") {
+async fn fresh(root : String, name~ : String = "plans") -> String {
+  let dir = "\{root}/\{name}"
+  for file in @skeleton.files(name) {
     let path = "\{dir}/\{file.0}"
     if path.rev_find("/") is Some(i) {
       @fs.mkdir(path[:i], recursive=true, allow_existing=true)

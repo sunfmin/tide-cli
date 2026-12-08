@@ -35,6 +35,11 @@ options(
       "command": ":embed -i $input -o $output --name common_compose",
     },
     {
+      "input": "agent-cli/crates.md",
+      "output": "embedded_common_crates.mbt",
+      "command": ":embed -i $input -o $output --name common_crates",
+    },
+    {
       "input": "agent-cli/database.md",
       "output": "embedded_common_database.mbt",
       "command": ":embed -i $input -o $output --name common_database",
@@ -48,6 +53,16 @@ options(
       "input": "agent-cli/every-tool.md",
       "output": "embedded_common_every_tool.mbt",
       "command": ":embed -i $input -o $output --name common_every_tool",
+    },
+    {
+      "input": "agent-cli/gate.md",
+      "output": "embedded_common_gate.mbt",
+      "command": ":embed -i $input -o $output --name common_gate",
+    },
+    {
+      "input": "agent-cli/hand-in.md",
+      "output": "embedded_common_hand_in.mbt",
+      "command": ":embed -i $input -o $output --name common_hand_in",
     },
     {
       "input": "agent-cli/handle.md",
@@ -153,6 +168,11 @@ options(
       "input": "topics/gate.md",
       "output": "embedded_gate.mbt",
       "command": ":embed -i $input -o $output --name md_gate",
+    },
+    {
+      "input": "topics/hand-in.md",
+      "output": "embedded_hand_in.mbt",
+      "command": ":embed -i $input -o $output --name md_hand_in",
     },
     {
       "input": "topics/handle.md",

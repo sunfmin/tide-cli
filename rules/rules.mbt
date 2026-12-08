@@ -27,12 +27,20 @@ pub struct Topic {
 
 ///|
 /// The topics tide-cli names otherwise than agent-cli does, which a common
-/// part links to: agent-cli's name, then tide-cli's. tide-cli reads no common
-/// part of these, so every common part it reads has the topic's name.
+/// part links to: agent-cli's name, then tide-cli's.
 let agent_cli_names : Array[(String, String)] = [
   ("crates", "packages"),
   ("flux", "prove"),
 ]
+
+///|
+/// agent-cli's name of the topic, which its common part's file has.
+pub fn Topic::agent_cli_name(self : Topic) -> String {
+  match agent_cli_names.iter().find_first(pair => pair.1 == self.name) {
+    Some((theirs, _)) => theirs
+    None => self.name
+  }
+}
 
 ///|
 /// The topic's Markdown, as the manual answers it: its parts in order, a
@@ -53,11 +61,11 @@ pub fn Topic::markdown(self : Topic) -> String {
 
 ///|
 /// Each topic, in the order the manual lists them, each part embedded when
-/// the package is built, from `agent-cli/<name>.md` or `topics/<name>.md`.
+/// the package is built, from `agent-cli/<agent-cli's name>.md` or `topics/<name>.md`.
 pub fn topics() -> Array[Topic] {
   [
     common("beliefs", common_beliefs),
-    own("packages", md_packages),
+    split("packages", common_crates, md_packages),
     own("prove", md_prove),
     split("output", common_output, md_output),
     split("compose", common_compose, md_compose),
@@ -76,7 +84,8 @@ pub fn topics() -> Array[Topic] {
     split("every-tool", common_every_tool, md_every_tool),
     split("tests", common_tests, md_tests),
     split("diagnose", common_diagnose, md_diagnose),
-    own("gate", md_gate),
+    split("gate", common_gate, md_gate),
+    split("hand-in", common_hand_in, md_hand_in),
     own("release", md_release),
     common("words", common_words),
     own("checklist", md_checklist),
@@ -235,18 +244,29 @@ pub fn manual() -> @help.Help[Command] {
   .constant("EXAMPLE_VERBS", example.trim_end(chars="\n"))
   .constant("HELP_INTERFACE", help_interface.trim())
   .constant("CUT", cut())
+  .constant("SKILL", seed("<tool>", "skills/<tool>/SKILL.md").trim())
 }
 
 ///|
 /// The `[cut]` of the `factorium.toml` that `tide-cli new` writes, its last
 /// section.
 fn cut() -> String {
-  for file in @skeleton.files("<name>") {
-    if file.0 == "factorium.toml" && file.1.find("\n[cut]\n") is Some(at) {
-      return file.1[at:].trim().to_owned()
+  let factorium = seed("<name>", "factorium.toml")
+  guard factorium.find("\n[cut]\n") is Some(at) else {
+    abort("the skeleton's factorium.toml has no [cut]")
+  }
+  factorium[at:].trim().to_owned()
+}
+
+///|
+/// What `path` holds in the tool `name` that `tide-cli new` writes.
+fn seed(name : String, path : String) -> String {
+  for file in @skeleton.files(name) {
+    if file.0 == path {
+      return file.1
     }
   }
-  abort("the skeleton's factorium.toml has no [cut]")
+  abort("the skeleton writes no \{path}")
 }
 
 ///|

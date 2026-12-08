@@ -11,6 +11,6 @@
 
 ### Its interface
 
-```moonbit
+````moonbit
 {const:HELP_INTERFACE}
-```
+````

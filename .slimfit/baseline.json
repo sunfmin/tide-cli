@@ -1,12 +1,12 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 6071,
-      "test_lines": 4766,
-      "tests": 177,
+      "prod_lines": 6086,
+      "test_lines": 4760,
+      "tests": 178,
       "failures": 0,
       "test_seconds": 9.812,
-      "covered_lines": 1838,
+      "covered_lines": 1846,
       "uncovered_lines": 159
     }
   },
@@ -20,12 +20,86 @@
       "commits_90d": 24,
       "commits_total": 24,
       "reason": "Deep enough: a small interface (files, headed/unheaded/hash, good_name, Refusal/Fault, upgrade/add) hides filling templates, resolving capability sections, and writing and reading back hashed headers. Its churn is each capability or skeleton bump adding its rows to files_table, Refusal and Fault::new: the one home of which files a tool gets and why tide-cli refuses. Splitting the refusals into a file of their own would move lines, not deepen the module."
+    },
+    {
+      "suite": "moonbit",
+      "file": "serve/serve.mbt",
+      "prod_lines": 679,
+      "commits_90d": 7,
+      "commits_total": 7,
+      "reason": "Deep enough: serve, call and call_stream, with path, api and say, hide HTTP, the drain, request ids, the log, multipart both ways, size bounds and chunked streams both at once. Server and client share the wire's form (path, parsed, the multipart naming), so splitting them would spread one format over two modules. Its churn is each capability's landing: files, streams, the bearer token"
+    },
+    {
+      "suite": "moonbit",
+      "file": "rules/rules.mbt",
+      "prod_lines": 245,
+      "commits_90d": 15,
+      "commits_total": 15,
+      "reason": "Deep enough: manual, skill and topics hide how a topic is assembled from agent-cli's common part and its MoonBit form, links renamed. Most of the file is the commands' help, whose one home is beside Command; its churn is that text changing with each command and capability, as the rules ask (help changes in the commit of its command). Moving the text to files of its own would move lines, not deepen the module"
+    },
+    {
+      "suite": "moonbit",
+      "file": "postgres/postgres.mbt",
+      "prod_lines": 550,
+      "commits_90d": 7,
+      "commits_total": 7,
+      "reason": "Deep enough: open, read, write, changes and dump hide the driver, the URL, migration under an advisory lock, pruning and cursors, behind the interface db has on SQLite. Migrating is a real seam, filled by Postgres and by sim/. with_cluster stays in the package since add copies it into a tool whose own tests start a cluster"
+    }
+  ],
+  "kept_spans": [
+    {
+      "suite": "moonbit",
+      "file": "setup/setup.mbt",
+      "start": 14,
+      "end": 246,
+      "hash": "311adb57b47ae301",
+      "reason": "run through the built program by cmd/main's tests: 'tide-cli new sets a tool up whose gate is green as written', 'tide-cli new --dry-run writes nothing', 'tide-cli new refuses each fault at once, writing nothing', 'tide-cli upgrade leaves a file whose header was deleted and one edited under it' and 'tide-cli add refuses a capability it does not add, writing nothing' assert the files written and left, the answers and the refusals"
+    },
+    {
+      "suite": "moonbit",
+      "file": "cmd/main/main.mbt",
+      "start": 5,
+      "end": 113,
+      "hash": "9f3762e8d3aa9285",
+      "reason": "run through the built program by cmd/main's tests: 'tide-cli --help answers the index, as help with no topic does', 'tide-cli help refuses a topic that does not exist', 'tide-cli new refuses each fault at once, writing nothing', 'tide-cli doctor finds agent-cli newer than tide-cli's own pin' and 'tide-cli next --all answers in the form of agent-cli's, which factorium's idle reads' assert each command's answer and exit code"
+    },
+    {
+      "suite": "moonbit",
+      "file": "examples/plans/plans.mbt",
+      "start": 155,
+      "end": 212,
+      "hash": "43cb00d357936c97",
+      "reason": "run through the built program by examples/plans' tests: 'plans --help answers the index', 'plans help <topic> answers that topic', 'a refusal is one JSON object and exit 1' and 'an answer is one JSON object and exit 0' assert the dispatch, the refusals and the answers of this example tool, whose store is a stand-in"
+    },
+    {
+      "suite": "moonbit",
+      "file": "setup/read.mbt",
+      "start": 13,
+      "end": 78,
+      "hash": "fd889b0ba1bb3521",
+      "reason": "run through the built program by cmd/main's tests: each 'tide-cli doctor finds ...' test asserts the findings of the files read, and 'tide-cli doctor finds agent-cli newer than tide-cli's own pin' the newest commit read from a stand-in repository, and unchecked where it cannot be read"
+    },
+    {
+      "suite": "moonbit",
+      "file": "output/output.mbt",
+      "start": 9,
+      "end": 34,
+      "hash": "afe3336214b3eeaf",
+      "reason": "run through the built program by examples/plans' tests: 'an answer is one JSON object and exit 0', 'a refusal is one JSON object and exit 1', 'plans help all answers the whole manual' and 'a broken pipe is a quiet end' assert stdout's bytes and the exit code, which a test's own process cannot: refuse exits it"
+    }
+  ],
+  "kept_levels": [
+    {
+      "suite": "moonbit",
+      "metric": "uncovered_lines",
+      "level": 346.0,
+      "reason": "The rise is the capabilities' runtimes, doctor, upgrade and add: 1416 to 6071 source lines, recorded in one step when the baseline was ratcheted at c316d5699d9c. The share uncovered fell meanwhile, 159 of 462 lines to 346 of 2184, and the count itself from 524. 164 of the 346 are kept spans that tests run through the built program; the rest are mostly single lines, the failure branches of hosts, sockets and Postgres"
     }
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 346,
-      "test_seconds": 165.101
+      "uncovered_lines": 347,
+      "test_seconds": 43.689
     }
   }
 }

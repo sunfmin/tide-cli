@@ -181,31 +181,41 @@ Six beliefs, from which every other rule follows.
 
 ### `tide-cli help packages`
 
-A tool is one moon module in MoonBit: pure packages decide, one effect package acts, a thin binary carries the command to it.
+A tool is one workspace: pure packages decide, one effect package acts, a thin binary carries the command to it.
 
-- **Pure packages**, as many as the domain has parts. No I/O: a pure package imports nothing that reads or writes the world (`moonbitlang/core/env`, `moonbitlang/core/async` and its packages). Clock, environment and randomness arrive as arguments. Each is proved ([prove](help:prove)).
-- **One effect package**, holding `async fn handle(Request) -> Answer` ([handle](help:handle)). It reads the world, asks the pure packages what to do, and does it.
-- **One binary package**, `cmd/main`, `pkgtype(kind: "executable")`: parse, `Request`, the transport, `Answer`, print, exit code. moon names the executable after its directory, so the tool's name is given where the binary is installed.
+- **Pure packages**, as many as the domain has parts. No I/O. Clock, environment and randomness arrive as arguments. None is published.
+- **One effect package**, a library holding `handle(Request) -> Answer` ([handle](help:handle)). It reads the world, asks the pure packages what to do, and does it.
+- **One binary package**: parse, `Request`, the transport, `Answer`, print, exit code ([serve](help:serve)).
 
 #### Pure and effect
 
 - A package is pure or it is not: no package is mostly pure. When a change would put I/O in a pure package, the effect package reads it and passes what it read in as an argument.
-- A table is an enum, each fact a variant: a variant left out of a `match` fails `moon check --deny-warn` (`partial_match`), so no fact goes missing silently.
-- A bound is a type whose only constructor checks it (a key's length, a value's size, a version from 1): a struct whose fields are private to its package. Every later function takes the type, so nothing out of bounds gets past the edge.
-- When a format is small (a file format, a number kind), own its reader in a pure package rather than depend on a library `moon prove` cannot check, and record why in a decision. Refuse past a fixed width (`too_large`) rather than add a big-number dependency or wrap.
-- A reader the effect package feeds a chunk at a time lets it choose: whole below a threshold, streamed above, never the whole of stdin read before it decides.
+- A bound is a type whose only constructor checks it (a key's length, a value's size, a version from 1); every later function takes the type, so nothing out of bounds gets past the edge.
+- When a format is small (a file format, a number kind), own its reader in a pure package rather than depend on a library the prover cannot check ([the prover](help:prove)), and record why in a decision. Refuse past a fixed width (`too_large`) rather than add a big-number dependency or wrap.
+- A reader the effect package feeds a chunk at a time lets it choose: whole below a threshold, streamed above, never stdin read to its end at once.
+- The answer is written so that a broken pipe is a quiet end: a reader may close early, and the tool neither crashes nor prints to stderr then.
 
 #### Deep packages
 
-- A pure package earns its place by depth: much deciding behind few functions, where its interface is all a caller must know, contracts, call order and refusals included.
-- Run the deletion test: were the package gone, would every caller re-check what its contracts and types now carry? If not, it only passes through; fold it into its caller.
-- When a package's shape is in question, design it twice: sketch two unlike interfaces (the fewest functions; the effect package's commonest call made one line) and keep the one whose contracts stay smallest while callers need nothing more.
+- A pure package earns its place by depth: much deciding behind few functions, where its interface is all a caller must know, refinements, call order and refusals included.
+- Run the deletion test: were the package gone, would every caller re-check what its refinements now carry? If not, it only passes through; fold it into its caller.
+- When a package's shape is in question, design it twice: sketch two unlike interfaces (the fewest functions; the effect package's commonest call made one line) and keep the one whose refinements stay smallest while callers need nothing more.
 
 #### Dependencies
 
-Dependencies stay few: the toolchain's `moonbitlang/core` (its `argparse`, `json`, `env` and `async`), tide-cli's help package, and, for a tool that chose a capability, the library its topic names ([capabilities](help:capabilities)), each pinned to a version in `moon.mod`.
+Dependencies stay few: the argument parser, the help library, JSON, and, for a tool that chose a capability, the runtime with that capability alone ([capabilities](help:capabilities)).
 
-Reach other systems through their own CLIs, one function per command, the only place that builds its command line. No SDKs, no tokens handled. That function is a real seam, filled twice, by the command and by its stand-in on `PATH`, so it needs no trait: a trait with one implementation is indirection, not a seam.
+Reach other systems through their own CLIs, one module per command, the only place that builds its command line. No SDKs, no tokens handled. That module is a real seam, filled twice, by the command and by its stand-in on `PATH`, so it needs no interface: an interface or generic with one filler is indirection, not a seam.
+
+#### In MoonBit
+
+- The workspace is one moon module, each package a directory with its `moon.pkg`. What the rules above call a refinement is a contract `moon prove` proves ([prove](help:prove)), or a type whose only constructor checks it: a struct whose fields are private to its package.
+- A pure package imports nothing that reads or writes the world: not `moonbitlang/core/env`, nor `moonbitlang/core/async` and its packages.
+- The effect package holds `async fn handle(Request) -> Answer`.
+- The binary package is `cmd/main`, `pkgtype(kind: "executable")`. moon names the executable after its directory, so the tool's name is given where the binary is installed.
+- A table is an enum, each fact a variant: a variant left out of a `match` fails `moon check --deny-warn` (`partial_match`), so no fact goes missing silently.
+- The dependencies are the toolchain's `moonbitlang/core` (its `argparse`, `json`, `env` and `async`), tide-cli's help package, and, for a tool that chose a capability, the library its topic names, each pinned to a version in `moon.mod`.
+- The one place that builds another CLI's command line is a function per command, with no trait.
 
 ### `tide-cli help prove`
 
@@ -328,6 +338,19 @@ A tool whose help is not on the help library yet (a hand-written text of its own
 - When a command changes, its help changes in the same commit.
 - Test it as a stranger: from `--help` and the command's `--help` alone, could an agent that never saw the tool run it?
 
+The whole `skills/<tool>/SKILL.md`, with `<tool>` the tool's name and the description the tool's own:
+
+```markdown
+---
+name: <tool>
+description: Use when a task needs `<tool>`. Say here what it is for, and when an agent should reach for it.
+---
+
+# <tool>
+
+Run `<tool> --help` first: it is the manual, and its only copy. Run `<tool> <command> --help` before a command's first run, and `<tool> doctor` first on a new host.
+```
+
 #### In MoonBit
 
 - The help library is tide-cli's help package, copied into the tool by `tide-cli new` and kept by `upgrade`. It imports nothing but `moonbitlang/core`, so a module tide-cli did not make takes it by copying `help/` from a new tool's scratch directory.
@@ -341,7 +364,7 @@ A tool whose help is not on the help library yet (a hand-written text of its own
 
 ##### Its interface
 
-```moonbit
+````moonbit
 // Generated using `moon info`, DON'T EDIT IT
 package "sunfmin/tide-cli/help"
 
@@ -411,7 +434,7 @@ pub(open) trait Table {
   fn code(Self) -> String
   fn help(Self) -> String
 }
-```
+````
 
 ### `tide-cli help state`
 
@@ -577,10 +600,10 @@ A tool chooses one store when it is built: `db`, SQLite, for a tool whose data l
 
 A store keeps what its writes changed, and anyone reads it from a cursor on: a caller that must notice a change, an agent waiting for one or a GUI showing it at once, follows the changes instead of reading the whole store again and again.
 
-- A write that changed something (`"changed": true`) appends, in its own transaction, one row per thing it changed to the runtime's table `changes`: `{cursor, at, kind, id, from, to}`, `kind` the tool's name for the thing (`entry`), `id` its id as text, `from` and `to` its JSON before and after, `null` for one created or deleted, its personal fields masked as answers mask them ([operators](help:operators)). A write that changed nothing (`"changed": false`) and a `--dry-run` append nothing, and a reader never sees a change whose write did not commit. A write that commits without appending is drift `agent-cli doctor` names, `changes` ([alignment](help:alignment)).
+- A write that changed something (`"changed": true`) appends, in its own transaction, one row per thing it changed to the runtime's table `changes`: `{cursor, at, kind, id, from, to}`, `kind` the tool's name for the thing (`entry`), `id` its id as text, `from` and `to` its JSON before and after, `null` for one created or deleted, its personal fields masked as answers mask them ([operators](help:operators)). A write that changed nothing (`"changed": false`) and a `--dry-run` append nothing, and a reader never sees a change whose write did not commit. A write that commits without appending is drift the generator's `doctor` names, `changes` ([alignment](help:alignment)).
 - The cursor is opaque: a string the tool hands out and takes back, which a caller never compares or parses. On the table `changes` it is the row's `seq`, which only grows, as text.
 - A read answers the store's cursor beside its data, read in the same transaction (on Postgres the read's transaction is `REPEATABLE READ`, one snapshot for both): the skeleton's `get` and `db export` do. A caller reads once whole, then `changes --since` that cursor, missing no change and seeing none twice.
-- `<name> changes [--since <cursor>] [--kind <kind>] [--limit N]` answers `{"changes": […], "cursor"}`: the changes after the cursor, oldest first, at most 100 unless `--limit` says, and the cursor to pass next; with no `--since`, every change kept. With `--follow` it is a stream ([streams](help:streams)): one event per change as its write commits, read every 20 ms as `job follow` reads, no daemon; its reader ends it, `closed` at the next change it cannot print. Served, `/changes` is a stream path of `help api`. Every tool with a store has it, answered by the runtime, whose stores bring `stream` for it: one that mounts none is drift `agent-cli doctor` names, `changes`, its fix to mount it, then append in each write, as one task ([alignment](help:alignment)).
+- `<name> changes [--since <cursor>] [--kind <kind>] [--limit N]` answers `{"changes": […], "cursor"}`: the changes after the cursor, oldest first, at most 100 unless `--limit` says, and the cursor to pass next; with no `--since`, every change kept. With `--follow` it is a stream ([streams](help:streams)): one event per change as its write commits, read every 20 ms as `job follow` reads, no daemon; its reader ends it, `closed` at the next change it cannot print. Served, `/changes` is a stream path of `help api`. Every tool with a store has it, answered by the runtime, whose stores bring `stream` for it: one that mounts none is drift the generator's `doctor` names, `changes`, its fix to mount it, then append in each write, as one task ([alignment](help:alignment)).
 - Changes are kept 7 days, unless the store's config says otherwise (`changes.retention_days` of `runtime_config`). A write prunes those older as it appends; no daemon does. A `--since` older than what is kept is refused `cursor_expired`, its fix to read the store whole again and take that read's cursor.
 - On Postgres, sequence values commit out of order: a reader past seq N+1 would skip an N that commits after it read. So an append first takes the table's lock, `LOCK TABLE changes IN EXCLUSIVE MODE`, held to its commit, and changes commit in the order of their seqs; readers do not wait for it. On SQLite the one writer orders them.
 - A tool whose store is an append-only log keeps no table `changes`: its log is its changes, each event one change, `{cursor, at, kind, id, event, data}`, the event's type and data in place of `from` and `to`, its cursor the log's position. A log never pruned never answers `cursor_expired`. Every change has `cursor`, `at`, `kind` and `id`.
@@ -604,7 +627,7 @@ The schema is declared in code, and a `db` command answers the whole store as JS
 
 #### Postgres
 
-The runtime's `postgres` is the same store on Postgres, each rule above held the Postgres way. Its client is synchronous, as the rest of the runtime is: a tool has no async runtime of its own.
+The runtime's `postgres` is the same store on Postgres, each rule above held the Postgres way.
 
 - `--db <URL>`, the shared flag for a URL in place of the one for a path, or `<NAME>_DB` is its connection string (`postgres://user@host/db`, or `host=/run/postgresql dbname=db`). It has no default: with neither, `no_store_url`.
 - Opening it migrates it with the tool's same ordered steps. Its version is the one row of the table `store_version`; each step and its version are one transaction that first takes a transaction-scoped advisory lock (`pg_advisory_xact_lock`) and reads the version again, so servers that open it at once wait their turn and it is migrated once. A store newer than the binary is refused, `store_newer`.
@@ -613,7 +636,7 @@ The runtime's `postgres` is the same store on Postgres, each rule above held the
 - A write's `--dry-run` runs the write's own transaction and rolls it back.
 - With `jobs`, the job tables are migrated after the tool's steps, their version kept in `runtime_config` as SQLite's are, and the runtime's jobs run there.
 - `<name> db export` answers the same JSON as SQLite's, the tables of its schema but `store_version`: an integer or a float a number, a boolean a boolean, `bytea` lowercase hex, any other type its text.
-- Its tests run on a throwaway cluster of their own: a temp dir holding a copy (a clone where the filesystem has them) of a data directory `initdb` made once per host and Postgres version in the user's cache, `pg_ctl` starting it on a unix socket there, stopped and removed when the test ends. No container, no account, no server shared between tests. `tests/postgres.sh`, agent-cli's own, which `agent-cli new --with postgres` writes, and `upgrade` writes for a tool whose manifest takes the runtime's `cluster` without `postgres` (its tests run on a database of another's), names the Postgres they run, refusing a host without it with the line that installs it, and starts and stops a cluster, first removing this user's System V shared-memory segments a killed postmaster left (none attached, its creator dead), so killed runs never use up the host's; the runtime's `cluster` is one, for a test. The skeleton's tests start one each, and its gate one more for its server.
+- Its tests run on a throwaway cluster of their own: a temp dir holding a copy (a clone where the filesystem has them) of a data directory `initdb` made once per host and Postgres version in the user's cache, `pg_ctl` starting it on a unix socket there, stopped and removed when the test ends. No container, no account, no server shared between tests. The Postgres script, the skeleton's, which the generator's `new --with postgres` writes, and `upgrade` writes for a tool whose manifest takes the runtime's `cluster` without `postgres` (its tests run on a database of another's), names the Postgres they run, refusing a host without it with the line that installs it, and starts and stops a cluster, first removing this user's System V shared-memory segments a killed postmaster left (none attached, its creator dead), so killed runs never use up the host's; the runtime's `cluster` is one, for a test. The skeleton's tests start one each, and its gate one more for its server.
 - How many of those tests run at once is capped by a test group of the test runner's, in a file `new`, `add postgres` and `upgrade` write and `doctor` finds missing: each cluster takes one System V shared-memory segment, a macOS host has 32 in all (`kern.sysv.shmmni`), and the test runner otherwise runs as many tests as the host has cores, so two runs side by side fail with `could not create shared memory segment: No space left on device`. A test of the tool's own that starts a cluster belongs under the group's filter; the file says the cap and how it was measured.
 
 #### In MoonBit
@@ -621,7 +644,7 @@ The runtime's `postgres` is the same store on Postgres, each rule above held the
 `tide-cli add db` adds the capability to a tool `tide-cli new` made: the runtime `db/`, its tests, and the store's commands, so the tool writes only its migrations (`core/migrations.mbt`) and its writes, each through `store.write`.
 
 - SQLite is `moonbitstack/moonsqlite`, which vendors it, pinned in the tool's `moon.mod`. An immediate transaction is `BEGIN IMMEDIATE`.
-- tide-cli's runtime is async throughout, on `moonbitlang/async`, its stores too: where the rules above say the runtime is synchronous, with no async runtime, that is agent-cli's own runtime.
+- tide-cli's runtime is async throughout, on `moonbitlang/async`, its stores too.
 - On Postgres the client is `moonbit-community/postgres`, a pure MoonBit async client and pool; `tide-cli add postgres` adds it as `add db` adds SQLite, and a refusal never shows the URL's password.
 - That client connects over TCP only, so a test's throwaway cluster listens on a free loopback port, not a unix socket: `initdb` into a temp directory and `pg_ctl` started there, stopped and removed when the test ends.
 
@@ -691,14 +714,14 @@ A tool with `jobs` runs a long command as a job: a row of its database, run by a
 #### How many run
 
 - At most N jobs run at once: by default half the cores, set by a flag or `<NAME>_JOBS` and kept in the database's config. The rest queue.
-- Each runner, as it ends, takes the next queued job. There is no daemon: the queue is the database, and the runners are processes and threads, never an async runtime.
+- Each runner, as it ends, takes the next queued job. There is no daemon: the queue is the database, and the runners are the tool's own processes.
 - On Postgres ([database](help:database)) the queue and the cap are every server's: a runner takes a job in a transaction that holds the job table, so each job is taken by one runner and the cap counts them all.
 
 #### In MoonBit
 
 `tide-cli add jobs` adds the capability to a tool `tide-cli new` made, with `db` and `stream`, which it needs: the runtime `jobs/`, the queue, the runner, its lease and its steps, with its tests; and `tick`, the example job, for the tool's own to replace. A job command's code runs each step through `job.step` and emits through `job.emit`.
 
-- A runner is a process spawned detached with `moonbitlang/async`'s `process`, and its work is async tasks of `moonbitlang/async`: where the rules above say never an async runtime, that is agent-cli's own runtime.
+- A runner is a process spawned detached with `moonbitlang/async`'s `process`, and its work is async tasks of `moonbitlang/async`.
 
 ### `tide-cli help streams`
 
@@ -789,7 +812,7 @@ A client, the tool's `remote` build or an app in another language, holds both to
 
 A tool with `operators` is run by its operators, the people of its back office and the AI they drive, through its client (`remote`, [serve](help:serve)): each holds a credential of their own with a role, each command declares the role it needs, every write is a row of an audit only ever appended to, and an irreversible command answers its plan before it runs.
 
-The capability needs a store, `db` or `postgres`, and `serve`: `agent-cli new --with operators` and `add operators` bring `serve`, and `db` when the tool has neither store. It is the runtime's part `operators`. Its credentials are an operator's, apart from the users' sessions ([sessions](help:sessions)): a tool may have both, and then its server's authenticator verifies either, an operator's credential first, a user dispatched as `user:<id>` with the least role.
+The capability needs a store, `db` or `postgres`, and `serve`: the generator's `new --with operators` and `add operators` bring `serve`, and `db` when the tool has neither store. It is the runtime's part `operators`. Its credentials are an operator's, apart from the users' sessions ([sessions](help:sessions)): a tool may have both, and then its server's authenticator verifies either, an operator's credential first, a user dispatched as `user:<id>` with the least role.
 
 #### Credentials and roles
 
@@ -847,7 +870,7 @@ An answer read by the AI that drives a client leaves the server: its personal in
 
 A tool with `support` answers its users: a user sends feedback from the app, with screenshots and diagnostics, which opens a ticket; the operators read, reply to and close tickets; a reply lands in the user's inbox, beside the tool's own system messages, and the tool pushes it to their devices.
 
-The capability needs a store, `db` or `postgres`, `session`, whose users send feedback and own an inbox, and `operators`, who answer: `agent-cli new --with support` and `add support` bring them, with `serve`, and `db` when the tool has neither store. It is the runtime's part `support`. This topic is the contract of every client of it, an app in another language among them: `<name> help openapi` derives the same paths, bodies and answers from the runtime's types.
+The capability needs a store, `db` or `postgres`, `session`, whose users send feedback and own an inbox, and `operators`, who answer: the generator's `new --with support` and `add support` bring them, with `serve`, and `db` when the tool has neither store. It is the runtime's part `support`. This topic is the contract of every client of it, an app in another language among them: `<name> help openapi` derives the same paths, bodies and answers from the runtime's types.
 
 #### The command
 
@@ -900,20 +923,36 @@ The support tables are the runtime's, migrated after the tool's own steps, their
 
 ### `tide-cli help alignment`
 
-A tool is kept aligned with these rules by agent-cli itself: it reads a tool's repository and answers how it has drifted, each drift with its fix.
+A tool is kept aligned with these rules by its generator, the tool that writes a tool's skeleton in its language: it reads a tool's repository and answers how it has drifted, each drift with its fix.
 
-- `agent-cli doctor` reads any tool's repository and answers its drift from the current rules, each finding with its rule and its fix: from `agent-cli.toml` and the skeleton's headers where `agent-cli new` made the tool, from the repository alone where it was made by hand.
-- A deliberate departure is declared in the tool's `agent-cli.toml`, a `[[departure]]` with `rule`, the code `doctor` names, and `adr`, the path of the decision record that decides it, which must exist. A declared departure is no drift. One only written in a decision record's prose is drift: prose cannot be checked.
-- Of [state](help:state)'s rules for writes, `doctor` reads one part from the source, `state`: a tool whose sources (its tests aside) answer `changed`, a boolean field or key so named, writes, but not where the source shows the key's value to be a number (a count and no write's answer) or binds it to no boolean, and then some source must build an `undo` or an `irreversible`, and some command take `--dry-run`. It reads the tool whole, not each write: it does not see a write that answers no `undo` beside one that does, nor whether an `undo` puts the world back, a write is idempotent and whole, or an `undo` line carries a secret. Those the tool's tests hold.
+- The generator's `doctor` reads any tool's repository and answers its drift from the current rules, each finding with its rule and its fix: from its tool file and the skeleton's headers where the generator's `new` made the tool, from the repository alone where it was made by hand.
+- A deliberate departure is declared in the tool's tool file, a `[[departure]]` with `rule`, the code `doctor` names, and `adr`, the path of the decision record that decides it, which must exist. A declared departure is no drift. One only written in a decision record's prose is drift: prose cannot be checked.
+
+  ```toml
+  # The tool only reads: its `changed` says a watched page differs, not that it wrote.
+  [[departure]]
+  rule = "state"
+  adr = "docs/adr/0007-changed-is-what-a-read-found.md"
+  ```
+
+  A departure silences every finding of its rule, later ones included, not only the one it was written for. Its decision record holds:
+
+  - the rule departed from, by its code;
+  - what the tool does instead, and why;
+  - the options considered, keeping the rule among them, and why each was not taken;
+  - what else goes quiet: the rule's other findings, which `doctor` no longer answers here (above, those on the first write the tool gains);
+  - how to undo it: what to change so the tool keeps the rule, then delete the `[[departure]]`.
+
+- Of [state](help:state)'s rules for writes, `doctor` reads one part from the source, `state`: a tool whose sources (its tests aside) answer `changed`, a boolean field or key so named, writes, but not where the source shows the key's value to be a number (a count and no write's answer), binds it to no boolean, or takes it from a field that the tool's sources declare, in any package, and never as a boolean, and then some source must build an `undo` or an `irreversible`, and some command take `--dry-run`. It reads the tool whole, not each write: it does not see a write that answers no `undo` beside one that does, nor whether an `undo` puts the world back, a write is idempotent and whole, or an `undo` line carries a secret. Those the tool's tests hold.
 - What a write appends to the store's changes ([database](help:database)) is held by `doctor`, not by a type: the store hands a tool its driver's connection, whose transactions commit and whose statements commit alone, so no type of the runtime's can refuse a write that skips the call. `doctor` reads it from the source, `changes`: in a tool with a store, each function, its tests aside, that commits a transaction must append in it, else it is drift naming its file, line and function, with the fix. A function appends too when it calls a function of its package that appends, itself or through such a call. It does not see a write that commits outside a transaction.
-- `agent-cli next --all` answers the same drift as tasks, in the form factorium's idle runs file (as `slimfit`, `truefit` and `docfit next --all` do): one per drift that lands alone, the skeleton's as one. agent-cli never files an issue itself.
-- Each file `agent-cli new` writes, but `agent-cli.toml`, is headed `generated by agent-cli, do not edit`, with the skeleton's version and the hash of what it holds. While it holds that, it is the skeleton's. To make it the tool's own, delete the line; edited under the line, it is neither, and `doctor` says so. `tests/postgres.sh` is never the tool's own when only its manifest's take of the runtime's `cluster` keeps it, `postgres` unchosen: unheaded, it is a hand copy that nothing keeps at the tool's pin, and `doctor` says so, `upgrade` writing it headed. The hash is no content: one whose rest is what this agent-cli writes, at its pins or at the pins the tool holds, or what the tool's older skeleton wrote at those pins where this machine holds its templates, is the skeleton's whatever its header's hash, so a pin set by hand under the header is `agent-cli upgrade`'s to rewrite, header and all, not an edit. A tool made by hand, no `skeleton` in its `agent-cli.toml`, has the files it keeps headed (and an unheaded `tests/postgres.sh` its `cluster` alone keeps) read the same way: stale or edited, `doctor` says so, its fix what `agent-cli new` writes there, since `upgrade` writes nothing for it; a file it lacks or keeps unheaded is its own affair.
-- `agent-cli upgrade`, with `--dry-run` to only say what it would do, rewrites whole each file still the skeleton's, as this agent-cli writes it, the help library and the runtime pinned to its commit, and, if it wrote any, records the skeleton's version in `agent-cli.toml`. A file whose rest under its header is what this agent-cli writes is current whatever skeleton its header names: a raise that changes only what the tool lacks, a template of another capability, is neither a `doctor` finding nor a write. What the tool's own files need, it only reports: a root manifest of the tool's own that lacks a dependency the skeleton's member manifests take from the workspace is a finding naming the line to add, as the skeleton's root writes it, and `doctor` answers the same, `workspace_dependency`, on a tree already so. A member manifest still the skeleton's that this skeleton writes without a dependency a source of the tool's own in its package still uses is written all the same, as every file of the skeleton's is, and is a finding naming the manifest, the dependency and those sources, `dropped_dependency` in `doctor`: drop the uses, or make the manifest the tool's own and keep the dependency there.
-- `agent-cli add <capability>` is `upgrade` with one more capability chosen ([capabilities](help:capabilities)): on a tool whose files are all still the skeleton's, it writes what `agent-cli new --with` them all writes.
+- The generator's `next --all` answers the same drift as tasks, in the form factorium's idle runs file (as `slimfit`, `truefit` and `docfit next --all` do): one per drift that lands alone, the skeleton's as one. The generator never files an issue itself.
+- Each file the generator's `new` writes, but the tool file, is headed as the generator's, do not edit, with the skeleton's version and the hash of what it holds. While it holds that, it is the skeleton's. To make it the tool's own, delete the line; edited under the line, it is neither, and `doctor` says so. The Postgres script ([database](help:database)) is never the tool's own when only its manifest's take of the runtime's `cluster` keeps it, `postgres` unchosen: unheaded, it is a hand copy that nothing keeps at the tool's pin, and `doctor` says so, `upgrade` writing it headed. The hash is no content: one whose rest is what this generator writes, at its pins or at the pins the tool holds, or what the tool's older skeleton wrote at those pins where this machine holds its templates, is the skeleton's whatever its header's hash, so a pin set by hand under the header is the generator's `upgrade`'s to rewrite, header and all, not an edit. A tool made by hand, no `skeleton` in its tool file, has the files it keeps headed (and an unheaded Postgres script its `cluster` alone keeps) read the same way: stale or edited, `doctor` says so, its fix what the generator's `new` writes there, since `upgrade` writes nothing for it; a file it lacks or keeps unheaded is its own affair.
+- The generator's `upgrade`, with `--dry-run` to only say what it would do, rewrites whole each file still the skeleton's, as this generator writes it, the help library and the runtime pinned to its commit, and, if it wrote any, records the skeleton's version in the tool file. A file whose rest under its header is what this generator writes is current whatever skeleton its header names: a raise that changes only what the tool lacks, a template of another capability, is neither a `doctor` finding nor a write. What the tool's own files need, it only reports: a root manifest of the tool's own that lacks a dependency the skeleton's member manifests take from the workspace is a finding naming the line to add, as the skeleton's root writes it, and `doctor` answers the same, `workspace_dependency`, on a tree already so. A member manifest still the skeleton's that this skeleton writes without a dependency a source of the tool's own in its package still uses is written all the same, as every file of the skeleton's is, and is a finding naming the manifest, the dependency and those sources, `dropped_dependency` in `doctor`: drop the uses, or make the manifest the tool's own and keep the dependency there.
+- The generator's `add <capability>` is `upgrade` with one more capability chosen ([capabilities](help:capabilities)): on a tool whose files are all still the skeleton's, it writes what `new --with` them all writes.
 
 #### In MoonBit
 
-tide-cli does for a MoonBit tool what the rules above say agent-cli does: `tide-cli doctor`, `next --all`, `upgrade` and `add`, the tool's `tide-cli.toml` in place of `agent-cli.toml`, each file of the skeleton headed `generated by tide-cli, do not edit`.
+The generator is tide-cli: `tide-cli doctor`, `next --all`, `upgrade` and `add`. The tool file is `tide-cli.toml`, and each file of the skeleton is headed `generated by tide-cli, do not edit`. `new` takes no `--with`: a capability is added by `tide-cli add`.
 
 - `tide-cli doctor --help` lists the rules it reads. It reads neither `state` nor `changes` yet, nor a `[[departure]]`: until it does, a departure is answered by its finding.
 - Not read yet, and checked by hand meanwhile: a public function of a pure package that `moon prove` can read and has no contract; a pure package doing I/O; a write with no `undo` or `--dry-run`.
@@ -995,11 +1034,38 @@ When a tool is reported broken, build the loop before any theory: one command th
 
 One `gate.sh` is the definition of "may land", the same wherever it runs.
 
-It runs the moon at `$HOME/.moon/bin`, and fails unless `moon version` prints what `.moon-version` pins: moving the toolchain is a change of its own. Then, all for the native target: `moon fmt --check`, `moon check --deny-warn`, `moon prove`, the tests, run by `slimfit check` in place of `moon test`, `packaging/release.sh dry`, the build the tool's `[cut]` releases ([release](help:release)), then `moon build --release`, reusing its binary; then the other fits: `docfit check` and `truefit contract`. It trusts nobody's `PATH` but the toolchain's.
+In a private repository, that is only the machine the change is made on. It runs the formatter's check, the prover ([the prover](help:prove)), the language's checks with every warning an error, for a released tool the release's check, which builds the all-in-one build for each platform it ships, then the fits: `docfit check`, `truefit contract`, and `slimfit check`, which runs the tests and holds them to its baseline; and, where the test runner leaves them out, the documentation's examples, as a step of their own. It trusts nobody's `PATH`.
 
-- `moon prove` runs alone, before the tests: beside them it shares the cores, and its time measures them.
+- The prover runs alone, before the tests: beside them it shares the cores, and its time measures them.
+- The prover runs with the same flags by hand as in the gate, so a run by hand checks what the gate checks: a solver query past its time limit fails the gate naming its function, every slow one is named in one run, and the slowest are reported. No limit on the whole run: one cut short names nothing.
+- Where a host runs the gate under a time limit (factorium's `fast_limit`), the limit is about twice what the gate takes cold, and never under 600 seconds: twice a gate of a few seconds is a limit one slow download breaks. Cold is every build directory empty, the prover's too, and the package cache filled: a download times the network, and the floor leaves it room. The run is timed the way that host times a gate (under `factorium worker exclusive`) at the load its gates run at; the load and the times measured are written beside it, the load with its unit: factorium's `load` is the load average in % of the cores, `uptime`'s the bare average, so 27 on 18 cores is factorium's 150. The limit also covers, with room to spare, the slowest gate of the checkout's recent landings, where it has any (`factorium issue show <checkout> <n> --steps`, `ran_ms` of each of `landings`' `gates`): one cold run can be faster than an ordinary landing. A limit timed on a quiet host is outgrown once gates run side by side: every step grows with the load.
+
+#### In MoonBit
+
+`gate.sh` runs the moon at `$HOME/.moon/bin`, and fails unless `moon version` prints what `.moon-version` pins: moving the toolchain is a change of its own. Then, all for the native target: `moon fmt --check`, `moon check --deny-warn`, `moon prove`, `slimfit check` in place of `moon test`, `packaging/release.sh dry`, the build the tool's `[cut]` releases ([release](help:release)), then `moon build --release`, reusing its binary; then `docfit check` and `truefit contract`.
+
 - `factorium.toml` names what runs when: `[gate] fast` is `./gate.sh`; `[idle] tasks` is each fit's `next --all` and `tide-cli next --all`, after their `--version` lines. factorium's daemon has no moon on its `PATH`, so `tasks` starts with `. scripts/moon-path`, as `gate.sh` does. Both files' current text: `tide-cli new`, into a scratch directory (`tide-cli upgrade --help`).
 - The last step of a change, before the gate: `moon info && moon fmt`, then read the `.mbti` diff.
+
+### `tide-cli help hand-in`
+
+Handing a change in: the checks of what it touched, the scripts, README, dependencies and lock file it carries.
+
+#### Green gate
+
+The repo's `gate.sh` defines "may land" ([gate](help:gate)). Where you run it, run it whole. Where the process that runs you runs it on the landing (factorium does), run the checks of what the change touched: the formatter's check, the language's checks with every warning an error, the tests of each package touched, its documentation's examples among them, and `docfit check`.
+
+#### What the change carries
+
+- A script it adds is committed executable (`100755` in `git ls-files -s`).
+- The README says how to install the tool and sends the reader to `--help` for the rest. A change to an install line or a requirement changes the README with it.
+- A dependency it adds is named in the hand-in with its version, its licence and why no package already in the lock file does the work.
+- The lock file is the whole workspace's: commit it with the change that moves it, even where the change is to one package. On a merge conflict only in it, take the base's whole and let the build tool add only what your packages need; never resolve every package again, which moves versions the change has nothing to do with.
+
+#### In MoonBit
+
+- The checks, on the gate's moon (`. scripts/moon-path`): `moon fmt --check`; `moon check --deny-warn --target native`; `moon prove` where a pure package changed; for each package touched, `moon test --target native <its directory>`; `docfit check`.
+- moon writes no lock file: `moon.mod` pins each module's version, and is what the change carries.
 
 ### `tide-cli help release`
 

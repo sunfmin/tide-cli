@@ -99,9 +99,7 @@ async fn snapshot(dir : String) -> Map[String, String] {
 async test "tide-cli upgrade brings a tool of an older skeleton to this one, its gate green" {
   let root = scratch()
   defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = "\{root}/plans"
-  let (code, out, _) = tide_cli(["new", "plans", "--dir", dir])
-  assert_eq(code, 0, msg=out)
+  let dir = to_gate(root)
   older(dir)
   let answer = answered(["upgrade", "--dir", dir])
   assert_eq(listed(answer, "written").map(w => w.0), [
@@ -215,9 +213,7 @@ async test "tide-cli add refuses a capability it does not add, writing nothing" 
 async test "tide-cli add db gives a new tool its store and the tool's gate stays green" {
   let root = scratch()
   defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = "\{root}/x"
-  let (code, out, _) = tide_cli(["new", "x", "--dir", dir])
-  assert_eq(code, 0, msg=out)
+  let dir = to_gate(root, name="x")
   let written = listed(answered(["add", "db", "--dir", dir]), "written")
   assert_true(
     written.contains(
@@ -251,9 +247,7 @@ async test "tide-cli add db gives a new tool its store and the tool's gate stays
 async test "tide-cli add serve gives a new tool its server and client and the tool's gate stays green" {
   let root = scratch()
   defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = "\{root}/x"
-  let (code, out, _) = tide_cli(["new", "x", "--dir", dir])
-  assert_eq(code, 0, msg=out)
+  let dir = to_gate(root, name="x")
   let written = listed(answered(["add", "serve", "--dir", dir]), "written")
   assert_true(
     written.contains(
@@ -322,6 +316,21 @@ async fn tool_gate(dir : String) -> Unit {
 }
 
 ///|
+/// A tool `name` for a test that ends in `tool_gate`: set up by `tide-cli
+/// new` where that gate runs, which needs the repository and the fits' records
+/// `new` makes; elsewhere its files alone (`fresh`), as `new` spends 8.6s of
+/// CPU, nearly all in `slimfit init`, on what no other assertion reads.
+async fn to_gate(root : String, name~ : String = "plans") -> String {
+  if !tool_gates_wanted() {
+    return fresh(root, name~)
+  }
+  let dir = "\{root}/\{name}"
+  let (code, out, _) = tide_cli(["new", name, "--dir", dir])
+  assert_eq(code, 0, msg=out)
+  dir
+}
+
+///|
 /// Whether this run is the slow gate's, which runs each written tool's
 /// gate: `slow.sh` sets `TIDE_CLI_TOOL_GATES=1`. Run at every landing they
 /// were 94% of cmd/main's CPU (`slow.sh`), and what they hold, a tool's
@@ -334,9 +343,7 @@ fn tool_gates_wanted() -> Bool {
 async test "tide-cli add stream gives a new tool its streams and the tool's gate stays green, with db and serve too" {
   let root = scratch()
   defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = "\{root}/x"
-  let (code, out, _) = tide_cli(["new", "x", "--dir", dir])
-  assert_eq(code, 0, msg=out)
+  let dir = to_gate(root, name="x")
   let written = listed(answered(["add", "stream", "--dir", dir]), "written")
   assert_true(
     written.contains(
@@ -374,9 +381,7 @@ async test "tide-cli add stream gives a new tool its streams and the tool's gate
 async test "tide-cli add jobs gives a tool with a store its jobs and the tool's gate stays green" {
   let root = scratch()
   defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = "\{root}/x"
-  let (code, out, _) = tide_cli(["new", "x", "--dir", dir])
-  assert_eq(code, 0, msg=out)
+  let dir = to_gate(root, name="x")
   let (code, out, _) = tide_cli(["add", "db", "--dir", dir])
   assert_eq(code, 0, msg=out)
   let written = listed(answered(["add", "jobs", "--dir", dir]), "written")
@@ -413,9 +418,7 @@ async test "tide-cli add jobs gives a tool with a store its jobs and the tool's 
 async test "tide-cli add jobs to a tool without a store adds db and stream with it and their seed and modules" {
   let root = scratch()
   defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = "\{root}/x"
-  let (code, out, _) = tide_cli(["new", "x", "--dir", dir])
-  assert_eq(code, 0, msg=out)
+  let dir = fresh(root, name="x")
   let written = listed(answered(["add", "jobs", "--dir", dir]), "written")
   assert_true(
     written.contains(
@@ -456,9 +459,7 @@ async fn alive(pid : String) -> Bool {
 async test "tide-cli add postgres gives a new tool its store on Postgres and the tool's gate stays green; each test on a cluster of its own removed after" {
   let root = scratch()
   defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = "\{root}/x"
-  let (code, out, _) = tide_cli(["new", "x", "--dir", dir])
-  assert_eq(code, 0, msg=out)
+  let dir = to_gate(root, name="x")
   let written = listed(answered(["add", "postgres", "--dir", dir]), "written")
   assert_true(
     written.contains(
@@ -521,9 +522,7 @@ async test "tide-cli add postgres gives a new tool its store on Postgres and the
 async test "tide-cli add refuses a tool's second store and names the one it has and writes nothing" {
   let root = scratch()
   defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = "\{root}/x"
-  let (code, out, _) = tide_cli(["new", "x", "--dir", dir])
-  assert_eq(code, 0, msg=out)
+  let dir = fresh(root, name="x")
   let (code, out, _) = tide_cli(["add", "db", "--dir", dir])
   assert_eq(code, 0, msg=out)
   let before = snapshot(dir)
@@ -546,9 +545,7 @@ async test "tide-cli add refuses a tool's second store and names the one it has 
 async test "tide-cli add session gives a tool with db and serve its sessions and the tool's gate stays green" {
   let root = scratch()
   defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = "\{root}/x"
-  let (code, out, _) = tide_cli(["new", "x", "--dir", dir])
-  assert_eq(code, 0, msg=out)
+  let dir = to_gate(root, name="x")
   for capability in ["db", "serve"] {
     let (code, out, _) = tide_cli(["add", capability, "--dir", dir])
     assert_eq(code, 0, msg=out)
@@ -591,9 +588,7 @@ async test "tide-cli add session gives a tool with db and serve its sessions and
 async test "tide-cli add session refuses a tool without a store or serve: it names what it lacks and writes nothing" {
   let root = scratch()
   defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = "\{root}/x"
-  let (code, out, _) = tide_cli(["new", "x", "--dir", dir])
-  assert_eq(code, 0, msg=out)
+  let dir = fresh(root, name="x")
   for step in [("", "`db` and `serve`"), ("db", "`serve`")] {
     if step.0 != "" {
       let (code, out, _) = tide_cli(["add", step.0, "--dir", dir])
@@ -620,9 +615,7 @@ async test "tide-cli add session refuses a tool without a store or serve: it nam
 async test "tide-cli add operators gives a tool with db and serve its operators and the tool's gate stays green; a command added to Request without its role does not compile" {
   let root = scratch()
   defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = "\{root}/x"
-  let (code, out, _) = tide_cli(["new", "x", "--dir", dir])
-  assert_eq(code, 0, msg=out)
+  let dir = to_gate(root, name="x")
   for capability in ["db", "serve"] {
     let (code, out, _) = tide_cli(["add", capability, "--dir", dir])
     assert_eq(code, 0, msg=out)
@@ -692,9 +685,7 @@ async test "tide-cli add operators gives a tool with db and serve its operators 
 async test "tide-cli add operators refuses a tool without a store or serve: it names what it lacks and writes nothing" {
   let root = scratch()
   defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = "\{root}/x"
-  let (code, out, _) = tide_cli(["new", "x", "--dir", dir])
-  assert_eq(code, 0, msg=out)
+  let dir = fresh(root, name="x")
   for step in [("", "`db` and `serve`"), ("db", "`serve`")] {
     if step.0 != "" {
       let (code, out, _) = tide_cli(["add", step.0, "--dir", dir])
@@ -721,9 +712,7 @@ async test "tide-cli add operators refuses a tool without a store or serve: it n
 async test "tide-cli add support gives a tool with db and serve and session and operators its support and the tool's gate stays green; a command added to Request without saying whether users run it does not compile" {
   let root = scratch()
   defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = "\{root}/x"
-  let (code, out, _) = tide_cli(["new", "x", "--dir", dir])
-  assert_eq(code, 0, msg=out)
+  let dir = to_gate(root, name="x")
   // Refused until it has all four: each time naming what it lacks.
   let lacking = [
     ("db", "`db`, `serve`, `session` and `operators`"),

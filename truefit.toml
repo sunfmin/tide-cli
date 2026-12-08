@@ -302,7 +302,7 @@ name = "migrate"
 spec = "models/Migrate.tla"
 config = "models/Migrate.cfg"
 limit = 120
-commit = "f6a7380cd0f64edc571d8c104cdb3e40fb9e27e8"
+commit = "8a07e155e9f4b13f1dccd4fb9e60869d30b9f6ce"
 covers = [
   { action = "Current", file = "postgres/postgres.mbt", function = "migrate" },
   { action = "Begin", file = "postgres/postgres.mbt", function = "migrate" },

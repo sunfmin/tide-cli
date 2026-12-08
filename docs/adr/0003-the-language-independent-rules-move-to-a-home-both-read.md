@@ -8,13 +8,11 @@ So agent-cli splits each topic: its language-independent rules in a file of thei
 
 agent-cli has split its topics (commit bff4a70): each one's common part is `help/common/<name>.md`, its Rust form `help/<name>.md`; `release` has no common part, `beliefs` and `words` are common only. A tide-cli topic is its parts, as agent-cli's is: the common part read at the pinned commit, then its MoonBit form, under `In MoonBit`. A link to a topic tide-cli names otherwise (`crates`, `flux`) is led to tide-cli's name (`packages`, `prove`), and a test fails when a MoonBit form holds a line of its common part.
 
-Six topics stay tide-cli's own whole, because their common part states agent-cli's own design as a rule for every language:
+agent-cli then moved its own design out of the common parts (commit 536d945): they name "the generator", "the tool file" and no runtime of a language. So `packages` and `gate` read theirs too, and `hand-in`, new there. Four topics stay tide-cli's own whole, as their common part still states what a MoonBit tool does otherwise:
 
-- `packages` and `serve` say there is no async runtime, where tide-cli's runs on moonbitlang/async (ADR 0005), and add a one-line entry point and three builds.
-- `prove`, `gate` and `checklist` hold Flux's verify script, its toolchain and a release of five platforms, where tide-cli proves with `moon prove` and is released as ADR 0006 says.
-- `capabilities` holds the runtime a dependency pinned to a commit, never copied, where tide-cli copies it into the tool (ADR 0010).
-
-The common parts tide-cli reads still name agent-cli's own commands, and those of `database` and `jobs` its synchronous runtime: their MoonBit form says what tide-cli does in their place. Moving those sentences into agent-cli's Rust parts, so the six can be read too, is an issue on the `agent-cli` checkout; agent-cli is not changed from here.
+- `prove` and `checklist` say the prover checks each function of a pure package, where `moon prove` checks those with a contract (ADR 0004).
+- `capabilities` has `new --with`, and `add` bringing what a capability needs, where tide-cli's `add` refuses most (`needs_capability`).
+- `serve` has three builds, an OpenAPI document and pages, where tide-cli has one binary and `help api` (ADR 0011).
 
 ## Considered Options
 
