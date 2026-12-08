@@ -30,6 +30,14 @@
       "end": 246,
       "hash": "311adb57b47ae301",
       "reason": "run through the built program by cmd/main's tests: 'tide-cli new sets a tool up whose gate is green as written', 'tide-cli new --dry-run writes nothing', 'tide-cli new refuses each fault at once, writing nothing', 'tide-cli upgrade leaves a file whose header was deleted and one edited under it' and 'tide-cli add refuses a capability it does not add, writing nothing' assert the files written and left, the answers and the refusals"
+    },
+    {
+      "suite": "moonbit",
+      "file": "cmd/main/main.mbt",
+      "start": 5,
+      "end": 113,
+      "hash": "9f3762e8d3aa9285",
+      "reason": "run through the built program by cmd/main's tests: 'tide-cli --help answers the index, as help with no topic does', 'tide-cli help refuses a topic that does not exist', 'tide-cli new refuses each fault at once, writing nothing', 'tide-cli doctor finds agent-cli newer than tide-cli's own pin' and 'tide-cli next --all answers in the form of agent-cli's, which factorium's idle reads' assert each command's answer and exit code"
     }
   ],
   "measured": {
