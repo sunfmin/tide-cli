@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "adapted: `packaging/release.sh`, macOS arm64 only, ADR 0006",
+  "source": "docs/adr/0002-each-agent-cli-topic-holds-is-adapted-or-does-not-apply.md:23",
+  "why": "a table's row pointing at ADR 0006, whose sentence is the promise released-for-macos-arm64-only"
+}
