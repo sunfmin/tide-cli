@@ -14,7 +14,8 @@ import {
 // Each part of each topic's Markdown, embedded when the package is built.
 // Those under agent-cli/ are agent-cli's common parts, at the commit
 // .agent-cli-rev pins; those under topics/ tide-cli's own. The code `handle`
-// shows is the package verbs/, compiled and tested there.
+// shows is the package verbs/, compiled and tested there; the interface
+// `manual` shows is the help package's, as `moon info` writes it.
 
 options(
   "pre-build": [
@@ -104,6 +105,11 @@ options(
       "command": ":embed -i $input -o $output --name common_words",
     },
     {
+      "input": "../help/pkg.generated.mbti",
+      "output": "embedded_help_interface.mbt",
+      "command": ":embed -i $input -o $output --name help_interface",
+    },
+    {
       "input": "verbs/verbs.mbt",
       "output": "embedded_example_verbs.mbt",
       "command": ":embed -i $input -o $output --name example_verbs",
@@ -182,6 +188,11 @@ options(
       "input": "topics/prove.md",
       "output": "embedded_prove.mbt",
       "command": ":embed -i $input -o $output --name md_prove",
+    },
+    {
+      "input": "topics/release.md",
+      "output": "embedded_release.mbt",
+      "command": ":embed -i $input -o $output --name md_release",
     },
     {
       "input": "topics/serve.md",

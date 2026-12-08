@@ -131,10 +131,10 @@ async test "tide-cli help <topic> answers that topic" {
 
 ///|
 async test "tide-cli help refuses a topic that does not exist" {
-  let (code, out, _) = tide_cli(["help", "release"])
+  let (code, out, _) = tide_cli(["help", "crates"])
   assert_eq(code, 1)
   assert_true(
-    out.has_prefix("{\"error\":\"no topic `release`; topics are "),
+    out.has_prefix("{\"error\":\"no topic `crates`; topics are "),
     msg=out,
   )
 }
