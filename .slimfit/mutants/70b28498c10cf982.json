@@ -1,0 +1,7 @@
+{
+  "tree": "bd674705bceab0fc57efa8e1e7b70d56faaec76d+d1fba762150c532c",
+  "picker": "codex:01a255af-dfc9-74c1-9917-6ad86a4d88b2:default",
+  "author": "claude-code:b16c2e8b-ae6a-5f5f-bfe8-af11d61e1274:opus",
+  "none": "The condition replacements and the `||` variant leave `at` unavailable on the return path, while `!=` skips the intended seed and should fail when the manual is generated and checked against the committed skill.",
+  "added_lines": 14
+}

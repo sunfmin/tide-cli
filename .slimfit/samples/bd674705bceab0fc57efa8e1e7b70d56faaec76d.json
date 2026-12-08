@@ -1,0 +1,25 @@
+{
+  "tip": "bd674705bceab0fc57efa8e1e7b70d56faaec76d",
+  "from": "7e2e94e25980577188e11963710afb1619b3706d",
+  "pool": 4,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "rules/rules.mbt:245:8: replace file.0 == \"factorium.toml\" && file.1.find(\"\\n[cut]\\n\") is Some(at) with true in cut [m-53ac5936238b5053]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "rules/rules.mbt:245:35: replace && with || in cut [m-c82f34c95d0c7945]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "rules/rules.mbt:245:8: replace file.0 == \"factorium.toml\" && file.1.find(\"\\n[cut]\\n\") is Some(at) with false in cut [m-4451d0b34041eb08]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "rules/rules.mbt:245:15: replace == with != in cut [m-12c33b8731d6ef92]",
+        "outcome": "killed"
+      }
+    ]
+  }
+}
