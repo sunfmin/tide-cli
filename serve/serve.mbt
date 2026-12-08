@@ -414,10 +414,7 @@ async fn Respond::to(
         let (status, body) = (self.refused)(TooLarge(limit=self.max_file))
         return (status, body, false)
       }
-      let content_type = head.headers
-        .get("Content-Type")
-        .unwrap_or("")
-        .to_lower()
+      let content_type = head.headers.get("Content-Type").unwrap_or("")
       let (status, body) = match self.request(body, content_type) {
         Ok((request, dir)) => {
           defer (if dir is Some(dir) { @fs.remove(dir, recursive=true) })
@@ -459,7 +456,7 @@ async fn Respond::request(
   body : Bytes,
   content_type : String,
 ) -> Result[(Json, String?), Refused] {
-  guard content_type.has_prefix("multipart/form-data") else {
+  guard content_type.to_lower().has_prefix("multipart/form-data") else {
     return match parsed(body) {
       Some(json) => Ok((json, None))
       None => Err(BadRequest("the body is not JSON"))
@@ -507,20 +504,17 @@ fn parsed(body : Bytes) -> Json? {
 }
 
 ///|
-/// The boundary a `multipart/form-data` content type names.
+/// The boundary a `multipart/form-data` content type names, as it was sent:
+/// its case is the body's, while the parameter's name is read in any case.
 fn boundary(content_type : String) -> String? {
-  guard content_type.find("boundary=") is Some(i) else { return None }
-  let rest = content_type[i + 9:]
-  let value = match rest.find(";") {
-    Some(end) => rest[:end]
-    None => rest
+  for parameter in content_type.split(";") {
+    guard parameter.find("=") is Some(i) else { continue }
+    if parameter[:i].trim().to_lower() == "boundary" {
+      let value = parameter[i + 1:].trim().trim(chars="\"").to_owned()
+      return if value == "" { None } else { Some(value) }
+    }
   }
-  let value = value.trim().trim(chars="\"").to_owned()
-  if value == "" {
-    None
-  } else {
-    Some(value)
-  }
+  None
 }
 
 ///|
