@@ -8,7 +8,7 @@ import {
 }
 
 // Values
-pub const VERSION : Int32 = 15
+pub const VERSION : Int32 = 16
 
 pub fn add(Map[String, String], String, dir~ : String) -> Result[Plan, Array[Fault]]
 
