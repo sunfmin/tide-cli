@@ -1091,7 +1091,9 @@ limit = 2700
 
 - `release.sh dry [<outdir>]`: what the gate runs ([gate](help:gate)): the cut's build at the development version, its formula checked, nothing published.
 - `release.sh build <vX.Y.Z[-pre]> <outdir>`: the binary `<name>`, checked to be arm64 and to say that version, and the formula `<name>.rb`, its url and sha256 left for the tap to fill in. It signs nothing and needs no secret.
-- `release.sh cut <vX.Y.Z>`: `build`, then the tag pushed to origin, then the release workflow of `sunfmin/homebrew-tap` run on it and waited for: that workflow signs, notarizes and publishes.
+- `release.sh cut <vX.Y.Z>`: `build`, then the tag pushed to origin, then the release workflow of `sunfmin/homebrew-tap` run on it and waited for: that workflow signs, notarizes and publishes. A run GitHub never started (it ended in failure, no runner given to any job and no step run) is dispatched again on the same tag. Any other red run fails the cut at once: one whose step ran, one cancelled, one with no job. Every red run's annotations are printed, the only reason there is for a job that never ran.
+  - The wait is bounded: `RELEASE_WAIT_LIMIT` seconds from the cut's start, 2400 unless set, every run dispatched again within it. `[cut]`'s `limit` is longer, so the cut gives up by itself before factorium ends it.
+  - A cut that ends early cancels the run it last dispatched, if that has not completed, then takes away the tag it pushed.
 - `release.sh moon`: installs the moon `.moon-version` pins where `$HOME/.moon/bin` has none, for a CI runner.
 
 #### The version
