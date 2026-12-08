@@ -20,6 +20,14 @@
       "commits_90d": 24,
       "commits_total": 24,
       "reason": "Deep enough: a small interface (files, headed/unheaded/hash, good_name, Refusal/Fault, upgrade/add) hides filling templates, resolving capability sections, and writing and reading back hashed headers. Its churn is each capability or skeleton bump adding its rows to files_table, Refusal and Fault::new: the one home of which files a tool gets and why tide-cli refuses. Splitting the refusals into a file of their own would move lines, not deepen the module."
+    },
+    {
+      "suite": "moonbit",
+      "file": "serve/serve.mbt",
+      "prod_lines": 679,
+      "commits_90d": 7,
+      "commits_total": 7,
+      "reason": "Deep enough: serve, call and call_stream, with path, api and say, hide HTTP, the drain, request ids, the log, multipart both ways, size bounds and chunked streams both at once. Server and client share the wire's form (path, parsed, the multipart naming), so splitting them would spread one format over two modules. Its churn is each capability's landing: files, streams, the bearer token"
     }
   ],
   "kept_spans": [
