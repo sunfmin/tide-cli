@@ -295,7 +295,7 @@ let new_text : String =
   #|
   #|It also writes seeds, the tool's own from the start, never headed: `moon.mod`, `.moon-version`, `.gitignore`, `factorium.toml` (`[gate]` running `./gate.sh` with docfit's baseline `regenerated`, `[idle]` running the fits' and `tide-cli next --all`, and `[cut]` releasing `sunfmin/tap/<name>`), `slimfit.toml`, `truefit.toml`, `README.md` and `skills/<name>/SKILL.md`, which sends an agent to `<name> --help`.
   #|
-  #|Then, in `--dir`, it runs `git init` (branch `main`), `docfit init` and `truefit promise`, and stages every file, committing none. It takes no step outside the machine: no push, no repository, no factorium checkout. Run the tool's `./gate.sh` next, then add its commands by the pattern of `doctor`.
+  #|Then, in `--dir`, it runs `git init` (branch `main`), `slimfit init`, `docfit init` and `truefit promise`, and stages every file, committing none. It takes no step outside the machine: no push, no repository, no factorium checkout. Run the tool's `./gate.sh` next, then add its commands by the pattern of `doctor`.
   #|
   #|It answers `{"written": ["<dir>/moon.mod", …], "findings": [{"finding": "…", "fix": "…"}]}`: every file it wrote, and what the new tool still lacks, each with its fix: the README and the skill to fill in; a moon at `$HOME/.moon/bin` other than the one `.moon-version` pins; and each program it ran that failed or is missing, with what to run by hand. With `--dry-run` it writes nothing and runs none of the programs, and answers the same but for what they would find.
   #|

@@ -169,6 +169,26 @@ async test "a file past the limit is refused too_large: by the client before it 
 }
 
 ///|
+async test "a multipart body is read by its boundary as sent, the header's names in any case" {
+  with_server(url => {
+    let form = "--aBc\r\nContent-Disposition: form-data; name=\"request\"\r\n\r\n{\"command\":\"echo\"}\r\n--aBc--\r\n"
+    for
+      content_type in [
+        "multipart/form-data; boundary=aBc", "Multipart/Form-Data; charset=utf-8; Boundary=\"aBc\"",
+      ] {
+      let (head, body) = @http.post_binary(url + "/echo", @utf8.encode(form), headers={
+        "Content-Type": content_type,
+      })
+      assert_eq(
+        (head.code, body.json()),
+        (200, { "command": "echo" }),
+        msg=content_type,
+      )
+    }
+  })
+}
+
+///|
 async test "serve refuses an address other than loopback, and one it cannot listen on" {
   let never = (_ : Json, _ : @serve.Asked) => (200, Json::null())
   let not_loopback = refusal(() => {
