@@ -1,0 +1,29 @@
+{
+  "tip": "90c14b417236bcd0c9c3b2e7eb8b06a4f082b97c",
+  "from": "c7d3d03f35355573bddfddfceb6853e72affb90c",
+  "pool": 10,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "rules/rules.mbt:265:8: replace file.0 == path with true in seed [m-fc9643ee80d18949]",
+        "outcome": "killed"
+      },
+      {
+        "name": "serve/serve.mbt:513:31: replace + with - in boundary [m-ecc1897127f5d7b6]",
+        "outcome": "killed"
+      },
+      {
+        "name": "rules/rules.mbt:265:8: replace file.0 == path with false in seed [m-aa80c8dfd29fef7e]",
+        "outcome": "killed"
+      },
+      {
+        "name": "rules/rules.mbt:265:15: replace == with != in seed [m-faa2ddf645c6cae8]",
+        "outcome": "killed"
+      },
+      {
+        "name": "serve/serve.mbt:514:23: replace == with != in boundary [m-f7dabf73b1f67ce2]",
+        "outcome": "killed"
+      }
+    ]
+  }
+}

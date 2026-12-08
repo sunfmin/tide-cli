@@ -1,0 +1,16 @@
+{
+  "tree": "90c14b417236bcd0c9c3b2e7eb8b06a4f082b97c+63e3181768db8730",
+  "picker": "codex:01a25676-a22e-72b3-a0ed-1dac80551532:default",
+  "author": "claude-code:678330cc-ac0b-5663-b1ad-dc8cafd97c8b:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "serve/serve.mbt:514:17: replace value == \"\" with false in boundary [m-7f637d32728fbef0]",
+        "why": "The new multipart test uses nonempty boundaries in both headers, leaving the rejection of an explicitly empty boundary untested.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 32
+}

@@ -189,6 +189,27 @@ async test "a multipart body is read by its boundary as sent, the header's names
 }
 
 ///|
+async test "a multipart body whose header names an empty boundary is refused bad_request" {
+  with_server(url => {
+    // Framed by the empty boundary, so only its refusal keeps it from being read.
+    let form = "--\r\nContent-Disposition: form-data; name=\"request\"\r\n\r\n{\"command\":\"echo\"}\r\n----\r\n"
+    let (head, body) = @http.post_binary(url + "/echo", @utf8.encode(form), headers={
+      "Content-Type": "multipart/form-data; boundary=\"\"",
+    })
+    assert_eq(
+      (head.code, body.json()),
+      (
+        400,
+        {
+          "error": "the body is not `multipart/form-data`",
+          "code": "bad_request",
+        },
+      ),
+    )
+  })
+}
+
+///|
 async test "serve refuses an address other than loopback, and one it cannot listen on" {
   let never = (_ : Json, _ : @serve.Asked) => (200, Json::null())
   let not_loopback = refusal(() => {
