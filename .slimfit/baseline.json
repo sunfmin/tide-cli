@@ -22,6 +22,16 @@
       "reason": "Deep enough: a small interface (files, headed/unheaded/hash, good_name, Refusal/Fault, upgrade/add) hides filling templates, resolving capability sections, and writing and reading back hashed headers. Its churn is each capability or skeleton bump adding its rows to files_table, Refusal and Fault::new: the one home of which files a tool gets and why tide-cli refuses. Splitting the refusals into a file of their own would move lines, not deepen the module."
     }
   ],
+  "kept_spans": [
+    {
+      "suite": "moonbit",
+      "file": "setup/setup.mbt",
+      "start": 14,
+      "end": 246,
+      "hash": "311adb57b47ae301",
+      "reason": "run through the built program by cmd/main's tests: 'tide-cli new sets a tool up whose gate is green as written', 'tide-cli new --dry-run writes nothing', 'tide-cli new refuses each fault at once, writing nothing', 'tide-cli upgrade leaves a file whose header was deleted and one edited under it' and 'tide-cli add refuses a capability it does not add, writing nothing' assert the files written and left, the answers and the refusals"
+    }
+  ],
   "measured": {
     "moonbit": {
       "uncovered_lines": 346,
