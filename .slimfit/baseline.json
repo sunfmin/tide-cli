@@ -46,6 +46,14 @@
       "end": 212,
       "hash": "43cb00d357936c97",
       "reason": "run through the built program by examples/plans' tests: 'plans --help answers the index', 'plans help <topic> answers that topic', 'a refusal is one JSON object and exit 1' and 'an answer is one JSON object and exit 0' assert the dispatch, the refusals and the answers of this example tool, whose store is a stand-in"
+    },
+    {
+      "suite": "moonbit",
+      "file": "setup/read.mbt",
+      "start": 13,
+      "end": 78,
+      "hash": "fd889b0ba1bb3521",
+      "reason": "run through the built program by cmd/main's tests: each 'tide-cli doctor finds ...' test asserts the findings of the files read, and 'tide-cli doctor finds agent-cli newer than tide-cli's own pin' the newest commit read from a stand-in repository, and unchecked where it cannot be read"
     }
   ],
   "measured": {
