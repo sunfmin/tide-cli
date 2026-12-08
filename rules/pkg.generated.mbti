@@ -37,6 +37,7 @@ pub struct Topic {
   name : String
   parts : Array[(Source, String)]
 }
+pub fn Topic::agent_cli_name(Self) -> String
 pub fn Topic::markdown(Self) -> String
 
 // Type aliases

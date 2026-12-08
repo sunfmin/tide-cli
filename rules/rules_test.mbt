@@ -39,8 +39,8 @@ test "the manual holds every topic tide-cli keeps, in agent-cli's order" {
   assert_eq(@rules.topics().map(topic => topic.name), [
     "beliefs", "packages", "prove", "output", "compose", "manual", "state", "handle",
     "capabilities", "database", "serve", "jobs", "streams", "sessions", "operators",
-    "support", "alignment", "every-tool", "tests", "diagnose", "gate", "release",
-    "words", "checklist",
+    "support", "alignment", "every-tool", "tests", "diagnose", "gate", "hand-in",
+    "release", "words", "checklist",
   ])
 }
 
@@ -52,9 +52,10 @@ async test "a common part is agent-cli's at the pinned commit" {
   for topic in @rules.topics() {
     for part in topic.parts {
       guard part.0 is AgentCli else { continue }
-      let theirs = at_agent_cli(rev, topic.name)
+      let name = topic.agent_cli_name()
+      let theirs = at_agent_cli(rev, name)
       if write {
-        @fs.write_text("rules/agent-cli/\{topic.name}.md", theirs)
+        @fs.write_text("rules/agent-cli/\{name}.md", theirs)
       } else if theirs != part.1 {
         drifted.push(topic.name)
       }
@@ -117,6 +118,18 @@ async test "the manual topic prints the help library's interface as moon info wr
   let interface = @fs.read_text("help/pkg.generated.mbti")
   assert_true(
     @rules.manual().topic_help("manual").contains(interface.trim().to_owned()),
+  )
+}
+
+///|
+test "the manual topic shows the whole skill new writes" {
+  let skill = @skeleton.files("<tool>").filter(file => {
+      file.0 == "skills/<tool>/SKILL.md"
+    })[0].1
+  assert_true(
+    @rules.manual()
+    .topic_help("manual")
+    .contains("```markdown\n\{skill.trim()}\n```"),
   )
 }
 
