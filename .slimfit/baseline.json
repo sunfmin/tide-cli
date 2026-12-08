@@ -36,6 +36,14 @@
       "commits_90d": 15,
       "commits_total": 15,
       "reason": "Deep enough: manual, skill and topics hide how a topic is assembled from agent-cli's common part and its MoonBit form, links renamed. Most of the file is the commands' help, whose one home is beside Command; its churn is that text changing with each command and capability, as the rules ask (help changes in the commit of its command). Moving the text to files of its own would move lines, not deepen the module"
+    },
+    {
+      "suite": "moonbit",
+      "file": "postgres/postgres.mbt",
+      "prod_lines": 550,
+      "commits_90d": 7,
+      "commits_total": 7,
+      "reason": "Deep enough: open, read, write, changes and dump hide the driver, the URL, migration under an advisory lock, pruning and cursors, behind the interface db has on SQLite. Migrating is a real seam, filled by Postgres and by sim/. with_cluster stays in the package since add copies it into a tool whose own tests start a cluster"
     }
   ],
   "kept_spans": [
