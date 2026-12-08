@@ -20,7 +20,7 @@ agent-cli's rules are its topics (`agent-cli help`, agent-cli 0.1.32). For MoonB
 | tests | adapted: `moon test`, the real binary against stand-ins |
 | diagnose | holds |
 | gate | adapted: below |
-| release | does not apply yet, ADR 0006 |
+| release | adapted: `packaging/release.sh`, macOS arm64 only, ADR 0006 |
 | words | holds |
 | checklist | adapted: its items follow the rows above |
 
