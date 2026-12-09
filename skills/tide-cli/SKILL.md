@@ -1093,8 +1093,24 @@ limit = 2700
 - `release.sh build <vX.Y.Z[-pre]> <outdir>`: the binary `<name>`, checked to be arm64 and to say that version, and the formula `<name>.rb`, its url and sha256 left for the tap to fill in. It signs nothing and needs no secret.
 - `release.sh cut <vX.Y.Z>`: `build`, then the tag pushed to origin, then the release workflow of `sunfmin/homebrew-tap` run on it and waited for: that workflow signs, notarizes and publishes. A run GitHub never started (it ended in failure, no runner given to any job and no step run) is dispatched again on the same tag. Any other red run fails the cut at once: one whose step ran, one cancelled, one with no job. Every red run's annotations are printed, the only reason there is for a job that never ran.
   - The wait is bounded: `RELEASE_WAIT_LIMIT` seconds from the cut's start, 2400 unless set, every run dispatched again within it. `[cut]`'s `limit` is longer, so the cut gives up by itself before factorium ends it.
-  - A cut that ends early cancels the run it last dispatched, if that has not completed, then takes away the tag it pushed.
+  - What it asks GitHub, and what it undoes when it ends: "How the cut reads the tap's runs", below.
 - `release.sh moon`: installs the moon `.moon-version` pins where `$HOME/.moon/bin` has none, for a CI runner.
+
+#### How the cut reads the tap's runs
+
+Every call is `gh` on `sunfmin/homebrew-tap`, in this order:
+
+1. `gh workflow run release.yml -f repo=<name> -f tag=<tag> -f archs=arm64` dispatches a run.
+2. `gh run list --workflow release.yml --event workflow_dispatch --json databaseId,displayTitle` finds it: the newest run titled `<name> <tag>` other than the one newest before the dispatch, asked again every 5 seconds while there is none.
+3. `gh run view <run> --json status,conclusion` every 15 seconds, until `completed`.
+4. On a red run, `gh api repos/sunfmin/homebrew-tap/actions/runs/<run>/jobs` reads each job's `id`, `runner_id` and how many `steps` it ran. A job with `runner_id` 0 (or none) and no step was never given a runner; a run all of whose jobs are so, ended `failure`, was never started. The jobs are taken only from a read that succeeded: a failing `gh api` prints the error's body on stdout, so the read is tried 5 times, 5 seconds apart, and gives no jobs when none succeeds, which is not a run never started.
+5. `gh api repos/sunfmin/homebrew-tap/check-runs/<job>/annotations` gives each job's annotations, and `gh run view <run> --log-failed` the failed steps' log, both printed on stderr.
+
+A failing `gh run list` or `gh run view` is asked again within the limit. A cut that ends early runs `gh run cancel <run>` on a run not yet completed. However it ends, green too, it takes away a tag it pushed (`git push origin :refs/tags/<tag>`), since factorium tags `HEAD` after the cut; a tag origin holds already on `HEAD` is left, and one on another commit fails the cut before any dispatch.
+
+#### Trying a cut with nothing published
+
+`cut` reads no file but the repository's and runs every program from `PATH`, which the script starts with `$HOME/.moon/bin`. So a cut runs with nothing published when, with `HOME` a scratch directory, `$HOME/.moon/bin` holds stand-ins: `moon` (its `build` writing a `main.exe` that says `<name> $RELEASE_VERSION`), `gh` answering the calls above, `lipo` printing `arm64`, `ruby` that exits 0, and `date` and `sleep` sharing a clock file so the wait takes no real time; and the repository (`packaging/release.sh`, `scripts/version.sh`, `.moon-version`, `moon.mod`, one commit) has as `origin` a bare repository beside it. tide-cli's own `cmd/main/release_wbtest.mbt` is that harness, its `gh` stand-in playing a run green, red, never given a runner, cancelled or without jobs; copy its stand-ins rather than write new ones.
 
 #### The version
 
@@ -1107,6 +1123,34 @@ Moving `.moon-version` moves `MOONC` in the script too, the same toolchain by it
 Terms go in `GLOSSARY.md` and decisions in `docs/adr/`: see the skill `domain-modeling`.
 
 Module and interface comments: see the skill `comments-first`.
+
+#### In MoonBit
+
+`tide-cli new` writes neither `GLOSSARY.md` nor `docs/adr/`: a tool adds them with its first term and its first decision, and registers each in `docfit.toml` under its kind, or `docfit check` refuses it `unregistered`:
+
+```toml
+[documents]
+"README.md" = "readme"
+"skills/<name>/*.md" = "skill"
+"GLOSSARY.md" = "glossary"
+"docs/adr/*.md" = "adr"
+```
+
+A decision is `docs/adr/<NNNN>-<title>.md`, numbered from `0001`. Each sentence of one that a run could break ("never", "only", "at most", "every") is a promise, and the seed `truefit.toml` already reads `docs/adr/*.md` for them (`truefit --help`, "truefit promise"):
+
+1. `truefit promise` lists the candidates, each with its `hash`.
+2. `truefit promise --mark <hash> promise`, or `--mark <hash> not --why "<why it promises nothing a run could break>"`, for each; commit `.truefit/marks/`.
+3. Each one marked a promise is registered in `truefit.toml`, its `check` naming the moon test that breaks when it does, by the name in its `test "…"`, as the seed's `tests` lists them from `moon test -v`:
+
+```toml
+[[promise]]
+name = "the-binary-names-itself-tide-cli"
+says = "the binary names itself `tide-cli`"
+source = "docs/adr/0001-tide-cli-is-agent-cli-s-moonbit-version-built-in-layers.md:5"
+check = ["test the binary names itself tide-cli"]
+```
+
+That one is tide-cli's own: its `GLOSSARY.md`, `docs/adr/` and `truefit.toml` are an example of each. `truefit promise` exits 0 when every candidate is marked and every promise checked.
 
 ### `tide-cli help checklist`
 

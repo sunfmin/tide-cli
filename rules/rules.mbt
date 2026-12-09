@@ -87,7 +87,7 @@ pub fn topics() -> Array[Topic] {
     split("gate", common_gate, md_gate),
     split("hand-in", common_hand_in, md_hand_in),
     own("release", md_release),
-    common("words", common_words),
+    split("words", common_words, md_words),
     own("checklist", md_checklist),
   ]
 }

@@ -116,17 +116,8 @@ async test "tide-cli help all prints the whole manual" {
 async test "tide-cli help <topic> answers that topic" {
   let (code, out, err) = tide_cli(["help", "words"])
   assert_eq((code, err), (0, ""))
-  inspect(
-    out,
-    content=(
-      #|# `tide-cli help words`
-      #|
-      #|Terms go in `GLOSSARY.md` and decisions in `docs/adr/`: see the skill `domain-modeling`.
-      #|
-      #|Module and interface comments: see the skill `comments-first`.
-      #|
-    ),
-  )
+  assert_true(out.has_prefix("# `tide-cli help words`\n\nTerms go in"), msg=out)
+  assert_eq(out, @rules.manual().topic_help("words"))
 }
 
 ///|
