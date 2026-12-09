@@ -155,3 +155,27 @@ async test "the committed skill is the manual's" {
     msg="\{skill_path} differs from `tide-cli help all`; run `TIDE_CLI_SKILL=write moon test --target native rules`",
   )
 }
+
+///|
+test "words says how a tool registers its glossary and decisions, and ties a decision's promise to a test" {
+  let words = @rules.manual().topic_help("words")
+  for
+    fact in [
+      "\"GLOSSARY.md\" = \"glossary\"", "\"docs/adr/*.md\" = \"adr\"", "truefit promise --mark",
+      "[[promise]]", "check = [\"test ",
+    ] {
+    assert_true(words.contains(fact), msg=fact)
+  }
+}
+
+///|
+test "release says how the cut reads a run, and how to try a cut with nothing published" {
+  let release = @rules.manual().topic_help("release")
+  for
+    fact in [
+      "actions/runs/<run>/jobs", "check-runs/<job>/annotations", "gh run cancel",
+      "cmd/main/release_wbtest.mbt", "$HOME/.moon/bin",
+    ] {
+    assert_true(release.contains(fact), msg=fact)
+  }
+}

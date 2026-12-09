@@ -244,5 +244,10 @@ options(
       "output": "embedded_tests.mbt",
       "command": ":embed -i $input -o $output --name md_tests",
     },
+    {
+      "input": "topics/words.md",
+      "output": "embedded_words.mbt",
+      "command": ":embed -i $input -o $output --name md_words",
+    },
   ],
 )
