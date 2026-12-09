@@ -131,12 +131,17 @@ async test "a --since older than the retention is refused cursor_expired" {
 }
 
 ///|
-async test "opening migrates once, on store_version, and export answers the store whole" {
+async test "opening migrates once, on store_version, and export answers the store whole; the URL's user and database are read percent-decoded" {
   with_store((store, url) => {
     ignore(set(store, "a", "x"))
-    // Opened again with one more step: only that step runs.
+    // Opened again with one more step, its user and database spelled with
+    // `%XX` escapes of each case: only that step runs, on the same store.
+    let encoded = url
+      .replace(old="postgres@", new="p%6fstgres@")
+      .replace(old="/postgres?", new="/p%6Fstgr%65s?")
+    assert_true(encoded != url)
     let more = [..notes, "ALTER TABLE notes ADD COLUMN n INTEGER"]
-    let store = @postgres.open(url, migrations=more)
+    let store = @postgres.open(encoded, migrations=more)
     guard store.dump() is Object(dumped) &&
       dumped.get("tables") is Some(Object(tables)) else {
       fail("not an export")
