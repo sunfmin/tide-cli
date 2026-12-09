@@ -52,6 +52,14 @@
       "commits_90d": 7,
       "commits_total": 7,
       "reason": "Deep enough: four functions (findings over a tool's files and agent-cli's newest commit, doctor, next, is_tide_cli) and the Rule table hide reading the skeleton's headers, gate.sh's steps, the release, binaries, documents and the agent-cli pin; drift_test reaches it only through them. Its churn is each skeleton or capability landing adding the rule that reads it (release, scripts/moon-path, add db): the one home of what doctor reads. Splitting the rules into files would move lines, not deepen it."
+    },
+    {
+      "suite": "moonbit",
+      "file": "skeleton/upgrade.mbt",
+      "prod_lines": 246,
+      "commits_90d": 11,
+      "commits_total": 11,
+      "reason": "Deep enough: upgrade and add, each a tool's files in and a Plan of writes and lefts or every Fault out, hide reading the record, the headers' hashes, which capabilities are chosen and what each needs, and one write per file with its why; skeleton_test and cmd/main's tests reach it only through them. Its churn is each capability's landing (serve, stream, jobs, session, operators, support, db, postgres) adding its refusals and modules: the one home of how a tool moves to this skeleton."
     }
   ],
   "kept_spans": [
