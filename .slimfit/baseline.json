@@ -44,6 +44,14 @@
       "commits_90d": 7,
       "commits_total": 7,
       "reason": "Deep enough: open, read, write, changes and dump hide the driver, the URL, migration under an advisory lock, pruning and cursors, behind the interface db has on SQLite. Migrating is a real seam, filled by Postgres and by sim/. with_cluster stays in the package since add copies it into a tool whose own tests start a cluster"
+    },
+    {
+      "suite": "moonbit",
+      "file": "drift/drift.mbt",
+      "prod_lines": 521,
+      "commits_90d": 7,
+      "commits_total": 7,
+      "reason": "Deep enough: four functions (findings over a tool's files and agent-cli's newest commit, doctor, next, is_tide_cli) and the Rule table hide reading the skeleton's headers, gate.sh's steps, the release, binaries, documents and the agent-cli pin; drift_test reaches it only through them. Its churn is each skeleton or capability landing adding the rule that reads it (release, scripts/moon-path, add db): the one home of what doctor reads. Splitting the rules into files would move lines, not deepen it."
     }
   ],
   "kept_spans": [
