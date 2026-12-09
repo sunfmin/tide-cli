@@ -44,6 +44,22 @@
       "commits_90d": 7,
       "commits_total": 7,
       "reason": "Deep enough: open, read, write, changes and dump hide the driver, the URL, migration under an advisory lock, pruning and cursors, behind the interface db has on SQLite. Migrating is a real seam, filled by Postgres and by sim/. with_cluster stays in the package since add copies it into a tool whose own tests start a cluster"
+    },
+    {
+      "suite": "moonbit",
+      "file": "drift/drift.mbt",
+      "prod_lines": 521,
+      "commits_90d": 7,
+      "commits_total": 7,
+      "reason": "Deep enough: four functions (findings over a tool's files and agent-cli's newest commit, doctor, next, is_tide_cli) and the Rule table hide reading the skeleton's headers, gate.sh's steps, the release, binaries, documents and the agent-cli pin; drift_test reaches it only through them. Its churn is each skeleton or capability landing adding the rule that reads it (release, scripts/moon-path, add db): the one home of what doctor reads. Splitting the rules into files would move lines, not deepen it."
+    },
+    {
+      "suite": "moonbit",
+      "file": "skeleton/upgrade.mbt",
+      "prod_lines": 246,
+      "commits_90d": 11,
+      "commits_total": 11,
+      "reason": "Deep enough: upgrade and add, each a tool's files in and a Plan of writes and lefts or every Fault out, hide reading the record, the headers' hashes, which capabilities are chosen and what each needs, and one write per file with its why; skeleton_test and cmd/main's tests reach it only through them. Its churn is each capability's landing (serve, stream, jobs, session, operators, support, db, postgres) adding its refusals and modules: the one home of how a tool moves to this skeleton."
     }
   ],
   "kept_spans": [
@@ -86,6 +102,22 @@
       "end": 34,
       "hash": "afe3336214b3eeaf",
       "reason": "run through the built program by examples/plans' tests: 'an answer is one JSON object and exit 0', 'a refusal is one JSON object and exit 1', 'plans help all answers the whole manual' and 'a broken pipe is a quiet end' assert stdout's bytes and the exit code, which a test's own process cannot: refuse exits it"
+    },
+    {
+      "suite": "moonbit",
+      "file": "skeleton/skeleton.mbt",
+      "start": 387,
+      "end": 407,
+      "hash": "35e3b75b33f16278",
+      "reason": "run through the built program by cmd/main's tests that start tide-cli: 'tide-cli new refuses each fault at once, writing nothing' (not_a_directory's whole fault), 'tide-cli upgrade refuses a tool with no skeleton or a newer one and writes nothing' (newer_skeleton, no_skeleton) and 'tide-cli add refuses a capability it does not add, writing nothing' (unknown_capability's message)"
+    },
+    {
+      "suite": "moonbit",
+      "file": "serve/serve.mbt",
+      "start": 389,
+      "end": 392,
+      "hash": "abf3329fda8e7f74",
+      "reason": "reason() picks the status line's phrase for 500, 502, 503 and any other status: a phrase RFC 9112 (4) tells a client to ignore and that serve's own call and call_stream never read (they read the code). No test here answers those statuses, and a fast one could only restate this table, asserting nothing a caller decides on"
     }
   ],
   "kept_levels": [

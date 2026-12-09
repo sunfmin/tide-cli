@@ -131,12 +131,23 @@ async test "a --since older than the retention is refused cursor_expired" {
 }
 
 ///|
-async test "opening migrates once, on store_version, and export answers the store whole" {
+async test "opening migrates once, on store_version, and export answers the store whole; the URL's user, database and application_name are read percent-decoded" {
   with_store((store, url) => {
     ignore(set(store, "a", "x"))
-    // Opened again with one more step: only that step runs.
+    // Opened again with one more step, its user and database spelled with
+    // `%XX` escapes of each case: only that step runs, on the same store.
+    let encoded = url
+      .replace(old="postgres@", new="p%6fstgres@")
+      .replace(old="/postgres?", new="/p%6Fstgr%65s?") +
+      "&application_name=notes%20tool"
+    assert_true(encoded.has_prefix("postgres://p%6fstgres@"))
     let more = [..notes, "ALTER TABLE notes ADD COLUMN n INTEGER"]
-    let store = @postgres.open(url, migrations=more)
+    let store = @postgres.open(encoded, migrations=more)
+    let named = store.read(tx => {
+      tx.query("SELECT current_setting('application_name')", [])
+    })
+    let name : String = named[0].get(0)
+    assert_eq(name, "notes tool")
     guard store.dump() is Object(dumped) &&
       dumped.get("tables") is Some(Object(tables)) else {
       fail("not an export")
@@ -205,14 +216,20 @@ async test "a write that locks before it reads decides from what the other commi
 async test "a store without a URL is refused no_store_url; one the driver cannot reach, bad_store" {
   assert_eq(refusal(() => @postgres.open("", migrations=[])), Some(NoUrl))
   for
-    url in [
-      "mysql://u@h/d", "postgres:///d?host=/tmp", "postgres://u@/d", "postgres://u@h:x/d",
-      "postgres://u@h/d?sslmode=prefer",
+    case in [
+      ("mysql://u@h/d", "not a `postgres://` URL"),
+      ("postgres:///d", "names no user"),
+      ("postgres://u@/d", "names no host"),
+      ("postgres://u@h:x/d", "its port is not a number"),
+      ("postgres://u@h/d?sslmode=prefer", "sslmode `prefer`"),
+      ("postgres://u@h/d?host=/tmp", "not a socket's directory"),
+      ("postgres://u@h/d?port=1", "`port` is no parameter"),
     ] {
+    let (url, said) = case
     guard refusal(() => @postgres.open(url, migrations=[])) is Some(Failed(why)) else {
       fail(url)
     }
-    assert_true(why.has_prefix("`\{url}`"), msg=why)
+    assert_true(why.has_prefix("`\{url}`: ") && why.contains(said), msg=why)
   }
   // A password is never named.
   guard refusal(() => {
