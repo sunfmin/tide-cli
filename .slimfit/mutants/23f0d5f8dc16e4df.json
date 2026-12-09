@@ -1,0 +1,7 @@
+{
+  "tree": "cd4ea7bb881d27b3a0243d85918fad3473605638+d1fba762150c532c",
+  "picker": "codex:01a25acd-5423-7603-b534-e317d4e7308c:default",
+  "author": "claude-code:1dfaca58-a081-59f4-bf36-77028848a6bc:opus",
+  "none": "Slimfit lists no MoonBit candidates and no removed tests, so there is no mutant to run for the manual changes.",
+  "added_lines": 1
+}
