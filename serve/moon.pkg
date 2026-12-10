@@ -19,5 +19,6 @@ import {
   "moonbitlang/core/async/fs",
   "moonbitlang/core/async/http",
   "moonbitlang/core/async/io",
+  "moonbitlang/core/async/socket",
   "moonbitlang/core/encoding/utf8",
 } for "test"
