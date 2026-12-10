@@ -431,3 +431,35 @@ test "help api with open paths says every other takes a bearer token" {
   assert_true(api.contains("`Authorization: Bearer <token>`"), msg=api)
   assert_true(!@serve.api("x", []).contains("Bearer"))
 }
+
+///|
+async test "a stream's client reads an answer of neither length nor chunks until the server closes" {
+  @async.with_task_group(group => {
+    let server = @socket.TcpServer(@socket.Addr::parse("127.0.0.1:0"))
+    let port = server.local_addr().port
+    group.spawn_bg(() => {
+      let conn = server.accept()
+      defer conn.close()
+      // The whole request, its chunked body's last chunk too: closing on a
+      // request not read would reset the connection, not end it.
+      conn.read_until(b"\r\n0\r\n\r\n") |> ignore
+      conn.write(
+        b"HTTP/1.0 200 OK\r\nContent-Type: application/x-ndjson\r\n\r\n",
+      )
+      conn.write(b"{\"event\":{\"read\":2}}\n{\"bytes\":2}")
+    })
+    let (out, output) = @io.memory_pipe()
+    let answer = group.spawn(() => {
+      @serve.call_stream(
+        "http://127.0.0.1:\{port}",
+        { "command": "count" },
+        empty(),
+        output,
+      )
+    })
+    assert_eq(line(out), Some("{\"event\":{\"read\":2}}"))
+    assert_eq(line(out), Some("{\"bytes\":2}"))
+    assert_eq(answer.wait(), Some({ "bytes": 2 }))
+    server.close()
+  })
+}

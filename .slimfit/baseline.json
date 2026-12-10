@@ -118,6 +118,30 @@
       "end": 392,
       "hash": "abf3329fda8e7f74",
       "reason": "reason() picks the status line's phrase for 500, 502, 503 and any other status: a phrase RFC 9112 (4) tells a client to ignore and that serve's own call and call_stream never read (they read the code). No test here answers those statuses, and a fast one could only restate this table, asserting nothing a caller decides on"
+    },
+    {
+      "suite": "moonbit",
+      "file": "skeleton/upgrade.mbt",
+      "start": 218,
+      "end": 227,
+      "hash": "7adef8edc91e3865",
+      "reason": "run through the built program by cmd/main/upgrade_wbtest.mbt \"tide-cli upgrade leaves a file whose header was deleted and one edited under it\", which asserts the left entry these lines decide (\"its header line was deleted: it is the tool's own, never written\") and that the file is not written"
+    },
+    {
+      "suite": "moonbit",
+      "file": "stream/stream.mbt",
+      "start": 64,
+      "end": 67,
+      "hash": "784ed3ac97e7a71b",
+      "reason": "run through the built program only: here binds the process's own stdin and stdout, so it runs in a tool's binary, whose test \"count prints each event as its line is read, then its answer; a refusal mid-stream is its last line\" (skeleton/templates/cmd/main/main_wbtest.mbt.tmpl) asserts what it decides, run by cmd/main's \"tide-cli add stream gives a new tool its streams and the tool's gate stays green, with db and serve too\" (slow.sh); a fast test here cannot hand it the process's stdio"
+    },
+    {
+      "suite": "moonbit",
+      "file": "jobs/jobs.mbt",
+      "start": 500,
+      "end": 508,
+      "hash": "41b3d27897c3c3c4",
+      "reason": "run through the built program only: spawn starts a detached runner process, which a fast test may not; a tool's binary test \"a job is answered at once, its runner finishes it, and job wait answers its answer\" (skeleton/templates/cmd/main/main_wbtest.mbt.tmpl) asserts what it decides, run by cmd/main's \"tide-cli add jobs gives a tool with a store its jobs and the tool's gate stays green\" (slow.sh)"
     }
   ],
   "kept_levels": [
