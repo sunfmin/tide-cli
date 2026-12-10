@@ -1,6 +1,6 @@
 # Linux and Windows build on GitHub's runners; Intel macOS has no moon
 
-ADR 0006 left each platform beside macOS arm64 to "a host of its own with moon installed there". The repository is public, so GitHub's hosted runners are such hosts at no cost. `.github/workflows/platforms.yml`, run on `workflow_dispatch` and on pushes to `main`, builds tide-cli on `ubuntu-24.04`, `ubuntu-24.04-arm` and `windows-2025`. It publishes nothing; adding platforms to a release is Felix's decision.
+ADR 0006 left each platform beside macOS arm64 to "a host of its own with moon installed there". The repository is public, so GitHub's hosted runners are such hosts at no cost. `.github/workflows/platforms.yml`, run on `workflow_dispatch` and on pushes to `main`, builds tide-cli on `ubuntu-24.04`, `ubuntu-24.04-arm` and `windows-2025`. It publishes nothing: since 2026-12-11 these platforms are released, by a workflow of their own (ADR 0019).
 
 Each runner installs the pinned moon with `packaging/release.sh moon`, puts `postgresql` on `PATH`, runs `moon test --target native`, the release build, the binary's `--version`, `tide-cli new` and that tool's tests, and keeps the binary 7 days.
 
@@ -13,7 +13,7 @@ On Windows `@process.run` adds `.exe` and lets `CreateProcess` search `PATH`, re
 
 Intel macOS has no moon: cli.moonbitlang.com answers 403 for `moonbit-darwin-x86_64.tar.gz` at the pinned moonc, `latest` and `nightly`, and its installer refuses every Darwin but arm64.
 
-A release would follow agent-cli (`agent-cli help release`): binaries from the workflow's run on the tag, a `.tar.gz` per Linux in the Homebrew formula, which loses `depends_on arch: :arm64` and `:macos`, and a `.zip` for Windows through `sunfmin/scoop-bucket`.
+Not yet, as agent-cli has (`agent-cli help release`): a `.tar.gz` per Linux in the Homebrew formula, which loses `depends_on arch: :arm64` and `:macos`, and a `.zip` for Windows through `sunfmin/scoop-bucket`.
 
 ## Considered Options
 

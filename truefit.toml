@@ -71,9 +71,15 @@ check = ["test tide-cli new sets a tool up whose gate is green as written"]
 
 [[promise]]
 name = "released-for-macos-arm64-only"
-says = "tide-cli is released for macOS arm64 only."
+says = "Its macOS build is for arm64 only"
 source = "docs/adr/0006-tide-cli-is-released-for-macos-arm64-each-other-platform-on-a-host-of-its-own.md:3"
 check = ["test the binary moon builds on this Mac is arm64 only"]
+
+[[promise]]
+name = "every-tool-releases-linux-and-windows"
+says = "Linux x86_64 and arm64 and Windows x86_64 are released, in tide-cli and in every tool `tide-cli new` makes"
+source = "docs/adr/0019-linux-and-windows-are-released-as-the-tool-s-own-github-release.md:3"
+check = ["test new writes the release workflow: tide-cli's own, which reads the tool's name from moon.mod"]
 
 [[promise]]
 name = "a-release-says-its-tag-s-version"

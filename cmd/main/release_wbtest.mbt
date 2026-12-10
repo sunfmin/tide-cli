@@ -176,12 +176,12 @@ async fn cut(plan : Array[String], limit~ : String = "") -> Cut? {
 }
 
 ///|
-async test "the cut dispatches again a run GitHub never gave a runner, on the same build and tag" {
+async test "the cut dispatches again a run GitHub never gave a runner, on the same build and tag, and leaves the tag once green" {
   guard cut(["lost", "lost", "ok"]) is Some(cut) else { return }
   assert_eq(cut.code, 0, msg=cut.said)
-  assert_eq(cut.did, [
-    "build", "tag", "dispatch", "dispatch", "dispatch", "untag",
-  ])
+  // The tag stays: factorium tags the same commit, and its one push runs
+  // the tool's release.yml (ADR 0019).
+  assert_eq(cut.did, ["build", "tag", "dispatch", "dispatch", "dispatch"])
   assert_true(
     cut.said.contains("release: failure: The job was not acquired by Runner\n"),
     msg=cut.said,

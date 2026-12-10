@@ -1,11 +1,12 @@
-A tool is released through Homebrew, for macOS arm64, by `packaging/release.sh`, the same script in every tool: factorium's `[cut]` runs it, never a person.
+A tool is released by `packaging/release.sh`, the same script in every tool: factorium's `[cut]` runs it, never a person. macOS arm64 goes through Homebrew, signed by `sunfmin/homebrew-tap`; Linux (x86_64, arm64) and Windows (x86_64) go to the tool's own GitHub release, built on GitHub's runners by `.github/workflows/release.yml` when the cut's tag reaches origin.
 
 ## What a tool needs
 
 - `packaging/release.sh`, which `tide-cli new` writes and `tide-cli upgrade` keeps. It is copied as it is: the tool's name is the last part of `name` in `moon.mod`. A tool with a release script of its own takes this one by deleting its own and running `tide-cli upgrade`.
+- `.github/workflows/release.yml`, which `tide-cli new` writes and `tide-cli upgrade` keeps, copied as it is too. On a tag `vX.Y.Z` it runs `release.sh binary vX.Y.Z` on `ubuntu-24.04`, `ubuntu-24.04-arm` and `windows-2025`, and publishes `<name>-X.Y.Z-linux-x86_64.tar.gz`, `…-linux-arm64.tar.gz`, `…-windows-x86_64.zip` and `SHA256SUMS` as the release `vX.Y.Z`. A pull request that changes it or the script builds each and publishes nothing; `workflow_dispatch` with a tag publishes that tag again. `sunfmin/homebrew-tap` mirrors the release to atomgit.com.
 - `[cut]` in `factorium.toml`, a seed, so a tool older than its release adds it by hand, as below.
 - `description = "…"` in `moon.mod`: the formula's `desc`, the tool's name when there is none.
-- Its repository at `github.com/sunfmin/<name>`: the cut pushes the tag there, and the tap's workflow builds from it.
+- Its repository at `github.com/sunfmin/<name>`: the cut pushes the tag there, and both the tap's workflow and its own build from it.
 
 ```toml
 {const:CUT}
@@ -17,6 +18,7 @@ A tool is released through Homebrew, for macOS arm64, by `packaging/release.sh`,
 
 - `release.sh dry [<outdir>]`: what the gate runs ([gate](help:gate)): the cut's build at the development version, its formula checked, nothing published.
 - `release.sh build <vX.Y.Z[-pre]> <outdir>`: the binary `<name>`, checked to be arm64 and to say that version, and the formula `<name>.rb`, its url and sha256 left for the tap to fill in. It signs nothing and needs no secret.
+- `release.sh binary <vX.Y.Z[-pre]> <outdir>`: `build`'s binary alone, on any host moon runs on: `<name>` (`<name>.exe` on Windows), checked to say that version; no arch check, no formula. What the workflow runs on each runner.
 - `release.sh cut <vX.Y.Z>`: `build`, then the tag pushed to origin, then the release workflow of `sunfmin/homebrew-tap` run on it and waited for: that workflow signs, notarizes and publishes. A run GitHub never started (it ended in failure, no runner given to any job and no step run) is dispatched again on the same tag. Any other red run fails the cut at once: one whose step ran, one cancelled, one with no job. Every red run's annotations are printed, the only reason there is for a job that never ran.
   - The wait is bounded: `RELEASE_WAIT_LIMIT` seconds from the cut's start, 2400 unless set, every run dispatched again within it. `[cut]`'s `limit` is longer, so the cut gives up by itself before factorium ends it.
   - What it asks GitHub, and what it undoes when it ends: "How the cut reads the tap's runs", below.
@@ -32,7 +34,7 @@ Every call is `gh` on `sunfmin/homebrew-tap`, in this order:
 4. On a red run, `gh api repos/sunfmin/homebrew-tap/actions/runs/<run>/jobs` reads each job's `id`, `runner_id` and how many `steps` it ran. A job with `runner_id` 0 (or none) and no step was never given a runner; a run all of whose jobs are so, ended `failure`, was never started. The jobs are taken only from a read that succeeded: a failing `gh api` prints the error's body on stdout, so the read is tried 5 times, 5 seconds apart, and gives no jobs when none succeeds, which is not a run never started.
 5. `gh api repos/sunfmin/homebrew-tap/check-runs/<job>/annotations` gives each job's annotations, and `gh run view <run> --log-failed` the failed steps' log, both printed on stderr.
 
-A failing `gh run list` or `gh run view` is asked again within the limit. A cut that ends early runs `gh run cancel <run>` on a run not yet completed. However it ends, green too, it takes away a tag it pushed (`git push origin :refs/tags/<tag>`), since factorium tags `HEAD` after the cut; a tag origin holds already on `HEAD` is left, and one on another commit fails the cut before any dispatch.
+A failing `gh run list` or `gh run view` is asked again within the limit. A cut that ends early runs `gh run cancel <run>` on a run not yet completed. A cut that fails takes away a tag it pushed (`git push origin :refs/tags/<tag>`); a green one leaves it, as factorium tags that same commit after the cut, so the tag reaches origin once and runs the tool's release workflow once. A tag origin holds already on `HEAD` is left, and one on another commit fails the cut before any dispatch.
 
 ## Trying a cut with nothing published
 

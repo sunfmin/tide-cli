@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Since 2026-12-11 every version is released for them too, as the tool's own GitHub release beside the tap's signed build (ADR 0019).",
+  "source": "docs/adr/0006-tide-cli-is-released-for-macos-arm64-each-other-platform-on-a-host-of-its-own.md:7",
+  "why": "ADR 0006 points at ADR 0019's promise, registered there (every-tool-releases-linux-and-windows)"
+}

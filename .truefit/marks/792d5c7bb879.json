@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "sunfmin/homebrew-tap's `atomgit` job mirrors that release to atomgit.com once it holds `SHA256SUMS`. A pull request that changes the workflow or `release.sh` builds every platform and publishes nothing.",
+  "source": "docs/adr/0018-linux-and-windows-build-on-github-s-runners-intel-macos-has-no-moon.md:16",
+  "why": "ADR 0006 restates ADR 0018's promise, registered there (every-tool-releases-linux-and-windows); a pull request publishing nothing is the workflow's own publish condition, run by GitHub, which no test here runs"
+}
