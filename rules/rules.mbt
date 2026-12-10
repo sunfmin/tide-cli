@@ -244,6 +244,8 @@ pub fn manual() -> @help.Help[Command] {
   .constant("EXAMPLE_VERBS", example.trim_end(chars="\n"))
   .constant("HELP_INTERFACE", help_interface.trim())
   .constant("CUT", cut())
+  .constant("MOON", @skeleton.moon_version())
+  .constant("MOONC", moonc())
   .constant("SKILL", seed("<tool>", "skills/<tool>/SKILL.md").trim())
 }
 
@@ -256,6 +258,19 @@ fn cut() -> String {
     abort("the skeleton's factorium.toml has no [cut]")
   }
   factorium[at:].trim().to_owned()
+}
+
+///|
+/// The toolchain `.moon-version` pins, named by its compiler's version as
+/// MoonBit's installer takes it: `MOONC` in the skeleton's release script.
+fn moonc() -> String {
+  let script = seed("<name>", "packaging/release.sh")
+  for line in script.split("\n") {
+    if line.strip_prefix("MOONC=") is Some(version) {
+      return version.to_owned()
+    }
+  }
+  abort("the skeleton's packaging/release.sh sets no MOONC")
 }
 
 ///|
