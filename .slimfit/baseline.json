@@ -118,6 +118,14 @@
       "end": 392,
       "hash": "abf3329fda8e7f74",
       "reason": "reason() picks the status line's phrase for 500, 502, 503 and any other status: a phrase RFC 9112 (4) tells a client to ignore and that serve's own call and call_stream never read (they read the code). No test here answers those statuses, and a fast one could only restate this table, asserting nothing a caller decides on"
+    },
+    {
+      "suite": "moonbit",
+      "file": "skeleton/upgrade.mbt",
+      "start": 218,
+      "end": 227,
+      "hash": "7adef8edc91e3865",
+      "reason": "run through the built program by cmd/main/upgrade_wbtest.mbt \"tide-cli upgrade leaves a file whose header was deleted and one edited under it\", which asserts the left entry these lines decide (\"its header line was deleted: it is the tool's own, never written\") and that the file is not written"
     }
   ],
   "kept_levels": [
