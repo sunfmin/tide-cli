@@ -1,0 +1,17 @@
+{
+  "tip": "2b3d7d49c8d67880beaff4b7ee318fb6f77df936",
+  "from": "9d00aeccc3f1d0c523b9758bd7648cf4af98a556",
+  "pool": 2,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "rules/rules.mbt:269:8: replace line.strip_prefix(\"MOONC=\") is Some(version) with true in moonc [m-3c7eea54f249ffae]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "rules/rules.mbt:269:8: replace line.strip_prefix(\"MOONC=\") is Some(version) with false in moonc [m-410b5e9440ef343b]",
+        "outcome": "unviable"
+      }
+    ]
+  }
+}
