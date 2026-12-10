@@ -144,6 +144,17 @@ test "check fails on a placeholder naming nothing and a title heading" {
 }
 
 ///|
+test "check fails on a heading the manual would move past ######" {
+  let help = tool("Does it.").topic(
+    @help.Topic::new("deep", "It is deep.\n\n##### Five\n\n###### Six"),
+  )
+  assert_eq(faults(help), [
+    "topic `deep`: the heading `##### Five` would sit past `######` in the manual",
+    "topic `deep`: the heading `###### Six` would sit past `######` in the manual",
+  ])
+}
+
+///|
 test "a topic's line in the index is its first sentence" {
   let help = tool("Does it.").topic(
     @help.Topic::new("sign-in", "Run `a.b` once. Then go on.\n\nMore."),
