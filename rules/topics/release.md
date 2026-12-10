@@ -42,4 +42,16 @@ A failing `gh run list` or `gh run view` is asked again within the limit. A cut 
 
 A release's version is its tag's: `build` stamps it, and `moon.mod` is not edited. Any other build says `X.Y.Z+<commits>.g<commit>[.dirty]`, `X.Y.Z` from `moon.mod` ([every-tool](help:every-tool)).
 
+## The toolchain, and installing it by hand
+
+The toolchain has two names. `.moon-version` holds moon's, what `moon version` prints: `{const:MOON}`. MoonBit's installer at `cli.moonbitlang.com` takes moonc's, what `moonc -v` prints: `{const:MOONC}`, `MOONC` in the script. Given moon's (`0.1.…`) it finds nothing: `https://cli.moonbitlang.com/binaries/<version>/moonbit-<os>-<arch>.tar.gz` and `…/cores/core-<version>.tar.gz` answer 403, so encode `+` as `%2B` when asking them by hand.
+
+To install it where the gate looks, `$HOME/.moon/bin`, on a host with none there, run `packaging/release.sh moon` in a tool's repository: it installs `MOONC`, runs `moon update`, and fails unless `moon version` says what `.moon-version` holds. By hand, on macOS or Linux, that is:
+
+```sh
+curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s '{const:MOONC}'
+```
+
+(Windows: `install/powershell.ps1`, with `MOONBIT_INSTALL_VERSION` set to it.) The installer appends to the shell's rc files; the script gives it a `HOME` of its own to keep them as they are.
+
 Moving `.moon-version` moves `MOONC` in the script too, the same toolchain by its compiler's version: `dry` fails while the two differ. The script is the skeleton's, so a tool moves both by `tide-cli upgrade`, then `.moon-version` as a new tool's seed has it (`tide-cli upgrade --help`).

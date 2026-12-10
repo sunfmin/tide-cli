@@ -1042,7 +1042,7 @@ In a private repository, that is only the machine the change is made on. It runs
 
 #### In MoonBit
 
-`gate.sh` runs the moon at `$HOME/.moon/bin`, and fails unless `moon version` prints what `.moon-version` pins: moving the toolchain is a change of its own. Then, all for the native target: `moon fmt --check`, `moon check --deny-warn`, `moon prove`, `slimfit check` in place of `moon test`, `packaging/release.sh dry`, the build the tool's `[cut]` releases ([release](help:release)), then `moon build --release`, reusing its binary; then `docfit check` and `truefit contract`.
+`gate.sh` runs the moon at `$HOME/.moon/bin`, and fails unless `moon version` prints what `.moon-version` pins (installing it: [release](help:release)): moving the toolchain is a change of its own. Then, all for the native target: `moon fmt --check`, `moon check --deny-warn`, `moon prove`, `slimfit check` in place of `moon test`, `packaging/release.sh dry`, the build the tool's `[cut]` releases ([release](help:release)), then `moon build --release`, reusing its binary; then `docfit check` and `truefit contract`.
 
 - `factorium.toml` names what runs when: `[gate] fast` is `./gate.sh`; `[idle] tasks` is each fit's `next --all` and `tide-cli next --all`, after their `--version` lines. factorium's daemon has no moon on its `PATH`, so `tasks` starts with `. scripts/moon-path`, as `gate.sh` does. Both files' current text: `tide-cli new`, into a scratch directory (`tide-cli upgrade --help`).
 - The last step of a change, before the gate: `moon info && moon fmt`, then read the `.mbti` diff.
@@ -1115,6 +1115,18 @@ A failing `gh run list` or `gh run view` is asked again within the limit. A cut 
 #### The version
 
 A release's version is its tag's: `build` stamps it, and `moon.mod` is not edited. Any other build says `X.Y.Z+<commits>.g<commit>[.dirty]`, `X.Y.Z` from `moon.mod` ([every-tool](help:every-tool)).
+
+#### The toolchain, and installing it by hand
+
+The toolchain has two names. `.moon-version` holds moon's, what `moon version` prints: `moon 0.1.20261126 (ccd306a 2026-11-26)`. MoonBit's installer at `cli.moonbitlang.com` takes moonc's, what `moonc -v` prints: `1.0.0-rc1+3c0520448`, `MOONC` in the script. Given moon's (`0.1.…`) it finds nothing: `https://cli.moonbitlang.com/binaries/<version>/moonbit-<os>-<arch>.tar.gz` and `…/cores/core-<version>.tar.gz` answer 403, so encode `+` as `%2B` when asking them by hand.
+
+To install it where the gate looks, `$HOME/.moon/bin`, on a host with none there, run `packaging/release.sh moon` in a tool's repository: it installs `MOONC`, runs `moon update`, and fails unless `moon version` says what `.moon-version` holds. By hand, on macOS or Linux, that is:
+
+```sh
+curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s '1.0.0-rc1+3c0520448'
+```
+
+(Windows: `install/powershell.ps1`, with `MOONBIT_INSTALL_VERSION` set to it.) The installer appends to the shell's rc files; the script gives it a `HOME` of its own to keep them as they are.
 
 Moving `.moon-version` moves `MOONC` in the script too, the same toolchain by its compiler's version: `dry` fails while the two differ. The script is the skeleton's, so a tool moves both by `tide-cli upgrade`, then `.moon-version` as a new tool's seed has it (`tide-cli upgrade --help`).
 
