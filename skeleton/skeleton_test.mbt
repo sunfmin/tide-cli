@@ -64,7 +64,11 @@ test "the name fills every template and seeds and the record are not headed" {
   let paths = files.map(file => file.0)
   assert_true(paths.contains("skills/plans/SKILL.md"), msg=paths.join(" "))
   for file in files {
-    assert_true(!file.1.contains("{{"), msg=file.0)
+    // `${{ … }}` is a GitHub workflow's expression, no template's.
+    assert_true(
+      !file.1.replace_all(old="${{", new="").contains("{{"),
+      msg=file.0,
+    )
     let headed = file.1.contains(@skeleton.mark)
     let unheaded = [
       "moon.mod", ".moon-version", ".gitignore", "factorium.toml", "slimfit.toml",
@@ -568,6 +572,25 @@ test "new writes the release: tide-cli's packaging/release.sh and a [cut] for th
     fail("no gate.sh")
   }
   assert_true(gate.contains("\npackaging/release.sh dry\n"), msg=gate)
+}
+
+///|
+async test "new writes the release workflow: tide-cli's own, which reads the tool's name from moon.mod" {
+  let files = @skeleton.files("my-plans")
+  guard files.iter().find_first(f => f.0 == ".github/workflows/release.yml")
+    is Some((_, workflow, executable)) else {
+    fail("no .github/workflows/release.yml")
+  }
+  assert_true(!executable)
+  guard @skeleton.unheaded(".github/workflows/release.yml", workflow)
+    is Some((_, body)) else {
+    fail("not headed")
+  }
+  // Byte for byte tide-cli's, the one workflow both run (ADR 0018).
+  assert_eq(body, @fs.read_text(".github/workflows/release.yml"))
+  assert_true(body.contains("\n          name=${name##*/}\n"), msg=body)
+  assert_true(body.contains("packaging/release.sh binary "), msg=body)
+  assert_true(!body.contains("tide-cli-"), msg=body)
 }
 
 ///|

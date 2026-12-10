@@ -35,8 +35,9 @@ let gate_sh_before_slimfit : String =
 ///|
 /// Makes the tool at `dir` one an older skeleton wrote: its `gate.sh` as
 /// skeleton 1 wrote it before slimfit, and its `service/service.mbt`,
-/// `packaging/release.sh` (which skeleton 12 first wrote) and
-/// `scripts/moon-path` (skeleton 14) missing.
+/// `packaging/release.sh` (which skeleton 12 first wrote),
+/// `scripts/moon-path` (skeleton 14) and `.github/workflows/release.yml`
+/// (skeleton 17) missing.
 async fn older(dir : String) -> Unit {
   @fs.write_text(
     "\{dir}/gate.sh",
@@ -47,6 +48,7 @@ async fn older(dir : String) -> Unit {
   @fs.remove("\{dir}/service/service.mbt")
   @fs.remove("\{dir}/packaging/release.sh")
   @fs.remove("\{dir}/scripts/moon-path")
+  @fs.remove("\{dir}/.github/workflows/release.yml")
 }
 
 ///|
@@ -106,6 +108,7 @@ async test "tide-cli upgrade brings a tool of an older skeleton to this one, its
     "\{dir}/gate.sh",
     "\{dir}/scripts/moon-path",
     "\{dir}/packaging/release.sh",
+    "\{dir}/.github/workflows/release.yml",
     "\{dir}/service/service.mbt",
   ])
   assert_eq(listed(answer, "left"), [])

@@ -21,7 +21,7 @@ agent-cli's rules are its topics (`agent-cli help`, agent-cli 0.1.32). For MoonB
 | diagnose | holds |
 | gate | adapted: below |
 | hand-in | adapted: the checks on the gate's moon, no lock file |
-| release | adapted: `packaging/release.sh`, macOS arm64 only, ADR 0006 |
+| release | adapted: `packaging/release.sh`, macOS arm64 through the tap (ADR 0006), Linux and Windows as the tool's GitHub release (ADR 0018) |
 | words | holds |
 | checklist | adapted: its items follow the rows above |
 

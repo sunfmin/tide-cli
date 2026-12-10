@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "The formula carries `depends_on arch: :arm64`. On 2026-12-11 Felix added Linux and Windows to every release, tide-cli's and every tool's (ADR 0018); their archives go to the tool's own GitHub release, not the tap's, so the tap stays the one place that signs.",
+  "source": "docs/adr/0006-tide-cli-is-released-for-macos-arm64-each-other-platform-on-a-host-of-its-own.md:3",
+  "why": "ADR 0006 restates ADR 0018's promise, registered there (every-tool-releases-linux-and-windows); a pull request publishing nothing is the workflow's own publish condition, run by GitHub, which no test here runs"
+}
