@@ -1,0 +1,7 @@
+{
+  "tree": "2b3d7d49c8d67880beaff4b7ee318fb6f77df936+d1fba762150c532c",
+  "picker": "codex:01a25fe4-a19b-70c0-80e7-9cfabc73f02d:default",
+  "author": "claude-code:1e508e0d-9647-50f1-bfd2-9da82378cb11:opus",
+  "none": "Both replacements remove the binding for `version`, which the branch body still uses.",
+  "added_lines": 11
+}
