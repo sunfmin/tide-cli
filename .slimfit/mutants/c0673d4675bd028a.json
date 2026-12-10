@@ -1,0 +1,16 @@
+{
+  "tree": "b8cef71f18097491b07c9426c42558bbabfd5896+d1fba762150c532c",
+  "picker": "codex:01a260aa-419c-70b2-8ed9-eea88207a5fa:default",
+  "author": "claude-code:61cbbe5d-2431-53a6-baa2-b7749ce06cbe:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "setup/read.mbt:24:27: replace || with && in readable [m-fd602e946cf70476]",
+        "why": "The upgrade test deletes the workflow first, so it can pass even if the reader skips an existing workflow and misses edits it should preserve.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 9
+}
