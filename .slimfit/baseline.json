@@ -134,6 +134,14 @@
       "end": 67,
       "hash": "784ed3ac97e7a71b",
       "reason": "run through the built program only: here binds the process's own stdin and stdout, so it runs in a tool's binary, whose test \"count prints each event as its line is read, then its answer; a refusal mid-stream is its last line\" (skeleton/templates/cmd/main/main_wbtest.mbt.tmpl) asserts what it decides, run by cmd/main's \"tide-cli add stream gives a new tool its streams and the tool's gate stays green, with db and serve too\" (slow.sh); a fast test here cannot hand it the process's stdio"
+    },
+    {
+      "suite": "moonbit",
+      "file": "jobs/jobs.mbt",
+      "start": 500,
+      "end": 508,
+      "hash": "41b3d27897c3c3c4",
+      "reason": "run through the built program only: spawn starts a detached runner process, which a fast test may not; a tool's binary test \"a job is answered at once, its runner finishes it, and job wait answers its answer\" (skeleton/templates/cmd/main/main_wbtest.mbt.tmpl) asserts what it decides, run by cmd/main's \"tide-cli add jobs gives a tool with a store its jobs and the tool's gate stays green\" (slow.sh)"
     }
   ],
   "kept_levels": [
