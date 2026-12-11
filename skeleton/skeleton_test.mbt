@@ -662,3 +662,82 @@ test "add refuses a capability it does not add, listing those it does" {
     "`billing` is no capability tide-cli adds: it adds \{@skeleton.added()}",
   )
 }
+
+///|
+/// The block of the skeleton's gate.sh that runs `truefit model`, from its
+/// `if` to its `fi`.
+fn model_block() -> String raise {
+  let gate = @skeleton.files("plans")
+    .iter()
+    .find_first(f => f.0 == "gate.sh")
+    .map(f => f.1)
+    .unwrap_or("")
+  let lines = gate.split("\n").map(line => line.to_owned()).collect()
+  guard lines.search_by(line => line.trim_start().has_prefix("truefit model"))
+    is Some(run) else {
+    fail("gate.sh runs no truefit model:\n\{gate}")
+  }
+  let mut start = run
+  while start > 0 && !lines[start].has_prefix("if ") {
+    start -= 1
+  }
+  let mut end = run
+  while end < lines.length() - 1 && lines[end] != "fi" {
+    end += 1
+  }
+  guard lines[start].has_prefix("if ") && lines[end] == "fi" else {
+    fail("no if ... fi around truefit model:\n\{gate}")
+  }
+  lines[start:end + 1].join("\n")
+}
+
+///|
+/// Whether the block runs `truefit model` in a tree of `files`, with a
+/// stand-in truefit that leaves a mark.
+async fn runs_model(files : Array[(String, String)]) -> Bool {
+  let dir = @fs.tmpdir(prefix="tide-cli-gate-model-")
+  defer @async.protect_from_cancel(() => {
+    @process.run("rm", ["-rf", dir]) |> ignore
+  })
+  @fs.mkdir("\{dir}/bin")
+  for file in files {
+    @fs.write_text("\{dir}/\{file.0}", file.1, create_mode=CreateOrTruncate)
+  }
+  @fs.write_text(
+    "\{dir}/bin/truefit",
+    "#!/bin/sh\ntouch ran\n",
+    create_mode=CreateOrTruncate,
+    permission=0o755,
+  )
+  let script = "set -eu\nPATH=\"$PWD/bin:$PATH\"\n\{model_block()}\n"
+  let ran = @process.run("sh", ["-c", script], cwd=dir, stderr=Collect, accepted_exit_code=_ => {
+    true
+  })
+  assert_eq(ran.exit_code, 0, msg=ran.stderr_text())
+  @fs.exists("\{dir}/ran")
+}
+
+///|
+async test "gate.sh runs truefit model only where no promotion stage does" {
+  let model = "[promises]\nsources = []\n\n[[model]]\nname = \"blobs\"\n"
+  let fast = "[gate]\nfast = \"./gate.sh\"\n# `slow` holds only what the fast gate lacks\n"
+  let slow = "[gate]\nfast = \"./gate.sh\"\nslow = \"./slow.sh\"\n"
+  assert_true(runs_model([("truefit.toml", model)]))
+  assert_true(runs_model([("truefit.toml", model), ("factorium.toml", fast)]))
+  assert_true(!runs_model([("truefit.toml", model), ("factorium.toml", slow)]))
+  assert_true(!runs_model([("truefit.toml", "[promises]\n# [[model]]\n")]))
+}
+
+///|
+test "new lists truefit model's record as regenerated" {
+  let factorium = @skeleton.files("plans")
+    .iter()
+    .find_first(f => f.0 == "factorium.toml")
+    .map(f => f.1)
+    .unwrap_or("")
+  assert_true(
+    factorium.contains("\nregenerated = [") &&
+    factorium.contains("\".truefit/models/*.json\"]"),
+    msg=factorium,
+  )
+}
