@@ -19,6 +19,9 @@ let moon_stand_in : String =
 /// - `stopped`: someone cancels it in the queue, 60s after;
 /// - `nojobs`: its workflow does not start, so it has no job.
 ///
+/// The tool's own release is there while `$GH/release` is: origin's hook
+/// makes it when the tag is pushed, as the tool's release.yml does.
+///
 /// The first list after a dispatch and the first read of a run's jobs fail,
 /// as GitHub's API at times does, the error's body on stdout, where `gh api`
 /// prints it.
@@ -44,6 +47,8 @@ let gh_stand_in : String =
   #|}
   #|case "$1 $2" in
   #|"run cancel") ;;
+  #|"release view") [ -f "$GH/release" ] || { echo "release not found" >&2; exit 1; } ;;
+  #|"release delete") rm "$GH/release" ;;
   #|"workflow run")
   #|    count=$((count + 1))
   #|    echo "$(sed -n "${count}p" "$GH/plan") $now" >"$GH/runs/$count"
@@ -82,7 +87,8 @@ let gh_stand_in : String =
 
 ///|
 /// What one `release.sh cut v1.2.3` did: its exit code, all it printed, and
-/// the dispatches, cancels, builds and tag pushes it made, in order.
+/// the dispatches, cancels, builds, tag pushes and release deletes it made, in
+/// order.
 priv struct Cut {
   code : Int32
   said : String
@@ -93,10 +99,15 @@ priv struct Cut {
 /// Runs `packaging/release.sh cut v1.2.3` for a tool `demo` whose origin is a
 /// repository beside it and whose tap's runs go as `plan` says
 /// (`gh_stand_in`), waiting `limit` seconds at most, the script's own when
-/// empty. No network, no real tag and no real time: `sleep` moves the clock
-/// `date` reads, a minute each, whatever it is asked. `None` on Windows, where
-/// no release is cut.
-async fn cut(plan : Array[String], limit~ : String = "") -> Cut? {
+/// empty. With `tagged`, origin has the tag on that commit, and its release,
+/// before the cut. No network, no real tag and no real time: `sleep` moves
+/// the clock `date` reads, a minute each, whatever it is asked. `None` on
+/// Windows, where no release is cut.
+async fn cut(
+  plan : Array[String],
+  limit~ : String = "",
+  tagged~ : Bool = false,
+) -> Cut? {
   if @env.get_env_var("OS") is Some("Windows_NT") {
     println("not run: no release is cut on Windows")
     return None
@@ -133,13 +144,17 @@ async fn cut(plan : Array[String], limit~ : String = "") -> Cut? {
   ignore(git(root, ["init", "--quiet", "--bare", origin]))
   @fs.write_text(
     "\{origin}/hooks/post-receive",
-    "#!/bin/sh\nwhile read -r _ new ref; do\n    case $new in *[!0]*) echo \"pushed $ref\" ;; *) echo \"took away $ref\" ;; esac >>\"$LOG\"\ndone\n",
+    "#!/bin/sh\nwhile read -r _ new ref; do\n    case $new in *[!0]*) echo \"pushed $ref\"; : >\"\{root}/gh/release\" ;; *) echo \"took away $ref\" ;; esac >>\"\{root}/log\"\ndone\n",
     permission=0o755,
   )
   ignore(git(repo, ["init", "--quiet"]))
   ignore(git(repo, ["add", "."]))
   ignore(git(repo, ["commit", "--quiet", "-m", "demo"]))
   ignore(git(repo, ["remote", "add", "origin", origin]))
+  if tagged {
+    ignore(git(repo, ["push", "--quiet", "origin", "HEAD:refs/tags/v1.2.3"]))
+    @fs.write_text("\{root}/log", "")
+  }
   let ran = @process.run(
     "/bin/sh",
     ["-c", "exec sh packaging/release.sh cut v1.2.3 2>&1"],
@@ -166,6 +181,7 @@ async fn cut(plan : Array[String], limit~ : String = "") -> Cut? {
         ("gh run cancel 3 ", "cancel 3"),
         ("pushed refs/tags/v1.2.3", "tag"),
         ("took away refs/tags/v1.2.3", "untag"),
+        ("gh release delete v1.2.3 -R sunfmin/demo --yes", "unrelease"),
       ] {
       if line.has_prefix(act.0) {
         did.push(act.1)
@@ -204,7 +220,14 @@ async test "the cut fails at once on a red run that GitHub started or someone st
     ] {
     guard cut([red.0, "ok"]) is Some(cut) else { return }
     assert_eq(cut.code, 1, msg=cut.said)
-    assert_eq(cut.did, ["build", "tag", "dispatch", "untag"], msg=cut.said)
+    // Its release goes first: left, GitHub would make it a draft once the
+    // tag is gone, which the tap's mirror waits on when the next cut pushes
+    // the tag again.
+    assert_eq(
+      cut.did,
+      ["build", "tag", "dispatch", "unrelease", "untag"],
+      msg=cut.said,
+    )
     assert_true(cut.said.contains(red.1), msg=cut.said)
   }
 }
@@ -215,7 +238,10 @@ async test "a cut out of time cancels the run it last dispatched, then takes its
   assert_eq(late.code, 1, msg=late.said)
   assert_eq(
     late.did,
-    ["build", "tag", "dispatch", "dispatch", "dispatch", "cancel 3", "untag"],
+    [
+      "build", "tag", "dispatch", "dispatch", "dispatch", "cancel 3", "unrelease",
+      "untag",
+    ],
     msg=late.said,
   )
   assert_true(
@@ -225,15 +251,29 @@ async test "a cut out of time cancels the run it last dispatched, then takes its
   // A run that has ended is not cancelled, nor repeated with no time left.
   guard cut(["lost", "ok"], limit="905") is Some(ended) else { return }
   assert_eq(ended.code, 1, msg=ended.said)
-  assert_eq(ended.did, ["build", "tag", "dispatch", "untag"], msg=ended.said)
+  assert_eq(
+    ended.did,
+    ["build", "tag", "dispatch", "unrelease", "untag"],
+    msg=ended.said,
+  )
   // Out of time before the run was seen, it is looked for once more.
   guard cut(["ok"], limit="0") is Some(unseen) else { return }
   assert_eq(unseen.code, 1, msg=unseen.said)
   assert_eq(
     unseen.did,
-    ["build", "tag", "dispatch", "cancel 1", "untag"],
+    ["build", "tag", "dispatch", "cancel 1", "unrelease", "untag"],
     msg=unseen.said,
   )
+}
+
+///|
+async test "a cut that fails takes away neither a tag it did not push nor that tag's release" {
+  // Origin's tag, and its release, were there before the cut: not its own.
+  // (A cut that pushed the tag deletes both, the release first: the tests
+  // above.)
+  guard cut(["red"], tagged=true) is Some(found) else { return }
+  assert_eq(found.code, 1, msg=found.said)
+  assert_eq(found.did, ["build", "dispatch"], msg=found.said)
 }
 
 ///|

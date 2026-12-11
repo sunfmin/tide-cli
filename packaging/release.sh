@@ -39,8 +39,9 @@
 #                             view` is asked again until then, and a run
 #                             GitHub never gave a runner is dispatched again.
 #                             Prints a red run's annotations. A cut that fails
-#                             cancels the run it last dispatched, then takes
-#                             away the tag it pushed; a green one leaves the
+#                             cancels the run it last dispatched, then deletes
+#                             the GitHub release the tag it pushed made and
+#                             takes away that tag; a green one leaves the
 #                             tag, the one push that runs release.yml.
 #                             Publishes nothing from this host
 #   release.sh publish <vX.Y.Z> <dir>
@@ -74,7 +75,8 @@ NAME=$(sed -n 's/^name = "\(.*\)"$/\1/p' moon.mod)
 NAME=${NAME##*/}
 # The formula's class: the name in CamelCase, as Homebrew names it.
 CLASS=$(printf '%s\n' "$NAME" | awk -F- '{ for (i = 1; i <= NF; i++) printf "%s%s", toupper(substr($i, 1, 1)), substr($i, 2) }')
-REPO=https://github.com/sunfmin/$NAME
+SLUG=sunfmin/$NAME
+REPO=https://github.com/$SLUG
 TAP=sunfmin/homebrew-tap
 ARCHS=arm64
 # The installer at cli.moonbitlang.com names a toolchain by moonc's version;
@@ -226,7 +228,9 @@ publish() {
 # yet, so it does not go on to fail on a tag taken away; then a tag this cut
 # pushed is taken away, unless the cut is green (pushed cleared): that tag is
 # the version's, which factorium tags on the same commit, and its one push
-# runs release.yml.
+# runs release.yml. The release that push made is deleted before its tag:
+# GitHub turns a release whose tag is gone into a draft, which the tap's
+# mirror, seeing no draft, waits on when the next cut pushes the tag again.
 tmp=
 pending=
 pushed=
@@ -237,7 +241,13 @@ finish() {
         echo "release: cancelling run ${run:-of $NAME $tag: none found in $TAP}" >&2
         [ -z "$run" ] || gh run cancel "$run" -R "$TAP" >&2 || true
     fi
-    [ -z "$pushed" ] || git push --quiet origin ":refs/tags/$tag"
+    [ -n "$pushed" ] || return 0
+    if gh release view "$tag" -R "$SLUG" >/dev/null 2>&1; then
+        echo "release: deleting $SLUG's release $tag" >&2
+        gh release delete "$tag" -R "$SLUG" --yes >&2 ||
+            echo "release: $SLUG's release $tag is left: delete it before the next cut" >&2
+    fi
+    git push --quiet origin ":refs/tags/$tag"
 }
 
 # push_tag <tag>: origin has <tag> on HEAD. factorium's own tag step after
