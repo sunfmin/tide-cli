@@ -43,6 +43,17 @@
 #                             away the tag it pushed; a green one leaves the
 #                             tag, the one push that runs release.yml.
 #                             Publishes nothing from this host
+#   release.sh publish <vX.Y.Z> <dir>
+#                             <dir>'s archives and their SHA256SUMS, written
+#                             there, as this repo's GitHub release <tag>:
+#                             uploaded to it when it is there, a draft among
+#                             it (a cut that failed after a publish took its
+#                             tag away, and GitHub made the release a draft),
+#                             made when it is not; then published, never
+#                             left a draft, which no other repo's token sees.
+#                             Neither step makes a tag origin lacks
+#                             (--verify-tag). What release.yml's publish job
+#                             runs
 #   release.sh moon           install the moon .moon-version pins, as build
 #                             does, on this host: macOS arm64, Linux or
 #                             Windows (Git Bash, through moon's PowerShell
@@ -79,7 +90,7 @@ MOONC=1.0.0-rc1+3c0520448
 STAMP=cmd/main/version.mbt
 
 usage() {
-    echo "usage: release.sh build <vX.Y.Z[-pre]> <outdir> | binary <vX.Y.Z[-pre]> <outdir> | cut <vX.Y.Z> | moon | dry [<outdir>]" >&2
+    echo "usage: release.sh build <vX.Y.Z[-pre]> <outdir> | binary <vX.Y.Z[-pre]> <outdir> | cut <vX.Y.Z> | publish <vX.Y.Z> <dir> | moon | dry [<outdir>]" >&2
     exit 2
 }
 
@@ -188,6 +199,26 @@ class $CLASS < Formula
 end
 FORMULA
     ruby -c "$2/$NAME.rb" >/dev/null
+}
+
+# publish <tag> <dir>: <dir>'s files and SHA256SUMS of them, the GitHub
+# release <tag> of this repo ($GH_REPO), published.
+publish() {
+    (
+        cd "$2"
+        rm -f SHA256SUMS
+        sha256sum -- * >SHA256SUMS
+        cat SHA256SUMS
+        if gh release view "$1" >/dev/null 2>&1; then
+            gh release upload "$1" --clobber -- *
+        else
+            gh release create "$1" --verify-tag --title "$NAME ${1#v}" \
+                --notes "$NAME ${1#v} for Linux (x86_64, arm64) and Windows (x86_64). macOS arm64: \`brew install sunfmin/tap/$NAME\`, signed and notarized." \
+                -- *
+        fi
+    )
+    # An upload leaves a draft a draft: published here, on its tag.
+    gh release edit "$1" --verify-tag --draft=false >/dev/null
 }
 
 # finish: what the cut leaves when it ends. A run it dispatched and did not
@@ -305,6 +336,13 @@ binary)
     check_tag "$2" pre
     binary "${2#v}" "$3"
     echo "release: built $bin, $NAME $version"
+    exit 0
+    ;;
+publish)
+    [ $# -eq 3 ] || usage
+    check_tag "$2"
+    publish "$2" "$3"
+    echo "release: published $NAME $2"
     exit 0
     ;;
 moon)

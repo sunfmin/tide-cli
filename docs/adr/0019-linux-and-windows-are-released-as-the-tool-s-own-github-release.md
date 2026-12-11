@@ -4,7 +4,7 @@ Felix decided on 2026-12-11 to release the platforms ADR 0018 shows passing, as 
 
 `.github/workflows/release.yml` runs on a tag `vX.Y.Z`. On each platform's GitHub runner it runs `packaging/release.sh binary vX.Y.Z`, which installs the pinned moon, builds the binary and fails unless it says `<name> X.Y.Z`. It publishes `<name>-X.Y.Z-<os>-<arch>.tar.gz` (Windows `.zip`) and `SHA256SUMS` as the repository's GitHub release `vX.Y.Z`. sunfmin/homebrew-tap's `atomgit` job mirrors that release to atomgit.com once `SHA256SUMS` is there.
 
-The tag is the one `release.sh cut` pushes. A green cut leaves it there, as factorium tags that same commit after the cut, so the workflow runs once per version. A failed cut takes the tag away, and `gh release create --verify-tag` then publishes nothing.
+The tag is the one `release.sh cut` pushes. A green cut leaves it there, as factorium tags that same commit after the cut, so the workflow runs once per version. A failed cut takes the tag away, and `--verify-tag` then publishes nothing. A release made before the cut failed is turned into a draft by GitHub; the next run on the tag publishes it again (`release.sh publish`), as only a published release is seen by the tap, which mirrors it.
 
 A pull request that changes the workflow or `packaging/release.sh` builds each platform and publishes nothing. The workflow is the skeleton's, copied as it is: it reads the tool's name from `moon.mod`, as `packaging/release.sh` does. `tide-cli upgrade` brings it to a tool made before it.
 

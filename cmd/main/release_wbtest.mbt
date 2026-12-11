@@ -235,3 +235,139 @@ async test "a cut out of time cancels the run it last dispatched, then takes its
     msg=unseen.said,
   )
 }
+
+///|
+/// `gh`, answering as GitHub does of this repo's release v1.2.3:
+/// `$GH/release` holds `draft` or `published`, none while there is no
+/// release, `$GH/assets` its files, and `$GH/tag` is there while origin has
+/// the tag, which `--verify-tag` requires. As GitHub does, an upload leaves a
+/// draft a draft.
+let gh_releases_stand_in : String =
+  #|#!/bin/sh
+  #|echo "gh $*" >>"$LOG"
+  #|case " $* " in
+  #|*" --verify-tag "*) [ -f "$GH/tag" ] || { echo "tag v1.2.3 doesn't exist in the repo" >&2; exit 1; } ;;
+  #|esac
+  #|assets() { while [ "$1" != -- ]; do shift; done; shift; cp -- "$@" "$GH/assets/"; }
+  #|case "$1 $2" in
+  #|"release view") [ -f "$GH/release" ] || { echo "release not found" >&2; exit 1; } ;;
+  #|"release upload") [ -f "$GH/release" ] || exit 1; assets "$@" ;;
+  #|"release create") [ ! -f "$GH/release" ] || exit 1; echo published >"$GH/release"; assets "$@" ;;
+  #|"release edit")
+  #|    [ -f "$GH/release" ] || exit 1
+  #|    case " $* " in *" --draft=false "*) echo published >"$GH/release" ;; esac
+  #|    ;;
+  #|*)
+  #|    echo "the stand-in gh has no: $*" >&2
+  #|    exit 1
+  #|    ;;
+  #|esac
+  #|
+
+///|
+/// What one `release.sh publish v1.2.3 dist` left: its exit code, all it
+/// printed, the release's state (`draft`, `published`, or empty when there
+/// is none) and the files it holds.
+priv struct Published {
+  code : Int32
+  said : String
+  release : String
+  assets : Array[String]
+}
+
+///|
+/// Runs `packaging/release.sh publish v1.2.3 dist` for a tool `demo`, its
+/// dist holding the three archives, against a GitHub (`gh_releases_stand_in`)
+/// where the release is `release` (`draft`, `published`, or empty for none)
+/// and origin has the tag when `tag` holds. `None` on Windows, where no
+/// release is published.
+async fn publish(release : String, tag~ : Bool = true) -> Published? {
+  if @env.get_env_var("OS") is Some("Windows_NT") {
+    println("not run: no release is published from Windows")
+    return None
+  }
+  let root = scratch()
+  defer @async.protect_from_cancel(() => remove_scratch(root))
+  let bin = "\{root}/home/.moon/bin"
+  let repo = "\{root}/demo"
+  for dir in [bin, "\{repo}/packaging", "\{repo}/dist", "\{root}/gh/assets"] {
+    @fs.mkdir(dir, recursive=true)
+  }
+  @fs.write_text("\{bin}/gh", gh_releases_stand_in, permission=0o755)
+  @fs.write_text(
+    "\{repo}/packaging/release.sh",
+    @fs.read_text("packaging/release.sh"),
+  )
+  @fs.write_text("\{repo}/moon.mod", "name = \"sunfmin/demo\"\n")
+  for
+    archive in [
+      "demo-1.2.3-linux-x86_64.tar.gz", "demo-1.2.3-linux-arm64.tar.gz", "demo-1.2.3-windows-x86_64.zip",
+    ] {
+    @fs.write_text("\{repo}/dist/\{archive}", archive)
+  }
+  if release != "" {
+    @fs.write_text("\{root}/gh/release", "\{release}\n")
+  }
+  if tag {
+    @fs.write_text("\{root}/gh/tag", "")
+  }
+  @fs.write_text("\{root}/log", "")
+  let ran = @process.run(
+    "/bin/sh",
+    ["-c", "exec sh packaging/release.sh publish v1.2.3 dist 2>&1"],
+    cwd=repo,
+    inherit_env=false,
+    extra_env={
+      "HOME": "\{root}/home",
+      // sha256sum is in /sbin on macOS.
+      "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+      "GH": "\{root}/gh",
+      "LOG": "\{root}/log",
+    },
+    stdout=Collect,
+    accepted_exit_code=_ => true,
+  )
+  let state = @fs.read_text("\{root}/gh/release") catch { _ => "" }
+  let assets = @fs.readdir("\{root}/gh/assets")
+  Some({
+    code: ran.exit_code,
+    said: ran.stdout_text() + @fs.read_text("\{root}/log"),
+    release: state.trim().to_owned(),
+    assets,
+  })
+}
+
+///|
+async test "publish leaves the release published, holding every archive and SHA256SUMS: a draft a failed cut left, one published, or none" {
+  for release in ["draft", "published", ""] {
+    guard publish(release) is Some(done) else { return }
+    assert_eq(done.code, 0, msg=done.said)
+    assert_eq(done.release, "published", msg=done.said)
+    let want = [
+      "SHA256SUMS", "demo-1.2.3-linux-arm64.tar.gz", "demo-1.2.3-linux-x86_64.tar.gz",
+      "demo-1.2.3-windows-x86_64.zip",
+    ]
+    assert_eq(
+      done.assets.length(),
+      want.length(),
+      msg="\{done.assets.join(" ")}",
+    )
+    for file in want {
+      assert_true(
+        done.assets.contains(file),
+        msg="\{file}: \{done.assets.join(" ")}",
+      )
+    }
+    assert_true(
+      done.said.contains("  demo-1.2.3-windows-x86_64.zip\n"),
+      msg=done.said,
+    )
+  }
+}
+
+///|
+async test "publish makes no tag: a draft whose tag origin lacks stays a draft, and it fails" {
+  guard publish("draft", tag=false) is Some(done) else { return }
+  assert_true(done.code != 0, msg=done.said)
+  assert_eq(done.release, "draft", msg=done.said)
+}
