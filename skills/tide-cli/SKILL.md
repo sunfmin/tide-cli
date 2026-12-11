@@ -1069,7 +1069,25 @@ The repo's `gate.sh` defines "may land" ([gate](help:gate)). Where you run it, r
 
 ### `tide-cli help release`
 
-A tool is released by `packaging/release.sh`, the same script in every tool: factorium's `[cut]` runs it, never a person. macOS arm64 goes through Homebrew, signed by `sunfmin/homebrew-tap`; Linux (x86_64, arm64) and Windows (x86_64) go to the tool's own GitHub release, built on GitHub's runners by `.github/workflows/release.yml` when the cut's tag reaches origin.
+A tool is released by `packaging/release.sh`, the same script in every tool: factorium's `[cut]` runs it, never a person; its users install it by the lines this topic gives ("How a user installs a released tool"). macOS arm64 goes through Homebrew, signed by `sunfmin/homebrew-tap`; Linux (x86_64, arm64) and Windows (x86_64) go to the tool's own GitHub release, built on GitHub's runners by `.github/workflows/release.yml` when the cut's tag reaches origin.
+
+#### How a user installs a released tool
+
+What a tool's README tells its users, by platform. tide-cli writes no installer: each line below is the home of the script it runs, so a README gives the line and links there, never copying the script.
+
+- macOS arm64: `brew install sunfmin/tap/<name>`, the formula `sunfmin/homebrew-tap` signs.
+- Linux, and Windows from GitHub: the archive for the platform from the tool's own GitHub release `vX.Y.Z`, checked against its `SHA256SUMS`.
+- Without GitHub (from China): AtomGit's `sunfminag/homebrew-tap` (https://atomgit.com/sunfminag/homebrew-tap) serves two installers as assets of its `latest` release. Neither names a version: each reads the newest release that `sunfmin/homebrew-tap` mirrored to AtomGit.
+  - Windows, in PowerShell, one tool:
+
+    ```powershell
+    & ([scriptblock]::Create((irm https://atomgit.com/sunfminag/homebrew-tap/releases/download/latest/install.ps1))) <name>
+    ```
+
+    or every tool it knows, `irm https://atomgit.com/sunfminag/homebrew-tap/releases/download/latest/install.ps1 | iex`. It takes `sunfminag/<name>`'s newest release with a Windows archive, checks it against `SHA256SUMS`, puts `<name>.exe` in `%USERPROFILE%\.local\bin` and adds that to the user's `PATH`.
+  - macOS: `curl -fsSL https://atomgit.com/sunfminag/homebrew-tap/releases/download/latest/install.sh | sh -s -- <name>`, the signed binary into `~/.local/bin`.
+
+  Each installer knows only the tools it lists by name (`wxread` and `kith-and-kin` when this was written); any other name is refused. A new tool is added to that list in AtomGit's `sunfminag/homebrew-tap`, not in tide-cli or the tool.
 
 #### What a tool needs
 
