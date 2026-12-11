@@ -6,6 +6,7 @@ import {
 import {
   "moonbitlang/core/async",
   "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
 } for "test"
 
 // What `tide-cli new` writes, embedded when the package is built: each
