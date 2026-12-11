@@ -345,3 +345,8 @@ test "a command's --help marks only its repeatable options" {
     msg=page,
   )
 }
+
+///|
+test "faults show one to a line" {
+  assert_eq(Show::to_string(@help.Faults(["one", "two"])), "one\ntwo")
+}
