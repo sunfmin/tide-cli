@@ -126,6 +126,14 @@
       "end": 508,
       "hash": "41b3d27897c3c3c4",
       "reason": "run through the built program only: spawn starts a detached runner process, which a fast test may not; a tool's binary test \"a job is answered at once, its runner finishes it, and job wait answers its answer\" (skeleton/templates/cmd/main/main_wbtest.mbt.tmpl) asserts what it decides, run by cmd/main's \"tide-cli add jobs gives a tool with a store its jobs and the tool's gate stays green\" (slow.sh)"
+    },
+    {
+      "suite": "moonbit",
+      "file": "setup/read.mbt",
+      "start": 14,
+      "end": 80,
+      "hash": "33e034285d60ff23",
+      "reason": "run through the built program by cmd/main's \"tide-cli doctor finds agent-cli newer than tide-cli's own pin\", which starts tide-cli doctor against a stand-in agent-cli and asserts the files it reads and the newest commit it answers"
     }
   ],
   "kept_levels": [
