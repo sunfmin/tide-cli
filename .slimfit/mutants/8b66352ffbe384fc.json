@@ -1,0 +1,7 @@
+{
+  "tree": "0827418d237eac8438cf186bdd28c6e3df03724b+d1fba762150c532c",
+  "picker": "codex:01a26405-a9fc-79a2-9911-ee1512a81787:default",
+  "author": "claude-code:a958c3e3-525e-5a2f-b64c-97061b60badc:opus",
+  "none": "Slimfit lists no candidates, and the rollback decisions changed in packaging/release.sh are outside the listed MoonBit suite.",
+  "added_lines": 1
+}
