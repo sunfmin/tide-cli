@@ -620,3 +620,45 @@ test "one file names where moon is, and the gate, truefit and the idle line sour
     ),
   )
 }
+
+///|
+test "upgrade refuses a record naming no skeleton, saying whose record and how to write one" {
+  let files = plans()
+  files[@skeleton.record_path] = "name = \"plans\"\n"
+  guard @skeleton.upgrade(files, dir="plans") is Err(faults) else {
+    fail("not refused")
+  }
+  assert_eq(faults.map(f => f.code), [NoSkeleton])
+  assert_eq(
+    faults[0].message,
+    "`plans/\{@skeleton.record_path}` records no `skeleton`: `tide-cli new` did not make this tool, or made it before it wrote one",
+  )
+  assert_true(faults[0].fix.contains("`skeleton = 1`"))
+}
+
+///|
+test "upgrade refuses a record of a newer skeleton, naming the one it records" {
+  let files = plans()
+  files[@skeleton.record_path] = "name = \"plans\"\nskeleton = 999\n"
+  guard @skeleton.upgrade(files, dir="plans") is Err(faults) else {
+    fail("not refused")
+  }
+  assert_eq(faults.map(f => f.code), [NewerSkeleton])
+  assert_true(
+    faults[0].message.has_prefix(
+      "`plans/\{@skeleton.record_path}` records skeleton 999; this tide-cli writes ",
+    ),
+  )
+}
+
+///|
+test "add refuses a capability it does not add, listing those it does" {
+  guard @skeleton.add(plans(), "billing", dir="plans") is Err(faults) else {
+    fail("not refused")
+  }
+  assert_eq(faults.map(f => f.code), [UnknownCapability])
+  assert_eq(
+    faults[0].message,
+    "`billing` is no capability tide-cli adds: it adds \{@skeleton.added()}",
+  )
+}
