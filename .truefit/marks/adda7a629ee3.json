@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "A release made before the cut failed is deleted with its tag, the release first, as GitHub turns a release whose tag is gone into a draft, which only the repository's own token sees: the tap, which mirrors the release, would wait on it.",
+  "source": "docs/adr/0019-linux-and-windows-are-released-as-the-tool-s-own-github-release.md:7"
+}

@@ -345,3 +345,32 @@ test "a command's --help marks only its repeatable options" {
     msg=page,
   )
 }
+
+///|
+/// A table of one value whose help runs over several lines, a blank among them.
+enum Long {
+  Long
+}
+
+///|
+impl @help.Table for Long with fn code(_) {
+  "long"
+}
+
+///|
+impl @help.Table for Long with fn help(_) {
+  "First line.\n\nAfter a blank one."
+}
+
+///|
+test "a table's help over several lines stays inside its item, blank lines bare" {
+  assert_eq(
+    @help.table_markdown([Long]),
+    "- `long`: First line.\n\n  After a blank one.\n",
+  )
+}
+
+///|
+test "faults show one to a line" {
+  assert_eq(Show::to_string(@help.Faults(["one", "two"])), "one\ntwo")
+}
