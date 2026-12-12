@@ -280,6 +280,44 @@ test "add rewrites only a record's capabilities, keeping the remark after them" 
 }
 
 ///|
+test "a record's value ends at a remark however its strings are escaped or wide" {
+  let chosen = (value : String) => {
+    @skeleton.chosen(
+      Map::from_array([
+        (@skeleton.record_path, "capabilities = \{value}# mine\n"),
+      ]),
+    )
+  }
+  // An escaped quote leaves the string open, so a `#` after it is the string's.
+  assert_eq(chosen("[\"a\\\"#b\"] "), ["a\\\"#b"])
+  // An escaped backslash is one character: the quote after it closes the string.
+  assert_eq(chosen("[\"a\\\\\", \"b\"] "), ["a\\\\", "b"])
+  // A character of two UTF-16 units is counted as two.
+  assert_eq(chosen("[\"😀😀😀\", \"db\"]"), ["😀😀😀", "db"])
+}
+
+///|
+test "a record's string is unquoted only when one kind of quote opens and closes it" {
+  let files = plans()
+  files[@skeleton.record_path] = "name = 'plans\nskeleton = 1\n"
+  guard @skeleton.upgrade(files, dir="plans") is Err(faults) else {
+    fail("not refused")
+  }
+  assert_eq(faults.map(f => f.code), [BadName])
+}
+
+///|
+test "upgrade leaves a record whose skeleton is this one, quoted" {
+  let files = plans()
+  files[@skeleton.record_path] = "name = \"plans\"\nskeleton = \"\{@skeleton.VERSION}\"\n"
+  files.remove("gate.sh")
+  guard @skeleton.upgrade(files, dir="plans") is Ok(plan) else {
+    fail("refused")
+  }
+  assert_eq(plan.written.map(w => w.path), ["gate.sh"])
+}
+
+///|
 test "upgrade brings the help package to a tool of the previous skeleton" {
   let files = plans()
   let previous = @skeleton.VERSION - 1

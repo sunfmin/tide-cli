@@ -1,0 +1,40 @@
+{
+  "tree": "3954798b15cba440a6337c935012e5c8de9e403e+8dfafc5e71e62fd4",
+  "picker": "codex:01a26af3-e953-7810-9dd2-a86cfe80d8b0:default",
+  "author": "claude-code:e8c354e9-4d56-5d70-baa7-5bd15cf43f5a:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "skeleton/upgrade.mbt:76:45: replace true with false in entry [m-d7dff3ecd22dcb46]",
+        "why": "The quoted-hash test uses plain quotes, so it leaves open whether an escaped double quote keeps the next hash inside the value.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "skeleton/upgrade.mbt:75:43: replace false with true in entry [m-8bee1d7a8211a3ef]",
+        "why": "A record with an escape followed by a closing quote and an inline remark would check that the escape state clears after one character.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "skeleton/upgrade.mbt:80:17: replace c.to_int() > 0xFFFF with false in entry [m-ca5c685029244af5]",
+        "why": "The added cases use ASCII values, leaving the UTF-16 slice boundary untested for characters that occupy two code units.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "skeleton/upgrade.mbt:100:30: replace && with || in unquoted [m-2579bbb00086fe7c]",
+        "why": "The single-quoted capability test exercises list parsing and leaves open whether a scalar with only one single quote is wrongly stripped.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "skeleton/upgrade.mbt:151:12: replace decimal(unquoted(value)) == Some(VERSION) with false in rerecorded [m-d858e2618bacc2b6]",
+        "why": "Always rewriting a current version produces identical text in the shown numeric fixtures but would strip quotes from a quoted version during a capability update.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 61
+}
