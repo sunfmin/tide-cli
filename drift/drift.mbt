@@ -6,6 +6,8 @@ pub(all) enum Rule {
   Skeleton
   Gate
   GateStep
+  Slimfit
+  Idle
   Toolchain
   Release
   Doctor
@@ -26,6 +28,8 @@ pub fn Rule::all() -> Array[Rule] {
     Skeleton,
     Gate,
     GateStep,
+    Slimfit,
+    Idle,
     Toolchain,
     Release,
     Doctor,
@@ -46,6 +50,8 @@ pub impl @help.Table for Rule with fn code(self) {
     Skeleton => "skeleton"
     Gate => "gate"
     GateStep => "gate_step"
+    Slimfit => "slimfit"
+    Idle => "idle"
     Toolchain => "toolchain"
     Release => "release"
     Doctor => "doctor"
@@ -67,7 +73,12 @@ pub impl @help.Table for Rule with fn help(self) {
     Skeleton =>
       "A file headed as the skeleton's, its hash holding, is not what this tide-cli's skeleton writes: an older skeleton (or an older copy of tide-cli's `help/` and `output/`) wrote it, or this skeleton writes no such file."
     Gate => "There is no `gate.sh`, the one definition of \"may land\"."
-    GateStep => "`gate.sh` lacks one of the steps [gate](help:gate) names."
+    GateStep =>
+      "`gate.sh` does not run one of the steps [gate](help:gate) names: it lacks it, or only prints it or asks its version."
+    Slimfit =>
+      "slimfit is not set up as `slimfit doctor` judges it: no `slimfit.toml`, one it cannot read, or no `.slimfit/baseline.json`, so the gate's `slimfit check` refuses or holds nothing."
+    Idle =>
+      "`factorium.toml`'s `[idle] tasks` does not run a `next` that `tide-cli new` writes there, a fit's or tide-cli's, so factorium files none of its tasks."
     Toolchain =>
       "`gate.sh` or an `[idle]` not sourcing `scripts/moon-path`, which names the toolchain, or a `.moon-version` left pinning one nothing reads."
     Release =>
@@ -166,11 +177,27 @@ fn paths(files : Map[String, String]) -> Array[String] {
 pub fn findings(
   files : Map[String, String],
   newest_agent_cli~ : String?,
+  slimfit? : Slimfit,
+) -> Array[Finding] {
+  checked(files, newest_agent_cli~, slimfit?, unchecked=[])
+}
+
+///|
+/// The drift `findings` answers, each command it could not tell run or
+/// not, a custom wrapper, pushed to `unchecked` with how to verify it.
+fn checked(
+  files : Map[String, String],
+  newest_agent_cli~ : String?,
+  slimfit? : Slimfit,
+  unchecked~ : Array[String],
 ) -> Array[Finding] {
   let found = []
   found.push_iter(skeleton_findings(files).iter())
-  found.push_iter(gate_findings(files).iter())
-  found.push_iter(idle_findings(files).iter())
+  found.push_iter(gate_findings(files, unchecked).iter())
+  if slimfit is Some(slimfit) {
+    found.push_iter(slimfit_findings(files, slimfit).iter())
+  }
+  found.push_iter(idle_findings(files, unchecked).iter())
   found.push_iter(release_findings(files).iter())
   found.push_iter(binary_findings(files).iter())
   found.push_iter(document_findings(files).iter())
@@ -279,22 +306,21 @@ fn commands(script : String) -> Array[String] {
 }
 
 ///|
-/// The steps a gate runs, each as `tide-cli help gate` names it, and the
-/// words a line of `gate.sh` holds when it runs it.
-let gate_steps : Array[(String, Array[String])] = [
-  ("moon fmt --check", ["moon fmt", "--check"]),
-  ("moon check --deny-warn", ["moon check", "--deny-warn"]),
-  ("moon prove", ["moon prove"]),
-  ("slimfit check", ["slimfit check"]),
-  ("moon build --release", ["moon build", "--release"]),
-  ("docfit check", ["docfit check"]),
-  ("truefit contract", ["truefit contract"]),
+/// The steps a gate runs, each as `tide-cli help gate` names it: a line of
+/// `gate.sh` runs it when it runs these words, others allowed among them
+/// (`held`).
+let gate_steps : Array[String] = [
+  "moon fmt --check", "moon check --deny-warn", "moon prove", "slimfit check", "moon build --release",
+  "docfit check", "truefit contract",
 ]
 
 ///|
 /// `gate.sh`: there, holding each step, and building on the toolchain
 /// `scripts/moon-path` names; and no `.moon-version` left pinning another.
-fn gate_findings(files : Map[String, String]) -> Array[Finding] {
+fn gate_findings(
+  files : Map[String, String],
+  unverified : Array[String],
+) -> Array[Finding] {
   let found = []
   if files.contains(".moon-version") {
     found.push({
@@ -315,16 +341,19 @@ fn gate_findings(files : Map[String, String]) -> Array[Finding] {
   }
   let lines = commands(gate)
   for step in gate_steps {
-    let runs = lines
-      .iter()
-      .any(line => step.1.iter().all(word => line.contains(word)))
-    if !runs {
-      found.push({
-        rule: GateStep,
-        finding: "`gate.sh` does not run `\{step.0}`",
-        fix: "add `\{step.0}` to `gate.sh` where `tide-cli help gate` places it",
-        files: ["gate.sh"],
-      })
+    match held(gate, step) {
+      Runs => ()
+      Wrapped(line) =>
+        unverified.push(
+          "gate_step: `gate.sh` runs `\{step}` only through `\{line}`, which tide-cli does not read: run `./gate.sh` with a stand-in `\{step.split(" ").next().unwrap_or("")}` first on PATH that records its arguments, and see `\{step}` recorded",
+        )
+      Lacks(how) =>
+        found.push({
+          rule: GateStep,
+          finding: "`gate.sh` does not run `\{step}`\{how}",
+          fix: "add `\{step}` to `gate.sh` where `tide-cli help gate` places it",
+          files: ["gate.sh"],
+        })
     }
   }
   if lines.iter().any(line => line.contains(".moon-version")) {
@@ -350,20 +379,81 @@ fn gate_findings(files : Map[String, String]) -> Array[Finding] {
 /// `factorium.toml`'s `[idle] tasks`, where it has one: run by factorium's
 /// daemon, whose PATH has no moon, it finds moon only through
 /// `scripts/moon-path`.
-fn idle_findings(files : Map[String, String]) -> Array[Finding] {
+fn idle_findings(
+  files : Map[String, String],
+  unverified : Array[String],
+) -> Array[Finding] {
   let factorium = files.get("factorium.toml").unwrap_or("")
-  let tasks = factorium.split("\n").any(line => line.trim().has_prefix("tasks"))
-  if !tasks || factorium.contains(". scripts/moon-path &&") {
-    return []
-  }
-  [
-    {
+  guard idle_tasks(factorium) is Some(tasks) else { return [] }
+  let found = []
+  if !factorium.contains(". scripts/moon-path &&") {
+    found.push({
       rule: Toolchain,
       finding: "`factorium.toml`'s `[idle] tasks` does not source `scripts/moon-path`, so slimfit finds no moon under factorium's daemon, whose PATH has none",
       fix: "start `tasks` with `. scripts/moon-path && ` and run `tide-cli upgrade`, which writes `scripts/moon-path` (\{fresh(files, "factorium.toml")})",
       files: ["factorium.toml"],
-    },
-  ]
+    })
+  }
+  for producer in producers(tool_name(files)) {
+    let (step, written) = producer
+    match held(tasks, step) {
+      Runs => ()
+      Wrapped(line) =>
+        unverified.push(
+          "idle: `factorium.toml`'s `[idle] tasks` runs `\{step}` only through `\{line}`, which tide-cli does not read: run `tasks` under `/bin/sh -c` with a stand-in `\{step.split(" ").next().unwrap_or("")}` first on PATH that records its arguments, and see `\{step}` recorded",
+        )
+      Lacks(how) =>
+        found.push({
+          rule: Idle,
+          finding: "`factorium.toml`'s `[idle] tasks` does not run `\{step}`\{how}, so factorium files none of its tasks",
+          fix: "add `\{written}` to `tasks`, after the `--version` lines, as `tide-cli new` writes it (\{fresh(files, "factorium.toml")})",
+          files: ["factorium.toml"],
+        })
+    }
+  }
+  found
+}
+
+///|
+/// The `[idle] tasks` command of `factorium.toml`'s text, its quotes taken
+/// off; `None` where it has none.
+fn idle_tasks(factorium : String) -> String? {
+  for line in factorium.split("\n") {
+    let line = line.trim()
+    guard line.strip_prefix("tasks") is Some(rest) else { continue }
+    guard rest.trim_start().strip_prefix("=") is Some(value) else { continue }
+    let value = value.trim()
+    let value = if value.length() >= 2 &&
+      value.has_prefix("\"") &&
+      value.has_suffix("\"") {
+      value[1:value.length() - 1].replace_all(old="\\\"", new="\"")
+    } else {
+      value.to_owned()
+    }
+    return Some(value.to_owned())
+  }
+  None
+}
+
+///|
+/// The commands that make tasks in the `[idle] tasks` `tide-cli new` writes
+/// for the tool `name`, its one source: each as a step (`<program> next`)
+/// and as the template writes it.
+fn producers(name : String) -> Array[(String, String)] {
+  let factorium = @skeleton.files(name)
+    .iter()
+    .find_first(f => f.0 == "factorium.toml")
+    .map(f => f.1)
+    .unwrap_or("")
+  let tasks = idle_tasks(factorium).unwrap_or("")
+  simple_commands(tasks).filter_map(command => {
+    let words = program(command)
+    if words.length() > 1 && words[1] == "next" {
+      Some(("\{words[0]} next", words.join(" ")))
+    } else {
+      None
+    }
+  })
 }
 
 ///|
@@ -394,7 +484,7 @@ fn release_findings(files : Map[String, String]) -> Array[Finding] {
     })
   }
   if files.get("gate.sh") is Some(gate) &&
-    !commands(gate).iter().any(line => line.contains("release.sh dry")) {
+    held(gate, "\{release_script} dry") is Lacks(_) {
     found.push({
       rule: Release,
       finding: "`gate.sh` does not run `\{release_script} dry`, so a change may land that the cut cannot build",
@@ -585,20 +675,36 @@ pub(all) struct Scan {
 }
 
 ///|
-/// The scan of the tool whose repository holds `files`: its findings, and,
-/// for tide-cli's own, agent-cli's newest commit unchecked where
-/// `newest_agent_cli` could not be read (`Err` with why). A tool's own is
-/// never read: `None`.
+/// The scan of the tool whose repository holds `files`: its findings, and
+/// what it could not check: for tide-cli's own, agent-cli's newest commit
+/// where `newest_agent_cli` could not be read (`Err` with why; a tool's own
+/// is never read: `None`); slimfit's setup where `slimfit` could not be read
+/// (`Err`; `None`, not read); and each step of the gate or `[idle]` run only
+/// through a wrapper it does not read.
 pub fn scan(
   files : Map[String, String],
   newest_agent_cli~ : Result[String, String]?,
+  slimfit? : Result[Slimfit, String],
 ) -> Scan {
-  let (newest, unchecked) = match newest_agent_cli {
-    Some(Ok(commit)) => (Some(commit), [])
-    Some(Err(why)) => (None, ["agent_cli: \{why}"])
-    None => (None, [])
+  let unchecked = []
+  let newest = match newest_agent_cli {
+    Some(Ok(commit)) => Some(commit)
+    Some(Err(why)) => {
+      unchecked.push("agent_cli: \{why}")
+      None
+    }
+    None => None
   }
-  { findings: findings(files, newest_agent_cli=newest), unchecked, }
+  let slimfit = match slimfit {
+    Some(Ok(slimfit)) => Some(slimfit)
+    Some(Err(why)) => {
+      unchecked.push("slimfit: \{why}")
+      None
+    }
+    None => None
+  }
+  let findings = checked(files, newest_agent_cli=newest, slimfit?, unchecked~)
+  { findings, unchecked, }
 }
 
 ///|

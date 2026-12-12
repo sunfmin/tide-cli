@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**Every line as the template writes it**: a tool's own arguments and wrappers, which are legitimate, would be drift.",
+  "source": "docs/adr/0022-doctor-reads-what-the-gate-and-idle-run-and-slimfit-s-own-judgement.md:16",
+  "why": "a considered option this ADR rejects; the promise it backs, other arguments allowed, is the bullet above, held by the test a gate step run with arguments of the tool's own, by path, or in a condition is run"
+}
