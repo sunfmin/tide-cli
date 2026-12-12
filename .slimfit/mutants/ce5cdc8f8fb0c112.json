@@ -1,0 +1,34 @@
+{
+  "tree": "581a0cd8322e53d62dedfcb486cecaeee5146683+7a77c7201bf52f51",
+  "picker": "codex:01a26945-9632-7aa1-9574-e54458c99ded:default",
+  "author": "claude-code:b72feae8-3d15-5199-b489-1b262ce4f518:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "drift/drift.mbt:250:39: replace files.contains(@skeleton.record_path) with false in skeleton_findings [m-370f222c7332d811]",
+        "why": "The no-record tests check for record guidance, so they may miss a stale file fix that tells a tool to recreate a record it already has.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "skeleton/compare.mbt:45:19: replace recorded is None with false in where_written [m-a068fd9959d2c42b]",
+        "why": "The no-record tests focus on capability files, so they may miss a base-file fix that omits the caveat that it rebuilds with no capabilities.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "skeleton/compare.mbt:97:8: replace line != \"\" with true in said [m-a527d62fa00dc193]",
+        "why": "The adaptation tests use substantive line changes, so they may miss a blank line being treated as a required addition or removal.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "skeleton/compare.mbt:147:16: replace headed is Some(_) with false in kept [m-9542b94c6d91c888]",
+        "why": "The exact kept-file fix is tested for a deleted header, so the tests may miss an edited file with its header intact losing its restore guidance.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 314
+}
