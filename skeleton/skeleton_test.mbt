@@ -178,6 +178,102 @@ test "upgrade raises the record's skeleton last and keeps the rest of it" {
 }
 
 ///|
+/// `files` with `plan`'s files written over them.
+fn applied(
+  files : Map[String, String],
+  plan : @skeleton.Plan,
+) -> Map[String, String] {
+  let after = files.copy()
+  for w in plan.written {
+    after[w.path] = w.text
+  }
+  after
+}
+
+///|
+test "upgrade reads a remark after a record's value as a remark and keeps it" {
+  let previous = @skeleton.VERSION - 1
+  let files = plans()
+  files[@skeleton.record_path] = "name = \"plans\"  # the tool's\nskeleton=\{previous}\t# my personal note\n"
+  files.remove("gate.sh")
+  guard @skeleton.upgrade(files, dir="plans") is Ok(plan) else {
+    fail("refused")
+  }
+  assert_eq(plan.written.map(w => w.path), ["gate.sh", @skeleton.record_path])
+  assert_eq(
+    written(plan, @skeleton.record_path),
+    "name = \"plans\"  # the tool's\nskeleton=\{@skeleton.VERSION}\t# my personal note\n",
+  )
+  guard @skeleton.upgrade(applied(files, plan), dir="plans") is Ok(again) else {
+    fail("refused")
+  }
+  assert_eq(again.written, [])
+}
+
+///|
+test "upgrade of a record at this skeleton with a remark restores a missing file and leaves the record" {
+  let files = plans()
+  let record = "name = \"plans\"\nskeleton = \{@skeleton.VERSION} # my personal note\n"
+  files[@skeleton.record_path] = record
+  files.remove("gate.sh")
+  guard @skeleton.upgrade(files, dir="plans") is Ok(plan) else {
+    fail("refused")
+  }
+  assert_eq(plan.written.map(w => w.path), ["gate.sh"])
+}
+
+///|
+test "a # inside a record's quoted value is the value's, not a remark" {
+  let files = plans()
+  files[@skeleton.record_path] = "name = \"plans#x\" # mine\nskeleton = 1\n"
+  guard @skeleton.upgrade(files, dir="plans") is Err(faults) else {
+    fail("not refused")
+  }
+  assert_eq(faults.map(f => f.code), [BadName])
+  files[@skeleton.record_path] = "name = \"plans\" # \"x\" = 2\nskeleton = 1\n"
+  assert_true(@skeleton.upgrade(files, dir="plans") is Ok(_))
+}
+
+///|
+test "upgrade refuses a record whose skeleton, a remark after it, is newer or no number" {
+  let files = plans()
+  files[@skeleton.record_path] = "name = \"plans\"\nskeleton = 999 # mine\n"
+  guard @skeleton.upgrade(files, dir="plans") is Err(faults) else {
+    fail("not refused")
+  }
+  assert_eq(faults.map(f => f.code), [NewerSkeleton])
+  for value in ["\"1 # x\"", "1x", "# 1", ""] {
+    files[@skeleton.record_path] = "name = \"plans\"\nskeleton = \{value} # mine\n"
+    guard @skeleton.upgrade(files, dir="plans") is Err(faults) else {
+      fail("not refused: \{value}")
+    }
+    assert_eq(faults.map(f => f.code), [NoSkeleton], msg=value)
+  }
+}
+
+///|
+test "add rewrites only a record's capabilities, keeping the remark after them" {
+  let files = plans()
+  files[@skeleton.record_path] = "name = \"plans\"\nskeleton = \{@skeleton.VERSION}\ncapabilities = [ ] # none yet\n"
+  guard @skeleton.add(files, "db", dir="plans") is Ok(plan) else {
+    fail("refused")
+  }
+  assert_eq(
+    written(plan, @skeleton.record_path),
+    "name = \"plans\"\nskeleton = \{@skeleton.VERSION}\ncapabilities = [\"db\"] # none yet\n",
+  )
+  let files = applied(files, plan)
+  // The tool's own spelling of the list it has is kept.
+  files[@skeleton.record_path] = "name = \"plans\"\nskeleton = \{@skeleton.VERSION}\ncapabilities = ['db']   # mine\n"
+  guard @skeleton.add(files, "db", dir="plans") is Ok(again) &&
+    @skeleton.upgrade(files, dir="plans") is Ok(upgraded) else {
+    fail("refused")
+  }
+  assert_eq((again.written, upgraded.written), ([], []))
+  assert_eq(@skeleton.chosen(files), ["db"])
+}
+
+///|
 test "upgrade brings the help package to a tool of the previous skeleton" {
   let files = plans()
   let previous = @skeleton.VERSION - 1
