@@ -1,0 +1,40 @@
+{
+  "tree": "3954798b15cba440a6337c935012e5c8de9e403e+8be01f6516154785",
+  "picker": "codex:01a26af4-0bef-7af2-aca7-1c1634d9ac9a:default",
+  "author": "claude-code:ae91b230-c5c7-50d2-be1d-08d5d3c95193:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "skeleton/upgrade.mbt:76:45: replace true with false in entry [m-d7dff3ecd22dcb46]",
+        "why": "The quoted-hash case uses no escapes, so it misses an escaped double quote followed by a hash that should stay inside the value.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "skeleton/upgrade.mbt:75:43: replace false with true in entry [m-8bee1d7a8211a3ef]",
+        "why": "No shown case checks that an escaped backslash clears the escape state so the following closing quote can end the string.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "skeleton/upgrade.mbt:80:17: replace c.to_int() > 0xFFFF with false in entry [m-ca5c685029244af5]",
+        "why": "The shown values contain no supplementary Unicode character before the remark, where counting one UTF-16 code unit shifts the slice boundary.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "skeleton/upgrade.mbt:99:31: replace && with || in unquoted [m-0fbff875b3d3cb76]",
+        "why": "No shown name has just one double quote, so the tests may miss a malformed value such as `\"plansx` being stripped to `plans`.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "skeleton/upgrade.mbt:151:12: replace decimal(unquoted(value)) == Some(VERSION) with false in rerecorded [m-d858e2618bacc2b6]",
+        "why": "Rewriting the current version as shown produces identical text, so those assertions may miss the loss of a quoted spelling when another field is updated.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 61
+}
