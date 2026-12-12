@@ -562,3 +562,11 @@ fn hexadecimal(text : String) -> UInt64? {
 pub fn added() -> String {
   capabilities.map(c => "`\{c.0}`").join(", ")
 }
+
+///|
+/// `scripts/moon-path`, the resolver this tide-cli was built with and every
+/// tool it writes is given, for `tide-cli moon` to run where no repository
+/// holds it.
+pub fn moon_path() -> String {
+  v_scripts_moon_path
+}
