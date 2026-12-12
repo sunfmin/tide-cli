@@ -9,12 +9,16 @@ pub(all) struct Write {
 
 ///|
 /// One file of the skeleton's that `upgrade` leaves as it is, though this
-/// skeleton writes it otherwise: why, and how to take the skeleton's.
+/// skeleton writes it otherwise: why, how to compare it with the
+/// skeleton's, and whether it needs integrating by hand: the skeleton's
+/// changes with the capabilities `add` adds, and the file lacks what they
+/// add or holds what they take away.
 #derive(Eq, Debug)
 pub(all) struct Left {
   path : String
   why : String
   fix : String
+  integrate : Bool
 }
 
 ///|
@@ -197,6 +201,7 @@ fn plan(
   } else {
     " with \{chosen.map(c => "`\{c}`").join(", ")}"
   }
+  let before = chosen_in(files.get(record_path).unwrap_or(""))
   for file in filled(name, chosen) {
     let (path, fresh, kind) = file
     let why = match (kind, files.get(path)) {
@@ -216,19 +221,31 @@ fn plan(
       (Skeleton, Some(text)) =>
         match unheaded(path, text) {
           None => {
-            left.push({
-              path,
-              why: "its header line was deleted: it is the tool's own, never written",
-              fix: "to take the skeleton's back, delete it and run `tide-cli upgrade`",
-            })
+            left.push(
+              kept(
+                name,
+                path,
+                text,
+                recorded=before,
+                chosen~,
+                fresh~,
+                edited=false,
+              ),
+            )
             continue
           }
           Some((header, body)) if hash(body) != header.hash => {
-            left.push({
-              path,
-              why: "edited under its header: the hash it records no longer holds",
-              fix: "make it the tool's own by deleting its header line, or delete it and run `tide-cli upgrade` to take the skeleton's",
-            })
+            left.push(
+              kept(
+                name,
+                path,
+                body,
+                recorded=before,
+                chosen~,
+                fresh~,
+                edited=true,
+              ),
+            )
             continue
           }
           Some((header, _)) =>
@@ -283,10 +300,14 @@ fn chosen_list(chosen : Array[String]) -> String {
 /// every fault, `unknown_capability` among them, and `one_store` when it
 /// would give a tool with one store the other, and `needs_capability` when
 /// the tool lacks one it requires. Adding one the tool has is an upgrade.
+/// With `strict`, it refuses `needs_integration` for each file it would
+/// leave that needs integrating by hand, so it writes nothing, the record
+/// neither.
 pub fn add(
   files : Map[String, String],
   capability : String,
   dir~ : String,
+  strict~ : Bool = false,
 ) -> Result[Plan, Array[Fault]] {
   let (tool, faults) = match tool(files, dir~) {
     Ok(tool) => (Some(tool), [])
@@ -312,7 +333,18 @@ pub fn add(
           Err([
             Fault::new(OneStore, name~, dir~, capability~, store=has[0], other~),
           ])
-        None => Ok(plan(files, name, [..chosen, ..adding], adding~))
+        None => {
+          let plan = plan(files, name, [..chosen, ..adding], adding~)
+          let unintegrated = plan.left.filter(l => l.integrate)
+          if strict && !unintegrated.is_empty() {
+            return Err(
+              unintegrated.map(l => {
+                Fault::new(NeedsIntegration, name~, dir~, capability~, left=l)
+              }),
+            )
+          }
+          Ok(plan)
+        }
       }
     }
     _ => Err(faults)

@@ -796,3 +796,97 @@ async test "tide-cli add support gives a tool with db and serve and session and 
   assert_true(said.contains("core.mbt:\{users + 2}:3 ]"), msg=said)
   assert_true(said.contains("partial_match"), msg=said)
 }
+
+///|
+/// The `tide-cli` commands a fix names, in order, each as its arguments,
+/// `<name>` of the fix put for each `(name, value)` of `dirs`.
+fn commands_of(
+  fix : String,
+  dirs : Array[(String, String)],
+) -> Array[Array[String]] {
+  let commands = []
+  let parts = fix.split("`").collect()
+  for i, part in parts {
+    if i % 2 == 1 && part.has_prefix("tide-cli ") {
+      let mut line = part[9:].to_owned()
+      for dir in dirs {
+        line = line.replace_all(old=dir.0, new=dir.1)
+      }
+      commands.push(line.split(" ").map(w => w.to_owned()).collect())
+    }
+  }
+  commands
+}
+
+///|
+/// The body of the skeleton file at `path`, its header taken away.
+async fn body_at(path : String) -> String {
+  let text = @fs.read_text(path)
+  match @skeleton.unheaded(path, text) {
+    Some((_, body)) => body
+    None => text
+  }
+}
+
+///|
+async test "tide-cli add marks the entry the tool took over as needing integration, --strict refuses writing nothing, and its fix followed builds" {
+  let root = scratch()
+  defer @async.protect_from_cancel(() => remove_scratch(root))
+  let dir = to_gate(root, name="trial")
+  own(dir, "cmd/main/main.mbt", body => body)
+  let before = snapshot(dir)
+  // --dry-run and --strict write nothing, the record neither.
+  let dry = answered(["add", "jobs", "--dir", dir, "--dry-run"])
+  assert_eq(snapshot(dir), before)
+  let (code, out, _) = tide_cli(["add", "jobs", "--dir", dir, "--strict"])
+  assert_eq(code, 1, msg=out)
+  assert_eq(codes(object(out)), ["needs_integration"])
+  assert_eq(snapshot(dir), before)
+  // Without --strict: written as before, the entry left, exit 0.
+  let answer = answered(["add", "jobs", "--dir", dir])
+  assert_eq(Json::object(answer), Json::object(dry))
+  assert_eq(listed(answer, "written").length(), 19)
+  guard answer.get("left") is Some(Array([Object(left)])) &&
+    left.get("integrate") is Some(True) &&
+    left.get("fix") is Some(String(fix)) else {
+    fail(out)
+  }
+  assert_eq(
+    @fs.read_text("\{dir}/cmd/main/main.mbt"),
+    before["cmd/main/main.mbt"],
+  )
+  if !tool_gates_wanted() {
+    println("not run: the fix followed and checked, which slow.sh runs")
+    return
+  }
+  // The fix followed: both skeletons written, their change made by patch.
+  let dirs = [("<before>", "\{root}/before"), ("<after>", "\{root}/after")]
+  for command in commands_of(fix, dirs) {
+    let (code, out, _) = tide_cli(command)
+    assert_eq(code, 0, msg=out)
+  }
+  let path = "cmd/main/main.mbt"
+  @fs.write_text("\{root}/was", body_at("\{root}/before/\{path}"))
+  @fs.write_text("\{root}/will", body_at("\{root}/after/\{path}"))
+  let diff = @process.run(
+    "diff",
+    ["-u", "\{root}/was", "\{root}/will"],
+    stdout=Collect,
+    accepted_exit_code=_ => true,
+  )
+  @fs.write_text("\{root}/change.diff", diff.stdout_text())
+  @process.run("patch", ["-s", "\{dir}/\{path}", "\{root}/change.diff"])
+  |> ignore
+  let check = @process.run(
+    "moon",
+    ["check", "--deny-warn", "--target", "native"],
+    cwd=dir,
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=_ => true,
+  )
+  assert_eq(check.exit_code, 0, msg=check.stderr_text())
+  // Integrated: --strict goes on, leaving it as needing nothing more.
+  let again = answered(["add", "jobs", "--dir", dir, "--strict"])
+  assert_eq(listed(again, "written"), [])
+}

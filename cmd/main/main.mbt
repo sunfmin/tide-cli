@@ -57,7 +57,10 @@ async fn upgrade(args : @argparse.Matches, capability? : String) -> Unit {
   let dir = tool_dir(args)
   let dry_run = args.flags.get("dry-run") is Some(true)
   let answer = match capability {
-    Some(capability) => @setup.add(capability, dir, dry_run~)
+    Some(capability) => {
+      let strict = args.flags.get("strict") is Some(true)
+      @setup.add(capability, dir, dry_run~, strict~)
+    }
     None => @setup.upgrade(dir, dry_run~)
   }
   @output.answer(ToJson::to_json(answer))
