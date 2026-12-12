@@ -29,6 +29,6 @@ What each agent-cli rule and part becomes, and the order the layers are built in
 
 ## Build and run
 
-- `moon run cmd/main -- help all`: prints the whole manual (after `. scripts/moon-path`, which puts MoonBit's newest toolchain on `PATH`; native target).
+- `moon run cmd/main -- help all`: prints the whole manual (after `. scripts/moon-path`; native target).
 - `moon run examples/plans -- --help`: the example tool's index.
 - `./gate.sh`: everything a change must pass before it lands.
