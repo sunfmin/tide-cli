@@ -1,7 +1,8 @@
 ///|
 /// A stand-in of MoonBit's default channel in `root`/channel, read through
 /// `file://`: `version.json` and, for each version `offer` adds, the archive
-/// of each Unix target with its sha256, and its core. A stand-in toolchain's
+/// of each Unix target with its sha256, and its core; where tar writes zip
+/// (bsdtar), Windows' zip and its core's too. A stand-in toolchain's
 /// `moon` and `moonc` print their version; its `moon bundle` waits
 /// `$SLOW_BUNDLE` seconds, so an install can be killed midway.
 struct Channel {
@@ -65,6 +66,15 @@ async fn Channel::add(
     #|    echo "${sum%% *}  moonbit-$target.tar.gz" >"$2/moonbit-$target.tar.gz.sha256"
     #|done
     #|rm "$2/archive.tar.gz"
+    #|# Windows' zips, where tar writes them (bsdtar).
+    #|tar --version | grep -q bsdtar || exit 0
+    #|# Programs Windows runs as they are, .exe: here, executable.
+    #|chmod +x "$1"/bin/* "$1/bin/internal/tcc"
+    #|tar -a -cf "$2/archive.zip" -C "$1" bin include
+    #|tar -a -cf "$3/core-$4.zip" -C "$1/core" core
+    #|mv "$2/archive.zip" "$2/moonbit-windows-x86_64.zip"
+    #|sum=$(shasum -a 256 "$2/moonbit-windows-x86_64.zip" 2>/dev/null || sha256sum "$2/moonbit-windows-x86_64.zip")
+    #|echo "${sum%% *}  moonbit-windows-x86_64.zip" >"$2/moonbit-windows-x86_64.zip.sha256"
   let ran = @process.run(
     "/bin/sh",
     [
@@ -280,6 +290,44 @@ async test "two runs installing at once both use one whole toolchain" {
     1,
     msg=staged,
   )
+}
+
+///|
+async test "moon-path installs Windows' zip with Windows' own tar, never calling unzip" {
+  guard channel() is Some(c) else { return }
+  defer @async.protect_from_cancel(() => remove_scratch(c.root))
+  c.add("a")
+  c.offer("a")
+  guard @fs.exists("\{c.root}/channel/cores/core-1.0.0-a+c0ffee.zip") else {
+    println("not run: this host's tar writes no zip")
+    return
+  }
+  // Git Bash on GitHub's Windows runner, as moon-path sees it: `uname` says
+  // MINGW, the tar on PATH is GNU's, reading no zip, there is no unzip, and
+  // $SYSTEMROOT/System32/tar.exe is bsdtar.
+  let stubs =
+    #|mkdir -p win-bin win/System32
+    #|stub() { printf '#!/bin/sh\n%s\n' "$2" >"$1"; chmod +x "$1"; }
+    #|stub win-bin/uname 'echo MINGW64_NT-10.0-26100'
+    #|stub win-bin/cygpath 'echo "$2"'
+    #|stub win-bin/tar 'case "$2" in *.zip) echo "tar: This does not look like a tar archive" >&2; exit 2 ;; esac; exec /usr/bin/tar "$@"'
+    #|stub win-bin/unzip 'echo called >>"$HOME/../unzip-called"; echo "unzip: command not found" >&2; exit 127'
+    #|stub win/System32/tar.exe 'exec /usr/bin/tar "$@"'
+  let (code, said) = c.source(stubs)
+  assert_eq(code, 0, msg=said)
+  let (code, said) = c.source(use_it, env={
+    "PATH": "\{c.root}/win-bin:/usr/bin:/bin",
+    "SYSTEMROOT": "\{c.root}/win",
+  })
+  assert_eq(code, 0, msg=said)
+  assert_true(
+    said.has_prefix(
+      "\{pair("a").0}\n\{pair("a").1}\nhome \{c.root}/moon/1.0.0-a+c0ffee\n",
+    ),
+    msg=said,
+  )
+  assert_true(@fs.exists("\{c.root}/moon/1.0.0-a+c0ffee/lib/core/moon.mod"))
+  assert_true(!@fs.exists("\{c.root}/unzip-called"), msg=said)
 }
 
 ///|
