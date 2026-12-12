@@ -3,7 +3,8 @@
 let moon_stand_in : String =
   #|#!/bin/sh
   #|echo "moon $*" >>"$LOG"
-  #|[ "$1" = build ] || { cat .moon-version; exit 0; }
+  #|[ "$1" = version ] && { echo "moon 0.1.0 (stand-in)"; exit 0; }
+  #|[ "$1" = build ] || exit 0
   #|printf '#!/bin/sh\necho "demo %s"\n' "$RELEASE_VERSION" >"$HOME/main.exe"
   #|chmod +x "$HOME/main.exe"
   #|echo "built native $HOME/main.exe"
@@ -114,7 +115,8 @@ async fn cut(
   }
   let root = scratch()
   defer @async.protect_from_cancel(() => remove_scratch(root))
-  // release.sh puts $HOME/.moon/bin first on PATH, so the stand-ins go there.
+  // The toolchain release.sh builds on, held as the gate holds it, so
+  // scripts/moon-path asks no channel: the stand-ins are its programs.
   let bin = "\{root}/home/.moon/bin"
   let repo = "\{root}/demo"
   let origin = "\{root}/origin.git"
@@ -124,6 +126,7 @@ async fn cut(
   for
     program in [
       ("moon", moon_stand_in),
+      ("moonc", "#!/bin/sh\necho 'v0.0.0 (stand-in)'\n"),
       ("gh", gh_stand_in),
       ("lipo", "#!/bin/sh\necho arm64\n"),
       ("ruby", "#!/bin/sh\n"),
@@ -134,7 +137,8 @@ async fn cut(
     ] {
     @fs.write_text("\{bin}/\{program.0}", program.1, permission=0o755)
   }
-  for path in ["packaging/release.sh", "scripts/version.sh", ".moon-version"] {
+  for
+    path in ["packaging/release.sh", "scripts/version.sh", "scripts/moon-path"] {
     @fs.write_text("\{repo}/\{path}", @fs.read_text(path))
   }
   @fs.write_text("\{repo}/moon.mod", "name = \"sunfmin/demo\"\n")
@@ -166,6 +170,9 @@ async fn cut(
       "GH": "\{root}/gh",
       "LOG": "\{root}/log",
       "RELEASE_WAIT_LIMIT": limit,
+      "TIDE_CLI_MOON_HOME": "\{root}/home/.moon",
+      "TIDE_CLI_MOON": "moon 0.1.0 (stand-in)",
+      "TIDE_CLI_MOONC": "v0.0.0 (stand-in)",
     },
     stdout=Collect,
     accepted_exit_code=_ => true,

@@ -11,7 +11,10 @@ struct Channel {
 ///|
 /// What `moon version` and `moonc -v` print for the stand-in `version`.
 fn pair(version : String) -> (String, String) {
-  ("moon 0.1.\{version} (abc1234 2026-12-01)", "v1.0.0-\{version}+c0ffee (2026-12-01)")
+  (
+    "moon 0.1.\{version} (abc1234 2026-12-01)",
+    "v1.0.0-\{version}+c0ffee (2026-12-01)",
+  )
 }
 
 ///|
@@ -31,7 +34,11 @@ async fn channel() -> Channel? {
 ///|
 /// Adds `version`'s archives and core to the channel; `broken` makes the
 /// archive's sha256 one of a truncated download.
-async fn Channel::add(self : Channel, version : String, broken~ : Bool = false) -> Unit {
+async fn Channel::add(
+  self : Channel,
+  version : String,
+  broken~ : Bool = false,
+) -> Unit {
   let (moon, moonc) = pair(version)
   let name = "1.0.0-\{version}+c0ffee"
   let build = "\{self.root}/build/\{version}"
@@ -138,7 +145,11 @@ async fn Channel::installed(self : Channel) -> Array[String] {
   let (_, said) = self.source(
     "cd moon 2>/dev/null || exit 0; for v in *; do [ -e \"$v\" ] && echo \"$v -> $(readlink \"$v\")\"; done",
   )
-  said.split("\n").filter(line => line != "").map(line => line.to_owned()).collect()
+  said
+  .split("\n")
+  .filter(line => line != "")
+  .map(line => line.to_owned())
+  .collect()
 }
 
 ///|
@@ -149,13 +160,23 @@ async test "moon-path follows the channel from one toolchain to the next, unedit
   c.offer("a")
   let (code, said) = c.source(use_it)
   assert_eq(code, 0, msg=said)
-  assert_true(said.has_prefix("\{pair("a").0}\n\{pair("a").1}\nhome \{c.root}/moon/1.0.0-a+c0ffee\n"), msg=said)
+  assert_true(
+    said.has_prefix(
+      "\{pair("a").0}\n\{pair("a").1}\nhome \{c.root}/moon/1.0.0-a+c0ffee\n",
+    ),
+    msg=said,
+  )
   // The channel moves on; the checkout is not touched.
   c.add("b")
   c.offer("b")
   let (code, said) = c.source(use_it)
   assert_eq(code, 0, msg=said)
-  assert_true(said.has_prefix("\{pair("b").0}\n\{pair("b").1}\nhome \{c.root}/moon/1.0.0-b+c0ffee\n"), msg=said)
+  assert_true(
+    said.has_prefix(
+      "\{pair("b").0}\n\{pair("b").1}\nhome \{c.root}/moon/1.0.0-b+c0ffee\n",
+    ),
+    msg=said,
+  )
   let both = c.installed()
   assert_eq(both.length(), 2, msg=both.join("\n"))
   // b again, its archives gone from the channel: what is here is used.
@@ -252,5 +273,9 @@ async test "two runs installing at once both use one whole toolchain" {
   assert_eq(ran, [want, want, want], msg=said)
   assert_eq(c.installed().length(), 1, msg=said)
   let (_, staged) = c.source("ls moon/.stage")
-  assert_eq(staged.split("\n").filter(l => l != "").collect().length(), 1, msg=staged)
+  assert_eq(
+    staged.split("\n").filter(l => l != "").collect().length(),
+    1,
+    msg=staged,
+  )
 }

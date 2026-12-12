@@ -32,10 +32,6 @@ pub let mark : String
 
 pub fn max_name() -> Int32
 
-pub fn moon_version() -> String
-
-pub fn moonc() -> String
-
 pub let record_path : String
 
 pub fn unheaded(String, String) -> (Header, String)?

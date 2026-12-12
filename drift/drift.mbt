@@ -69,7 +69,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Gate => "There is no `gate.sh`, the one definition of \"may land\"."
     GateStep => "`gate.sh` lacks one of the steps [gate](help:gate) names."
     Toolchain =>
-      "No `.moon-version`, `gate.sh` not holding `moon version` to it, or an `[idle]` not sourcing scripts/moon-path."
+      "`gate.sh` or an `[idle]` not sourcing `scripts/moon-path`, which names the toolchain, or a `.moon-version` left pinning one nothing reads."
     Release =>
       "No `packaging/release.sh`, no `[cut]` in `factorium.toml`, or `gate.sh` runs no `packaging/release.sh dry`."
     Doctor => "No source of the tool names a command `\"doctor\"`."
@@ -292,14 +292,15 @@ let gate_steps : Array[(String, Array[String])] = [
 ]
 
 ///|
-/// `gate.sh`: there, holding each step, and pinning moon to `.moon-version`.
+/// `gate.sh`: there, holding each step, and building on the toolchain
+/// `scripts/moon-path` names; and no `.moon-version` left pinning another.
 fn gate_findings(files : Map[String, String]) -> Array[Finding] {
   let found = []
-  if !files.contains(".moon-version") {
+  if files.contains(".moon-version") {
     found.push({
       rule: Toolchain,
-      finding: "no `.moon-version` pins the moon the gate runs",
-      fix: "write `.moon-version` holding what `moon version` prints for the moon the tool is built with, as `tide-cli help gate` says",
+      finding: "`.moon-version` pins a toolchain nothing reads: the gate builds on MoonBit's default channel's, as `scripts/moon-path` names it",
+      fix: "delete `.moon-version`, as `tide-cli help release` says under the toolchain",
       files: [".moon-version"],
     })
   }
@@ -326,11 +327,11 @@ fn gate_findings(files : Map[String, String]) -> Array[Finding] {
       })
     }
   }
-  if !lines.iter().any(line => line.contains(".moon-version")) {
+  if !lines.iter().any(line => line.trim() == ". scripts/moon-path") {
     found.push({
       rule: Toolchain,
-      finding: "`gate.sh` does not hold `moon version` to `.moon-version`",
-      fix: "fail `gate.sh` unless `moon version` prints what `.moon-version` holds, as `tide-cli help gate` says",
+      finding: "`gate.sh` does not source `scripts/moon-path`, which names the toolchain",
+      fix: "source `scripts/moon-path` (`. scripts/moon-path`) before `gate.sh`'s first step, as `tide-cli help gate` says",
       files: ["gate.sh"],
     })
   }

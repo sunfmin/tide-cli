@@ -12,10 +12,9 @@ import {
 // What `tide-cli new` writes, embedded when the package is built: each
 // template under templates/, tide-cli's own help and output packages, which
 // the new tool's binary is built on, its release script and workflow, its runtimes of `db`, `postgres`,
-// `serve`, `stream`, `jobs`, `session`, `operators` and `support`, the
-// moon
-// .moon-version pins, and moon.mod, whose imports pin each capability's
-// modules.
+// `serve`, `stream`, `jobs`, `session`, `operators` and `support`, its
+// scripts/moon-path, which names the toolchain, and moon.mod, whose imports
+// pin each capability's modules.
 
 options(
   "pre-build": [
@@ -63,11 +62,6 @@ options(
       "input": "templates/gate.sh.tmpl",
       "output": "embedded_t_gate_sh.mbt",
       "command": ":embed -i $input -o $output --name t_gate_sh",
-    },
-    {
-      "input": "templates/scripts/moon-path.tmpl",
-      "output": "embedded_t_scripts_moon_path.mbt",
-      "command": ":embed -i $input -o $output --name t_scripts_moon_path",
     },
     {
       "input": "templates/gitignore.tmpl",
@@ -160,9 +154,9 @@ options(
       "command": ":embed -i $input -o $output --name v__github_workflows_release_yml",
     },
     {
-      "input": "../.moon-version",
-      "output": "embedded_v__moon_version.mbt",
-      "command": ":embed -i $input -o $output --name v__moon_version",
+      "input": "../scripts/moon-path",
+      "output": "embedded_v_scripts_moon_path.mbt",
+      "command": ":embed -i $input -o $output --name v_scripts_moon_path",
     },
     {
       "input": "templates/core/migrations.mbt.tmpl",

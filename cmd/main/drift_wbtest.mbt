@@ -167,14 +167,17 @@ async test "tide-cli doctor finds each step gate.sh lacks" {
 }
 
 ///|
-async test "tide-cli doctor finds the moon not pinned" {
+async test "tide-cli doctor finds a .moon-version an older skeleton wrote, which nothing reads" {
   let root = scratch()
   defer @async.protect_from_cancel(() => remove_scratch(root))
   let dir = fresh(root)
-  @fs.remove("\{dir}/.moon-version")
+  @fs.write_text(
+    "\{dir}/.moon-version",
+    "moon 0.1.20261126 (ccd306a 2026-11-26)\n",
+  )
   let answer = found(doctor(dir))
   assert_eq(answer.map(f => f.0), ["toolchain"])
-  assert_true(answer[0].2.contains("write `.moon-version`"), msg=answer[0].2)
+  assert_true(answer[0].2.contains("delete `.moon-version`"), msg=answer[0].2)
 }
 
 ///|
