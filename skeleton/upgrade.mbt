@@ -62,17 +62,13 @@ fn entry(text : StringView, key : String) -> (String, String, String)? {
     guard line.find("=") is Some(eq) && line[:eq].trim() == key else {
       continue
     }
-    let rest : Array[Char] = line[eq + 1:].iter().collect()
-    let blank = (c : Char) => c is (' ' | '\t' | '\r')
-    let mut start = 0
-    while start < rest.length() && blank(rest[start]) {
-      start += 1
-    }
-    let mut end = start
+    let rest = line[eq + 1:]
+    let from = rest.trim_start(chars=" \t\r")
+    // The value runs to the first `#` outside a quoted string, in UTF-16.
+    let mut end = 0
     let mut quote : Char? = None
     let mut escaped = false
-    while end < rest.length() {
-      let c = rest[end]
+    for c in from {
       match quote {
         None if c == '#' => break
         None if c is ('"' | '\'') => quote = Some(c)
@@ -81,16 +77,14 @@ fn entry(text : StringView, key : String) -> (String, String, String)? {
         Some(q) if c == q => quote = None
         _ => ()
       }
-      end += 1
+      end += if c.to_int() > 0xFFFF { 2 } else { 1 }
     }
-    while end > start && blank(rest[end - 1]) {
-      end -= 1
-    }
+    let value = from[:end].trim_end(chars=" \t\r")
     return Some(
       (
-        line[:eq + 1].to_owned() + String::from_array(rest[:start]),
-        String::from_array(rest[start:end]),
-        String::from_array(rest[end:]),
+        line[:eq + 1 + rest.length() - from.length()].to_owned(),
+        value.to_owned(),
+        from[value.length():].to_owned(),
       ),
     )
   }
