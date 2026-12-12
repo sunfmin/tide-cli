@@ -132,6 +132,7 @@ pub enum Command {
   Add
   Doctor
   Next
+  Moon
   Help
 }
 
@@ -193,6 +194,8 @@ impl @help.Command for Command with fn help(self) {
           help="Exits {const:UNCHECKED} with `error` where the scan is incomplete, for a caller that must tell a scan that found nothing from one that could not look.",
         ),
       ])
+    Moon =>
+      @help.CommandHelp::new("moon", group="Run by the agent", text=moon_text, args=[])
     Help =>
       @help.CommandHelp::new(
         "help",
@@ -235,6 +238,7 @@ pub fn manual() -> @help.Help[Command] {
       Add,
       Doctor,
       Next,
+      Moon,
       Help,
     ])
     .table("refusal", @skeleton.Refusal::all())
@@ -365,6 +369,15 @@ let doctor_text : String =
   #|It answers `{"findings": [{"rule": "…", "finding": "…", "fix": "…", "files": ["…"]}], "counts": {"<rule>": n}, "unchecked": ["…"]}`, exit 0 whatever it finds; `unchecked` names what it could not read or tell run, such as agent-cli's newest commit offline, slimfit unread, or a step behind a wrapper. Each rule is one of:
   #|
   #|{table:rule}
+
+///|
+/// What `tide-cli moon` does, for its help.
+let moon_text : String =
+  #|Answers the toolchain a tool builds on now, found or installed as `scripts/moon-path` does, wherever it runs.
+  #|
+  #|It runs the copy of `scripts/moon-path` this tide-cli carries, the one `tide-cli new` writes, so it needs no repository: a check outside a tool, such as an agent's role checking its toolchain, runs this rather than fetching the script. It asks MoonBit's default channel for its pair, uses `$HOME/.moon` where that prints it, else the side-by-side install, installing it when missing, as [release](help:release) says under "The toolchain"; it reads the same environment (`TIDE_CLI_MOONBIT_URL`, `TIDE_CLI_MOON_ROOT`, and a pair already held in `TIDE_CLI_MOON_HOME`, `TIDE_CLI_MOON`, `TIDE_CLI_MOONC`). It changes no shell's `PATH`: to build, source the tool's own `scripts/moon-path`.
+  #|
+  #|It answers `{"moon": "moon <version> (…)", "moonc": "v<version> (…)", "home": "<MOON_HOME>"}`, what `moon version` and `moonc -v` print and the toolchain's home, as `release.sh moon` prints them inside a tool. When the channel cannot be read or the install fails it refuses, exit 1, `{"error": "…"}` holding what `scripts/moon-path` said, having changed nothing it did not make.
 
 ///|
 /// What `tide-cli next` does, for its help.

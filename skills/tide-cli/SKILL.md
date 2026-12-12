@@ -165,6 +165,20 @@ tide-cli next [OPTIONS]
 - `--all`: Every task, not only the first: what factorium's idle runs read.
 - `--strict`: Exits 2 with `error` where the scan is incomplete, for a caller that must tell a scan that found nothing from one that could not look.
 
+#### `tide-cli moon`
+
+Answers the toolchain a tool builds on now, found or installed as `scripts/moon-path` does, wherever it runs.
+
+It runs the copy of `scripts/moon-path` this tide-cli carries, the one `tide-cli new` writes, so it needs no repository: a check outside a tool, such as an agent's role checking its toolchain, runs this rather than fetching the script. It asks MoonBit's default channel for its pair, uses `$HOME/.moon` where that prints it, else the side-by-side install, installing it when missing, as [release](help:release) says under "The toolchain"; it reads the same environment (`TIDE_CLI_MOONBIT_URL`, `TIDE_CLI_MOON_ROOT`, and a pair already held in `TIDE_CLI_MOON_HOME`, `TIDE_CLI_MOON`, `TIDE_CLI_MOONC`). It changes no shell's `PATH`: to build, source the tool's own `scripts/moon-path`.
+
+It answers `{"moon": "moon <version> (…)", "moonc": "v<version> (…)", "home": "<MOON_HOME>"}`, what `moon version` and `moonc -v` print and the toolchain's home, as `release.sh moon` prints them inside a tool. When the channel cannot be read or the install fails it refuses, exit 1, `{"error": "…"}` holding what `scripts/moon-path` said, having changed nothing it did not make.
+
+##### Usage
+
+```
+tide-cli moon
+```
+
 #### `tide-cli help`
 
 Shows one topic of this manual, or all of it.
@@ -1162,7 +1176,7 @@ A tool builds on MoonBit's default channel's newest toolchain, whatever it is wh
 3. with neither, downloads that version's archive and core by their exact version, checks the archive's sha256 against the channel's, bundles the core and checks the pair, all in a staging directory under `<root>/.stage`, and only then names it `<root>/<moonc version>` with a link (on Windows, a rename). A download cut off, an install killed, or two at once never leave a half toolchain under that name, and never touch another;
 4. puts its `bin` first on `PATH`, sets `MOON_HOME`, and exports the pair as `TIDE_CLI_MOON`, `TIDE_CLI_MOONC` and `TIDE_CLI_MOON_HOME`: sourced again under them (`release.sh` under the gate, a CI job's later steps), it keeps that pair and asks nothing, so one run builds on one toolchain however the channel moves meanwhile.
 
-When the channel cannot be read, or the install fails, it says why and the run fails: it never builds on an older toolchain in its place. A toolchain installed stays, beside every other, `$HOME/.moon` among them, which it never changes: a repository still pinning its own reads that one as before. Asking the channel costs a second; a first build on a new version, the download and the core's bundling, about 30. A staging directory an install left when killed is not cleaned up: delete `<root>/.stage` when no build runs. `tide-cli --help` and `--version` read no channel.
+When the channel cannot be read, or the install fails, it says why and the run fails: it never builds on an older toolchain in its place. A toolchain installed stays, beside every other, `$HOME/.moon` among them, which it never changes: a repository still pinning its own reads that one as before. Asking the channel costs a second; a first build on a new version, the download and the core's bundling, about 30. A staging directory an install left when killed is not cleaned up: delete `<root>/.stage` when no build runs. `tide-cli --help` and `--version` read no channel. Outside a repository, `tide-cli moon` runs the copy of `scripts/moon-path` tide-cli carries and answers the pair and its home as one JSON object: a check of the toolchain needs neither a checkout nor a download of the script.
 
 A tool made by an older tide-cli, whose gate held `moon version` to its `.moon-version`, follows the channel in one change of its own, keeping every file it owns:
 

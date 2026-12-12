@@ -10,6 +10,8 @@ import {
 // Values
 pub async fn add(String, String, dry_run~ : Bool, strict~ : Bool) -> Answer
 
+pub async fn moon() -> Result[@json.Json, String]
+
 pub async fn new(String, dir~ : String, dry_run~ : Bool) -> Answer
 
 pub async fn newest_agent_cli() -> Result[String, String]

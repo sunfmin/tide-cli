@@ -115,6 +115,11 @@ async fn main {
     Run(Upgrade, args) => upgrade(args)
     Run(Add, args) => upgrade(args, capability=value(args, "capability"))
     Run(Doctor, args) => @output.answer(@drift.doctor(drift(args)))
+    Run(Moon, _) =>
+      match @setup.moon() {
+        Ok(toolchain) => @output.answer(toolchain)
+        Err(why) => @output.refuse(why)
+      }
     Run(Next, args) => {
       let all = args.flags.get("all") is Some(true)
       let strict = args.flags.get("strict") is Some(true)
