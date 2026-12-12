@@ -388,5 +388,5 @@ check = ["test moon-path follows the channel from one toolchain to the next, une
 [[promise]]
 name = "the-gate-refuses-an-older-truefit"
 says = "the skeleton's `gate.sh` runs `truefit check` in place of `truefit contract`, after refusing a `truefit --version` older than `@skeleton.TRUEFIT`, naming the upgrade; an older truefit is never run in an older step's place."
-source = "docs/adr/0022-a-tool-s-gate-runs-truefit-check-and-lists-its-tests-from-the-sources.md:5"
+source = "docs/adr/0022-a-tool-s-gate-runs-truefit-check-and-lists-its-tests-from-the-sources.md:7"
 check = ["test the gate refuses a truefit older than the first with check, naming the upgrade, and runs none in its place", "test a gate running truefit contract, or naming truefit check only in a comment or a message, does not run truefit check"]
