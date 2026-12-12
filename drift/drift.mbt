@@ -77,7 +77,7 @@ pub impl @help.Table for Rule with fn help(self) {
       "A file headed as the skeleton's, its hash holding, is not what this tide-cli's skeleton writes: an older skeleton (or an older copy of tide-cli's `help/` and `output/`) wrote it, or this skeleton writes no such file."
     Gate => "There is no `gate.sh`, the one definition of \"may land\"."
     GateStep =>
-      "`gate.sh` does not run one of the steps [gate](help:gate) names: it lacks it, or only prints it or asks its version."
+      "`gate.sh` does not run one of the steps [gate](help:gate) names: it lacks it, or only prints it or asks its version or help."
     Tests =>
       "`truefit.toml`'s `[promises] tests` runs `moon test` to list the tests, which `truefit check` runs: the suite again in every gate, and behind a pipe a suite that fails read as a shorter list. The skeleton's `scripts/test-names.sh` lists them from the sources ([gate](help:gate))."
     Slimfit =>

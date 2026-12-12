@@ -107,6 +107,27 @@ async test "a new tool's gate runs each step, slimfit check among them, as tide-
   let (code, out, _) = tide_cli(["next", "--strict", "--all", "--dir", dir])
   assert_true(code == 0 || code == @drift.UNCHECKED, msg=out)
   assert_true(out.contains("\"kind\":\"drift-gate_step\""), msg=out)
+  // Asked only its help: slimfit runs, but only to print it; doctor says
+  // so, and next answers it, exit 0.
+  own(dir, "gate.sh", gate => {
+    gate.replace(
+      old="\necho \"slimfit check\"\n",
+      new="\nslimfit check --help\n",
+    )
+  })
+  guard recorded(root, dir, "sh gate.sh") is Some((_, ran)) else { return }
+  assert_eq(ran.filter(line => line.has_prefix("slimfit")), [
+    "slimfit check --help",
+  ])
+  assert_eq(found(doctor(dir)), [
+    (
+      "gate_step", "`gate.sh` does not run `slimfit check`: it only asks `slimfit check --help`",
+      "add `slimfit check` to `gate.sh` where `tide-cli help gate` places it",
+    ),
+  ])
+  let (code, out, _) = tide_cli(["next", "--all", "--dir", dir])
+  assert_eq(code, 0, msg=out)
+  assert_true(out.contains("\"kind\":\"drift-gate_step\""), msg=out)
 }
 
 ///|
@@ -143,6 +164,28 @@ async test "a new tool's idle line runs each fit's next and tide-cli's under the
     answer[0].1,
     "`factorium.toml`'s `[idle] tasks` does not run `slimfit next`: it only asks `slimfit --version`, so factorium files none of its tasks",
   )
+  // Asked only its help: the same, and next answers it, exit 0.
+  @fs.write_text(
+    "\{dir}/factorium.toml",
+    factorium.replace(
+      old=" && slimfit next --all --sample 5",
+      new=" && slimfit next --help",
+    ),
+    create_mode=CreateOrTruncate,
+  )
+  guard recorded(root, dir, idle_tasks(dir)) is Some((_, ran)) else { return }
+  assert_eq(ran.filter(line => line.has_prefix("slimfit next")), [
+    "slimfit next --help",
+  ])
+  let answer = found(doctor(dir))
+  assert_eq(answer.map(f => f.0), ["idle"])
+  assert_eq(
+    answer[0].1,
+    "`factorium.toml`'s `[idle] tasks` does not run `slimfit next`: it only asks `slimfit next --help`, so factorium files none of its tasks",
+  )
+  let (code, out, _) = tide_cli(["next", "--all", "--dir", dir])
+  assert_eq(code, 0, msg=out)
+  assert_true(out.contains("\"kind\":\"drift-idle\""), msg=out)
   // Put back, the task is gone.
   @fs.write_text(
     "\{dir}/factorium.toml",

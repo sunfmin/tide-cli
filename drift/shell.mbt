@@ -162,18 +162,44 @@ let probes : Array[String] = [
 ]
 
 ///|
+/// The options that ask a subcommand for its help, not to work: each tool a
+/// step names (moon, the fits, tide-cli) answers both with its help and
+/// exits 0.
+let helps : Array[String] = ["--help", "-h"]
+
+///|
+/// Whether `args`, the words after a subcommand, ask it for its help: one
+/// of `helps` among its options, before any `--`, after which a word is an
+/// argument.
+fn asks_help(args : ArrayView[String]) -> Bool {
+  for w in args {
+    if w == "--" {
+      return false
+    }
+    if helps.contains(w) {
+      return true
+    }
+  }
+  false
+}
+
+///|
 /// How `script` holds `step`, its words: a simple command runs it when its
 /// program is `step`'s first word (by its last path part), its next word
 /// `step`'s second, and every further word of `step` among the rest, other
-/// words allowed. A command naming it otherwise is a wrapper (a variable as
-/// its program, or the step's words handed to another program) unless it
-/// prints them or asks the program its version.
+/// words allowed but no option asking its help (`asks_help`). A command
+/// naming it otherwise is a wrapper (a variable as its program, or the
+/// step's words handed to another program) unless it prints them or asks
+/// the program its version or help.
 fn held(script : String, step : String) -> Held {
   // Every step has a program and a subcommand, then any words it needs.
   let want = step.split(" ").map(w => w.to_owned()).collect()
   let (tool, sub) = (want[0], want[1])
   let mut printed : String? = None
   let mut probed : String? = None
+  // Asked the step's own help: what it does in place of the step, so said
+  // before a version asked.
+  let mut helped : String? = None
   let mut wrapped : String? = None
   for command in simple_commands(script) {
     let words = program(command)
@@ -181,10 +207,15 @@ fn held(script : String, step : String) -> Held {
     let line = words.join(" ")
     let first = basename(words[0])
     if first == basename(tool) {
-      if words[1] == sub && want[2:].iter().all(w => words[2:].contains(w)) {
+      let help = words[1] == sub && asks_help(words[2:])
+      if words[1] == sub &&
+        !help &&
+        want[2:].iter().all(w => words[2:].contains(w)) {
         return Runs
       }
-      if probes.contains(words[1]) && probed is None {
+      if help && helped is None {
+        helped = Some(line)
+      } else if probes.contains(words[1]) && probed is None {
         probed = Some(line)
       }
       continue
@@ -200,7 +231,8 @@ fn held(script : String, step : String) -> Held {
       wrapped = Some(line)
     }
   }
-  match (wrapped, printed, probed) {
+  let asked = if helped is Some(_) { helped } else { probed }
+  match (wrapped, printed, asked) {
     (Some(line), _, _) => Wrapped(line)
     (None, Some(line), _) => Lacks(": it only prints it (`\{line}`)")
     (None, None, Some(line)) => Lacks(": it only asks `\{line}`")

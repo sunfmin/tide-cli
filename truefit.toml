@@ -399,6 +399,6 @@ check = ["test a slimfit.toml or baseline lost is taken back from its last known
 
 [[promise]]
 name = "a-step-printed-or-only-asked-its-version-is-not-run"
-says = "Printed, or only asked `--version`, is a finding that says so."
+says = "Printed, or only asked `--version` or, after its subcommand, its help (`--help` or `-h`, before any `--`), is a finding that says so; the step run anywhere else in the script still counts."
 source = "docs/adr/0022-doctor-reads-what-the-gate-and-idle-run-and-slimfit-s-own-judgement.md:11"
-check = ["test a gate step printed, asked its version or commented out is not run", "test an [idle] tasks line that runs no next of a fit's or tide-cli's, or only asks its version", "test a new tool's gate runs each step, slimfit check among them, as tide-cli doctor reads it", "test a new tool's idle line runs each fit's next and tide-cli's under the daemon's PATH, versions before the JSON"]
+check = ["test a gate step printed, asked its version or commented out is not run", "test an [idle] tasks line that runs no next of a fit's or tide-cli's, or only asks its version", "test a gate step that only asks for its help is not run, and next answers it", "test a gate step run beside its help, either first, or with --help as an argument, is run", "test an [idle] tasks line that only asks a next for its help, and next answers it", "test a new tool's gate runs each step, slimfit check among them, as tide-cli doctor reads it", "test a new tool's idle line runs each fit's next and tide-cli's under the daemon's PATH, versions before the JSON"]
