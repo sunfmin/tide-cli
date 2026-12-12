@@ -1,12 +1,12 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 6299,
-      "test_lines": 6201,
-      "tests": 221,
+      "prod_lines": 6791,
+      "test_lines": 7002,
+      "tests": 238,
       "failures": 0,
       "test_seconds": 9.812,
-      "covered_lines": 1957,
+      "covered_lines": 2107,
       "uncovered_lines": 159
     }
   },
@@ -105,14 +105,6 @@
     },
     {
       "suite": "moonbit",
-      "file": "setup/read.mbt",
-      "start": 14,
-      "end": 80,
-      "hash": "33e034285d60ff23",
-      "reason": "run through the built program by cmd/main's \"tide-cli doctor finds agent-cli newer than tide-cli's own pin\", which starts tide-cli doctor against a stand-in agent-cli and asserts the files it reads and the newest commit it answers"
-    },
-    {
-      "suite": "moonbit",
       "file": "sim/sim.mbt",
       "start": 298,
       "end": 300,
@@ -130,8 +122,8 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 309,
-      "test_seconds": 93.661
+      "uncovered_lines": 383,
+      "test_seconds": 108.103
     }
   }
 }
