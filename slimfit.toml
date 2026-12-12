@@ -1,3 +1,7 @@
+# Rethink scopes found from the tests whose scenarios say Given, When and
+# Then (`slimfit help rethink`).
+auto_rethink = true
+
 [[suite]]
 name = "moonbit"
 preset = "moonbit"

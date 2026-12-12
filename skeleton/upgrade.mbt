@@ -52,15 +52,64 @@ let capabilities : Array[(String, Array[String], Array[String], Array[String])] 
 ]
 
 ///|
-/// The value of `key` in the record `text`, a line `<key> = <value>`.
-fn recorded(text : StringView, key : String) -> String? {
+/// The line of the record `text` that is `<key> = <value>`, split where its
+/// value starts and ends: what is before it, the key and `=` and the blanks
+/// after it; the value, its quotes and brackets kept; and what is after it,
+/// the blanks and the remark, `#` to the end of the line, if any. A `#` in a
+/// quoted string is the string's.
+fn entry(text : StringView, key : String) -> (String, String, String)? {
   for line in text.split("\n") {
-    guard line.find("=") is Some(eq) else { continue }
-    if line[:eq].trim() == key {
-      return Some(line[eq + 1:].trim().trim(chars="\"").to_owned())
+    guard line.find("=") is Some(eq) && line[:eq].trim() == key else {
+      continue
     }
+    let rest = line[eq + 1:]
+    let from = rest.trim_start(chars=" \t\r")
+    // The value runs to the first `#` outside a quoted string, in UTF-16.
+    let mut end = 0
+    let mut quote : Char? = None
+    let mut escaped = false
+    for c in from {
+      match quote {
+        None if c == '#' => break
+        None if c is ('"' | '\'') => quote = Some(c)
+        Some('"') if escaped => escaped = false
+        Some('"') if c == '\\' => escaped = true
+        Some(q) if c == q => quote = None
+        _ => ()
+      }
+      end += if c.to_int() > 0xFFFF { 2 } else { 1 }
+    }
+    let value = from[:end].trim_end(chars=" \t\r")
+    return Some(
+      (
+        line[:eq + 1 + rest.length() - from.length()].to_owned(),
+        value.to_owned(),
+        from[value.length():].to_owned(),
+      ),
+    )
   }
   None
+}
+
+///|
+/// A record's `value` without the quotes of a string.
+fn unquoted(value : String) -> String {
+  if value.length() >= 2 &&
+    (
+      (value.has_prefix("\"") && value.has_suffix("\"")) ||
+      (value.has_prefix("'") && value.has_suffix("'"))
+    ) {
+    value[1:value.length() - 1].to_owned()
+  } else {
+    value
+  }
+}
+
+///|
+/// The value of `key` in the record `text`, a line `<key> = <value>`, a
+/// string's without its quotes.
+fn recorded(text : StringView, key : String) -> String? {
+  entry(text, key).map(e => unquoted(e.1))
 }
 
 ///|
@@ -74,36 +123,50 @@ pub fn chosen(files : Map[String, String]) -> Array[String] {
 ///|
 /// The capabilities the record `text` holds.
 fn chosen_in(text : String) -> Array[String] {
-  recorded(text, "capabilities")
-  .unwrap_or("")
+  listed(recorded(text, "capabilities").unwrap_or(""))
+}
+
+///|
+/// The capabilities a record's list `value` holds, `["<capability>", …]`.
+fn listed(value : String) -> Array[String] {
+  value
   .trim(chars="[]")
   .split(",")
-  .map(item => item.trim().trim(chars="\"").to_owned())
+  .map(item => item.trim().trim(chars="\"'").to_owned())
   .filter(item => item != "")
   .collect()
 }
 
 ///|
-/// The record `text` at this skeleton, holding `chosen`: its `skeleton`
-/// and `capabilities` lines rewritten, the latter added when it has none.
+/// The record `text` at this skeleton, holding `chosen`: the values of its
+/// `skeleton` and `capabilities` lines rewritten where they differ, each
+/// line's remark kept, the latter added when it has none.
 fn rerecorded(text : String, chosen : Array[String]) -> String {
   let list = chosen.map(c => "\"\{c}\"").join(", ")
-  let mut listed = chosen.is_empty()
+  let mut has_list = chosen.is_empty()
   let lines = text
     .split("\n")
     .map(line => {
-      if recorded(line, "skeleton") is Some(_) {
-        "skeleton = \{VERSION}"
-      } else if recorded(line, "capabilities") is Some(_) {
-        listed = true
-        "capabilities = [\{list}]"
+      if entry(line, "skeleton") is Some((before, value, after)) {
+        if decimal(unquoted(value)) == Some(VERSION) {
+          line.to_owned()
+        } else {
+          before + "\{VERSION}" + after
+        }
+      } else if entry(line, "capabilities") is Some((before, value, after)) {
+        has_list = true
+        if listed(value) == chosen {
+          line.to_owned()
+        } else {
+          before + "[\{list}]" + after
+        }
       } else {
         line.to_owned()
       }
     })
     .collect()
     .join("\n")
-  if listed {
+  if has_list {
     lines
   } else {
     lines.trim_end(chars="\n").to_owned() + "\ncapabilities = [\{list}]\n"
