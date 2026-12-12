@@ -1,4 +1,7 @@
 ///|
+/// Given a new tool's name becomes its directory, its binary and its package names
+/// When a person chooses the name of a tool they are about to make
+/// Then only lowercase letters and digits joined by single dashes, starting with a letter and at most forty long, are accepted
 test "a tool's name is lowercase letters, digits and single dashes" {
   for name in ["plans", "my-tool", "a1", "x".repeat(40)] {
     assert_true(@skeleton.good_name(name), msg=name)
@@ -163,6 +166,9 @@ test "new records the tool's name and this skeleton in tide-cli.toml" {
 }
 
 ///|
+/// Given a person keeps their own notes in the file recording which version made their tool
+/// When they bring a tool an older version made up to the current one
+/// Then missing files come back first, the recorded version is raised last and their notes stay as they wrote them
 test "upgrade raises the record's skeleton last and keeps the rest of it" {
   let files = plans()
   files[@skeleton.record_path] = "# mine\nname = \"plans\"\nskeleton = 0\n"
