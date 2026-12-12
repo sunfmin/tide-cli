@@ -320,18 +320,30 @@ pub fn add(
   match (tool, known) {
     (Some((name, _, chosen)), Some((_, _, needs, requires))) if faults.is_empty() => {
       let lacks = requires.filter(c => !chosen.contains(c))
-      if !lacks.is_empty() {
+      let adding = [..needs, capability].filter(c => !chosen.contains(c))
+      let has = chosen.filter(c => stores.contains(c))
+      // The other store, which `add` would bring or the capability requires:
+      // refused before what the tool lacks, which it could never add.
+      let other = [..lacks, ..adding]
+        .iter()
+        .find_first(c => stores.contains(c) && !has.is_empty())
+      if other is None && !lacks.is_empty() {
         return Err([
           Fault::new(NeedsCapability, name~, dir~, capability~, lacks~),
         ])
       }
-      let adding = [..needs, capability].filter(c => !chosen.contains(c))
-      let has = chosen.filter(c => stores.contains(c))
-      match
-        adding.iter().find_first(c => stores.contains(c) && !has.is_empty()) {
+      match other {
         Some(other) =>
           Err([
-            Fault::new(OneStore, name~, dir~, capability~, store=has[0], other~),
+            Fault::new(
+              OneStore,
+              name~,
+              dir~,
+              capability~,
+              store=has[0],
+              other~,
+              lacks=in_order([..requires, capability]),
+            ),
           ])
         None => {
           let plan = plan(files, name, [..chosen, ..adding], adding~)

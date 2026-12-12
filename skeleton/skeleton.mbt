@@ -350,7 +350,7 @@ pub impl @help.Table for Refusal with fn help(self) {
     UnknownCapability =>
       "`add` names a capability tide-cli does not add yet: it adds {const:CAPABILITIES}; the others come each with its own layer (ADR 0001)."
     OneStore =>
-      "A tool has one store, `db` or `postgres`: `add` refuses what would give it the other, `jobs` (which brings `db`) among them."
+      "A tool has one store, `db` or `postgres`: `add` refuses what would give it the other, `jobs` (which brings `db`) among them, and what needs the other, `session`, `operators` and `support` (which need `db`) on `postgres`; its fix names what to add, in order, in a new tool, never the other store beside the one the tool has."
     NeedsCapability =>
       "`session` and `operators` need `db` and `serve`, and `support` all four, added first."
     NeedsIntegration =>
@@ -376,7 +376,9 @@ pub struct Fault {
 /// The fault of `refusal`, for the tool `name` at `dir`: whose record names
 /// the skeleton `recorded`, for `newer_skeleton`; to which `add` adds
 /// `capability`, for `unknown_capability`; which has the store `store` and
-/// would be given the store `other`, for `one_store`; which lacks `lacks`,
+/// would be given the store `other`, by `capability` or the capabilities
+/// `lacks` it requires, in the order a new tool adds them, for `one_store`;
+/// which lacks `lacks`,
 /// that `capability` needs, for `needs_capability`; which keeps `left` as
 /// its own, for `needs_integration`.
 pub fn Fault::new(
@@ -421,11 +423,18 @@ pub fn Fault::new(
         "`\{capability}` is no capability tide-cli adds: it adds \{added()}",
         "build the tool's own code for it until tide-cli's capabilities come, each with its layer (`tide-cli help capabilities`)",
       )
-    OneStore =>
+    OneStore => {
+      let gives = if lacks.contains(other) && other != capability {
+        "needs `\{other}`, which it would have to add"
+      } else {
+        "would give it `\{other}` as well"
+      }
+      let adds = lacks.map(c => "`tide-cli add \{c}`").join(", then ")
       (
-        "`\{dir}` keeps its data in `\{store}`; `add \{capability}` would give it `\{other}` as well, and a tool has one store",
-        "keep `\{store}`, or make a new tool with `tide-cli new` and `tide-cli add \{other}` there",
+        "`\{dir}` keeps its data in `\{store}`; `add \{capability}` \{gives}, and a tool has one store",
+        "keep `\{store}` without `\{capability}`, or make a new tool for it: `tide-cli new`, then \{adds} there",
       )
+    }
     NeedsCapability =>
       (
         "`add \{capability}` needs \{listing(lacks.map(c => "`\{c}`"))}, which `\{dir}` has not chosen",

@@ -142,3 +142,111 @@ test "upgrade compares a file it leaves with the skeleton's and never says to de
     "it stays the tool's own; to compare it with the skeleton's, running `tide-cli new plans --dir <scratch>` writes it at `<scratch>/core/core.mbt`",
   )
 }
+
+///|
+/// The tool `x` that `new` writes, with `chosen` added in order.
+fn tool_with(chosen : Array[String]) -> Map[String, String] raise {
+  let files : Map[String, String] = Map([])
+  for file in @skeleton.files("x") {
+    files[file.0] = file.1
+  }
+  for c in chosen {
+    guard @skeleton.add(files, c, dir="x") is Ok(plan) else {
+      fail("\{c} refused after \{chosen.join(",")}")
+    }
+    for w in plan.written {
+      files[w.path] = w.text
+    }
+  }
+  files
+}
+
+///|
+/// The capabilities each `tide-cli add <c>` of `fix` names, in order.
+fn adds_of(fix : String) -> Array[String] {
+  fix
+  .split("`")
+  .filter_map(part => part.strip_prefix("tide-cli add ").map(c => c.to_owned()))
+  .collect()
+}
+
+///|
+test "a refusal of add names only commands that add the capability: on a tool's other store, in a new tool" {
+  let capabilities = [
+    "db", "postgres", "serve", "stream", "jobs", "session", "operators", "support",
+  ]
+  for
+    has in [
+      [],
+      ["db"],
+      ["postgres"],
+      ["serve"],
+      ["db", "serve"],
+      ["postgres", "serve"],
+      ["db", "serve", "session"],
+    ] {
+    let files = tool_with(has)
+    for capability in capabilities {
+      guard @skeleton.add(files, capability, dir="x") is Err(faults) else {
+        continue
+      }
+      guard faults is [fault] else { fail("\{faults.length()} faults") }
+      let code = @help.Table::code(fault.code)
+      let adds = adds_of(fault.fix)
+      // Followed, the fix adds the capability: in the tool itself when it
+      // lacks what it needs, in a new tool when it keeps the other store.
+      let (base, again) = match code {
+        "needs_capability" => (has, adds)
+        "one_store" => ([], adds)
+        _ => fail("\{capability} on \{has.join(",")}: \{code}")
+      }
+      let done = tool_with(base)
+      for c in again {
+        guard @skeleton.add(done, c, dir="x") is Ok(plan) else {
+          fail(
+            "\{capability} on \{has.join(",")}: its fix's `add \{c}` is refused",
+          )
+        }
+        for w in plan.written {
+          done[w.path] = w.text
+        }
+      }
+      if code == "needs_capability" {
+        guard @skeleton.add(done, capability, dir="x") is Ok(plan) else {
+          fail("\{capability} on \{has.join(",")}: refused after its fix")
+        }
+        for w in plan.written {
+          done[w.path] = w.text
+        }
+      }
+      assert_true(
+        @skeleton.chosen(done).contains(capability),
+        msg="\{capability} on \{has.join(",")}: \{fault.fix}",
+      )
+      // A tool on one store is never told to add the other.
+      if code == "one_store" {
+        assert_true(fault.fix.contains("make a new tool"), msg=fault.fix)
+      }
+    }
+  }
+}
+
+///|
+test "add session, operators or support on postgres says a tool has one store and names no `add db` for it" {
+  let files = tool_with(["postgres", "serve"])
+  for capability in ["session", "operators", "support"] {
+    guard @skeleton.add(files, capability, dir="x") is Err([fault]) else {
+      fail("\{capability} not refused")
+    }
+    let needs = if capability == "support" {
+      "`tide-cli add db`, then `tide-cli add serve`, then `tide-cli add session`, then `tide-cli add operators`, then `tide-cli add support`"
+    } else {
+      "`tide-cli add db`, then `tide-cli add serve`, then `tide-cli add \{capability}`"
+    }
+    assert_eq(ToJson::to_json(fault), {
+      "code": "one_store",
+      "message": "`x` keeps its data in `postgres`; `add \{capability}` needs `db`, which it would have to add, and a tool has one store",
+      "fix": "keep `postgres` without `\{capability}`, or make a new tool for it: `tide-cli new`, then \{needs} there",
+    })
+  }
+}
