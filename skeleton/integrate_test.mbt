@@ -269,3 +269,39 @@ test "add session, operators or support on postgres says a tool has one store an
     })
   }
 }
+
+///|
+test "upgrade tells a file edited under its whole header how to make it the tool's own or take the skeleton's back" {
+  let files : Map[String, String] = Map([])
+  for file in @skeleton.files("plans") {
+    files[file.0] = file.1
+  }
+  files["core/core.mbt"] = files["core/core.mbt"] + "\n///|\nlet own = 1\n"
+  guard @skeleton.upgrade(files, dir="plans") is Ok(plan) else {
+    fail("refused")
+  }
+  guard plan.left is [left] else { fail("left \{plan.left.length()}") }
+  assert_eq(left.integrate, false)
+  assert_eq(
+    left.fix,
+    "make it the tool's own by deleting its header line, or, once nothing of yours in it would be lost, take the skeleton's back: running `tide-cli new plans --dir <scratch>` writes it at `<scratch>/core/core.mbt`, which you copy over it",
+  )
+}
+
+///|
+test "where_written says a base file is written with no capability only when no record holds the tool's" {
+  let caveat = " as it is with no capability, since no \{@skeleton.record_path} records those the tool chose"
+  let unrecorded = @skeleton.where_written(
+    "plans",
+    "core/core.mbt",
+    recorded=None,
+  )
+  assert_true(unrecorded.has_suffix(caveat), msg=unrecorded)
+  let recorded = @skeleton.where_written(
+    "plans",
+    "core/core.mbt",
+    recorded=Some([]),
+  )
+  assert_true(!recorded.contains(caveat), msg=recorded)
+  assert_eq(unrecorded, recorded + caveat)
+}

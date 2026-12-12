@@ -1,12 +1,12 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 6097,
-      "test_lines": 5339,
-      "tests": 198,
+      "prod_lines": 6328,
+      "test_lines": 5937,
+      "tests": 216,
       "failures": 0,
       "test_seconds": 9.812,
-      "covered_lines": 1879,
+      "covered_lines": 1962,
       "uncovered_lines": 159
     }
   },
@@ -65,22 +65,6 @@
   "kept_spans": [
     {
       "suite": "moonbit",
-      "file": "setup/setup.mbt",
-      "start": 14,
-      "end": 246,
-      "hash": "311adb57b47ae301",
-      "reason": "run through the built program by cmd/main's tests: 'tide-cli new sets a tool up whose gate is green as written', 'tide-cli new --dry-run writes nothing', 'tide-cli new refuses each fault at once, writing nothing', 'tide-cli upgrade leaves a file whose header was deleted and one edited under it' and 'tide-cli add refuses a capability it does not add, writing nothing' assert the files written and left, the answers and the refusals"
-    },
-    {
-      "suite": "moonbit",
-      "file": "cmd/main/main.mbt",
-      "start": 5,
-      "end": 113,
-      "hash": "9f3762e8d3aa9285",
-      "reason": "run through the built program by cmd/main's tests: 'tide-cli --help answers the index, as help with no topic does', 'tide-cli help refuses a topic that does not exist', 'tide-cli new refuses each fault at once, writing nothing', 'tide-cli doctor finds agent-cli newer than tide-cli's own pin' and 'tide-cli next --all answers in the form of agent-cli's, which factorium's idle reads' assert each command's answer and exit code"
-    },
-    {
-      "suite": "moonbit",
       "file": "examples/plans/plans.mbt",
       "start": 155,
       "end": 212,
@@ -102,14 +86,6 @@
       "end": 392,
       "hash": "abf3329fda8e7f74",
       "reason": "reason() picks the status line's phrase for 500, 502, 503 and any other status: a phrase RFC 9112 (4) tells a client to ignore and that serve's own call and call_stream never read (they read the code). No test here answers those statuses, and a fast one could only restate this table, asserting nothing a caller decides on"
-    },
-    {
-      "suite": "moonbit",
-      "file": "skeleton/upgrade.mbt",
-      "start": 218,
-      "end": 227,
-      "hash": "7adef8edc91e3865",
-      "reason": "run through the built program by cmd/main/upgrade_wbtest.mbt \"tide-cli upgrade leaves a file whose header was deleted and one edited under it\", which asserts the left entry these lines decide (\"its header line was deleted: it is the tool's own, never written\") and that the file is not written"
     },
     {
       "suite": "moonbit",
@@ -154,8 +130,8 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 316,
-      "test_seconds": 50.541
+      "uncovered_lines": 318,
+      "test_seconds": 52.491
     }
   }
 }
