@@ -339,3 +339,27 @@ name = "a-failed-cut-deletes-its-release-before-its-tag"
 says = "A release made before the cut failed is deleted with its tag, the release first"
 source = "docs/adr/0019-linux-and-windows-are-released-as-the-tool-s-own-github-release.md:7"
 check = ["test the cut fails at once on a red run that GitHub started or someone stopped, and prints why", "test a cut out of time cancels the run it last dispatched, then takes its tag away"]
+
+[[promise]]
+name = "add-marks-a-kept-file-to-integrate-and-strict-refuses-it"
+says = "A file the tool keeps whose skeleton changes, and which does not hold that change, is `left` with `\"integrate\": true`; `add --strict` refuses each such file `needs_integration`, writing nothing, tide-cli.toml neither."
+source = "docs/adr/0020-add-doctor-and-next-say-what-is-left-undone-and-strict-refuses-it.md:7"
+check = ["test add marks a file the tool took over that the capability changes as needing integration, and --strict refuses it, writing nothing", "test add needs no integration of a taken-over file that holds the capability's change already", "test tide-cli add marks the entry the tool took over as needing integration, --strict refuses writing nothing, and its fix followed builds"]
+
+[[promise]]
+name = "add-refusals-name-only-commands-that-add-the-capability"
+says = "A refusal of `add` names only commands that add the capability"
+source = "docs/adr/0020-add-doctor-and-next-say-what-is-left-undone-and-strict-refuses-it.md:8"
+check = ["test a refusal of add names only commands that add the capability: on a tool's other store, in a new tool", "test tide-cli add session on postgres is refused one_store, writing nothing, and its fix run as written makes a new tool with it, the first untouched"]
+
+[[promise]]
+name = "a-fix-writes-the-skeleton-s-file-with-the-recorded-capabilities"
+says = "A fix that shows the skeleton's file names `tide-cli new`, then `tide-cli add` each recorded capability, in a scratch directory; without a record, or for a template this skeleton no longer has, it says so and names no command."
+source = "docs/adr/0020-add-doctor-and-next-say-what-is-left-undone-and-strict-refuses-it.md:9"
+check = ["test an edited file's fix writes the skeleton's with the capabilities the record holds", "test an edited file's fix names no command where no record or no template says how the skeleton writes it", "test tide-cli doctor's fix of an edited capability file, followed, writes the skeleton's as the tool's capabilities have it"]
+
+[[promise]]
+name = "next-answers-doctor-s-scan-whole"
+says = "`doctor` and `next` answer one scan. Where it is incomplete, `next` says what was not checked and why in its `next`, its keys and exit 0 as ever; `next --strict` adds `unchecked` and `error` and exits 2"
+source = "docs/adr/0020-add-doctor-and-next-say-what-is-left-undone-and-strict-refuses-it.md:10"
+check = ["test next answers an incomplete scan's unchecked and why, apart from nothing to do, and exits 0 unless strict", "test tide-cli next answers what doctor left unchecked offline, exit 0, and --strict exits apart; a tool's own is never read"]
