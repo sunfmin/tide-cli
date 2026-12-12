@@ -327,6 +327,14 @@ fn gate_findings(files : Map[String, String]) -> Array[Finding] {
       })
     }
   }
+  if lines.iter().any(line => line.contains(".moon-version")) {
+    found.push({
+      rule: Toolchain,
+      finding: "`gate.sh` reads `.moon-version`: it holds moon to a pin, not to the toolchain `scripts/moon-path` names",
+      fix: "take the toolchain lines of the skeleton's `gate.sh` (`tide-cli new <name> --dir <scratch>`, compared), as `tide-cli help release` says under the toolchain",
+      files: ["gate.sh"],
+    })
+  }
   if !lines.iter().any(line => line.trim() == ". scripts/moon-path") {
     found.push({
       rule: Toolchain,

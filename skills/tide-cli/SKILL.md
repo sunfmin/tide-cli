@@ -1161,7 +1161,7 @@ When the channel cannot be read, or the install fails, it says why and the run f
 A tool made by an older tide-cli, whose gate held `moon version` to its `.moon-version`, follows the channel in one change of its own, keeping every file it owns:
 
 1. `tide-cli upgrade`: it rewrites `scripts/moon-path`, `gate.sh` and `packaging/release.sh` and each other file still the skeleton's; a file the tool owns or edited under its header it leaves, naming it under `left`, whose fix shows how to compare it with the skeleton's.
-2. Delete `.moon-version`, a seed `upgrade` never writes: nothing reads it now, and `tide-cli doctor` names it.
+2. Delete `.moon-version`, a seed `upgrade` never writes: nothing reads it now, and `tide-cli doctor` names it. A `gate.sh` the tool owns still reads it: take the skeleton's toolchain lines into it, `. scripts/moon-path` and the line naming the pair, in place of its check (`doctor` names it until then).
 3. Run the gate: `moon prove` and `--deny-warn` on the newest compiler are part of the move.
 
 ### `tide-cli help words`
