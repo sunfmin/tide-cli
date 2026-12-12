@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "**Changing only the words of each fix**: an unattended caller reads codes, not words, so it could not stop before a write or tell a scan that found nothing from one that could not look.",
+  "source": "docs/adr/0020-add-doctor-and-next-say-what-is-left-undone-and-strict-refuses-it.md:19"
+}
