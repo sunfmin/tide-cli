@@ -890,3 +890,41 @@ async test "tide-cli add marks the entry the tool took over as needing integrati
   let again = answered(["add", "jobs", "--dir", dir, "--strict"])
   assert_eq(listed(again, "written"), [])
 }
+
+///|
+async test "tide-cli add session on postgres is refused one_store, writing nothing, and its fix run as written makes a new tool with it, the first untouched" {
+  let root = scratch()
+  defer @async.protect_from_cancel(() => remove_scratch(root))
+  let dir = fresh(root, name="x")
+  for c in ["postgres", "serve"] {
+    let (code, out, _) = tide_cli(["add", c, "--dir", dir])
+    assert_eq(code, 0, msg=out)
+  }
+  let before = snapshot(dir)
+  let (code, out, _) = tide_cli(["add", "session", "--dir", dir, "--dry-run"])
+  assert_eq(code, 1)
+  let answer = object(out)
+  assert_eq(codes(answer), ["one_store"])
+  guard answer.get("faults") is Some(Array([Object(fault)])) &&
+    fault.get("fix") is Some(String(fix)) else {
+    fail(out)
+  }
+  assert_true(!fix.contains("`tide-cli add db`"), msg=fix)
+  // Each command, its placeholders filled, runs in the new directory.
+  let other = "\{root}/y"
+  let commands = commands_of(fix, [("<name>", "y"), ("<dir>", other)])
+  assert_eq(commands[0], ["new", "y", "--dir", other])
+  // `new` as its files alone (`fresh`): its programs are not what this
+  // test reads.
+  fresh(root, name="y") |> ignore
+  for command in commands[1:] {
+    let (code, out, _) = tide_cli(command)
+    assert_eq(code, 0, msg="\{command.join(" ")}: \{out}")
+  }
+  assert_true(
+    @fs.read_text("\{other}/tide-cli.toml").contains(
+      "capabilities = [\"db\", \"serve\", \"session\"]",
+    ),
+  )
+  assert_eq(snapshot(dir), before)
+}

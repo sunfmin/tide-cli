@@ -166,7 +166,11 @@ fn tool_with(chosen : Array[String]) -> Map[String, String] raise {
 fn adds_of(fix : String) -> Array[String] {
   fix
   .split("`")
-  .filter_map(part => part.strip_prefix("tide-cli add ").map(c => c.to_owned()))
+  .filter_map(part => {
+    part
+    .strip_prefix("tide-cli add ")
+    .map(c => c.split(" ").next().unwrap_or("").to_owned())
+  })
   .collect()
 }
 
@@ -224,8 +228,21 @@ test "a refusal of add names only commands that add the capability: on a tool's 
         msg="\{capability} on \{has.join(",")}: \{fault.fix}",
       )
       // A tool on one store is never told to add the other.
+      // Each command runs as written once its placeholders are filled: a
+      // new tool named, every command in its directory, outside the tool.
       if code == "one_store" {
-        assert_true(fault.fix.contains("make a new tool"), msg=fault.fix)
+        assert_true(
+          fault.fix.contains("`tide-cli new <name> --dir <dir>`"),
+          msg=fault.fix,
+        )
+        assert_eq(
+          fault.fix
+          .split("`")
+          .filter(p => p.has_prefix("tide-cli add "))
+          .all(p => p.has_suffix(" --dir <dir>")),
+          true,
+          msg=fault.fix,
+        )
       }
     }
   }
@@ -238,15 +255,17 @@ test "add session, operators or support on postgres says a tool has one store an
     guard @skeleton.add(files, capability, dir="x") is Err([fault]) else {
       fail("\{capability} not refused")
     }
-    let needs = if capability == "support" {
-      "`tide-cli add db`, then `tide-cli add serve`, then `tide-cli add session`, then `tide-cli add operators`, then `tide-cli add support`"
-    } else {
-      "`tide-cli add db`, then `tide-cli add serve`, then `tide-cli add \{capability}`"
-    }
+    let needs = (if capability == "support" {
+        ["db", "serve", "session", "operators", "support"]
+      } else {
+        ["db", "serve", capability]
+      })
+      .map(c => ", then `tide-cli add \{c} --dir <dir>`")
+      .join("")
     assert_eq(ToJson::to_json(fault), {
       "code": "one_store",
       "message": "`x` keeps its data in `postgres`; `add \{capability}` needs `db`, which it would have to add, and a tool has one store",
-      "fix": "keep `postgres` without `\{capability}`, or make a new tool for it: `tide-cli new`, then \{needs} there",
+      "fix": "keep `x` as it is, on `postgres` without `\{capability}`; or make a new tool for it in a directory outside this repository, `<dir>`, named `<name>`: run `tide-cli new <name> --dir <dir>`\{needs}",
     })
   }
 }

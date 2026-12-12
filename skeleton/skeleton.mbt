@@ -429,10 +429,9 @@ pub fn Fault::new(
       } else {
         "would give it `\{other}` as well"
       }
-      let adds = lacks.map(c => "`tide-cli add \{c}`").join(", then ")
       (
         "`\{dir}` keeps its data in `\{store}`; `add \{capability}` \{gives}, and a tool has one store",
-        "keep `\{store}` without `\{capability}`, or make a new tool for it: `tide-cli new`, then \{adds} there",
+        "keep `\{dir}` as it is, on `\{store}` without `\{capability}`; or make a new tool for it in a directory outside this repository, `<dir>`, named `<name>`: run \{rebuilt("<name>", lacks, scratch="<dir>")}",
       )
     }
     NeedsCapability =>
