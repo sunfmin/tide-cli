@@ -5,7 +5,7 @@
   "drawn": {
     "moonbit": [
       {
-        "name": "setup/read.mbt:21:26: replace || with && in readable [m-5f5801c02eb5b53a]",
+        "name": "setup/read.mbt:21:8: replace == with != in readable [m-fcdb3916f1ecf637]",
         "outcome": "killed"
       },
       {
@@ -13,7 +13,7 @@
         "outcome": "killed"
       },
       {
-        "name": "drift/drift.mbt:403:43: replace && with || in tests_findings [m-92fc26282b05985d]",
+        "name": "setup/moon.mbt:12:5: replace true with false in moon [m-ee6bd59e62c3941f]",
         "outcome": "killed"
       },
       {
