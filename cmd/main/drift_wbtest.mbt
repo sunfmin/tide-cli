@@ -519,7 +519,8 @@ async test "tide-cli next answers what doctor left unchecked offline, exit 0, an
   let (code, out, err) = tide_cli(["next", "--all", "--dir", dir], env=offline)
   assert_eq((code, err), (0, ""), msg=out)
   let answer = object(out)
-  assert_eq(answer.get("unchecked"), Some([Json::string(why)]))
+  // The keys of every `next --all`, offline or not, drift or none.
+  assert_eq(keys(Json::object(answer)), ["by", "next", "tasks", "counts"])
   guard answer.get("next") is Some(String(next)) else { fail(out) }
   assert_true(!next.contains("nothing to do"), msg=next)
   assert_true(next.contains(why), msg=next)
@@ -530,6 +531,11 @@ async test "tide-cli next answers what doctor left unchecked offline, exit 0, an
   )
   assert_eq(code, @drift.UNCHECKED, msg=out)
   assert_true(object(out).get("error") is Some(String(_)), msg=out)
+  assert_eq(object(out).get("unchecked"), Some([Json::string(why)]))
+  // Without --all, the keys of every `next`.
+  let (code, out, _) = tide_cli(["next", "--dir", dir], env=offline)
+  assert_eq(code, 0)
+  assert_eq(keys(Json::object(object(out))), ["by", "next", "task", "counts"])
   // A tool's own: agent-cli is never read, so nothing is unchecked
   // whatever agent-cli is, and --strict changes nothing.
   let tool = fresh(root)
@@ -538,6 +544,10 @@ async test "tide-cli next answers what doctor left unchecked offline, exit 0, an
     env=offline,
   )
   assert_eq(code, 0, msg=out)
-  assert_eq(object(out).get("unchecked"), None)
+  assert_eq(keys(Json::object(object(out))), ["by", "next", "tasks", "counts"])
+  @fs.remove("\{tool}/README.md")
+  let (code, out, _) = tide_cli(["next", "--all", "--dir", tool], env=offline)
+  assert_eq(code, 0, msg=out)
+  assert_eq(keys(Json::object(object(out))), ["by", "next", "tasks", "counts"])
   assert_eq(doctor(tool, env=offline).get("unchecked"), Some(Json::array([])))
 }

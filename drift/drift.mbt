@@ -657,9 +657,9 @@ fn task(rule : Rule, findings : Array[Finding]) -> Json {
 /// `next`'s answer, and its exit: the findings as tasks, in the form
 /// factorium's idle runs file, one per rule; `by` names what read them.
 /// With `all` every task, else the first. Where the scan is incomplete, its
-/// `next` says what was not checked and why, and `unchecked` names each;
-/// with `strict` it is also refused as a refusal is, `error`, and exits
-/// `UNCHECKED`. Otherwise it exits 0.
+/// `next` says what was not checked and why, its keys as ever; with
+/// `strict` it also names each in `unchecked`, is refused as a refusal is,
+/// `error`, and exits `UNCHECKED`. Otherwise it exits 0.
 pub fn next(
   scan : Scan,
   by~ : String,
@@ -687,13 +687,10 @@ pub fn next(
   } else {
     answer["task"] = if tasks.is_empty() { Json::null() } else { tasks[0] }
   }
-  if scan.unchecked.is_empty() {
+  if scan.unchecked.is_empty() || !strict {
     return (Json::object(answer), 0)
   }
   answer["unchecked"] = Json::array(scan.unchecked.map(Json::string))
-  if !strict {
-    return (Json::object(answer), 0)
-  }
   answer["error"] = Json::string(
     "the scan is incomplete: not checked: \{missed}",
   )

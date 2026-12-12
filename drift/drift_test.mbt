@@ -536,12 +536,12 @@ test "next answers an incomplete scan's unchecked and why, apart from nothing to
       guard answer is Object(answer) && answer.get("next") is Some(String(next)) else {
         fail(answer.stringify())
       }
-      assert_eq(answer.get("unchecked"), Some([Json::string(unread)]))
-      assert_eq(answer.get("error"), None)
+      // Its keys are a complete scan's: the reason is in `next` alone.
+      let (whole, _) = @drift.next(complete, by="t", all~)
+      assert_eq(Json::object(answer).object_keys(), whole.object_keys())
       assert_true(next.contains("not checked: \{unread}"), msg=next)
       assert_true(!next.contains("nothing to do"), msg=next)
       // The tasks are the complete scan's: the same, as is their form.
-      let (whole, _) = @drift.next(complete, by="t", all~)
       guard whole is Object(whole) else { fail("") }
       let key = if all { "tasks" } else { "task" }
       assert_eq(answer.get(key), whole.get(key))
@@ -556,7 +556,9 @@ test "next answers an incomplete scan's unchecked and why, apart from nothing to
         strict.get("error"),
         Some(Json::string("the scan is incomplete: not checked: \{unread}")),
       )
+      assert_eq(strict.get("unchecked"), Some([Json::string(unread)]))
       strict.remove("error")
+      strict.remove("unchecked")
       assert_eq(Json::object(strict), Json::object(answer))
       // A complete scan under --strict answers and exits as without it.
       assert_eq(
@@ -574,4 +576,13 @@ test "a scan reads agent-cli's newest commit into the findings, or names it unch
   let scan = @drift.scan(files, newest_agent_cli=Some(Err("offline")))
   assert_eq(scan.unchecked, ["agent_cli: offline"])
   assert_eq(scan.findings, drift(files))
+}
+
+///|
+/// The keys of a JSON object, sorted; none of anything else.
+fn Json::object_keys(self : Json) -> Array[String] {
+  guard self is Object(object) else { return [] }
+  let keys = object.keys().collect()
+  keys.sort()
+  keys
 }

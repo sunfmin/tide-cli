@@ -145,7 +145,7 @@ Answers the drift `tide-cli doctor` finds as tasks, in the form factorium's idle
 
 It reads what `doctor` reads and writes nothing; tide-cli never files an issue itself. A task is one change that lands alone: one per rule, holding each of its findings. It answers `{"by": "tide-cli <version>", "task": {…} or null, "counts": {"drift-<rule>": n}, "next": "…"}`, the first task alone; with `--all`, `"tasks": […]` in place of `task`, which a tool's `factorium.toml` runs in `[idle]` after `tide-cli --version`. A task has `kind`, `drift-<rule>`, `summary`, `files`, `evidence` (its findings), `steps` (their fixes) and `accept`.
 
-It answers the same scan `doctor` does. Where that scan is incomplete, as `doctor`'s `unchecked` names (agent-cli's newest commit unread in tide-cli's own repository, offline), the answer adds `"unchecked": ["…"]`, and its `next` says what was not checked and why, beside any task: no task then is not "nothing to do". It still exits 0, so factorium's idle runs read it as before. With `--strict`, an incomplete scan also adds `"error": "…"` and exits 2, apart from a refusal's 1; a complete one answers and exits as without it.
+It answers the same scan `doctor` does. Where that scan is incomplete, as `doctor`'s `unchecked` names (agent-cli's newest commit unread in tide-cli's own repository, offline), its `next` says what was not checked and why, beside any task: no task then is not "nothing to do". Its keys and exit 0 stay as ever, so factorium's idle runs read it as before. With `--strict`, an incomplete scan also adds `"unchecked": ["…"]`, each with why, and `"error": "…"`, and exits 2, apart from a refusal's 1; a complete one answers and exits as without it.
 
 ##### Usage
 
