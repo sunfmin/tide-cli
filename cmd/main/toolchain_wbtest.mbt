@@ -189,6 +189,8 @@ async test "moon-path follows the channel from one toolchain to the next, unedit
   // a still prints a: a newer install changes no older one.
   let (_, said) = c.source("\{c.root}/moon/1.0.0-a+c0ffee/bin/moon version")
   assert_eq(said, "\{pair("a").0}\n")
+  // Two installs, and $HOME, whose .moon other checkouts may pin, untouched.
+  assert_eq(@fs.readdir("\{c.root}/home", include_hidden=true), [])
 }
 
 ///|

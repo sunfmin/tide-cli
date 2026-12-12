@@ -1,7 +1,8 @@
 ///|
 /// A stand-in for each program a tool's gate and `[idle]` run, which
 /// appends its name and arguments to `$LOG` as a line, answers `--version`
-/// as `<name> 0.0.0` and `next` as a JSON object; moon and moonc also answer
+/// as `<name> 0.0.0` (truefit as 9.0.0, past the gate's oldest truefit) and
+/// `next` as a JSON object; moon and moonc also answer
 /// as the toolchain `TIDE_CLI_MOON` and `TIDE_CLI_MOONC` name, so
 /// scripts/moon-path asks no channel.
 let recorder : String =
@@ -11,6 +12,7 @@ let recorder : String =
   #|case "$name $1" in
   #|"moon version") echo "moon 0.1.0 (stand-in)" ;;
   #|"moonc -v") echo "v0.0.0 (stand-in)" ;;
+  #|"truefit --version") echo "truefit 9.0.0" ;;
   #|*" --version") echo "$name 0.0.0" ;;
   #|*" next") echo '{"by":"'"$name"'","tasks":[]}' ;;
   #|esac
@@ -83,7 +85,7 @@ async test "a new tool's gate runs each step, slimfit check among them, as tide-
     step in [
       "moon fmt --check", "moon check --deny-warn --target native", "moon prove",
       "slimfit check", "release.sh dry", "moon build --target native --release",
-      "docfit check", "truefit contract",
+      "docfit check", "truefit check",
     ] {
     assert_true(ran.contains(step), msg="\{step} not in \{ran.join(" | ")}")
   }

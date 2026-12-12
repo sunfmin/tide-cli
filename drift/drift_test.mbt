@@ -129,7 +129,7 @@ test "each step gate.sh lacks is a finding of its own" {
       ("slimfit check", "slimfit check"),
       ("moon build --release", "moon build --target native --release"),
       ("docfit check", "docfit check"),
-      ("truefit contract", "truefit contract"),
+      ("truefit check", "truefit check"),
     ] {
     let files = fresh()
     own(files, "gate.sh", gate => {
@@ -141,7 +141,12 @@ test "each step gate.sh lacks is a finding of its own" {
       [
         {
           rule: GateStep,
-          finding: "`gate.sh` does not run `\{step.0}`",
+          // The skeleton's gate asks truefit its version before its check.
+          finding: if step.0 == "truefit check" {
+            "`gate.sh` does not run `truefit check`: it only asks `truefit --version`"
+          } else {
+            "`gate.sh` does not run `\{step.0}`"
+          },
           fix: "add `\{step.0}` to `gate.sh` where `tide-cli help gate` places it",
           files: ["gate.sh"],
         },
@@ -149,6 +154,74 @@ test "each step gate.sh lacks is a finding of its own" {
       msg=step.0,
     )
   }
+}
+
+///|
+/// The gate up to skeleton 21 ran `truefit contract`, which judges only the
+/// stand-ins `truefit.toml` declares: its fix replaces it with `truefit
+/// check`. A step named only in a comment or a message is not run.
+test "a gate running truefit contract, or naming truefit check only in a comment or a message, does not run truefit check" {
+  for
+    edit in [
+      (gate : String) => {
+        gate.replace(old="\ntruefit check\n", new="\ntruefit contract\n")
+      },
+      gate => gate.replace(old="\ntruefit check\n", new="\n# truefit check\n"),
+    ] {
+    let files = fresh()
+    own(files, "gate.sh", edit)
+    let found = drift(files)
+    assert_eq(codes(found), ["gate_step"])
+    assert_true(
+      found[0].finding.has_prefix("`gate.sh` does not run `truefit check`"),
+      msg=found[0].finding,
+    )
+  }
+  let files = fresh()
+  own(files, "gate.sh", gate => {
+    gate.replace(
+      old="\ntruefit check\n",
+      new="\ntruefit contract\ntruefit promise\n",
+    )
+  })
+  assert_true(
+    drift(files)[0].fix.has_prefix(
+      "replace `gate.sh`'s `truefit contract` and any `truefit promise` with `truefit check`",
+    ),
+  )
+  let files = fresh()
+  own(files, "gate.sh", gate => {
+    gate.replace(
+      old="\ntruefit check\n",
+      new="\n./bin/truefit check >/dev/null\n",
+    )
+  })
+  assert_eq(drift(files), [])
+}
+
+///|
+/// A tool's truefit.toml is a seed: one written up to skeleton 21 lists its
+/// tests by running the suite.
+test "a truefit.toml listing its tests by running moon test is a finding, one in a comment is not" {
+  let files = fresh()
+  let old = "tests = \". scripts/moon-path && moon test --target native -v 2>&1 | sed -n 's/.*(\\\"\\\\(.*\\\\)\\\") ok$/\\\\1/p'\""
+  files["truefit.toml"] = files["truefit.toml"].replace(
+    old="tests = \"scripts/test-names.sh\"",
+    new=old,
+  )
+  let found = drift(files)
+  assert_eq(codes(found), ["tests"])
+  assert_eq(found[0].files, ["truefit.toml"])
+  assert_true(
+    found[0].fix.has_prefix(
+      "set `tests = \"scripts/test-names.sh\"` under `[promises]`",
+    ),
+  )
+  files["truefit.toml"] = files["truefit.toml"].replace(
+    old~,
+    new="# \{old}\ntests = \"scripts/promise-tests\"",
+  )
+  assert_eq(drift(files), [])
 }
 
 ///|

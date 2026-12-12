@@ -6,6 +6,7 @@ pub(all) enum Rule {
   Skeleton
   Gate
   GateStep
+  Tests
   Slimfit
   Idle
   Toolchain
@@ -28,6 +29,7 @@ pub fn Rule::all() -> Array[Rule] {
     Skeleton,
     Gate,
     GateStep,
+    Tests,
     Slimfit,
     Idle,
     Toolchain,
@@ -50,6 +52,7 @@ pub impl @help.Table for Rule with fn code(self) {
     Skeleton => "skeleton"
     Gate => "gate"
     GateStep => "gate_step"
+    Tests => "tests"
     Slimfit => "slimfit"
     Idle => "idle"
     Toolchain => "toolchain"
@@ -75,6 +78,8 @@ pub impl @help.Table for Rule with fn help(self) {
     Gate => "There is no `gate.sh`, the one definition of \"may land\"."
     GateStep =>
       "`gate.sh` does not run one of the steps [gate](help:gate) names: it lacks it, or only prints it or asks its version."
+    Tests =>
+      "`truefit.toml`'s `[promises] tests` runs `moon test` to list the tests, which `truefit check` runs: the suite again in every gate, and behind a pipe a suite that fails read as a shorter list. The skeleton's `scripts/test-names.sh` lists them from the sources ([gate](help:gate))."
     Slimfit =>
       "slimfit is not set up as `slimfit doctor` judges it: no `slimfit.toml`, one it cannot read, or no `.slimfit/baseline.json`, so the gate's `slimfit check` refuses or holds nothing."
     Idle =>
@@ -194,6 +199,7 @@ fn checked(
   let found = []
   found.push_iter(skeleton_findings(files).iter())
   found.push_iter(gate_findings(files, unchecked).iter())
+  found.push_iter(tests_findings(files).iter())
   if slimfit is Some(slimfit) {
     found.push_iter(slimfit_findings(files, slimfit).iter())
   }
@@ -311,7 +317,7 @@ fn commands(script : String) -> Array[String] {
 /// (`held`).
 let gate_steps : Array[String] = [
   "moon fmt --check", "moon check --deny-warn", "moon prove", "slimfit check", "moon build --release",
-  "docfit check", "truefit contract",
+  "docfit check", "truefit check",
 ]
 
 ///|
@@ -347,13 +353,25 @@ fn gate_findings(
         unverified.push(
           "gate_step: `gate.sh` runs `\{step}` only through `\{line}`, which tide-cli does not read: run `./gate.sh` with a stand-in `\{step.split(" ").next().unwrap_or("")}` first on PATH that records its arguments, and see `\{step}` recorded",
         )
-      Lacks(how) =>
+      Lacks(how) => {
+        let older = step == "truefit check" &&
+          lines
+          .iter()
+          .any(line => {
+            line.contains("truefit contract") ||
+            line.contains("truefit promise")
+          })
         found.push({
           rule: GateStep,
           finding: "`gate.sh` does not run `\{step}`\{how}",
-          fix: "add `\{step}` to `gate.sh` where `tide-cli help gate` places it",
+          fix: if older {
+            "replace `gate.sh`'s `truefit contract` and any `truefit promise` with `truefit check`, then do each of its `failing` by its `fix` (`truefit check --help`); a `gate.sh` still the skeleton's is rewritten by `tide-cli upgrade`"
+          } else {
+            "add `\{step}` to `gate.sh` where `tide-cli help gate` places it"
+          },
           files: ["gate.sh"],
         })
+      }
     }
   }
   if lines.iter().any(line => line.contains(".moon-version")) {
@@ -373,6 +391,27 @@ fn gate_findings(
     })
   }
   found
+}
+
+///|
+/// `truefit.toml`'s `[promises] tests`, where a line that is no comment
+/// sets it: one that runs `moon test` to list the tests.
+fn tests_findings(files : Map[String, String]) -> Array[Finding] {
+  let truefit = files.get("truefit.toml").unwrap_or("")
+  let runs = commands(truefit).any(line => {
+    line.has_prefix("tests") &&
+    line[5:].trim_start().has_prefix("=") &&
+    line.contains("moon test")
+  })
+  guard runs else { return [] }
+  [
+    {
+      rule: Tests,
+      finding: "`truefit.toml`'s `[promises] tests` runs `moon test` to list the tests: `truefit check` runs the suite again in every gate, and a pipe reads a suite that fails as a shorter list",
+      fix: "set `tests = \"scripts/test-names.sh\"` under `[promises]` in `truefit.toml`; `tide-cli upgrade` writes `scripts/test-names.sh` (\{fresh(files, "truefit.toml")})",
+      files: ["truefit.toml"],
+    },
+  ]
 }
 
 ///|

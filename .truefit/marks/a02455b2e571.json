@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "`$HOME/.moon`, which other checkouts may pin, is never written.",
+  "source": "docs/adr/0021-a-tool-builds-on-moonbit-s-newest-toolchain-resolved-each-run.md:9"
+}

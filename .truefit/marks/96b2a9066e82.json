@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "**Exact versions, one distribution**: a toolchain is used only when it prints the channel's pair exactly, installed from that version's own archive (sha256 checked) and core, never `latest`'s, so a channel moving mid-install cannot mix releases.",
+  "source": "docs/adr/0021-a-tool-builds-on-moonbit-s-newest-toolchain-resolved-each-run.md:8"
+}

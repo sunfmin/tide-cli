@@ -44,6 +44,7 @@ pub(all) enum Rule {
   Skeleton
   Gate
   GateStep
+  Tests
   Slimfit
   Idle
   Toolchain

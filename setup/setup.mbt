@@ -74,7 +74,7 @@ async fn target(dir : String) -> @skeleton.Refusal? {
 /// Writes the tool `name` into `dir`, a directory missing or empty, then
 /// runs `git init`, `scripts/moon-path` (finding, or installing, the
 /// toolchain its gate builds with), `slimfit init`, `docfit init` and
-/// `truefit promise` there and stages
+/// `truefit check` there and stages
 /// every file; with `dry_run`, writes and runs nothing. It refuses, naming
 /// every fault at once and writing nothing, for a bad name or a target it
 /// may not write into.
@@ -114,7 +114,7 @@ pub async fn new(name : String, dir~ : String, dry_run~ : Bool) -> Answer {
       ["sh", "-c", ". scripts/moon-path"],
       ["slimfit", "init"],
       ["docfit", "init"],
-      ["truefit", "promise"],
+      ["truefit", "check"],
       ["git", "add", "--all"],
     ] {
     if run(step, dir) is Some(finding) {

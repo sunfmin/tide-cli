@@ -1,7 +1,13 @@
 ///|
 /// The skeleton's version: what a file's header records, so `upgrade` can
 /// tell which skeleton wrote it.
-pub const VERSION : Int32 = 21
+pub const VERSION : Int32 = 22
+
+///|
+/// The oldest truefit whose `truefit check` the skeleton's `gate.sh` runs:
+/// the release that brought it. The gate refuses an older one, naming the
+/// upgrade; raising it raises `VERSION`.
+pub const TRUEFIT : String = "0.1.44"
 
 ///|
 /// The header's words, before the version and the hash.
@@ -40,15 +46,17 @@ let t_record : String =
 /// `{{name}}` the tool's name, who writes it, and the capability that needs
 /// it, empty for every tool, `store` for either store. A capability's files are written by `add`. tide-cli's own help and
 /// output packages, its `scripts/version.sh`, its `packaging/release.sh`,
-/// its `.github/workflows/release.yml` and its `scripts/moon-path` are copied
-/// as they are: the new tool's binary is built, stamped and released as
-/// tide-cli's is, on the toolchain tide-cli's is.
+/// its `.github/workflows/release.yml`, its `scripts/moon-path` and its
+/// `scripts/test-names.sh` are copied as they are: the new tool's binary is
+/// built, stamped and released as tide-cli's is, on the toolchain tide-cli's
+/// is, and its tests listed for truefit as tide-cli's are.
 let files_table : Array[(String, String, Kind, String)] = [
   ("moon.mod", t_moon_mod, Seed, ""),
   (".gitignore", t_gitignore, Seed, ""),
   ("gate.sh", t_gate_sh, Skeleton, ""),
   ("scripts/moon-path", v_scripts_moon_path, Skeleton, ""),
   ("scripts/version.sh", v_scripts_version_sh, Skeleton, ""),
+  ("scripts/test-names.sh", v_scripts_test_names_sh, Skeleton, ""),
   ("packaging/release.sh", v_packaging_release_sh, Skeleton, ""),
   (
     ".github/workflows/release.yml",
@@ -146,6 +154,7 @@ fn filled(
       .replace_all(old="{{name}}", new=name)
       .replace_all(old="{{NAME}}", new=upper)
       .replace_all(old="{{skeleton}}", new=VERSION.to_string())
+      .replace_all(old="{{truefit}}", new=TRUEFIT)
       .replace_all(old="\"sunfmin/tide-cli/", new="\"\{name}/")
     let text = match file.2 {
       Skeleton => headed(path, body)

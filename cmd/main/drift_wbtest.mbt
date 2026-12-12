@@ -144,7 +144,7 @@ async test "tide-cli doctor finds each step gate.sh lacks" {
       ("slimfit check", "slimfit check"),
       ("moon build --release", "moon build --target native --release"),
       ("docfit check", "docfit check"),
-      ("truefit contract", "truefit contract"),
+      ("truefit check", "truefit check"),
     ] {
     let root = scratch()
     defer @async.protect_from_cancel(() => remove_scratch(root))
@@ -159,7 +159,12 @@ async test "tide-cli doctor finds each step gate.sh lacks" {
     assert_eq(answer, [
       (
         "gate_step",
-        "`gate.sh` does not run `\{step.0}`",
+        // The skeleton's gate asks truefit its version before its check.
+        if step.0 == "truefit check" {
+          "`gate.sh` does not run `truefit check`: it only asks `truefit --version`"
+        } else {
+          "`gate.sh` does not run `\{step.0}`"
+        },
         "add `\{step.0}` to `gate.sh` where `tide-cli help gate` places it",
       ),
     ])
@@ -197,6 +202,29 @@ async test "tide-cli doctor finds an idle line that does not source scripts/moon
   assert_true(answer[0].1.contains("`[idle] tasks`"), msg=answer[0].1)
   assert_true(
     answer[0].2.contains("start `tasks` with `. scripts/moon-path && `"),
+    msg=answer[0].2,
+  )
+}
+
+///|
+async test "tide-cli doctor finds a truefit.toml that lists its tests by running moon test" {
+  let root = scratch()
+  defer @async.protect_from_cancel(() => remove_scratch(root))
+  let dir = fresh(root)
+  // truefit.toml as skeleton 21 wrote it, a seed upgrade never rewrites.
+  let truefit = @fs.read_text("\{dir}/truefit.toml")
+  @fs.write_text(
+    "\{dir}/truefit.toml",
+    truefit.replace(
+      old="tests = \"scripts/test-names.sh\"",
+      new="tests = \". scripts/moon-path && moon test --target native -v 2>&1 | sed -n p\"",
+    ),
+    create_mode=CreateOrTruncate,
+  )
+  let answer = found(doctor(dir))
+  assert_eq(answer.map(f => f.0), ["tests"])
+  assert_true(
+    answer[0].2.contains("`tests = \"scripts/test-names.sh\"`"),
     msg=answer[0].2,
   )
 }

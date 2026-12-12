@@ -24,5 +24,9 @@ slimfit check
 packaging/release.sh dry
 moon build --target native --release
 docfit check
-truefit contract >/dev/null
+# Every tie truefit judges without the real system, in one run (`truefit
+# check --help`): each promise of the ADRs checked by its test, listed by
+# scripts/test-names.sh, and any stand-in under tests/standins/ declared.
+# The simulations and models are slow.sh's; real runs `truefit next`'s.
+truefit check
 echo "gate: green in $(( $(date +%s) - start ))s" >&2

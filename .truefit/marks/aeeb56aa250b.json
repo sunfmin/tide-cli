@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "The owner asked for \"每次都用最新版的工具链\": the newest toolchain, every time.",
+  "source": "docs/adr/0021-a-tool-builds-on-moonbit-s-newest-toolchain-resolved-each-run.md:3",
+  "why": "the owner's request, quoted as the decision's source"
+}

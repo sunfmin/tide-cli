@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**Read slimfit's last test log**: right only where `slimfit check` ran on the same tree just before, never at idle.",
+  "source": "docs/adr/0023-a-tool-s-gate-runs-truefit-check-and-lists-its-tests-from-the-sources.md:15",
+  "why": "a considered option, not taken"
+}

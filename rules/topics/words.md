@@ -14,7 +14,7 @@ A decision is `docs/adr/<NNNN>-<title>.md`, numbered from `0001`. Each sentence 
 
 1. `truefit promise` lists the candidates, each with its `hash`.
 2. `truefit promise --mark <hash> promise`, or `--mark <hash> not --why "<why it promises nothing a run could break>"`, for each; commit `.truefit/marks/`.
-3. Each one marked a promise is registered in `truefit.toml`, its `check` naming the moon test that breaks when it does, by the name in its `test "…"`, as the seed's `tests` lists them from `moon test -v`:
+3. Each one marked a promise is registered in `truefit.toml`, its `check` naming the moon test that breaks when it does, by the name in its `test "…"`, as the seed's `tests`, `scripts/test-names.sh`, lists them from the sources:
 
 ```toml
 [[promise]]

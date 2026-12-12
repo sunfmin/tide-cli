@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "So the skeleton's `gate.sh` runs `truefit check` in place of `truefit contract`, after refusing a `truefit --version` older than `@skeleton.TRUEFIT`, naming the upgrade; an older truefit is never run in an older step's place.",
+  "source": "docs/adr/0023-a-tool-s-gate-runs-truefit-check-and-lists-its-tests-from-the-sources.md:7"
+}
