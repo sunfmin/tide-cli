@@ -12,13 +12,19 @@ pub const UNCHECKED : Int32 = 2
 
 pub fn doctor(Scan) -> @json.Json
 
-pub fn findings(Map[String, String], newest_agent_cli~ : String?) -> Array[Finding]
+pub fn findings(Map[String, String], newest_agent_cli~ : String?, slimfit? : Slimfit) -> Array[Finding]
 
 pub fn is_tide_cli(Map[String, String]) -> Bool
 
+pub fn missing(Map[String, String], Result[Slimfit, String]) -> @json.Json
+
 pub fn next(Scan, by~ : String, all~ : Bool, strict? : Bool) -> (@json.Json, Int32)
 
-pub fn scan(Map[String, String], newest_agent_cli~ : Result[String, String]?) -> Scan
+pub fn scan(Map[String, String], newest_agent_cli~ : Result[String, String]?, slimfit? : Result[Slimfit, String]) -> Scan
+
+pub let slimfit_baseline : String
+
+pub let slimfit_config : String
 
 // Errors
 
@@ -39,6 +45,8 @@ pub(all) enum Rule {
   Gate
   GateStep
   Tests
+  Slimfit
+  Idle
   Toolchain
   Release
   Doctor
@@ -57,6 +65,13 @@ pub impl @help.Table for Rule
 pub(all) struct Scan {
   findings : Array[Finding]
   unchecked : Array[String]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Slimfit {
+  findings : Array[(String, String, String)]
+  restore : Map[String, String]
+  baseline : Bool
 }
 
 // Type aliases

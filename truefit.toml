@@ -388,5 +388,17 @@ check = ["test moon-path follows the channel from one toolchain to the next, une
 [[promise]]
 name = "the-gate-refuses-an-older-truefit"
 says = "the skeleton's `gate.sh` runs `truefit check` in place of `truefit contract`, after refusing a `truefit --version` older than `@skeleton.TRUEFIT`, naming the upgrade; an older truefit is never run in an older step's place."
-source = "docs/adr/0022-a-tool-s-gate-runs-truefit-check-and-lists-its-tests-from-the-sources.md:7"
+source = "docs/adr/0023-a-tool-s-gate-runs-truefit-check-and-lists-its-tests-from-the-sources.md:7"
 check = ["test the gate refuses a truefit older than the first with check, naming the upgrade, and runs none in its place", "test a gate running truefit contract, or naming truefit check only in a comment or a message, does not run truefit check"]
+
+[[promise]]
+name = "a-lost-slimfit-file-comes-back-from-git-and-only-one-never-recorded-is-made-anew"
+says = "A fix takes back the last version git holds (the index, `HEAD`, or before the commit that deleted it); only a baseline never recorded is measured with `slimfit init`, and only a `slimfit.toml` never recorded is written from the skeleton's seed."
+source = "docs/adr/0022-doctor-reads-what-the-gate-and-idle-run-and-slimfit-s-own-judgement.md:10"
+check = ["test a slimfit.toml or baseline lost is taken back from its last known version", "test a lost slimfit.toml or baseline is a task, taken back from git, never rebuilt; upgrade names it missing", "test a new tool whose slimfit init failed is named so, and so is its scan after"]
+
+[[promise]]
+name = "a-step-printed-or-only-asked-its-version-is-not-run"
+says = "Printed, or only asked `--version`, is a finding that says so."
+source = "docs/adr/0022-doctor-reads-what-the-gate-and-idle-run-and-slimfit-s-own-judgement.md:11"
+check = ["test a gate step printed, asked its version or commented out is not run", "test an [idle] tasks line that runs no next of a fit's or tide-cli's, or only asks its version", "test a new tool's gate runs each step, slimfit check among them, as tide-cli doctor reads it", "test a new tool's idle line runs each fit's next and tide-cli's under the daemon's PATH, versions before the JSON"]

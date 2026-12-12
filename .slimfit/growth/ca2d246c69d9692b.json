@@ -1,0 +1,10 @@
+{
+  "tree": "ec3a2db32086883c239a82308172a3849ed488e3+a9c20c72e8799a92",
+  "lines": 409,
+  "serves": "tide-cli#77",
+  "considered": "the old line-substring match in drift's gate_findings and idle_findings (replaced, not kept beside), slimfit doctor's own judgement (reused instead of reading the baseline format), the skeleton's factorium.toml template as the one list of idle nexts (reused), and setup's newest_agent_cli process pattern (followed)",
+  "reviewer": "codex:01a26a92-841f-7ca1-b395-06b6390f86b6:default",
+  "author": "claude-code:50005425-08c5-537d-a401-c3c216460ba0:opus",
+  "cut": "In drift/shell.mbt, make `held` take the required program and subcommand as a pair, delete its single-word branches, and merge the two identical wrapper assignments. In drift/drift.mbt, pass `unchecked` directly to `checked` and remove the temporary `unverified` array and copy. In drift/slimfit.mbt, let the existing `baseline_fix` choose its fallback based on baseline presence, and match `no_baseline` explicitly so the separate `setup_kinds` list and filter can go. In setup/read.mbt, use successive guards for the JSON object and its `findings` array, preserving both error messages.",
+  "answer": "made each: held now takes program and subcommand as a pair with no single-word branches and one wrapper assignment (it keeps the step's further required words, e.g. --check, --deny-warn, --release, which gate_steps needs); checked pushes straight into scan's unchecked; baseline_fix chooses by baseline presence and no_baseline is matched explicitly, setup_kinds gone; read.mbt uses two guards with both messages. 22 lines net cut; 102 tests green"
+}

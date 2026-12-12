@@ -3,6 +3,7 @@ package "sunfmin/tide-cli/setup"
 
 import {
   "moonbitlang/core/json",
+  "sunfmin/tide-cli/drift",
   "sunfmin/tide-cli/skeleton",
 }
 
@@ -14,6 +15,8 @@ pub async fn new(String, dir~ : String, dry_run~ : Bool) -> Answer
 pub async fn newest_agent_cli() -> Result[String, String]
 
 pub async fn read(String) -> Map[String, String]
+
+pub async fn slimfit(String) -> Result[@drift.Slimfit, String]
 
 pub async fn upgrade(String, dry_run~ : Bool) -> Answer
 

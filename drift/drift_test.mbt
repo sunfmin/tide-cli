@@ -141,7 +141,12 @@ test "each step gate.sh lacks is a finding of its own" {
       [
         {
           rule: GateStep,
-          finding: "`gate.sh` does not run `\{step.0}`",
+          // The skeleton's gate asks truefit its version before its check.
+          finding: if step.0 == "truefit check" {
+            "`gate.sh` does not run `truefit check`: it only asks `truefit --version`"
+          } else {
+            "`gate.sh` does not run `\{step.0}`"
+          },
           fix: "add `\{step.0}` to `gate.sh` where `tide-cli help gate` places it",
           files: ["gate.sh"],
         },
@@ -167,7 +172,10 @@ test "a gate running truefit contract, or naming truefit check only in a comment
     own(files, "gate.sh", edit)
     let found = drift(files)
     assert_eq(codes(found), ["gate_step"])
-    assert_eq(found[0].finding, "`gate.sh` does not run `truefit check`")
+    assert_true(
+      found[0].finding.has_prefix("`gate.sh` does not run `truefit check`"),
+      msg=found[0].finding,
+    )
   }
   let files = fresh()
   own(files, "gate.sh", gate => {
@@ -665,4 +673,247 @@ fn Json::object_keys(self : Json) -> Array[String] {
   let keys = object.keys().collect()
   keys.sort()
   keys
+}
+
+///|
+test "a gate step printed, asked its version or commented out is not run" {
+  for
+    edit in [
+      (
+        "slimfit check", "echo \"slimfit check\"", ": it only prints it (`echo slimfit check`)",
+      ),
+      (
+        "slimfit check", "printf 'slimfit check\\n'", ": it only prints it (`printf slimfit check\\n`)",
+      ),
+      (
+        "slimfit check", "slimfit --version", ": it only asks `slimfit --version`",
+      ),
+      ("slimfit check", "# slimfit check", ""),
+      (
+        "docfit check", "echo docfit check >&2", ": it only prints it (`echo docfit check`)",
+      ),
+    ] {
+    let files = fresh()
+    own(files, "gate.sh", gate => {
+      gate.replace(old="\n\{edit.0}\n", new="\n\{edit.1}\n")
+    })
+    assert_eq(
+      drift(files),
+      [
+        {
+          rule: GateStep,
+          finding: "`gate.sh` does not run `\{edit.0}`\{edit.2}",
+          fix: "add `\{edit.0}` to `gate.sh` where `tide-cli help gate` places it",
+          files: ["gate.sh"],
+        },
+      ],
+      msg=edit.1,
+    )
+  }
+}
+
+///|
+test "a gate step run with arguments of the tool's own, by path, or in a condition is run" {
+  for
+    line in [
+      "slimfit check --verbose", "/opt/homebrew/bin/slimfit check", "if slimfit check; then :; fi",
+      "SLIMFIT_LOG=1 slimfit check 2>&1 | tee check.log", "time slimfit check",
+    ] {
+    let files = fresh()
+    own(files, "gate.sh", gate => {
+      gate.replace(old="\nslimfit check\n", new="\n\{line}\n")
+    })
+    let scan = @drift.scan(files, newest_agent_cli=None)
+    assert_eq(scan, { findings: [], unchecked: [], }, msg=line)
+  }
+}
+
+///|
+test "a gate step run only through a wrapper is unchecked, with how to verify it, and no finding" {
+  for
+    line in [
+      "retry slimfit check", "\"$SLIMFIT\" check", "sh -c 'slimfit check'",
+    ] {
+    let files = fresh()
+    own(files, "gate.sh", gate => {
+      gate.replace(old="\nslimfit check\n", new="\n\{line}\n")
+    })
+    let scan = @drift.scan(files, newest_agent_cli=None)
+    assert_eq(scan.findings, [], msg=line)
+    assert_eq(scan.unchecked.length(), 1, msg=line)
+    assert_true(
+      scan.unchecked[0].has_prefix(
+        "gate_step: `gate.sh` runs `slimfit check` only through `",
+      ),
+      msg=scan.unchecked[0],
+    )
+    assert_true(
+      scan.unchecked[0].contains(
+        "a stand-in `slimfit` first on PATH that records its arguments",
+      ),
+      msg=scan.unchecked[0],
+    )
+    // Strict refuses it as unchecked; the default answers as ever.
+    let (_, exit) = @drift.next(scan, by="t", all=true, strict=true)
+    assert_eq(exit, @drift.UNCHECKED)
+    let (_, exit) = @drift.next(scan, by="t", all=true)
+    assert_eq(exit, 0)
+  }
+}
+
+///|
+test "an [idle] tasks line that runs no next of a fit's or tide-cli's, or only asks its version" {
+  for
+    producer in [
+      (
+        "slimfit next", " && slimfit next --all --sample 5", "slimfit next --all --sample 5",
+      ),
+      ("truefit next", " && truefit next --all", "truefit next --all"),
+      ("docfit next", " && docfit next --all", "docfit next --all"),
+      ("tide-cli next", " && tide-cli next --all", "tide-cli next --all"),
+    ] {
+    let files = fresh()
+    files["factorium.toml"] = files["factorium.toml"].replace(
+      old=producer.1,
+      new="",
+    )
+    let found = drift(files)
+    assert_eq(codes(found), ["idle"], msg=producer.0)
+    assert_eq(
+      found[0].finding,
+      "`factorium.toml`'s `[idle] tasks` does not run `\{producer.0}`: it only asks `\{producer.0.split(" ").next().unwrap()} --version`, so factorium files none of its tasks",
+    )
+    assert_true(
+      found[0].fix.has_prefix(
+        "add `\{producer.2}` to `tasks`, after the `--version` lines",
+      ),
+      msg=found[0].fix,
+    )
+  }
+  // Echoed, it is not run either.
+  let files = fresh()
+  files["factorium.toml"] = files["factorium.toml"].replace(
+    old="&& slimfit next --all --sample 5",
+    new="&& echo slimfit next --all --sample 5",
+  )
+  let found = drift(files)
+  assert_eq(codes(found), ["idle"])
+  assert_true(
+    found[0].finding.contains("it only prints it"),
+    msg=found[0].finding,
+  )
+  // Its own arguments, kept.
+  let files = fresh()
+  files["factorium.toml"] = files["factorium.toml"].replace(
+    old="slimfit next --all --sample 5",
+    new="slimfit next --all --sample 9",
+  )
+  assert_eq(drift(files), [])
+}
+
+///|
+/// What `slimfit doctor` found, as the scan is handed it: the baseline there
+/// unless a finding says it is not, git knowing no version of either file.
+fn slimfit(
+  findings : Array[(String, String, String)],
+  restore~ : Map[String, String] = Map([]),
+  baseline~ : Bool = true,
+) -> @drift.Slimfit {
+  { findings, restore, baseline, }
+}
+
+///|
+test "slimfit set up, by slimfit doctor's judgement, has no finding; the host's noise neither" {
+  let files = fresh()
+  let noise = slimfit([
+    ("host_busy", "the 1-minute load is 16.6 on 18 cores", "time it later"),
+    ("no_target", "no [check] target and no origin/HEAD", "set target"),
+    ("tool_missing", "moon is not installed", "install it"),
+  ])
+  assert_eq(@drift.scan(files, newest_agent_cli=None, slimfit=Ok(noise)), {
+    findings: [],
+    unchecked: [],
+  })
+  // slimfit unread: unchecked, with why.
+  let scan = @drift.scan(
+    files,
+    newest_agent_cli=None,
+    slimfit=Err("`slimfit doctor` could not be run"),
+  )
+  assert_eq(scan.unchecked, ["slimfit: `slimfit doctor` could not be run"])
+  assert_eq(scan.findings, [])
+}
+
+///|
+test "a slimfit.toml or baseline lost is taken back from its last known version" {
+  let files = fresh()
+  let lost = slimfit(
+    [
+      (
+        "no_baseline", "no .slimfit/baseline.json: `slimfit check` holds nothing",
+        "`slimfit init` (it keeps slimfit.toml), then commit the baseline",
+      ),
+    ],
+    restore={
+      ".slimfit/baseline.json": "git checkout abc^ -- .slimfit/baseline.json",
+    },
+    baseline=false,
+  )
+  let found = @drift.findings(files, newest_agent_cli=None, slimfit=lost)
+  assert_eq(found, [
+    {
+      rule: Slimfit,
+      finding: "slimfit: no .slimfit/baseline.json: `slimfit check` holds nothing",
+      fix: "take back its last known version: `git checkout abc^ -- .slimfit/baseline.json`",
+      files: [".slimfit/baseline.json"],
+    },
+  ])
+  // Never recorded: measured by slimfit init, as slimfit says.
+  let never = slimfit(lost.findings, baseline=false)
+  let found = @drift.findings(files, newest_agent_cli=None, slimfit=never)
+  assert_eq(
+    found[0].fix,
+    "no version of it was ever recorded, so measure it: `slimfit init` (it keeps slimfit.toml), then commit the baseline",
+  )
+  // slimfit.toml lost, the baseline kept: taken back, no init.
+  let config = slimfit(
+    [("no_config", "no slimfit.toml", "time it first, then `slimfit init`")],
+    restore={ "slimfit.toml": "git checkout HEAD -- slimfit.toml" },
+  )
+  let found = @drift.findings(files, newest_agent_cli=None, slimfit=config)
+  assert_eq(codes(found), ["slimfit"])
+  assert_eq(found[0].files, ["slimfit.toml"])
+  assert_eq(
+    found[0].fix,
+    "take back its last known version: `git checkout HEAD -- slimfit.toml`",
+  )
+  // Neither ever recorded: the skeleton's seed, then slimfit init.
+  let bare = slimfit(config.findings, baseline=false)
+  let fix = @drift.findings(files, newest_agent_cli=None, slimfit=bare)[0].fix
+  assert_true(
+    fix.has_prefix(
+      "no version of it was ever recorded: write it as `tide-cli new` does (running `tide-cli new plans --dir <scratch>` writes it at `<scratch>/slimfit.toml`",
+    ),
+    msg=fix,
+  )
+  assert_true(
+    fix.contains(
+      "; `.slimfit/baseline.json` is missing too: no version of it was ever recorded, so measure it: `slimfit init`",
+    ),
+    msg=fix,
+  )
+  // Unreadable: slimfit's own fix, or the version git knows.
+  let bad = slimfit(
+    [
+      (
+        "bad_config", "slimfit.toml is not valid", "edit slimfit.toml where the fault points",
+      ),
+    ],
+    restore={ "slimfit.toml": "git checkout HEAD -- slimfit.toml" },
+  )
+  let found = @drift.findings(files, newest_agent_cli=None, slimfit=bad)
+  assert_eq(
+    found[0].fix,
+    "edit slimfit.toml where the fault points; or take back its last known version: `git checkout HEAD -- slimfit.toml`",
+  )
 }

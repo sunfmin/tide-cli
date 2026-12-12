@@ -1,0 +1,7 @@
+{
+  "tree": "bdd7b4aff402eeb9d6407614d5dc668f1fa3faa7+d1fba762150c532c",
+  "picker": "codex:01a26a7f-f69b-77a2-9565-9b213767845b:default",
+  "author": "claude-code:6abe25bb-7711-532d-85ca-e40551f369bd:opus",
+  "none": "The drift tests assert a clean gate and a separate finding for each of the three toolchain guards, so every listed mutation should change an asserted result.",
+  "added_lines": 22
+}

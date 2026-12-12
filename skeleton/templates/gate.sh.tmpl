@@ -38,7 +38,7 @@ docfit check
 truefit_said=$(truefit --version 2>&1) || truefit_said="no truefit: $truefit_said"
 truefit_has=$(printf '%s\n' "$truefit_said" | sed -n 's/^truefit \([0-9]*\.[0-9]*\.[0-9]*\).*/\1/p')
 if [ "$(printf '%s\n' {{truefit}} "$truefit_has" | sort -t. -k1,1n -k2,2n -k3,3n | sed -n 1p)" != {{truefit}} ]; then
-    echo "gate: \`truefit check\` needs truefit {{truefit}} or newer, and this is: $truefit_said. Upgrade it: brew upgrade sunfmin/tap/truefit (or brew install sunfmin/tap/truefit)." >&2
+    echo "gate: the step that judges truefit.toml needs truefit {{truefit}} or newer, and this is: $truefit_said. Upgrade it: brew upgrade sunfmin/tap/truefit (or brew install sunfmin/tap/truefit)." >&2
     exit 1
 fi
 truefit check

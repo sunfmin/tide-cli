@@ -159,7 +159,12 @@ async test "tide-cli doctor finds each step gate.sh lacks" {
     assert_eq(answer, [
       (
         "gate_step",
-        "`gate.sh` does not run `\{step.0}`",
+        // The skeleton's gate asks truefit its version before its check.
+        if step.0 == "truefit check" {
+          "`gate.sh` does not run `truefit check`: it only asks `truefit --version`"
+        } else {
+          "`gate.sh` does not run `\{step.0}`"
+        },
         "add `\{step.0}` to `gate.sh` where `tide-cli help gate` places it",
       ),
     ])
@@ -345,6 +350,8 @@ async test "tide-cli doctor finds agent-cli newer than tide-cli's own pin" {
   // tide-cli's own repository, its pin older.
   let dir = "\{root}/tide-cli"
   @fs.mkdir(dir)
+  // A repository, as slimfit, which doctor asks, reads only one.
+  git(dir, ["init", "--quiet"]) |> ignore
   @fs.write_text("\{dir}/moon.mod", "name = \"sunfmin/tide-cli\"\n")
   @fs.write_text("\{dir}/.agent-cli-rev", "0".repeat(40) + "\n")
   let env = { "TIDE_CLI_AGENT_CLI": agent_cli }
@@ -536,6 +543,7 @@ async test "tide-cli next answers what doctor left unchecked offline, exit 0, an
   // tide-cli's own repository, agent-cli unreadable: offline.
   let dir = "\{root}/tide-cli"
   @fs.mkdir(dir)
+  git(dir, ["init", "--quiet"]) |> ignore
   @fs.write_text("\{dir}/moon.mod", "name = \"sunfmin/tide-cli\"\n")
   @fs.write_text("\{dir}/.agent-cli-rev", "0".repeat(40) + "\n")
   let offline = { "TIDE_CLI_AGENT_CLI": "\{root}/none" }
@@ -565,6 +573,7 @@ async test "tide-cli next answers what doctor left unchecked offline, exit 0, an
   // A tool's own: agent-cli is never read, so nothing is unchecked
   // whatever agent-cli is, and --strict changes nothing.
   let tool = fresh(root)
+  git(tool, ["init", "--quiet"]) |> ignore
   let (code, out, _) = tide_cli(
     ["next", "--all", "--strict", "--dir", tool],
     env=offline,
