@@ -1,0 +1,16 @@
+{
+  "tree": "d97251d878c1486eb05ea04f170f772bf5f042e3+d1fba762150c532c",
+  "picker": "codex:01a26ac1-3e57-7d01-abd2-3102dd5746c6:default",
+  "author": "claude-code:482a4107-9e24-5751-9eaf-995f0711807c:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "drift/drift.mbt:403:43: replace && with || in tests_findings [m-92fc26282b05985d]",
+        "why": "The tests cover the legacy assignment and a commented example, but a different active TOML key mentioning `moon test` could trigger a false finding.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 90
+}
