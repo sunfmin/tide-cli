@@ -110,7 +110,6 @@ toolchain() {
 # `<name>.exe` on Windows; answers (in $version) the version it says, and (in
 # $bin) its path. An empty release builds the development form.
 binary() {
-    toolchain
     if [ -n "$1" ]; then export RELEASE_VERSION="$1"; else unset RELEASE_VERSION; fi
     rm -rf "$2"
     mkdir -p "$2"
@@ -303,6 +302,11 @@ never_started() {
     [ -n "$1" ] && ! echo "$1" | grep -qv ' 0 0$'
 }
 
+# Every command but publish builds, or (moon) names the toolchain: it is
+# resolved first, so each program the script runs after, `date` among them,
+# is found on the PATH it leaves.
+case "${1:-}" in build | binary | dry | moon | cut) toolchain ;; esac
+
 case "${1:-}" in
 build)
     [ $# -eq 3 ] || usage
@@ -327,7 +331,6 @@ publish)
     ;;
 moon)
     [ $# -eq 1 ] || usage
-    toolchain
     moon version
     moonc -v
     echo "$MOON_HOME"

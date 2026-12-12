@@ -335,7 +335,7 @@ async fn publish(release : String, tag~ : Bool = true) -> Published? {
   }
   let root = scratch()
   defer @async.protect_from_cancel(() => remove_scratch(root))
-  let bin = "\{root}/home/.moon/bin"
+  let bin = "\{root}/bin"
   let repo = "\{root}/demo"
   for dir in [bin, "\{repo}/packaging", "\{repo}/dist", "\{root}/gh/assets"] {
     @fs.mkdir(dir, recursive=true)
@@ -366,8 +366,9 @@ async fn publish(release : String, tag~ : Bool = true) -> Published? {
     inherit_env=false,
     extra_env={
       "HOME": "\{root}/home",
+      // gh as the runner has it, on PATH: publish runs no toolchain. And
       // sha256sum is in /sbin on macOS.
-      "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+      "PATH": "\{bin}:/usr/bin:/bin:/usr/sbin:/sbin",
       "GH": "\{root}/gh",
       "LOG": "\{root}/log",
     },
