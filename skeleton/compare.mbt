@@ -42,25 +42,32 @@ pub fn where_written(
     }
     return "running \{rebuilt(name, chosen)} writes it at `<scratch>/\{path}`\{none}"
   }
-  let owner = files_table
-    .iter()
-    .find_first(f => f.0.replace_all(old="{{name}}", new=name) == path)
-  match owner {
-    Some((_, _, _, mark)) => {
-      let capability = if mark == "store" {
-        "`db` or `postgres`"
-      } else {
-        "`\{mark}`"
-      }
+  match capability_of(name, path) {
+    Some(capability) => {
       let record = if recorded is None {
         "no \{record_path} records the capabilities the tool chose"
       } else {
         "\{record_path}'s `capabilities` holds no \{capability}"
       }
-      "\{record} and `\{path}` is \{capability}'s file, so no command writes it as the tool's skeleton would: record in `capabilities` each capability the tool chose, then ask again"
+      "\{record}, and `\{path}` is a file of \{capability}, so no command writes it as the tool's skeleton would: record in `capabilities` each capability the tool chose, then ask again"
     }
     None =>
       "this tide-cli's skeleton writes no `\{path}`, so no command writes it again"
+  }
+}
+
+///|
+/// The capability whose file of the tool `name` is at `path`, as a
+/// sentence names it, where a template writes it only with one: `db` or
+/// `postgres` for a store's.
+pub fn capability_of(name : String, path : String) -> String? {
+  let template = files_table
+    .iter()
+    .find_first(f => f.0.replace_all(old="{{name}}", new=name) == path)
+  match template {
+    Some((_, _, _, "")) | None => None
+    Some((_, _, _, "store")) => Some("`db` or `postgres`")
+    Some((_, _, _, mark)) => Some("`\{mark}`")
   }
 }
 

@@ -196,9 +196,16 @@ fn grouped(findings : Array[Finding]) -> Array[(Rule, Array[Finding])] {
 }
 
 ///|
-/// Where to get the file at `path` as this tide-cli writes it.
-fn fresh(name : String, path : String) -> String {
-  "`tide-cli new \{name} --dir <scratch>` writes it at `<scratch>/\{path}`"
+/// Where to get the file at `path` of the tool whose files are `files` as
+/// this tide-cli's skeleton writes it, with the capabilities its record
+/// holds (`@skeleton.where_written`).
+fn fresh(files : Map[String, String], path : String) -> String {
+  let recorded = if files.contains(@skeleton.record_path) {
+    Some(@skeleton.chosen(files))
+  } else {
+    None
+  }
+  @skeleton.where_written(tool_name(files), path, recorded~)
 }
 
 ///|
@@ -219,12 +226,19 @@ fn skeleton_findings(files : Map[String, String]) -> Array[Finding] {
       found.push({
         rule: Edited,
         finding: "`\{path}` is headed as the skeleton's and was edited under its header",
-        fix: "make it the tool's own by deleting its header line, or put back what the skeleton wrote: \{fresh(name, path)}",
+        fix: "make it the tool's own by deleting its header line, or, once nothing of yours in it would be lost, take the skeleton's back: \{fresh(files, path)}",
         files: [path],
       })
       continue
     }
     match current.get(path) {
+      None if @skeleton.capability_of(name, path) is Some(capability) =>
+        found.push({
+          rule: Skeleton,
+          finding: "`\{path}` is headed as skeleton \{header.version}'s, a file of \{capability}, which \{@skeleton.record_path} does not record",
+          fix: fresh(files, path),
+          files: [path],
+        })
       None =>
         found.push({
           rule: Skeleton,
@@ -232,6 +246,15 @@ fn skeleton_findings(files : Map[String, String]) -> Array[Finding] {
           fix: "delete it, or make it the tool's own by deleting its header line",
           files: [path],
         })
+      Some(text) if !files.contains(@skeleton.record_path) =>
+        if text != files[path] {
+          found.push({
+            rule: Skeleton,
+            finding: "`\{path}` is as skeleton \{header.version} wrote it, not as this tide-cli's skeleton \{@skeleton.VERSION} writes it with no capability, and no \{@skeleton.record_path} records those the tool chose",
+            fix: "write \{@skeleton.record_path} holding the tool's `name`, its `skeleton` and the `capabilities` it chose, then run `tide-cli upgrade`, which writes it as this tide-cli does",
+            files: [path],
+          })
+        }
       Some(text) =>
         if text != files[path] {
           found.push({
@@ -285,7 +308,7 @@ fn gate_findings(files : Map[String, String]) -> Array[Finding] {
     found.push({
       rule: Gate,
       finding: "there is no `gate.sh`, the one definition of \"may land\"",
-      fix: "write `gate.sh` as `tide-cli help gate` says (\{fresh(tool_name(files), "gate.sh")})",
+      fix: "write `gate.sh` as `tide-cli help gate` says (\{fresh(files, "gate.sh")})",
       files: ["gate.sh"],
     })
     return found
@@ -329,7 +352,7 @@ fn idle_findings(files : Map[String, String]) -> Array[Finding] {
     {
       rule: Toolchain,
       finding: "`factorium.toml`'s `[idle] tasks` does not source `scripts/moon-path`, so slimfit finds no moon under factorium's daemon, whose PATH has none",
-      fix: "start `tasks` with `. scripts/moon-path && ` and run `tide-cli upgrade`, which writes `scripts/moon-path` (\{fresh(tool_name(files), "factorium.toml")})",
+      fix: "start `tasks` with `. scripts/moon-path && ` and run `tide-cli upgrade`, which writes `scripts/moon-path` (\{fresh(files, "factorium.toml")})",
       files: ["factorium.toml"],
     },
   ]
@@ -349,7 +372,7 @@ fn release_findings(files : Map[String, String]) -> Array[Finding] {
     found.push({
       rule: Release,
       finding: "there is no `\{release_script}`, which builds and releases the tool",
-      fix: "run `tide-cli upgrade`, which writes it (\{fresh(name, release_script)})",
+      fix: "run `tide-cli upgrade`, which writes it (\{fresh(files, release_script)})",
       files: [release_script],
     })
   }
@@ -358,7 +381,7 @@ fn release_findings(files : Map[String, String]) -> Array[Finding] {
     found.push({
       rule: Release,
       finding: "`factorium.toml` has no `[cut]`, so factorium never releases the tool",
-      fix: "add the `[cut]` that `tide-cli new` writes, running `\{release_script} cut $FACTORIUM_VERSION` for the formula `sunfmin/tap/\{name}` (\{fresh(name, "factorium.toml")})",
+      fix: "add the `[cut]` that `tide-cli new` writes, running `\{release_script} cut $FACTORIUM_VERSION` for the formula `sunfmin/tap/\{name}` (\{fresh(files, "factorium.toml")})",
       files: ["factorium.toml"],
     })
   }
@@ -487,7 +510,7 @@ fn document_findings(files : Map[String, String]) -> Array[Finding] {
     found.push({
       rule: Readme,
       finding: "there is no `README.md`",
-      fix: "write `README.md`: what `\{name}` does, where its parts are, how to build and run it (\{fresh(name, "README.md")})",
+      fix: "write `README.md`: what `\{name}` does, where its parts are, how to build and run it (\{fresh(files, "README.md")})",
       files: ["README.md"],
     })
   }
@@ -496,7 +519,7 @@ fn document_findings(files : Map[String, String]) -> Array[Finding] {
     found.push({
       rule: Skill,
       finding: "there is no `\{skill}`",
-      fix: "write `\{skill}`, which sends an agent to `\{name} --help` (\{fresh(name, skill)})",
+      fix: "write `\{skill}`, which sends an agent to `\{name} --help` (\{fresh(files, skill)})",
       files: [skill],
     })
   }

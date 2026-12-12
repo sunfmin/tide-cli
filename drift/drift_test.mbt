@@ -427,3 +427,82 @@ test "next answers a task per rule, its fixes and files each once" {
   )
   assert_eq(first.get("tasks"), None)
 }
+
+///|
+/// The tool `plans` with `chosen` added, as `tide-cli add` writes it.
+fn with_capabilities(chosen : Array[String]) -> Map[String, String] raise {
+  let files = fresh()
+  for c in chosen {
+    guard @skeleton.add(files, c, dir="plans") is Ok(plan) else {
+      fail("\{c} refused")
+    }
+    for w in plan.written {
+      files[w.path] = w.text
+    }
+  }
+  files
+}
+
+///|
+test "an edited file's fix writes the skeleton's with the capabilities the record holds" {
+  let files = with_capabilities(["jobs"])
+  for path in ["jobs/jobs.mbt", "core/core.mbt"] {
+    files[path] = files[path] + "// mine\n"
+  }
+  let found = drift(files)
+  assert_eq(codes(found), ["edited", "edited"])
+  for f in found {
+    assert_true(
+      f.fix.has_suffix(
+        "take the skeleton's back: running `tide-cli new plans --dir <scratch>`, then `tide-cli add db --dir <scratch>`, then `tide-cli add stream --dir <scratch>`, then `tide-cli add jobs --dir <scratch>` writes it at `<scratch>/\{f.files[0]}`",
+      ),
+      msg=f.fix,
+    )
+  }
+}
+
+///|
+test "an edited file's fix names no command where no record or no template says how the skeleton writes it" {
+  // No record: a capability's file is not written by `new` alone.
+  let files = with_capabilities(["jobs"])
+  files["jobs/jobs.mbt"] = files["jobs/jobs.mbt"] + "// mine\n"
+  files.remove(@skeleton.record_path)
+  let found = drift(files)
+  guard found.filter(f => f.rule == Edited) is [edited] else {
+    fail("not one edited")
+  }
+  assert_true(
+    edited.fix.has_suffix(
+      "no tide-cli.toml records the capabilities the tool chose, and `jobs/jobs.mbt` is a file of `jobs`, so no command writes it as the tool's skeleton would: record in `capabilities` each capability the tool chose, then ask again",
+    ),
+    msg=edited.fix,
+  )
+  // Its other files, current, are not called files no skeleton writes.
+  for f in found.filter(f => f.rule == Skeleton) {
+    assert_true(f.finding.contains(" record"), msg=f.finding)
+    assert_true(!f.fix.contains("delete"), msg=f.fix)
+  }
+  assert_true(found.length() > 1)
+  // A record without the capability whose file it is.
+  let files = with_capabilities(["db"])
+  files["db/db.mbt"] = files["db/db.mbt"] + "// mine\n"
+  files[@skeleton.record_path] = "name = \"plans\"\nskeleton = \{@skeleton.VERSION}\n"
+  guard drift(files).filter(f => f.rule == Edited) is [found] else {
+    fail("not one edited")
+  }
+  assert_true(found.fix.contains("`capabilities` holds no `db`"), msg=found.fix)
+  assert_true(!found.fix.contains("tide-cli new"), msg=found.fix)
+  // A file of a template this skeleton no longer has.
+  let files = fresh()
+  files["core/old.mbt"] = @skeleton.headed(
+      "core/old.mbt", "///|\nlet old = 1\n",
+    ) +
+    "// mine\n"
+  guard drift(files) is [found] else { fail("not one finding") }
+  assert_true(
+    found.fix.has_suffix(
+      "this tide-cli's skeleton writes no `core/old.mbt`, so no command writes it again",
+    ),
+    msg=found.fix,
+  )
+}

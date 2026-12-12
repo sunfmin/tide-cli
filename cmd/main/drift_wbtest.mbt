@@ -458,3 +458,47 @@ async test "tide-cli doctor finds a tool without its release" {
     msg=answer[2].1,
   )
 }
+
+///|
+async test "tide-cli doctor's fix of an edited capability file, followed, writes the skeleton's as the tool's capabilities have it" {
+  let root = scratch()
+  defer @async.protect_from_cancel(() => remove_scratch(root))
+  for
+    case in [
+      ("jobs", ["jobs/jobs.mbt", "core/core.mbt"]),
+      ("postgres", ["postgres/postgres.mbt", "core/core.mbt"]),
+    ] {
+    let (capability, paths) = case
+    let dir = fresh(root, name=capability)
+    let (code, out, _) = tide_cli(["add", capability, "--dir", dir])
+    assert_eq(code, 0, msg=out)
+    let theirs = snapshot(dir)
+    for path in paths {
+      @fs.write_text("\{dir}/\{path}", "// mine\n", append=true)
+    }
+    let findings = found(doctor(dir))
+    assert_eq(findings.map(f => f.0), ["edited", "edited"])
+    // Each fix's commands, run as written in a directory of their own.
+    let other = "\{root}/\{capability}-scratch"
+    let commands = commands_of(findings[0].2, [("<scratch>", other)])
+    assert_eq(commands, commands_of(findings[1].2, [("<scratch>", other)]))
+    assert_eq(commands[0], ["new", capability, "--dir", other])
+    // `new` as its files alone (`fresh`): its programs are not what this
+    // test reads.
+    @fs.mkdir(other)
+    for file in @skeleton.files(capability) {
+      let path = "\{other}/\{file.0}"
+      if path.rev_find("/") is Some(i) {
+        @fs.mkdir(path[:i], recursive=true, allow_existing=true)
+      }
+      @fs.write_text(path, file.1, create_mode=CreateOrTruncate)
+    }
+    for command in commands[1:] {
+      let (code, out, _) = tide_cli(command)
+      assert_eq(code, 0, msg="\{command.join(" ")}: \{out}")
+    }
+    for path in paths {
+      assert_eq(@fs.read_text("\{other}/\{path}"), theirs[path], msg=path)
+    }
+  }
+}
