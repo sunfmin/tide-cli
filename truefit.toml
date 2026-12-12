@@ -366,6 +366,12 @@ source = "docs/adr/0020-add-doctor-and-next-say-what-is-left-undone-and-strict-r
 check = ["test next answers an incomplete scan's unchecked and why, apart from nothing to do, and exits 0 unless strict", "test tide-cli next answers what doctor left unchecked offline, exit 0, and --strict exits apart; a tool's own is never read"]
 
 [[promise]]
+name = "a-task-is-accepted-only-where-its-rule-was-read"
+says = "A task's `accept` holds only where its rule was read on its files: `doctor` answers no finding of that rule on them and names that rule in none of its `unchecked`, each begun by its rule's code."
+source = "docs/adr/0020-add-doctor-and-next-say-what-is-left-undone-and-strict-refuses-it.md:15"
+check = ["test a task is accepted only where its rule was read on its files and holds, whatever another rule left unchecked", "test each entry a scan leaves unchecked begins with its rule's code", "test a lost slimfit.toml or baseline is a task, taken back from git, never rebuilt; upgrade names it missing"]
+
+[[promise]]
 name = "a-toolchain-is-the-channel-s-pair-exactly"
 says = "a toolchain is used only when it prints the channel's pair exactly, installed from that version's own archive (sha256 checked) and core, never `latest`'s, so a channel moving mid-install cannot mix releases."
 source = "docs/adr/0021-a-tool-builds-on-moonbit-s-newest-toolchain-resolved-each-run.md:8"

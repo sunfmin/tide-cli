@@ -86,7 +86,7 @@ pub fn missing(
 ) -> Json {
   let (found, unchecked) = match slimfit {
     Ok(slimfit) => (slimfit_findings(files, slimfit), [])
-    Err(why) => ([], ["slimfit: \{why}"])
+    Err(why) => ([], [unread(Slimfit, why)])
   }
   {
     "missing": Json::array(found.map(ToJson::to_json)),

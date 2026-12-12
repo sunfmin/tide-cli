@@ -215,6 +215,29 @@ fn kinds(answer : Map[String, Json]) -> Array[String] {
 }
 
 ///|
+/// Whether `doctor`'s `answer` meets the `accept` of a task of rule `code`
+/// on `files`, as its words say: no finding of that rule on those files,
+/// and no `unchecked` entry of that rule.
+fn accepted(
+  answer : Map[String, Json],
+  code : String,
+  files : Array[String],
+) -> Bool raise {
+  guard answer.get("findings") is Some(Array(findings)) &&
+    answer.get("unchecked") is Some(Array(unchecked)) else {
+    fail(Json::object(answer).stringify())
+  }
+  !findings.any(f => {
+    f is Object(f) &&
+    f.get("rule") is Some(String(rule)) &&
+    rule == code &&
+    f.get("files") is Some(Array(of)) &&
+    of.any(p => p is String(p) && files.contains(p))
+  }) &&
+  !unchecked.any(why => why is String(why) && why.has_prefix("\{code}: "))
+}
+
+///|
 async test "a lost slimfit.toml or baseline is a task, taken back from git, never rebuilt; upgrade names it missing" {
   if !fits_here() {
     println("not run: no slimfit on this host")
@@ -244,6 +267,31 @@ async test "a lost slimfit.toml or baseline is a task, taken back from git, neve
   )
   let (code, next) = strict_next(dir)
   assert_eq((code, kinds(next)), (0, ["drift-slimfit"]))
+  guard next.get("tasks") is Some(Array([Object(task)])) &&
+    task.get("accept") is Some(String(accept)) else {
+    fail(Json::object(next).stringify())
+  }
+  assert_true(
+    accept.contains(
+      "its `unchecked` names no `slimfit` (none begins `slimfit: `)",
+    ),
+    msg=accept,
+  )
+  let baseline_files = [".slimfit/baseline.json"]
+  assert_true(!accepted(doctor(dir), "slimfit", baseline_files))
+  // Still lost, slimfit not to be found: no finding, but slimfit
+  // unchecked, so the task is not accepted; next exits 0, strict 2.
+  let bare = { "PATH": "/usr/bin:/bin" }
+  let unread = doctor(dir, env=bare)
+  assert_eq(rules(unread), [])
+  assert_true(!accepted(unread, "slimfit", baseline_files))
+  let (code, out, _) = tide_cli(["next", "--all", "--dir", dir], env=bare)
+  assert_eq((code, kinds(object(out))), (0, []), msg=out)
+  let (code, out, _) = tide_cli(
+    ["next", "--strict", "--all", "--dir", dir],
+    env=bare,
+  )
+  assert_eq(code, @drift.UNCHECKED, msg=out)
   // upgrade, previewed and run twice, names it missing and writes neither
   // it nor anything else.
   for args in [["--dry-run"], [], []] {
@@ -261,6 +309,24 @@ async test "a lost slimfit.toml or baseline is a task, taken back from git, neve
   ignore(git(dir, ["checkout", "--", ".slimfit/baseline.json"]))
   assert_eq(@fs.read_text("\{dir}/.slimfit/baseline.json"), baseline)
   assert_eq(rules(doctor(dir)), [])
+  assert_true(accepted(doctor(dir), "slimfit", baseline_files))
+  // Another rule unchecked (a gate step behind a wrapper): slimfit's task
+  // still accepted, though strict refuses the scan.
+  let gate = @fs.read_text("\{dir}/gate.sh")
+  own(dir, "gate.sh", gate => {
+    gate.replace(old="\nslimfit check\n", new="\nretry slimfit check\n")
+  })
+  let other = doctor(dir)
+  assert_eq(rules(other), [])
+  assert_true(
+    other.get("unchecked") is Some(Array([String(why)])) &&
+    why.has_prefix("gate_step: "),
+    msg=Json::object(other).stringify(),
+  )
+  assert_true(accepted(other, "slimfit", baseline_files))
+  let (code, _) = strict_next(dir)
+  assert_eq(code, @drift.UNCHECKED)
+  @fs.write_text("\{dir}/gate.sh", gate, create_mode=CreateOrTruncate)
   // slimfit.toml deleted and the deletion committed: taken back from
   // before that commit.
   ignore(git(dir, ["rm", "--quiet", "slimfit.toml"]))

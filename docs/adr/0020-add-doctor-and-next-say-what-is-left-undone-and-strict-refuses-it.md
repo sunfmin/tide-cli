@@ -12,8 +12,10 @@ So the CLI says what it leaves undone, and a caller who must not go on past it a
 - A refusal of `add` names only commands that add the capability: where the tool keeps the other store, `one_store`, naming the capabilities to add in order in a new tool, each with its `--dir`. No new combination of stores is offered.
 - A fix that shows the skeleton's file names `tide-cli new`, then `tide-cli add` each recorded capability, in a scratch directory; without a record, or for a template this skeleton no longer has, it says so and names no command.
 - `doctor` and `next` answer one scan. Where it is incomplete, `next` says what was not checked and why in its `next`, its keys and exit 0 as ever; `next --strict` adds `unchecked` and `error` and exits 2, apart from a refusal's 1.
+- A task's `accept` holds only where its rule was read on its files: `doctor` answers no finding of that rule on them and names that rule in none of its `unchecked`, each begun by its rule's code. Another rule left unchecked does not hold it back.
 
 ## Considered Options
 
 - **Refusing by default**: a tool that adapted its taken-over file, and every `[idle]` run reading `next`'s exit 0, would be refused for nothing.
 - **Changing only the words of each fix**: an unattended caller reads codes, not words, so it could not stop before a write or tell a scan that found nothing from one that could not look.
+- **Accept on no finding alone, or on strict's exit**: a scan that could not read the rule met the first (Felix, 2026-12-12: "那你的推荐开票处理吧"); the second holds a task back for another rule.
