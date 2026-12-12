@@ -458,3 +458,96 @@ async test "tide-cli doctor finds a tool without its release" {
     msg=answer[2].1,
   )
 }
+
+///|
+async test "tide-cli doctor's fix of an edited capability file, followed, writes the skeleton's as the tool's capabilities have it" {
+  let root = scratch()
+  defer @async.protect_from_cancel(() => remove_scratch(root))
+  for
+    case in [
+      ("jobs", ["jobs/jobs.mbt", "core/core.mbt"]),
+      ("postgres", ["postgres/postgres.mbt", "core/core.mbt"]),
+    ] {
+    let (capability, paths) = case
+    let dir = fresh(root, name=capability)
+    let (code, out, _) = tide_cli(["add", capability, "--dir", dir])
+    assert_eq(code, 0, msg=out)
+    let theirs = snapshot(dir)
+    for path in paths {
+      @fs.write_text("\{dir}/\{path}", "// mine\n", append=true)
+    }
+    let findings = found(doctor(dir))
+    assert_eq(findings.map(f => f.0), ["edited", "edited"])
+    // Each fix's commands, run as written in a directory of their own.
+    let other = "\{root}/\{capability}-scratch"
+    let commands = commands_of(findings[0].2, [("<scratch>", other)])
+    assert_eq(commands, commands_of(findings[1].2, [("<scratch>", other)]))
+    assert_eq(commands[0], ["new", capability, "--dir", other])
+    // `new` as its files alone (`fresh`): its programs are not what this
+    // test reads.
+    @fs.mkdir(other)
+    for file in @skeleton.files(capability) {
+      let path = "\{other}/\{file.0}"
+      if path.rev_find("/") is Some(i) {
+        @fs.mkdir(path[:i], recursive=true, allow_existing=true)
+      }
+      @fs.write_text(path, file.1, create_mode=CreateOrTruncate)
+    }
+    for command in commands[1:] {
+      let (code, out, _) = tide_cli(command)
+      assert_eq(code, 0, msg="\{command.join(" ")}: \{out}")
+    }
+    for path in paths {
+      assert_eq(@fs.read_text("\{other}/\{path}"), theirs[path], msg=path)
+    }
+  }
+}
+
+///|
+async test "tide-cli next answers what doctor left unchecked offline, exit 0, and --strict exits apart; a tool's own is never read" {
+  let root = scratch()
+  defer @async.protect_from_cancel(() => remove_scratch(root))
+  // tide-cli's own repository, agent-cli unreadable: offline.
+  let dir = "\{root}/tide-cli"
+  @fs.mkdir(dir)
+  @fs.write_text("\{dir}/moon.mod", "name = \"sunfmin/tide-cli\"\n")
+  @fs.write_text("\{dir}/.agent-cli-rev", "0".repeat(40) + "\n")
+  let offline = { "TIDE_CLI_AGENT_CLI": "\{root}/none" }
+  guard doctor(dir, env=offline).get("unchecked") is Some(Array([String(why)])) else {
+    fail("nothing unchecked")
+  }
+  let (code, out, err) = tide_cli(["next", "--all", "--dir", dir], env=offline)
+  assert_eq((code, err), (0, ""), msg=out)
+  let answer = object(out)
+  // The keys of every `next --all`, offline or not, drift or none.
+  assert_eq(keys(Json::object(answer)), ["by", "next", "tasks", "counts"])
+  guard answer.get("next") is Some(String(next)) else { fail(out) }
+  assert_true(!next.contains("nothing to do"), msg=next)
+  assert_true(next.contains(why), msg=next)
+  assert_true(answer.get("tasks") is Some(Array(_)), msg=out)
+  let (code, out, _) = tide_cli(
+    ["next", "--all", "--strict", "--dir", dir],
+    env=offline,
+  )
+  assert_eq(code, @drift.UNCHECKED, msg=out)
+  assert_true(object(out).get("error") is Some(String(_)), msg=out)
+  assert_eq(object(out).get("unchecked"), Some([Json::string(why)]))
+  // Without --all, the keys of every `next`.
+  let (code, out, _) = tide_cli(["next", "--dir", dir], env=offline)
+  assert_eq(code, 0)
+  assert_eq(keys(Json::object(object(out))), ["by", "next", "task", "counts"])
+  // A tool's own: agent-cli is never read, so nothing is unchecked
+  // whatever agent-cli is, and --strict changes nothing.
+  let tool = fresh(root)
+  let (code, out, _) = tide_cli(
+    ["next", "--all", "--strict", "--dir", tool],
+    env=offline,
+  )
+  assert_eq(code, 0, msg=out)
+  assert_eq(keys(Json::object(object(out))), ["by", "next", "tasks", "counts"])
+  @fs.remove("\{tool}/README.md")
+  let (code, out, _) = tide_cli(["next", "--all", "--dir", tool], env=offline)
+  assert_eq(code, 0, msg=out)
+  assert_eq(keys(Json::object(object(out))), ["by", "next", "tasks", "counts"])
+  assert_eq(doctor(tool, env=offline).get("unchecked"), Some(Json::array([])))
+}

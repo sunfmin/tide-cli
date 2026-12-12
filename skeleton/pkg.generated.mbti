@@ -10,9 +10,11 @@ import {
 // Values
 pub const VERSION : Int32 = 20
 
-pub fn add(Map[String, String], String, dir~ : String) -> Result[Plan, Array[Fault]]
+pub fn add(Map[String, String], String, dir~ : String, strict? : Bool) -> Result[Plan, Array[Fault]]
 
 pub fn added() -> String
+
+pub fn capability_of(String, String) -> String?
 
 pub fn chosen(Map[String, String]) -> Array[String]
 
@@ -38,6 +40,8 @@ pub fn unheaded(String, String) -> (Header, String)?
 
 pub fn upgrade(Map[String, String], dir~ : String) -> Result[Plan, Array[Fault]]
 
+pub fn where_written(String, String, recorded~ : Array[String]?) -> String
+
 // Errors
 
 // Types and methods
@@ -46,7 +50,7 @@ pub struct Fault {
   message : String
   fix : String
 }
-pub fn Fault::new(Refusal, name~ : String, dir~ : String, recorded? : Int32, capability? : String, store? : String, other? : String, lacks? : Array[String]) -> Self
+pub fn Fault::new(Refusal, name~ : String, dir~ : String, recorded? : Int32, capability? : String, store? : String, other? : String, lacks? : Array[String], left? : Left) -> Self
 pub impl @json.ToJson for Fault
 
 #derive(Eq, @debug.Debug)
@@ -60,6 +64,7 @@ pub(all) struct Left {
   path : String
   why : String
   fix : String
+  integrate : Bool
 }
 
 #derive(Eq, @debug.Debug)
@@ -78,6 +83,7 @@ pub(all) enum Refusal {
   UnknownCapability
   OneStore
   NeedsCapability
+  NeedsIntegration
 }
 pub fn Refusal::all() -> Array[Self]
 pub impl @help.Table for Refusal

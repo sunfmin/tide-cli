@@ -196,9 +196,16 @@ fn grouped(findings : Array[Finding]) -> Array[(Rule, Array[Finding])] {
 }
 
 ///|
-/// Where to get the file at `path` as this tide-cli writes it.
-fn fresh(name : String, path : String) -> String {
-  "`tide-cli new \{name} --dir <scratch>` writes it at `<scratch>/\{path}`"
+/// Where to get the file at `path` of the tool whose files are `files` as
+/// this tide-cli's skeleton writes it, with the capabilities its record
+/// holds (`@skeleton.where_written`).
+fn fresh(files : Map[String, String], path : String) -> String {
+  let recorded = if files.contains(@skeleton.record_path) {
+    Some(@skeleton.chosen(files))
+  } else {
+    None
+  }
+  @skeleton.where_written(tool_name(files), path, recorded~)
 }
 
 ///|
@@ -219,12 +226,19 @@ fn skeleton_findings(files : Map[String, String]) -> Array[Finding] {
       found.push({
         rule: Edited,
         finding: "`\{path}` is headed as the skeleton's and was edited under its header",
-        fix: "make it the tool's own by deleting its header line, or put back what the skeleton wrote: \{fresh(name, path)}",
+        fix: "make it the tool's own by deleting its header line, or, once nothing of yours in it would be lost, take the skeleton's back: \{fresh(files, path)}",
         files: [path],
       })
       continue
     }
     match current.get(path) {
+      None if @skeleton.capability_of(name, path) is Some(capability) =>
+        found.push({
+          rule: Skeleton,
+          finding: "`\{path}` is headed as skeleton \{header.version}'s, a file of \{capability}, which \{@skeleton.record_path} does not record",
+          fix: fresh(files, path),
+          files: [path],
+        })
       None =>
         found.push({
           rule: Skeleton,
@@ -232,15 +246,23 @@ fn skeleton_findings(files : Map[String, String]) -> Array[Finding] {
           fix: "delete it, or make it the tool's own by deleting its header line",
           files: [path],
         })
-      Some(text) =>
-        if text != files[path] {
-          found.push({
-            rule: Skeleton,
-            finding: "`\{path}` is as skeleton \{header.version} wrote it, not as this tide-cli's skeleton \{@skeleton.VERSION} writes it",
-            fix: "run `tide-cli upgrade`, which writes it as this tide-cli does",
-            files: [path],
-          })
+      Some(text) if text != files[path] => {
+        let (unrecorded, record) = if files.contains(@skeleton.record_path) {
+          ("", "")
+        } else {
+          (
+            " with no capability, and no \{@skeleton.record_path} records those the tool chose",
+            "write \{@skeleton.record_path} holding the tool's `name`, its `skeleton` and the `capabilities` it chose, then ",
+          )
         }
+        found.push({
+          rule: Skeleton,
+          finding: "`\{path}` is as skeleton \{header.version} wrote it, not as this tide-cli's skeleton \{@skeleton.VERSION} writes it\{unrecorded}",
+          fix: "\{record}run `tide-cli upgrade`, which writes it as this tide-cli does",
+          files: [path],
+        })
+      }
+      Some(_) => ()
     }
   }
   found
@@ -285,7 +307,7 @@ fn gate_findings(files : Map[String, String]) -> Array[Finding] {
     found.push({
       rule: Gate,
       finding: "there is no `gate.sh`, the one definition of \"may land\"",
-      fix: "write `gate.sh` as `tide-cli help gate` says (\{fresh(tool_name(files), "gate.sh")})",
+      fix: "write `gate.sh` as `tide-cli help gate` says (\{fresh(files, "gate.sh")})",
       files: ["gate.sh"],
     })
     return found
@@ -329,7 +351,7 @@ fn idle_findings(files : Map[String, String]) -> Array[Finding] {
     {
       rule: Toolchain,
       finding: "`factorium.toml`'s `[idle] tasks` does not source `scripts/moon-path`, so slimfit finds no moon under factorium's daemon, whose PATH has none",
-      fix: "start `tasks` with `. scripts/moon-path && ` and run `tide-cli upgrade`, which writes `scripts/moon-path` (\{fresh(tool_name(files), "factorium.toml")})",
+      fix: "start `tasks` with `. scripts/moon-path && ` and run `tide-cli upgrade`, which writes `scripts/moon-path` (\{fresh(files, "factorium.toml")})",
       files: ["factorium.toml"],
     },
   ]
@@ -349,7 +371,7 @@ fn release_findings(files : Map[String, String]) -> Array[Finding] {
     found.push({
       rule: Release,
       finding: "there is no `\{release_script}`, which builds and releases the tool",
-      fix: "run `tide-cli upgrade`, which writes it (\{fresh(name, release_script)})",
+      fix: "run `tide-cli upgrade`, which writes it (\{fresh(files, release_script)})",
       files: [release_script],
     })
   }
@@ -358,7 +380,7 @@ fn release_findings(files : Map[String, String]) -> Array[Finding] {
     found.push({
       rule: Release,
       finding: "`factorium.toml` has no `[cut]`, so factorium never releases the tool",
-      fix: "add the `[cut]` that `tide-cli new` writes, running `\{release_script} cut $FACTORIUM_VERSION` for the formula `sunfmin/tap/\{name}` (\{fresh(name, "factorium.toml")})",
+      fix: "add the `[cut]` that `tide-cli new` writes, running `\{release_script} cut $FACTORIUM_VERSION` for the formula `sunfmin/tap/\{name}` (\{fresh(files, "factorium.toml")})",
       files: ["factorium.toml"],
     })
   }
@@ -487,7 +509,7 @@ fn document_findings(files : Map[String, String]) -> Array[Finding] {
     found.push({
       rule: Readme,
       finding: "there is no `README.md`",
-      fix: "write `README.md`: what `\{name}` does, where its parts are, how to build and run it (\{fresh(name, "README.md")})",
+      fix: "write `README.md`: what `\{name}` does, where its parts are, how to build and run it (\{fresh(files, "README.md")})",
       files: ["README.md"],
     })
   }
@@ -496,7 +518,7 @@ fn document_findings(files : Map[String, String]) -> Array[Finding] {
     found.push({
       rule: Skill,
       finding: "there is no `\{skill}`",
-      fix: "write `\{skill}`, which sends an agent to `\{name} --help` (\{fresh(name, skill)})",
+      fix: "write `\{skill}`, which sends an agent to `\{name} --help` (\{fresh(files, skill)})",
       files: [skill],
     })
   }
@@ -540,13 +562,44 @@ fn agent_cli_findings(
 }
 
 ///|
+/// The exit of `next --strict` when the scan is incomplete: its own, apart
+/// from a refusal's 1.
+pub const UNCHECKED : Int32 = 2
+
+///|
+/// What one read of a tool found: its drift, and what it could not check,
+/// each with why. `doctor` and `next` answer the same scan.
+#derive(Eq, Debug)
+pub(all) struct Scan {
+  findings : Array[Finding]
+  unchecked : Array[String]
+}
+
+///|
+/// The scan of the tool whose repository holds `files`: its findings, and,
+/// for tide-cli's own, agent-cli's newest commit unchecked where
+/// `newest_agent_cli` could not be read (`Err` with why). A tool's own is
+/// never read: `None`.
+pub fn scan(
+  files : Map[String, String],
+  newest_agent_cli~ : Result[String, String]?,
+) -> Scan {
+  let (newest, unchecked) = match newest_agent_cli {
+    Some(Ok(commit)) => (Some(commit), [])
+    Some(Err(why)) => (None, ["agent_cli: \{why}"])
+    None => (None, [])
+  }
+  { findings: findings(files, newest_agent_cli=newest), unchecked, }
+}
+
+///|
 /// `doctor`'s answer: each finding, the count of each rule's, and what it
 /// could not check, each with why.
-pub fn doctor(findings : Array[Finding], unchecked~ : Array[String]) -> Json {
+pub fn doctor(scan : Scan) -> Json {
   {
-    "findings": Json::array(findings.map(ToJson::to_json)),
-    "counts": counts(findings, prefix=""),
-    "unchecked": Json::array(unchecked.map(Json::string)),
+    "findings": Json::array(scan.findings.map(ToJson::to_json)),
+    "counts": counts(scan.findings, prefix=""),
+    "unchecked": Json::array(scan.unchecked.map(Json::string)),
   }
 }
 
@@ -600,26 +653,45 @@ fn task(rule : Rule, findings : Array[Finding]) -> Json {
 }
 
 ///|
-/// `next`'s answer: the findings as tasks, in the form factorium's idle
-/// runs file, one per rule; `by` names what read them. With `all` every
-/// task, else the first.
-pub fn next(findings : Array[Finding], by~ : String, all~ : Bool) -> Json {
-  let tasks = grouped(findings).map(group => task(group.0, group.1))
+/// `next`'s answer, and its exit: the findings as tasks, in the form
+/// factorium's idle runs file, one per rule; `by` names what read them.
+/// With `all` every task, else the first. Where the scan is incomplete, its
+/// `next` says what was not checked and why, its keys as ever; with
+/// `strict` it also names each in `unchecked`, is refused as a refusal is,
+/// `error`, and exits `UNCHECKED`. Otherwise it exits 0.
+pub fn next(
+  scan : Scan,
+  by~ : String,
+  all~ : Bool,
+  strict~ : Bool = false,
+) -> (Json, Int32) {
+  let tasks = grouped(scan.findings).map(group => task(group.0, group.1))
+  let missed = scan.unchecked.join("; ")
+  let next = match (tasks.is_empty(), scan.unchecked.is_empty()) {
+    (true, true) => "nothing to do: `tide-cli doctor` finds no drift"
+    (false, true) =>
+      "do each task by its steps, then check its accept and commit"
+    (true, false) =>
+      "no task found, but the scan is incomplete, so drift may be missed: not checked: \{missed}; run `tide-cli next` again once it can read them"
+    (false, false) =>
+      "do each task by its steps, then check its accept and commit; the scan is incomplete, so more drift may be missed: not checked: \{missed}"
+  }
   let answer : Map[String, Json] = {
     "by": Json::string(by),
-    "counts": counts(findings, prefix="drift-"),
-    "next": Json::string(
-      if tasks.is_empty() {
-        "nothing to do: `tide-cli doctor` finds no drift"
-      } else {
-        "do each task by its steps, then check its accept and commit"
-      },
-    ),
+    "counts": counts(scan.findings, prefix="drift-"),
+    "next": Json::string(next),
   }
   if all {
     answer["tasks"] = Json::array(tasks)
   } else {
     answer["task"] = if tasks.is_empty() { Json::null() } else { tasks[0] }
   }
-  Json::object(answer)
+  if scan.unchecked.is_empty() || !strict {
+    return (Json::object(answer), 0)
+  }
+  answer["unchecked"] = Json::array(scan.unchecked.map(Json::string))
+  answer["error"] = Json::string(
+    "the scan is incomplete: not checked: \{missed}",
+  )
+  (Json::object(answer), UNCHECKED)
 }

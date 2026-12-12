@@ -57,7 +57,10 @@ async fn upgrade(args : @argparse.Matches, capability? : String) -> Unit {
   let dir = tool_dir(args)
   let dry_run = args.flags.get("dry-run") is Some(true)
   let answer = match capability {
-    Some(capability) => @setup.add(capability, dir, dry_run~)
+    Some(capability) => {
+      let strict = args.flags.get("strict") is Some(true)
+      @setup.add(capability, dir, dry_run~, strict~)
+    }
     None => @setup.upgrade(dir, dry_run~)
   }
   @output.answer(ToJson::to_json(answer))
@@ -67,25 +70,17 @@ async fn upgrade(args : @argparse.Matches, capability? : String) -> Unit {
 }
 
 ///|
-/// The tool `--dir` names, `.` when not given: its findings, and what
-/// could not be checked.
-async fn drift(
-  args : @argparse.Matches,
-) -> (Array[@drift.Finding], Array[String]) {
+/// The scan of the tool `--dir` names, `.` when not given, which `doctor`
+/// and `next` both answer: agent-cli's newest commit read for tide-cli's
+/// own repository alone.
+async fn drift(args : @argparse.Matches) -> @drift.Scan {
   let files = @setup.read(tool_dir(args))
-  let unchecked = []
   let newest = if @drift.is_tide_cli(files) {
-    match @setup.newest_agent_cli() {
-      Ok(commit) => Some(commit)
-      Err(why) => {
-        unchecked.push("agent_cli: \{why}")
-        None
-      }
-    }
+    Some(@setup.newest_agent_cli())
   } else {
     None
   }
-  (@drift.findings(files, newest_agent_cli=newest), unchecked)
+  @drift.scan(files, newest_agent_cli=newest)
 }
 
 ///|
@@ -104,13 +99,20 @@ async fn main {
     Run(New, args) => new(args)
     Run(Upgrade, args) => upgrade(args)
     Run(Add, args) => upgrade(args, capability=value(args, "capability"))
-    Run(Doctor, args) => {
-      let (findings, unchecked) = drift(args)
-      @output.answer(@drift.doctor(findings, unchecked~))
-    }
+    Run(Doctor, args) => @output.answer(@drift.doctor(drift(args)))
     Run(Next, args) => {
       let all = args.flags.get("all") is Some(true)
-      @output.answer(@drift.next(drift(args).0, by="tide-cli \{version}", all~))
+      let strict = args.flags.get("strict") is Some(true)
+      let (answer, exit) = @drift.next(
+        drift(args),
+        by="tide-cli \{version}",
+        all~,
+        strict~,
+      )
+      @output.answer(answer)
+      if exit != 0 {
+        @env.exit(exit)
+      }
     }
   }
 }

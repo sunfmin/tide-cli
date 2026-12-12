@@ -1,0 +1,10 @@
+{
+  "tree": "d9bf61b8cc45c3f655383b25984475c6283f46ce+d1fba762150c532c",
+  "lines": 231,
+  "serves": "tide-cli#73",
+  "considered": "reusing upgrade's plan and @skeleton.files for both the integration check and doctor's fixes (one home: where_written/rebuilt in skeleton/compare.mbt); deleting the hand-built fix strings in drift and one_store in favour of rebuilt; keeping Scan the only type both doctor and next read",
+  "reviewer": "codex:01a2693e-3310-7d83-9415-272f297c751e:default",
+  "author": "claude-code:acab3b50-33b0-5fdf-9275-bd2a5b6d634e:opus",
+  "cut": "In skeleton/upgrade.mbt, merge the two kept-file branches into one call to kept, reuse the recorded capabilities already read by tool, and use a guarded None arm in the store-conflict match for NeedsCapability. In skeleton/compare.mbt, render the old skeleton once per plan and pass kept the matching old file, then reuse the rebuild-and-path formatter in kept and where_written so kept can use the target file the planner already found. In skeleton/upgrade.mbt, drop the in_order call before constructing OneStore because rebuilt already sorts the commands. In drift/drift.mbt, merge the two Some(text) arms into one comparison and one Finding, selecting only the finding and fix text based on whether the record exists.",
+  "answer": "made every cut: kept is one call taking the header match, before is the chosen capabilities less those added (what tool read), the old skeleton is filled once per plan and its file passed to kept, kept and where_written share writing(); OneStore takes requires+capability unsorted (rebuilt sorts); NeedsCapability is a guarded None arm; drift's two Some(text) arms are one finding with record-dependent text. Net 11 lines fewer; tests unchanged and green (122)."
+}

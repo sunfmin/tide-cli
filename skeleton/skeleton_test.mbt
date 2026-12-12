@@ -380,7 +380,7 @@ test "a tool has one store: add refuses the other store and names the one it has
         {
           "code": "one_store",
           "message": "`plans` keeps its data in `\{has}`; `add \{adding}` would give it `\{other}` as well, and a tool has one store",
-          "fix": "keep `\{has}`, or make a new tool with `tide-cli new` and `tide-cli add \{other}` there",
+          "fix": "keep `plans` as it is, on `\{has}` without `\{adding}`; or make a new tool for it in a directory outside this repository, `<dir>`, named `<name>`: run `tide-cli new <name> --dir <dir>`, then `tide-cli add \{adding} --dir <dir>`",
         },
       ]),
     )

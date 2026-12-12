@@ -9,12 +9,16 @@ pub(all) struct Write {
 
 ///|
 /// One file of the skeleton's that `upgrade` leaves as it is, though this
-/// skeleton writes it otherwise: why, and how to take the skeleton's.
+/// skeleton writes it otherwise: why, how to compare it with the
+/// skeleton's, and whether it needs integrating by hand: the skeleton's
+/// changes with the capabilities `add` adds, and the file lacks what they
+/// add or holds what they take away.
 #derive(Eq, Debug)
 pub(all) struct Left {
   path : String
   why : String
   fix : String
+  integrate : Bool
 }
 
 ///|
@@ -197,6 +201,9 @@ fn plan(
   } else {
     " with \{chosen.map(c => "`\{c}`").join(", ")}"
   }
+  // The skeleton as the tool's record has it, before `adding`.
+  let before = chosen.filter(c => !adding.contains(c))
+  let was = filled(name, before)
   for file in filled(name, chosen) {
     let (path, fresh, kind) = file
     let why = match (kind, files.get(path)) {
@@ -215,24 +222,24 @@ fn plan(
       (Skeleton, Some(text)) if text == fresh => continue
       (Skeleton, Some(text)) =>
         match unheaded(path, text) {
-          None => {
-            left.push({
-              path,
-              why: "its header line was deleted: it is the tool's own, never written",
-              fix: "to take the skeleton's back, delete it and run `tide-cli upgrade`",
-            })
-            continue
-          }
-          Some((header, body)) if hash(body) != header.hash => {
-            left.push({
-              path,
-              why: "edited under its header: the hash it records no longer holds",
-              fix: "make it the tool's own by deleting its header line, or delete it and run `tide-cli upgrade` to take the skeleton's",
-            })
-            continue
-          }
-          Some((header, _)) =>
+          Some((header, body)) if hash(body) == header.hash =>
             "as skeleton \{header.version} wrote it, its hash holding: written as this tide-cli's skeleton \{VERSION} writes it\{naming}"
+          headed => {
+            let old = was.iter().find_first(f => f.0 == path).map(f => f.1)
+            left.push(
+              kept(
+                name,
+                path,
+                text,
+                recorded=before,
+                chosen~,
+                old~,
+                fresh~,
+                headed~,
+              ),
+            )
+            continue
+          }
         }
     }
     written.push({ path, text: fresh, why, })
@@ -283,10 +290,14 @@ fn chosen_list(chosen : Array[String]) -> String {
 /// every fault, `unknown_capability` among them, and `one_store` when it
 /// would give a tool with one store the other, and `needs_capability` when
 /// the tool lacks one it requires. Adding one the tool has is an upgrade.
+/// With `strict`, it refuses `needs_integration` for each file it would
+/// leave that needs integrating by hand, so it writes nothing, the record
+/// neither.
 pub fn add(
   files : Map[String, String],
   capability : String,
   dir~ : String,
+  strict~ : Bool = false,
 ) -> Result[Plan, Array[Fault]] {
   let (tool, faults) = match tool(files, dir~) {
     Ok(tool) => (Some(tool), [])
@@ -299,20 +310,40 @@ pub fn add(
   match (tool, known) {
     (Some((name, _, chosen)), Some((_, _, needs, requires))) if faults.is_empty() => {
       let lacks = requires.filter(c => !chosen.contains(c))
-      if !lacks.is_empty() {
-        return Err([
-          Fault::new(NeedsCapability, name~, dir~, capability~, lacks~),
-        ])
-      }
       let adding = [..needs, capability].filter(c => !chosen.contains(c))
       let has = chosen.filter(c => stores.contains(c))
-      match
-        adding.iter().find_first(c => stores.contains(c) && !has.is_empty()) {
+      // The other store, which `add` would bring or the capability requires:
+      // refused before what the tool lacks, which it could never add.
+      let other = [..lacks, ..adding]
+        .iter()
+        .find_first(c => stores.contains(c) && !has.is_empty())
+      match other {
         Some(other) =>
           Err([
-            Fault::new(OneStore, name~, dir~, capability~, store=has[0], other~),
+            Fault::new(
+              OneStore,
+              name~,
+              dir~,
+              capability~,
+              store=has[0],
+              other~,
+              lacks=[..requires, capability],
+            ),
           ])
-        None => Ok(plan(files, name, [..chosen, ..adding], adding~))
+        None if !lacks.is_empty() =>
+          Err([Fault::new(NeedsCapability, name~, dir~, capability~, lacks~)])
+        None => {
+          let plan = plan(files, name, [..chosen, ..adding], adding~)
+          let unintegrated = plan.left.filter(l => l.integrate)
+          if strict && !unintegrated.is_empty() {
+            return Err(
+              unintegrated.map(l => {
+                Fault::new(NeedsIntegration, name~, dir~, capability~, left=l)
+              }),
+            )
+          }
+          Ok(plan)
+        }
       }
     }
     _ => Err(faults)

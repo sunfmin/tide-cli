@@ -40,7 +40,12 @@ fn codes(findings : Array[@drift.Finding]) -> Array[String] {
 test "a tool fresh from tide-cli new has no drift" {
   let found = drift(fresh())
   assert_eq(found, [])
-  let answer = @drift.next(found, by="tide-cli test", all=false)
+  let (answer, exit) = @drift.next(
+    { findings: found, unchecked: [], },
+    by="tide-cli test",
+    all=false,
+  )
+  assert_eq(exit, 0)
   assert_eq(answer, {
     "by": "tide-cli test",
     "counts": {},
@@ -360,7 +365,10 @@ test "doctor answers each finding, each rule's count and what it left unchecked"
   files["help/help.mbt"] = files["help/help.mbt"] + "\n///|\nlet x = 1\n"
   let found = drift(files)
   assert_eq(codes(found), ["edited", "edited", "readme"])
-  let answer = @drift.doctor(found, unchecked=["agent_cli: unread"])
+  let answer = @drift.doctor({
+    findings: found,
+    unchecked: ["agent_cli: unread"],
+  })
   guard answer is Object(answer) else { fail(answer.stringify()) }
   assert_eq(answer.get("counts"), Some({ "edited": 2, "readme": 1 }))
   assert_eq(answer.get("unchecked"), Some(["agent_cli: unread"]))
@@ -384,7 +392,11 @@ test "next answers a task per rule, its fixes and files each once" {
   files["help/help.mbt"] = files["help/help.mbt"] + "\n///|\nlet x = 1\n"
   let found = drift(files)
   let edited = found.filter(f => f.rule == Edited)
-  let all = @drift.next(found, by="tide-cli test", all=true)
+  let (all, _) = @drift.next(
+    { findings: found, unchecked: [], },
+    by="tide-cli test",
+    all=true,
+  )
   guard all is Object(all) && all.get("tasks") is Some(Array(tasks)) else {
     fail(all.stringify())
   }
@@ -416,7 +428,8 @@ test "next answers a task per rule, its fixes and files each once" {
   )
   // Two findings with one fix and one file: each once.
   let twice = [found[2], found[2]]
-  guard @drift.next(twice, by="t", all=false) is Object(first) &&
+  guard @drift.next({ findings: twice, unchecked: [], }, by="t", all=false)
+    is (Object(first), _) &&
     first.get("task") is Some(Object(task)) else {
     fail("no task")
   }
@@ -426,4 +439,150 @@ test "next answers a task per rule, its fixes and files each once" {
     Some(Json::string("\{found[2].fix}; then run `./gate.sh` and commit")),
   )
   assert_eq(first.get("tasks"), None)
+}
+
+///|
+/// The tool `plans` with `chosen` added, as `tide-cli add` writes it.
+fn with_capabilities(chosen : Array[String]) -> Map[String, String] raise {
+  let files = fresh()
+  for c in chosen {
+    guard @skeleton.add(files, c, dir="plans") is Ok(plan) else {
+      fail("\{c} refused")
+    }
+    for w in plan.written {
+      files[w.path] = w.text
+    }
+  }
+  files
+}
+
+///|
+test "an edited file's fix writes the skeleton's with the capabilities the record holds" {
+  let files = with_capabilities(["jobs"])
+  for path in ["jobs/jobs.mbt", "core/core.mbt"] {
+    files[path] = files[path] + "// mine\n"
+  }
+  let found = drift(files)
+  assert_eq(codes(found), ["edited", "edited"])
+  for f in found {
+    assert_true(
+      f.fix.has_suffix(
+        "take the skeleton's back: running `tide-cli new plans --dir <scratch>`, then `tide-cli add db --dir <scratch>`, then `tide-cli add stream --dir <scratch>`, then `tide-cli add jobs --dir <scratch>` writes it at `<scratch>/\{f.files[0]}`",
+      ),
+      msg=f.fix,
+    )
+  }
+}
+
+///|
+test "an edited file's fix names no command where no record or no template says how the skeleton writes it" {
+  // No record: a capability's file is not written by `new` alone.
+  let files = with_capabilities(["jobs"])
+  files["jobs/jobs.mbt"] = files["jobs/jobs.mbt"] + "// mine\n"
+  files.remove(@skeleton.record_path)
+  let found = drift(files)
+  guard found.filter(f => f.rule == Edited) is [edited] else {
+    fail("not one edited")
+  }
+  assert_true(
+    edited.fix.has_suffix(
+      "no tide-cli.toml records the capabilities the tool chose, and `jobs/jobs.mbt` is a file of `jobs`, so no command writes it as the tool's skeleton would: record in `capabilities` each capability the tool chose, then ask again",
+    ),
+    msg=edited.fix,
+  )
+  // Its other files, current, are not called files no skeleton writes.
+  for f in found.filter(f => f.rule == Skeleton) {
+    assert_true(f.finding.contains(" record"), msg=f.finding)
+    assert_true(!f.fix.contains("delete"), msg=f.fix)
+  }
+  assert_true(found.length() > 1)
+  // A record without the capability whose file it is.
+  let files = with_capabilities(["db"])
+  files["db/db.mbt"] = files["db/db.mbt"] + "// mine\n"
+  files[@skeleton.record_path] = "name = \"plans\"\nskeleton = \{@skeleton.VERSION}\n"
+  guard drift(files).filter(f => f.rule == Edited) is [found] else {
+    fail("not one edited")
+  }
+  assert_true(found.fix.contains("`capabilities` holds no `db`"), msg=found.fix)
+  assert_true(!found.fix.contains("tide-cli new"), msg=found.fix)
+  // A file of a template this skeleton no longer has.
+  let files = fresh()
+  files["core/old.mbt"] = @skeleton.headed(
+      "core/old.mbt", "///|\nlet old = 1\n",
+    ) +
+    "// mine\n"
+  guard drift(files) is [found] else { fail("not one finding") }
+  assert_true(
+    found.fix.has_suffix(
+      "this tide-cli's skeleton writes no `core/old.mbt`, so no command writes it again",
+    ),
+    msg=found.fix,
+  )
+}
+
+///|
+test "next answers an incomplete scan's unchecked and why, apart from nothing to do, and exits 0 unless strict" {
+  let unread = "agent_cli: `git ls-remote` answered no commit"
+  for with_drift in [false, true] {
+    let files = fresh()
+    if with_drift {
+      files.remove("README.md")
+    }
+    let complete : @drift.Scan = { findings: drift(files), unchecked: [], }
+    let incomplete = { ..complete, unchecked: [unread], }
+    for all in [false, true] {
+      let (answer, exit) = @drift.next(incomplete, by="t", all~)
+      assert_eq(exit, 0)
+      guard answer is Object(answer) && answer.get("next") is Some(String(next)) else {
+        fail(answer.stringify())
+      }
+      // Its keys are a complete scan's: the reason is in `next` alone.
+      let (whole, _) = @drift.next(complete, by="t", all~)
+      assert_eq(Json::object(answer).object_keys(), whole.object_keys())
+      assert_true(next.contains("not checked: \{unread}"), msg=next)
+      assert_true(!next.contains("nothing to do"), msg=next)
+      // The tasks are the complete scan's: the same, as is their form.
+      guard whole is Object(whole) else { fail("") }
+      let key = if all { "tasks" } else { "task" }
+      assert_eq(answer.get(key), whole.get(key))
+      assert_eq(answer.get("counts"), whole.get("counts"))
+      assert_eq(whole.get("unchecked"), None)
+      // --strict: the same answer with `error`, and its own exit.
+      let (strict, exit) = @drift.next(incomplete, by="t", all~, strict=true)
+      assert_eq(exit, @drift.UNCHECKED)
+      assert_true(exit != 0 && exit != 1)
+      guard strict is Object(strict) else { fail("") }
+      assert_eq(
+        strict.get("error"),
+        Some(Json::string("the scan is incomplete: not checked: \{unread}")),
+      )
+      assert_eq(strict.get("unchecked"), Some([Json::string(unread)]))
+      strict.remove("error")
+      strict.remove("unchecked")
+      assert_eq(Json::object(strict), Json::object(answer))
+      // A complete scan under --strict answers and exits as without it.
+      assert_eq(
+        @drift.next(complete, by="t", all~, strict=true),
+        @drift.next(complete, by="t", all~),
+      )
+    }
+  }
+}
+
+///|
+test "a scan reads agent-cli's newest commit into the findings, or names it unchecked, and a tool's never" {
+  let files = fresh()
+  assert_eq(@drift.scan(files, newest_agent_cli=None).unchecked, [])
+  let scan = @drift.scan(files, newest_agent_cli=Some(Err("offline")))
+  assert_eq(scan.unchecked, ["agent_cli: offline"])
+  assert_eq(scan.findings, drift(files))
+}
+
+///|
+/// The keys of a JSON object, sorted; none of anything else.
+fn Json::object_keys(self : Json) -> Array[String] {
+  guard self is Object(object) else { return [] }
+  let keys = object.keys().collect()
+  keys.sort()
+  keys
 }

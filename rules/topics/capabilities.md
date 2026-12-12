@@ -1,7 +1,7 @@
 Every tool has the core; a database, a server, jobs, streams, sessions, operators and support are capabilities it chooses, and a tool that does not need one does not take it.
 
 - **The core**, in every tool: the pure packages, `handle` ([handle](help:handle)), the help, the gate, the fits (slimfit, truefit, docfit).
-- **The capabilities**: `db` ([database](help:database)), `postgres`, the same store on Postgres for many servers sharing one database ([database](help:database)), `serve` ([serve](help:serve)), `jobs` ([jobs](help:jobs)), `stream` ([streams](help:streams)), `session` ([sessions](help:sessions)), `operators` ([operators](help:operators)), `support` ([support](help:support)). A tool has one store, `db` or `postgres`, never both. `jobs` needs a store; `session` and `operators` need a store and `serve`; `support` needs a store, `serve`, `session` and `operators`.
+- **The capabilities**: `db` ([database](help:database)), `postgres`, the same store on Postgres for many servers sharing one database ([database](help:database)), `serve` ([serve](help:serve)), `jobs` ([jobs](help:jobs)), `stream` ([streams](help:streams)), `session` ([sessions](help:sessions)), `operators` ([operators](help:operators)), `support` ([support](help:support)). A tool has one store, `db` or `postgres`, never both. `jobs` brings `db` and `stream`; `session` and `operators` need `db` and `serve`; `support` needs `db`, `serve`, `session` and `operators`. So a tool on `postgres` has none of these four: `tide-cli add` refuses them `one_store`, naming the new tool to add them in, never `db` beside `postgres`.
 - The rules of the database, HTTP and listening hold only for a tool with a store or `serve`; a core tool has none of them.
 
 ## The libraries

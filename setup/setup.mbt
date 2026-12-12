@@ -35,6 +35,7 @@ pub impl ToJson for Answer with fn to_json(self) {
             "path": Json::string(l.path),
             "why": Json::string(l.why),
             "fix": Json::string(l.fix),
+            "integrate": Json::boolean(l.integrate),
           }),
         ),
       }
@@ -197,9 +198,15 @@ pub async fn upgrade(dir : String, dry_run~ : Bool) -> Answer {
 
 ///|
 /// What `upgrade` does to the tool at `dir`, with `capability` added
-/// (`@skeleton.add`).
-pub async fn add(capability : String, dir : String, dry_run~ : Bool) -> Answer {
-  apply(@skeleton.add(tool(dir), capability, dir~), dir~, dry_run~)
+/// (`@skeleton.add`); with `strict`, refused, writing nothing, where it
+/// would leave a file that needs integrating by hand.
+pub async fn add(
+  capability : String,
+  dir : String,
+  dry_run~ : Bool,
+  strict~ : Bool,
+) -> Answer {
+  apply(@skeleton.add(tool(dir), capability, dir~, strict~), dir~, dry_run~)
 }
 
 ///|

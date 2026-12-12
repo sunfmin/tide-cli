@@ -301,6 +301,7 @@ pub(all) enum Refusal {
   UnknownCapability
   OneStore
   NeedsCapability
+  NeedsIntegration
 }
 
 ///|
@@ -315,6 +316,7 @@ pub fn Refusal::all() -> Array[Refusal] {
     UnknownCapability,
     OneStore,
     NeedsCapability,
+    NeedsIntegration,
   ]
 }
 
@@ -329,6 +331,7 @@ pub impl @help.Table for Refusal with fn code(self) {
     UnknownCapability => "unknown_capability"
     OneStore => "one_store"
     NeedsCapability => "needs_capability"
+    NeedsIntegration => "needs_integration"
   }
 }
 
@@ -347,9 +350,11 @@ pub impl @help.Table for Refusal with fn help(self) {
     UnknownCapability =>
       "`add` names a capability tide-cli does not add yet: it adds {const:CAPABILITIES}; the others come each with its own layer (ADR 0001)."
     OneStore =>
-      "A tool has one store, `db` or `postgres`: `add` refuses what would give it the other, `jobs` (which brings `db`) among them."
+      "A tool has one store, `db` or `postgres`: `add` refuses what would give it the other, `jobs` (which brings `db`) among them, and what needs the other, `session`, `operators` and `support` (which need `db`) on `postgres`; its fix names what to add, in order, in a new tool, never the other store beside the one the tool has."
     NeedsCapability =>
       "`session` and `operators` need `db` and `serve`, and `support` all four, added first."
+    NeedsIntegration =>
+      "With `--strict`: a file of the skeleton's that the tool keeps as its own (its header deleted, or edited under it) is written otherwise with the capability, and does not hold that change: integrate it by hand as the fault's fix says, or run `add` without `--strict`, which leaves the file and names it under `left` with `\"integrate\": true`."
   }
 }
 
@@ -371,8 +376,11 @@ pub struct Fault {
 /// The fault of `refusal`, for the tool `name` at `dir`: whose record names
 /// the skeleton `recorded`, for `newer_skeleton`; to which `add` adds
 /// `capability`, for `unknown_capability`; which has the store `store` and
-/// would be given the store `other`, for `one_store`; which lacks `lacks`,
-/// that `capability` needs, for `needs_capability`.
+/// would be given the store `other`, by `capability` or the capabilities
+/// `lacks` it requires, in the order a new tool adds them, for `one_store`;
+/// which lacks `lacks`,
+/// that `capability` needs, for `needs_capability`; which keeps `left` as
+/// its own, for `needs_integration`.
 pub fn Fault::new(
   refusal : Refusal,
   name~ : String,
@@ -382,6 +390,7 @@ pub fn Fault::new(
   store~ : String = "",
   other~ : String = "",
   lacks~ : Array[String] = [],
+  left~ : Left = { path: "", why: "", fix: "", integrate: false, },
 ) -> Fault {
   let (message, fix) = match refusal {
     BadName =>
@@ -414,15 +423,26 @@ pub fn Fault::new(
         "`\{capability}` is no capability tide-cli adds: it adds \{added()}",
         "build the tool's own code for it until tide-cli's capabilities come, each with its layer (`tide-cli help capabilities`)",
       )
-    OneStore =>
+    OneStore => {
+      let gives = if lacks.contains(other) && other != capability {
+        "needs `\{other}`, which it would have to add"
+      } else {
+        "would give it `\{other}` as well"
+      }
       (
-        "`\{dir}` keeps its data in `\{store}`; `add \{capability}` would give it `\{other}` as well, and a tool has one store",
-        "keep `\{store}`, or make a new tool with `tide-cli new` and `tide-cli add \{other}` there",
+        "`\{dir}` keeps its data in `\{store}`; `add \{capability}` \{gives}, and a tool has one store",
+        "keep `\{dir}` as it is, on `\{store}` without `\{capability}`; or make a new tool for it in a directory outside this repository, `<dir>`, named `<name>`: run \{rebuilt("<name>", lacks, scratch="<dir>")}",
       )
+    }
     NeedsCapability =>
       (
         "`add \{capability}` needs \{listing(lacks.map(c => "`\{c}`"))}, which `\{dir}` has not chosen",
         "run \{lacks.map(c => "`tide-cli add \{c}`").join(", then ")}, then `tide-cli add \{capability}` again",
+      )
+    NeedsIntegration =>
+      (
+        "`add \{capability}` changes the skeleton's `\{dir}/\{left.path}`, which `\{name}` keeps as its own and which does not hold that change",
+        "\{left.fix}; then run `tide-cli add \{capability} --strict` again, or `tide-cli add \{capability}` to write the rest and leave it",
       )
   }
   { code: refusal, message, fix, }
