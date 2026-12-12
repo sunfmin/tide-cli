@@ -146,23 +146,21 @@ pub async fn slimfit(dir : String) -> Result[@drift.Slimfit, String] {
   let said = if err.trim() != "" { err.trim() } else { out.trim() }
   guard code == 0 else { return Err("`\{line}` exited \{code}: \{said}") }
   let parsed : Json? = Some(@json.parse(out)) catch { _ => None }
-  let findings = match parsed {
-    Some(Object(answer)) =>
-      match answer.get("findings") {
-        Some(Array(findings)) =>
-          findings.filter_map(f => {
-            guard f is Object(f) &&
-              f.get("kind") is Some(String(kind)) &&
-              f.get("what") is Some(String(what)) &&
-              f.get("fix") is Some(String(fix)) else {
-              return None
-            }
-            Some((kind, what, fix))
-          })
-        _ => return Err("`\{line}` answered no `findings`: \{said}")
-      }
-    _ => return Err("`\{line}` answered no JSON object: \{said}")
+  guard parsed is Some(Object(answer)) else {
+    return Err("`\{line}` answered no JSON object: \{said}")
   }
+  guard answer.get("findings") is Some(Array(findings)) else {
+    return Err("`\{line}` answered no `findings`: \{said}")
+  }
+  let findings = findings.filter_map(f => {
+    guard f is Object(f) &&
+      f.get("kind") is Some(String(kind)) &&
+      f.get("what") is Some(String(what)) &&
+      f.get("fix") is Some(String(fix)) else {
+      return None
+    }
+    Some((kind, what, fix))
+  })
   let restore : Map[String, String] = Map([])
   for path in [@drift.slimfit_config, @drift.slimfit_baseline] {
     if known(dir, path) is Some(command) {

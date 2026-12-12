@@ -169,46 +169,35 @@ let probes : Array[String] = [
 /// its program, or the step's words handed to another program) unless it
 /// prints them or asks the program its version.
 fn held(script : String, step : String) -> Held {
+  // Every step has a program and a subcommand, then any words it needs.
   let want = step.split(" ").map(w => w.to_owned()).collect()
+  let (tool, sub) = (want[0], want[1])
   let mut printed : String? = None
   let mut probed : String? = None
   let mut wrapped : String? = None
   for command in simple_commands(script) {
     let words = program(command)
-    guard !words.is_empty() else { continue }
+    guard words.length() > 1 else { continue }
     let line = words.join(" ")
     let first = basename(words[0])
-    if first == basename(want[0]) {
-      if words.length() >= want.length().min(2) &&
-        (want.length() < 2 || words[1] == want[1]) &&
-        want[2:].iter().all(w => words[2:].contains(w)) {
+    if first == basename(tool) {
+      if words[1] == sub && want[2:].iter().all(w => words[2:].contains(w)) {
         return Runs
       }
-      if words.length() > 1 && probes.contains(words[1]) {
-        if probed is None {
-          probed = Some(line)
-        }
+      if probes.contains(words[1]) && probed is None {
+        probed = Some(line)
       }
       continue
     }
-    let names = words.iter().any(w => w.contains(want[0])) &&
-      (want.length() < 2 || words.iter().any(w => w.contains(want[1])))
+    let names = words.iter().any(w => w.contains(tool)) &&
+      words.iter().any(w => w.contains(sub))
     if printers.contains(first) {
-      if names {
-        if printed is None {
-          printed = Some(line)
-        }
+      if names && printed is None {
+        printed = Some(line)
       }
-    } else if words[0].has_prefix("$") &&
-      want.length() > 1 &&
-      words.contains(want[1]) {
-      if wrapped is None {
-        wrapped = Some(line)
-      }
-    } else if names {
-      if wrapped is None {
-        wrapped = Some(line)
-      }
+    } else if (names || (words[0].has_prefix("$") && words.contains(sub))) &&
+      wrapped is None {
+      wrapped = Some(line)
     }
   }
   match (wrapped, printed, probed) {

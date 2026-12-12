@@ -179,25 +179,25 @@ pub fn findings(
   newest_agent_cli~ : String?,
   slimfit? : Slimfit,
 ) -> Array[Finding] {
-  checked(files, newest_agent_cli~, slimfit?, unverified=[])
+  checked(files, newest_agent_cli~, slimfit?, unchecked=[])
 }
 
 ///|
 /// The drift `findings` answers, each command it could not tell run or
-/// not, a custom wrapper, pushed to `unverified` with how to verify it.
+/// not, a custom wrapper, pushed to `unchecked` with how to verify it.
 fn checked(
   files : Map[String, String],
   newest_agent_cli~ : String?,
   slimfit? : Slimfit,
-  unverified~ : Array[String],
+  unchecked~ : Array[String],
 ) -> Array[Finding] {
   let found = []
   found.push_iter(skeleton_findings(files).iter())
-  found.push_iter(gate_findings(files, unverified).iter())
+  found.push_iter(gate_findings(files, unchecked).iter())
   if slimfit is Some(slimfit) {
     found.push_iter(slimfit_findings(files, slimfit).iter())
   }
-  found.push_iter(idle_findings(files, unverified).iter())
+  found.push_iter(idle_findings(files, unchecked).iter())
   found.push_iter(release_findings(files).iter())
   found.push_iter(binary_findings(files).iter())
   found.push_iter(document_findings(files).iter())
@@ -703,9 +703,7 @@ pub fn scan(
     }
     None => None
   }
-  let unverified = []
-  let findings = checked(files, newest_agent_cli=newest, slimfit?, unverified~)
-  unchecked.push_iter(unverified.iter())
+  let findings = checked(files, newest_agent_cli=newest, slimfit?, unchecked~)
   { findings, unchecked, }
 }
 

@@ -21,17 +21,13 @@ pub(all) struct Slimfit {
 }
 
 ///|
-/// The kinds of `slimfit doctor`'s findings that concern the repository's
-/// setup: the others (`host_busy`, `tool_missing`, `no_target`, …) concern
-/// the host it runs on or its remote, which no change to the tool fixes.
-let setup_kinds : Array[String] = ["no_config", "bad_config", "no_baseline"]
-
-///|
 /// slimfit not set up, as `slimfit doctor` judges it, each finding's fix
 /// taking back the file's last known version where git has one; a fresh
 /// `slimfit init` only where none was ever recorded, as the skeleton's
-/// `slimfit.toml` where there is none. Nothing is rebuilt here: each fix is
-/// a command for the tool's owner.
+/// `slimfit.toml` where there is none. Its other kinds (`host_busy`,
+/// `tool_missing`, `no_target`, …) concern the host or the remote, which no
+/// change to the tool fixes: none is a finding. Nothing is rebuilt here:
+/// each fix is a command for the tool's owner.
 fn slimfit_findings(
   files : Map[String, String],
   slimfit : Slimfit,
@@ -41,14 +37,18 @@ fn slimfit_findings(
     .get(path)
     .map(command => "take back its last known version: `\{command}`")
   }
+  // A baseline there but unreadable keeps slimfit's own fix.
   let baseline_fix = (slimfit_fix : String) => {
     restore(slimfit_baseline).unwrap_or(
-      "no version of it was ever recorded, so measure it: \{slimfit_fix}",
+      if slimfit.baseline {
+        slimfit_fix
+      } else {
+        "no version of it was ever recorded, so measure it: \{slimfit_fix}"
+      },
     )
   }
   slimfit.findings.filter_map(finding => {
     let (kind, what, fix) = finding
-    guard setup_kinds.contains(kind) else { None }
     let (path, fix) = match kind {
       "no_config" => {
         let config = restore(slimfit_config).unwrap_or(
@@ -69,15 +69,8 @@ fn slimfit_findings(
             None => fix
           },
         )
-      _ if slimfit.baseline =>
-        (
-          slimfit_baseline,
-          match restore(slimfit_baseline) {
-            Some(back) => back
-            None => fix
-          },
-        )
-      _ => (slimfit_baseline, baseline_fix(fix))
+      "no_baseline" => (slimfit_baseline, baseline_fix(fix))
+      _ => return None
     }
     Some({ rule: Slimfit, finding: "slimfit: \{what}", fix, files: [path], })
   })
