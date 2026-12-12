@@ -1,8 +1,11 @@
 // tide-cli's effects: `new` reads the target, writes the skeleton there and
 // runs the programs that set the tool up; `doctor` and `next` read a tool's
-// files and agent-cli's newest commit.
+// files, agent-cli's newest commit, and slimfit's setup as `slimfit doctor`
+// judges it and git remembers it.
 import {
   "sunfmin/tide-cli/skeleton",
+  "sunfmin/tide-cli/drift",
+  "moonbitlang/core/json",
   "moonbitlang/core/async/fs",
   "moonbitlang/core/async/process",
   "moonbitlang/core/env",

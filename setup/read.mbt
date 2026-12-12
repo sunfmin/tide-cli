@@ -82,3 +82,96 @@ pub async fn newest_agent_cli() -> Result[String, String] {
       )
   }
 }
+
+///|
+/// What `program args` answers run in `dir`: its exit code and stdout, or
+/// why it could not be run.
+async fn ran(
+  program : String,
+  args : Array[String],
+  dir : String,
+) -> Result[(Int32, String, String), String] {
+  let ran = @process.run(
+    program,
+    args,
+    cwd=dir,
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=_ => true,
+  ) catch {
+    error =>
+      return Err("`\{program} \{args.join(" ")}` could not be run: \{error}")
+  }
+  Ok((ran.exit_code, ran.stdout_text(), ran.stderr_text()))
+}
+
+///|
+/// The command that takes back the last version git knows of `path` in the
+/// repository at `dir`: from the index, where the file is gone and the
+/// index still holds it; from `HEAD`, where it holds it otherwise than the
+/// file; else from before the commit that deleted it. `None` where git
+/// never held it, or holds only what is there.
+async fn known(dir : String, path : String) -> String? {
+  let there = @fs.exists("\{dir}/\{path}")
+  let ok = async fn(args : Array[String]) -> Bool {
+    ran("git", args, dir) is Ok((0, _, _))
+  }
+  if !there && ok(["ls-files", "--error-unmatch", "--", path]) {
+    return Some("git checkout -- \{path}")
+  }
+  if ok(["cat-file", "-e", "HEAD:\{path}"]) {
+    if !there || !ok(["diff", "--quiet", "HEAD", "--", path]) {
+      return Some("git checkout HEAD -- \{path}")
+    }
+    return None
+  }
+  match ran("git", ["rev-list", "-1", "HEAD", "--", path], dir) {
+    Ok((0, out, _)) if out.trim() != "" =>
+      Some("git checkout \{out.trim()}^ -- \{path}")
+    _ => None
+  }
+}
+
+///|
+/// slimfit's setup in the tool's repository at `dir`: `slimfit doctor`'s
+/// findings, the judgement this reuses, the last known version git holds of
+/// `slimfit.toml` and of the baseline, and whether the baseline is there;
+/// or why `slimfit doctor` could not answer. It writes nothing.
+pub async fn slimfit(dir : String) -> Result[@drift.Slimfit, String] {
+  let line = "slimfit doctor --repo \{dir}"
+  let (code, out, err) = match ran("slimfit", ["doctor", "--repo", dir], dir) {
+    Ok(answer) => answer
+    Err(why) => return Err(why)
+  }
+  let said = if err.trim() != "" { err.trim() } else { out.trim() }
+  guard code == 0 else { return Err("`\{line}` exited \{code}: \{said}") }
+  let parsed : Json? = Some(@json.parse(out)) catch { _ => None }
+  let findings = match parsed {
+    Some(Object(answer)) =>
+      match answer.get("findings") {
+        Some(Array(findings)) =>
+          findings.filter_map(f => {
+            guard f is Object(f) &&
+              f.get("kind") is Some(String(kind)) &&
+              f.get("what") is Some(String(what)) &&
+              f.get("fix") is Some(String(fix)) else {
+              return None
+            }
+            Some((kind, what, fix))
+          })
+        _ => return Err("`\{line}` answered no `findings`: \{said}")
+      }
+    _ => return Err("`\{line}` answered no JSON object: \{said}")
+  }
+  let restore : Map[String, String] = Map([])
+  for path in [@drift.slimfit_config, @drift.slimfit_baseline] {
+    if known(dir, path) is Some(command) {
+      restore[path] = command
+    }
+  }
+  Ok({
+    findings,
+    restore,
+    baseline: @fs.exists("\{dir}/\{@drift.slimfit_baseline}"),
+  })
+}

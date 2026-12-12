@@ -63,7 +63,21 @@ async fn upgrade(args : @argparse.Matches, capability? : String) -> Unit {
     }
     None => @setup.upgrade(dir, dry_run~)
   }
-  @output.answer(ToJson::to_json(answer))
+  let json = ToJson::to_json(answer)
+  // What it never writes, slimfit's setup, named as still missing.
+  let json = match (answer, json) {
+    (Upgraded(_), Object(fields)) => {
+      let more = @drift.missing(@setup.read(dir), @setup.slimfit(dir))
+      if more is Object(more) {
+        for key, value in more {
+          fields[key] = value
+        }
+      }
+      Json::object(fields)
+    }
+    _ => json
+  }
+  @output.answer(json)
   if answer is Refused(_) {
     @env.exit(1)
   }
@@ -72,15 +86,16 @@ async fn upgrade(args : @argparse.Matches, capability? : String) -> Unit {
 ///|
 /// The scan of the tool `--dir` names, `.` when not given, which `doctor`
 /// and `next` both answer: agent-cli's newest commit read for tide-cli's
-/// own repository alone.
+/// own repository alone, and slimfit's setup as `slimfit doctor` judges it.
 async fn drift(args : @argparse.Matches) -> @drift.Scan {
-  let files = @setup.read(tool_dir(args))
+  let dir = tool_dir(args)
+  let files = @setup.read(dir)
   let newest = if @drift.is_tide_cli(files) {
     Some(@setup.newest_agent_cli())
   } else {
     None
   }
-  @drift.scan(files, newest_agent_cli=newest)
+  @drift.scan(files, newest_agent_cli=newest, slimfit=@setup.slimfit(dir))
 }
 
 ///|
