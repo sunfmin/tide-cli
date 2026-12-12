@@ -40,7 +40,12 @@ fn codes(findings : Array[@drift.Finding]) -> Array[String] {
 test "a tool fresh from tide-cli new has no drift" {
   let found = drift(fresh())
   assert_eq(found, [])
-  let answer = @drift.next(found, by="tide-cli test", all=false)
+  let (answer, exit) = @drift.next(
+    { findings: found, unchecked: [], },
+    by="tide-cli test",
+    all=false,
+  )
+  assert_eq(exit, 0)
   assert_eq(answer, {
     "by": "tide-cli test",
     "counts": {},
@@ -360,7 +365,10 @@ test "doctor answers each finding, each rule's count and what it left unchecked"
   files["help/help.mbt"] = files["help/help.mbt"] + "\n///|\nlet x = 1\n"
   let found = drift(files)
   assert_eq(codes(found), ["edited", "edited", "readme"])
-  let answer = @drift.doctor(found, unchecked=["agent_cli: unread"])
+  let answer = @drift.doctor({
+    findings: found,
+    unchecked: ["agent_cli: unread"],
+  })
   guard answer is Object(answer) else { fail(answer.stringify()) }
   assert_eq(answer.get("counts"), Some({ "edited": 2, "readme": 1 }))
   assert_eq(answer.get("unchecked"), Some(["agent_cli: unread"]))
@@ -384,7 +392,11 @@ test "next answers a task per rule, its fixes and files each once" {
   files["help/help.mbt"] = files["help/help.mbt"] + "\n///|\nlet x = 1\n"
   let found = drift(files)
   let edited = found.filter(f => f.rule == Edited)
-  let all = @drift.next(found, by="tide-cli test", all=true)
+  let (all, _) = @drift.next(
+    { findings: found, unchecked: [], },
+    by="tide-cli test",
+    all=true,
+  )
   guard all is Object(all) && all.get("tasks") is Some(Array(tasks)) else {
     fail(all.stringify())
   }
@@ -416,7 +428,8 @@ test "next answers a task per rule, its fixes and files each once" {
   )
   // Two findings with one fix and one file: each once.
   let twice = [found[2], found[2]]
-  guard @drift.next(twice, by="t", all=false) is Object(first) &&
+  guard @drift.next({ findings: twice, unchecked: [], }, by="t", all=false)
+    is (Object(first), _) &&
     first.get("task") is Some(Object(task)) else {
     fail("no task")
   }
@@ -505,4 +518,60 @@ test "an edited file's fix names no command where no record or no template says 
     ),
     msg=found.fix,
   )
+}
+
+///|
+test "next answers an incomplete scan's unchecked and why, apart from nothing to do, and exits 0 unless strict" {
+  let unread = "agent_cli: `git ls-remote` answered no commit"
+  for with_drift in [false, true] {
+    let files = fresh()
+    if with_drift {
+      files.remove("README.md")
+    }
+    let complete : @drift.Scan = { findings: drift(files), unchecked: [], }
+    let incomplete = { ..complete, unchecked: [unread], }
+    for all in [false, true] {
+      let (answer, exit) = @drift.next(incomplete, by="t", all~)
+      assert_eq(exit, 0)
+      guard answer is Object(answer) && answer.get("next") is Some(String(next)) else {
+        fail(answer.stringify())
+      }
+      assert_eq(answer.get("unchecked"), Some([Json::string(unread)]))
+      assert_eq(answer.get("error"), None)
+      assert_true(next.contains("not checked: \{unread}"), msg=next)
+      assert_true(!next.contains("nothing to do"), msg=next)
+      // The tasks are the complete scan's: the same, as is their form.
+      let (whole, _) = @drift.next(complete, by="t", all~)
+      guard whole is Object(whole) else { fail("") }
+      let key = if all { "tasks" } else { "task" }
+      assert_eq(answer.get(key), whole.get(key))
+      assert_eq(answer.get("counts"), whole.get("counts"))
+      assert_eq(whole.get("unchecked"), None)
+      // --strict: the same answer with `error`, and its own exit.
+      let (strict, exit) = @drift.next(incomplete, by="t", all~, strict=true)
+      assert_eq(exit, @drift.UNCHECKED)
+      assert_true(exit != 0 && exit != 1)
+      guard strict is Object(strict) else { fail("") }
+      assert_eq(
+        strict.get("error"),
+        Some(Json::string("the scan is incomplete: not checked: \{unread}")),
+      )
+      strict.remove("error")
+      assert_eq(Json::object(strict), Json::object(answer))
+      // A complete scan under --strict answers and exits as without it.
+      assert_eq(
+        @drift.next(complete, by="t", all~, strict=true),
+        @drift.next(complete, by="t", all~),
+      )
+    }
+  }
+}
+
+///|
+test "a scan reads agent-cli's newest commit into the findings, or names it unchecked, and a tool's never" {
+  let files = fresh()
+  assert_eq(@drift.scan(files, newest_agent_cli=None).unchecked, [])
+  let scan = @drift.scan(files, newest_agent_cli=Some(Err("offline")))
+  assert_eq(scan.unchecked, ["agent_cli: offline"])
+  assert_eq(scan.findings, drift(files))
 }

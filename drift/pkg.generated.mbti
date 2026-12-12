@@ -8,13 +8,17 @@ import {
 }
 
 // Values
-pub fn doctor(Array[Finding], unchecked~ : Array[String]) -> @json.Json
+pub const UNCHECKED : Int32 = 2
+
+pub fn doctor(Scan) -> @json.Json
 
 pub fn findings(Map[String, String], newest_agent_cli~ : String?) -> Array[Finding]
 
 pub fn is_tide_cli(Map[String, String]) -> Bool
 
-pub fn next(Array[Finding], by~ : String, all~ : Bool) -> @json.Json
+pub fn next(Scan, by~ : String, all~ : Bool, strict? : Bool) -> (@json.Json, Int32)
+
+pub fn scan(Map[String, String], newest_agent_cli~ : Result[String, String]?) -> Scan
 
 // Errors
 
@@ -47,6 +51,12 @@ pub(all) enum Rule {
 }
 pub fn Rule::all() -> Array[Self]
 pub impl @help.Table for Rule
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Scan {
+  findings : Array[Finding]
+  unchecked : Array[String]
+}
 
 // Type aliases
 

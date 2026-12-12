@@ -502,3 +502,42 @@ async test "tide-cli doctor's fix of an edited capability file, followed, writes
     }
   }
 }
+
+///|
+async test "tide-cli next answers what doctor left unchecked offline, exit 0, and --strict exits apart; a tool's own is never read" {
+  let root = scratch()
+  defer @async.protect_from_cancel(() => remove_scratch(root))
+  // tide-cli's own repository, agent-cli unreadable: offline.
+  let dir = "\{root}/tide-cli"
+  @fs.mkdir(dir)
+  @fs.write_text("\{dir}/moon.mod", "name = \"sunfmin/tide-cli\"\n")
+  @fs.write_text("\{dir}/.agent-cli-rev", "0".repeat(40) + "\n")
+  let offline = { "TIDE_CLI_AGENT_CLI": "\{root}/none" }
+  guard doctor(dir, env=offline).get("unchecked") is Some(Array([String(why)])) else {
+    fail("nothing unchecked")
+  }
+  let (code, out, err) = tide_cli(["next", "--all", "--dir", dir], env=offline)
+  assert_eq((code, err), (0, ""), msg=out)
+  let answer = object(out)
+  assert_eq(answer.get("unchecked"), Some([Json::string(why)]))
+  guard answer.get("next") is Some(String(next)) else { fail(out) }
+  assert_true(!next.contains("nothing to do"), msg=next)
+  assert_true(next.contains(why), msg=next)
+  assert_true(answer.get("tasks") is Some(Array(_)), msg=out)
+  let (code, out, _) = tide_cli(
+    ["next", "--all", "--strict", "--dir", dir],
+    env=offline,
+  )
+  assert_eq(code, @drift.UNCHECKED, msg=out)
+  assert_true(object(out).get("error") is Some(String(_)), msg=out)
+  // A tool's own: agent-cli is never read, so nothing is unchecked
+  // whatever agent-cli is, and --strict changes nothing.
+  let tool = fresh(root)
+  let (code, out, _) = tide_cli(
+    ["next", "--all", "--strict", "--dir", tool],
+    env=offline,
+  )
+  assert_eq(code, 0, msg=out)
+  assert_eq(object(out).get("unchecked"), None)
+  assert_eq(doctor(tool, env=offline).get("unchecked"), Some(Json::array([])))
+}

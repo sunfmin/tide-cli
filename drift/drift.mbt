@@ -563,13 +563,44 @@ fn agent_cli_findings(
 }
 
 ///|
+/// The exit of `next --strict` when the scan is incomplete: its own, apart
+/// from a refusal's 1.
+pub const UNCHECKED : Int32 = 2
+
+///|
+/// What one read of a tool found: its drift, and what it could not check,
+/// each with why. `doctor` and `next` answer the same scan.
+#derive(Eq, Debug)
+pub(all) struct Scan {
+  findings : Array[Finding]
+  unchecked : Array[String]
+}
+
+///|
+/// The scan of the tool whose repository holds `files`: its findings, and,
+/// for tide-cli's own, agent-cli's newest commit unchecked where
+/// `newest_agent_cli` could not be read (`Err` with why). A tool's own is
+/// never read: `None`.
+pub fn scan(
+  files : Map[String, String],
+  newest_agent_cli~ : Result[String, String]?,
+) -> Scan {
+  let (newest, unchecked) = match newest_agent_cli {
+    Some(Ok(commit)) => (Some(commit), [])
+    Some(Err(why)) => (None, ["agent_cli: \{why}"])
+    None => (None, [])
+  }
+  { findings: findings(files, newest_agent_cli=newest), unchecked, }
+}
+
+///|
 /// `doctor`'s answer: each finding, the count of each rule's, and what it
 /// could not check, each with why.
-pub fn doctor(findings : Array[Finding], unchecked~ : Array[String]) -> Json {
+pub fn doctor(scan : Scan) -> Json {
   {
-    "findings": Json::array(findings.map(ToJson::to_json)),
-    "counts": counts(findings, prefix=""),
-    "unchecked": Json::array(unchecked.map(Json::string)),
+    "findings": Json::array(scan.findings.map(ToJson::to_json)),
+    "counts": counts(scan.findings, prefix=""),
+    "unchecked": Json::array(scan.unchecked.map(Json::string)),
   }
 }
 
@@ -623,26 +654,48 @@ fn task(rule : Rule, findings : Array[Finding]) -> Json {
 }
 
 ///|
-/// `next`'s answer: the findings as tasks, in the form factorium's idle
-/// runs file, one per rule; `by` names what read them. With `all` every
-/// task, else the first.
-pub fn next(findings : Array[Finding], by~ : String, all~ : Bool) -> Json {
-  let tasks = grouped(findings).map(group => task(group.0, group.1))
+/// `next`'s answer, and its exit: the findings as tasks, in the form
+/// factorium's idle runs file, one per rule; `by` names what read them.
+/// With `all` every task, else the first. Where the scan is incomplete, its
+/// `next` says what was not checked and why, and `unchecked` names each;
+/// with `strict` it is also refused as a refusal is, `error`, and exits
+/// `UNCHECKED`. Otherwise it exits 0.
+pub fn next(
+  scan : Scan,
+  by~ : String,
+  all~ : Bool,
+  strict~ : Bool = false,
+) -> (Json, Int32) {
+  let tasks = grouped(scan.findings).map(group => task(group.0, group.1))
+  let missed = scan.unchecked.join("; ")
+  let next = match (tasks.is_empty(), scan.unchecked.is_empty()) {
+    (true, true) => "nothing to do: `tide-cli doctor` finds no drift"
+    (false, true) =>
+      "do each task by its steps, then check its accept and commit"
+    (true, false) =>
+      "no task found, but the scan is incomplete, so drift may be missed: not checked: \{missed}; run `tide-cli next` again once it can read them"
+    (false, false) =>
+      "do each task by its steps, then check its accept and commit; the scan is incomplete, so more drift may be missed: not checked: \{missed}"
+  }
   let answer : Map[String, Json] = {
     "by": Json::string(by),
-    "counts": counts(findings, prefix="drift-"),
-    "next": Json::string(
-      if tasks.is_empty() {
-        "nothing to do: `tide-cli doctor` finds no drift"
-      } else {
-        "do each task by its steps, then check its accept and commit"
-      },
-    ),
+    "counts": counts(scan.findings, prefix="drift-"),
+    "next": Json::string(next),
   }
   if all {
     answer["tasks"] = Json::array(tasks)
   } else {
     answer["task"] = if tasks.is_empty() { Json::null() } else { tasks[0] }
   }
-  Json::object(answer)
+  if scan.unchecked.is_empty() {
+    return (Json::object(answer), 0)
+  }
+  answer["unchecked"] = Json::array(scan.unchecked.map(Json::string))
+  if !strict {
+    return (Json::object(answer), 0)
+  }
+  answer["error"] = Json::string(
+    "the scan is incomplete: not checked: \{missed}",
+  )
+  (Json::object(answer), UNCHECKED)
 }
