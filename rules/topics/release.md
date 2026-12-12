@@ -41,7 +41,7 @@ What a tool's README tells its users, by platform. tide-cli writes no installer:
   - The wait is bounded: `RELEASE_WAIT_LIMIT` seconds from the cut's start, 2400 unless set, every run dispatched again within it. `[cut]`'s `limit` is longer, so the cut gives up by itself before factorium ends it.
   - What it asks GitHub, and what it undoes when it ends: "How the cut reads the tap's runs", below.
 - `release.sh publish <vX.Y.Z> <dir>`: what the workflow's publish job runs. It writes `SHA256SUMS` of `<dir>`'s archives, uploads them to the release `vX.Y.Z` when it is there or makes it when it is not, then publishes it. A release left a draft (its tag taken away by a cut before this one deleted the release first) is published again: an upload leaves a draft a draft, and no other repository's token sees one, so `sunfmin/homebrew-tap`'s mirror would wait for it until the next cut ran out of time. Neither step makes a tag origin lacks (`--verify-tag`).
-- `release.sh moon`: installs the moon `.moon-version` pins where `$HOME/.moon/bin` has none, for a CI runner.
+- `release.sh moon`: the toolchain `scripts/moon-path` names, installed where this host has none: it prints `moon version`, `moonc -v` and its `MOON_HOME`. `build`, `binary` and `dry` name the pair they built on.
 
 ## How the cut reads the tap's runs
 
@@ -57,22 +57,25 @@ A failing `gh run list` or `gh run view` is asked again within the limit. A cut 
 
 ## Trying a cut with nothing published
 
-`cut` reads no file but the repository's and runs every program from `PATH`, which the script starts with `$HOME/.moon/bin`. So a cut runs with nothing published when, with `HOME` a scratch directory, `$HOME/.moon/bin` holds stand-ins: `moon` (its `build` writing a `main.exe` that says `<name> $RELEASE_VERSION`), `gh` answering the calls above, `lipo` printing `arm64`, `ruby` that exits 0, and `date` and `sleep` sharing a clock file so the wait takes no real time; and the repository (`packaging/release.sh`, `scripts/version.sh`, `.moon-version`, `moon.mod`, one commit) has as `origin` a bare repository beside it. tide-cli's own `cmd/main/release_wbtest.mbt` is that harness, its `gh` stand-in playing a run green, red, never given a runner, cancelled or without jobs; copy its stand-ins rather than write new ones.
+`cut` reads no file but the repository's and runs every program from `PATH`, which `scripts/moon-path` starts with the toolchain's `bin`. Given a pair already held (`TIDE_CLI_MOON_HOME`, `TIDE_CLI_MOON`, `TIDE_CLI_MOONC`, the home's `moon version` and `moonc -v` printing the two), it asks the channel nothing. So a cut runs with nothing published when, with `HOME` a scratch directory, `$HOME/.moon/bin` is that home and holds stand-ins: `moon` (printing the pair's for `version`, its `build` writing a `main.exe` that says `<name> $RELEASE_VERSION`), `moonc` printing the pair's, `gh` answering the calls above, `lipo` printing `arm64`, `ruby` that exits 0, and `date` and `sleep` sharing a clock file so the wait takes no real time; and the repository (`packaging/release.sh`, `scripts/version.sh`, `scripts/moon-path`, `moon.mod`, one commit) has as `origin` a bare repository beside it. tide-cli's own `cmd/main/release_wbtest.mbt` is that harness, its `gh` stand-in playing a run green, red, never given a runner, cancelled or without jobs; copy its stand-ins rather than write new ones.
 
 ## The version
 
 A release's version is its tag's: `build` stamps it, and `moon.mod` is not edited. Any other build says `X.Y.Z+<commits>.g<commit>[.dirty]`, `X.Y.Z` from `moon.mod` ([every-tool](help:every-tool)).
 
-## The toolchain, and installing it by hand
+## The toolchain
 
-The toolchain has two names. `.moon-version` holds moon's, what `moon version` prints: `{const:MOON}`. MoonBit's installer at `cli.moonbitlang.com` takes moonc's, what `moonc -v` prints: `{const:MOONC}`, `MOONC` in the script. Given moon's (`0.1.…`) it finds nothing: `https://cli.moonbitlang.com/binaries/<version>/moonbit-<os>-<arch>.tar.gz` and `…/cores/core-<version>.tar.gz` answer 403, so encode `+` as `%2B` when asking them by hand.
+A tool builds on MoonBit's default channel's newest toolchain, whatever it is when the build starts: no file pins a version, and none is moved by hand. `scripts/moon-path`, which `tide-cli new` writes and `tide-cli upgrade` keeps, is the one place that names it. Sourced (`. scripts/moon-path`) at the start of the gate, `slow.sh`, `release.sh`, `[idle]` and a CI job, it:
 
-To install it where the gate looks, `$HOME/.moon/bin`, on a host with none there, run `packaging/release.sh moon` in a tool's repository: it installs `MOONC`, runs `moon update`, and fails unless `moon version` says what `.moon-version` holds. By hand, on macOS or Linux, that is:
+1. reads `https://cli.moonbitlang.com/version.json`, which names the channel's `moon` and `moonc` (`--dev` and nightly builds are other channels, never read);
+2. uses `$HOME/.moon` when its `moon version` and `moonc -v` print exactly that pair, else `<root>/<moonc version>`, `<root>` being `${XDG_DATA_HOME:-$HOME/.local/share}/tide-cli/moon` (`TIDE_CLI_MOON_ROOT` sets another);
+3. with neither, downloads that version's archive and core by their exact version, checks the archive's sha256 against the channel's, bundles the core and checks the pair, all in a staging directory under `<root>/.stage`, and only then names it `<root>/<moonc version>` with a link (on Windows, a rename). A download cut off, an install killed, or two at once never leave a half toolchain under that name, and never touch another;
+4. puts its `bin` first on `PATH`, sets `MOON_HOME`, and exports the pair as `TIDE_CLI_MOON`, `TIDE_CLI_MOONC` and `TIDE_CLI_MOON_HOME`: sourced again under them (`release.sh` under the gate, a CI job's later steps), it keeps that pair and asks nothing, so one run builds on one toolchain however the channel moves meanwhile.
 
-```sh
-curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s '{const:MOONC}'
-```
+When the channel cannot be read, or the install fails, it says why and the run fails: it never builds on an older toolchain in its place. A toolchain installed stays, beside every other, `$HOME/.moon` among them, which it never changes: a repository still pinning its own reads that one as before. Asking the channel costs a second; a first build on a new version, the download and the core's bundling, about 30. A staging directory an install left when killed is not cleaned up: delete `<root>/.stage` when no build runs. `tide-cli --help` and `--version` read no channel.
 
-(Windows: `install/powershell.ps1`, with `MOONBIT_INSTALL_VERSION` set to it.) The installer appends to the shell's rc files; the script gives it a `HOME` of its own to keep them as they are.
+A tool made by an older tide-cli, whose gate held `moon version` to its `.moon-version`, follows the channel in one change of its own, keeping every file it owns:
 
-Moving `.moon-version` moves `MOONC` in the script too, the same toolchain by its compiler's version: `dry` fails while the two differ. The script is the skeleton's, so a tool moves both by `tide-cli upgrade`, then `.moon-version` as a new tool's seed has it (`tide-cli upgrade --help`).
+1. `tide-cli upgrade`: it rewrites `scripts/moon-path`, `gate.sh` and `packaging/release.sh` and each other file still the skeleton's; a file the tool owns or edited under its header it leaves, naming it under `left`, whose fix shows how to compare it with the skeleton's.
+2. Delete `.moon-version`, a seed `upgrade` never writes: nothing reads it now, and `tide-cli doctor` names it. A `gate.sh` the tool owns still reads it: take the skeleton's toolchain lines into it, `. scripts/moon-path` and the line naming the pair, in place of its check (`doctor` names it until then).
+3. Run the gate: `moon prove` and `--deny-warn` on the newest compiler are part of the move.

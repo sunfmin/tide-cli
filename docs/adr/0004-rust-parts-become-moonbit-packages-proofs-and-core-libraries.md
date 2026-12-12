@@ -1,6 +1,6 @@
 # Rust parts become MoonBit packages, proofs and core libraries
 
-Each part of an agent-cli tool has a MoonBit form, on moon 0.1.20261126 (moonc v1.0.0-rc1, `.moon-version`):
+Each part of an agent-cli tool has a MoonBit form, on moon 0.1.20261126 (moonc v1.0.0-rc1, `.moon-version` then; what `moon prove` cannot read, below and in ADR 0007 and 0010, was checked again on 0.1.20261207, moonc v1.0.0-rc2, and still holds):
 
 - **Pure crates** become pure packages, each with `"proof-enabled": true`, checked by `moon prove` (why3 with z3, cvc5 or alt-ergo).
 - **The effect crate** becomes one package holding `handle(Request) -> Answer`; **the thin binary** is `cmd/main`.

@@ -34,10 +34,20 @@ jobs:
         # PATH as the host writes it: on Windows `C:\...`, which the programs
         # the tests start search by, not Git Bash's `/c/...`.
         run: |
-          packaging/release.sh moon
+          # MoonBit's default channel's toolchain, found or installed by
+          # scripts/moon-path; its pair held for every later step, so one
+          # run builds and tests on one toolchain however the channel moves.
+          . scripts/moon-path
+          echo "$TIDE_CLI_MOON, moonc $TIDE_CLI_MOONC"
+          {
+            echo "TIDE_CLI_MOON=$TIDE_CLI_MOON"
+            echo "TIDE_CLI_MOONC=$TIDE_CLI_MOONC"
+            echo "TIDE_CLI_MOON_HOME=$TIDE_CLI_MOON_HOME"
+            echo "MOON_HOME=$MOON_HOME"
+          } >>"$GITHUB_ENV"
           case "$RUNNER_OS" in
-          Windows) cygpath -w "$HOME/.moon/bin" ;;
-          *) echo "$HOME/.moon/bin" ;;
+          Windows) cygpath -w "$MOON_HOME/bin" ;;
+          *) echo "$MOON_HOME/bin" ;;
           esac >> "$GITHUB_PATH"
       - name: postgres
         # postgres/'s tests start a throwaway cluster with the `initdb` and

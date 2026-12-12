@@ -2,7 +2,7 @@
 
 agent-cli's MoonBit version: the rules and the generator for command-line tools written in MoonBit, read first by an AI agent. What it holds and the order it is built in: `docs/adr/`, from ADR 0001.
 
-- **Toolchain:** the gate runs the moon at `$HOME/.moon/bin` and fails unless `moon version` prints what `.moon-version` holds. Moving the toolchain is a change of its own: update `.moon-version` in the same commit that makes the code pass on the new version.
+- **Toolchain:** MoonBit's default channel's newest, resolved each run by `scripts/moon-path` (ADR 0021): every script that runs moon sources it first, and so does a shell you run moon in by hand (`. scripts/moon-path`). No file pins a version.
 - **`./gate.sh` is "may land".** Format, check with warnings denied, tests and a release build, all for native, then docfit and truefit.
 - **`./slow.sh` is the slow gate, run at promotion:** cmd/main's tests with the tools they write each gated whole, which gate.sh's run leaves out (`TIDE_CLI_TOOL_GATES`), and `truefit model`.
 - **The tests run under slimfit:** the gate runs `slimfit check` in place of `moon test`, held to `.slimfit/baseline.json`. Mutants run at promotion, picked by a second agent, none at a landing (`mutants_target`, `slimfit help factorium`).

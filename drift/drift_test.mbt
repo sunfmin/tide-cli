@@ -152,17 +152,12 @@ test "each step gate.sh lacks is a finding of its own" {
 }
 
 ///|
-test "the moon unpinned: no .moon-version, or gate.sh not holding moon to it" {
-  let files = fresh()
-  files.remove(".moon-version")
-  let found = drift(files)
-  assert_eq(codes(found), ["toolchain"])
-  assert_eq(found[0].files, [".moon-version"])
+test "the toolchain not followed: gate.sh not sourcing scripts/moon-path, or a .moon-version nothing reads" {
   let files = fresh()
   own(files, "gate.sh", gate => {
     gate
     .split("\n")
-    .filter(line => !line.contains(".moon-version"))
+    .filter(line => line != ". scripts/moon-path")
     .collect()
     .join("\n")
   })
@@ -170,8 +165,28 @@ test "the moon unpinned: no .moon-version, or gate.sh not holding moon to it" {
   assert_eq(codes(found), ["toolchain"])
   assert_eq(
     found[0].finding,
-    "`gate.sh` does not hold `moon version` to `.moon-version`",
+    "`gate.sh` does not source `scripts/moon-path`, which names the toolchain",
   )
+  // A gate the tool owns, still holding moon to an older skeleton's pin.
+  let files = fresh()
+  own(files, "gate.sh", gate => {
+    gate.replace(
+      old=". scripts/moon-path\n",
+      new=". scripts/moon-path\n[ \"$(moon version)\" = \"$(cat .moon-version)\" ]\n",
+    )
+  })
+  let found = drift(files)
+  assert_eq(codes(found), ["toolchain"])
+  assert_eq(
+    found[0].finding,
+    "`gate.sh` reads `.moon-version`: it holds moon to a pin, not to the toolchain `scripts/moon-path` names",
+  )
+  // An older skeleton's pin, the tool's own: the gate no longer reads it.
+  let files = fresh()
+  files[".moon-version"] = "moon 0.1.20261126 (ccd306a 2026-11-26)\n"
+  let found = drift(files)
+  assert_eq(codes(found), ["toolchain"])
+  assert_eq(found[0].files, [".moon-version"])
 }
 
 ///|

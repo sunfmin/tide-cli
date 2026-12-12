@@ -1,7 +1,7 @@
 ///|
 /// The skeleton's version: what a file's header records, so `upgrade` can
 /// tell which skeleton wrote it.
-pub const VERSION : Int32 = 20
+pub const VERSION : Int32 = 21
 
 ///|
 /// The header's words, before the version and the hash.
@@ -40,15 +40,14 @@ let t_record : String =
 /// `{{name}}` the tool's name, who writes it, and the capability that needs
 /// it, empty for every tool, `store` for either store. A capability's files are written by `add`. tide-cli's own help and
 /// output packages, its `scripts/version.sh`, its `packaging/release.sh`,
-/// its `.github/workflows/release.yml` and its `.moon-version` are copied as
-/// they are: the new tool's binary is built, stamped and released as
-/// tide-cli's is, at the moon tide-cli is.
+/// its `.github/workflows/release.yml` and its `scripts/moon-path` are copied
+/// as they are: the new tool's binary is built, stamped and released as
+/// tide-cli's is, on the toolchain tide-cli's is.
 let files_table : Array[(String, String, Kind, String)] = [
   ("moon.mod", t_moon_mod, Seed, ""),
-  (".moon-version", v__moon_version, Seed, ""),
   (".gitignore", t_gitignore, Seed, ""),
   ("gate.sh", t_gate_sh, Skeleton, ""),
-  ("scripts/moon-path", t_scripts_moon_path, Skeleton, ""),
+  ("scripts/moon-path", v_scripts_moon_path, Skeleton, ""),
   ("scripts/version.sh", v_scripts_version_sh, Skeleton, ""),
   ("packaging/release.sh", v_packaging_release_sh, Skeleton, ""),
   (
@@ -476,13 +475,6 @@ pub fn findings(name : String) -> Array[(String, String)] {
       "say it in a sentence or two in each, and in the manual's text in cmd/main/main.mbt",
     ),
   ]
-}
-
-///|
-/// The moon the new tool's gate runs, as `moon version` prints it: the one
-/// tide-cli's own `.moon-version` pins.
-pub fn moon_version() -> String {
-  v__moon_version.trim().to_owned()
 }
 
 ///|

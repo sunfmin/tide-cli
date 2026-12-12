@@ -10,7 +10,7 @@ On MoonBit's native target each capability but `support` rests on one library, p
 
 - `db`: `moonbitstack/moonsqlite@0.4.3`, SQLite vendored, so no host library is needed.
 - `postgres`: `moonbit-community/postgres@0.1.4`, a pure MoonBit async client and pool.
-- `serve`: `moonbitlang/async`'s `http` server and client, which the moon `.moon-version` pins ships in its core: no module to pin.
+- `serve`: `moonbitlang/async`'s `http` server and client, which the toolchain ships in its core: no module to pin.
 - `jobs`: a row in the store, its runner a process of `moonbitlang/async`'s `process`.
 - `stream`: one JSON line per event over `moonbitlang/async`'s HTTP and stdout.
 - `session`, `operators`: `moonbitlang/x`'s `jwt` and `crypto`, and core's `env.rand`.

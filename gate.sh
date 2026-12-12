@@ -4,11 +4,11 @@
 set -eu
 cd "$(dirname "$0")"
 start=$(date +%s)
+# The toolchain MoonBit's default channel offers now: scripts/moon-path
+# finds or installs it, and fails unless it prints exactly the pair the
+# channel names. Every step below runs on that one pair, named first.
 . scripts/moon-path
-
-want=$(cat .moon-version)
-have=$(moon version)
-[ "$have" = "$want" ] || { echo "gate: moon is '$have', .moon-version pins '$want'" >&2; exit 1; }
+echo "gate: $TIDE_CLI_MOON, moonc $TIDE_CLI_MOONC" >&2
 
 moon fmt --check
 moon check --deny-warn --target native

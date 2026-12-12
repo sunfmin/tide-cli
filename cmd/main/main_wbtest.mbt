@@ -245,13 +245,22 @@ async test "a new tool's idle line finds moon under the daemon's PATH, which has
       permission=0o755,
     )
   }
-  let home = @env.get_env_var("HOME").unwrap_or("")
+  let env = {
+    "HOME": @env.get_env_var("HOME").unwrap_or(""),
+    "PATH": "\{stubs}:/usr/bin:/bin",
+  }
+  // The pair the gate holds, so scripts/moon-path asks no channel again.
+  for name in ["TIDE_CLI_MOON", "TIDE_CLI_MOONC", "TIDE_CLI_MOON_HOME"] {
+    if @env.get_env_var(name) is Some(value) {
+      env[name] = value
+    }
+  }
   let ran = @process.run(
     "/bin/sh",
     ["-c", idle_tasks(dir)],
     cwd=dir,
     inherit_env=false,
-    extra_env={ "HOME": home, "PATH": "\{stubs}:/usr/bin:/bin" },
+    extra_env=env,
     stdout=Collect,
     stderr=Collect,
     accepted_exit_code=_ => true,

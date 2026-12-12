@@ -72,7 +72,9 @@ async fn target(dir : String) -> @skeleton.Refusal? {
 
 ///|
 /// Writes the tool `name` into `dir`, a directory missing or empty, then
-/// runs `git init`, `slimfit init`, `docfit init` and `truefit promise` there and stages
+/// runs `git init`, `scripts/moon-path` (finding, or installing, the
+/// toolchain its gate builds with), `slimfit init`, `docfit init` and
+/// `truefit promise` there and stages
 /// every file; with `dry_run`, writes and runs nothing. It refuses, naming
 /// every fault at once and writing nothing, for a bad name or a target it
 /// may not write into.
@@ -90,7 +92,6 @@ pub async fn new(name : String, dir~ : String, dry_run~ : Bool) -> Answer {
   let files = @skeleton.files(name)
   let written = files.map(file => "\{dir}/\{file.0}")
   let findings = @skeleton.findings(name)
-  findings.push_iter(moon_findings().iter())
   if dry_run {
     return New(written~, findings~)
   }
@@ -110,6 +111,7 @@ pub async fn new(name : String, dir~ : String, dry_run~ : Bool) -> Answer {
     step in [
       ["git", "init", "--quiet", "--initial-branch=main"],
       ["git", "add", "--all"],
+      ["sh", "-c", ". scripts/moon-path"],
       ["slimfit", "init"],
       ["docfit", "init"],
       ["truefit", "promise"],
@@ -158,32 +160,6 @@ async fn run(step : Array[String], dir : String) -> (String, String)? {
   } else {
     let said = ran.stderr_text().trim().to_owned()
     Some(("`\{line}` exited \{ran.exit_code}: \{said}", fix))
-  }
-}
-
-///|
-/// What the new tool's gate needs of moon that this machine lacks: the moon
-/// at `$HOME/.moon/bin`, at the version `.moon-version` pins.
-async fn moon_findings() -> Array[(String, String)] {
-  let want = @skeleton.moon_version()
-  let home = @env.get_env_var("HOME").unwrap_or("~")
-  let moon = "\{home}/.moon/bin/moon"
-  let fix = "install moon `\{want}` at $HOME/.moon/bin (`moon upgrade`, or https://www.moonbitlang.com/download)"
-  let have = @process.run(moon, ["version"], stdout=Collect, stderr=Collect, accepted_exit_code=_ => {
-    true
-  }) catch {
-    _ =>
-      return [("this machine has no moon at \{moon}, which the gate runs", fix)]
-  }
-  if have.stdout_text().trim() == want {
-    []
-  } else {
-    [
-      (
-        "the gate runs moon `\{want}`, and \{moon} is `\{have.stdout_text().trim()}`",
-        fix,
-      ),
-    ]
   }
 }
 

@@ -71,8 +71,8 @@ test "the name fills every template and seeds and the record are not headed" {
     )
     let headed = file.1.contains(@skeleton.mark)
     let unheaded = [
-      "moon.mod", ".moon-version", ".gitignore", "factorium.toml", "slimfit.toml",
-      "truefit.toml", "README.md", "skills/plans/SKILL.md", "tide-cli.toml", "core/migrations.mbt",
+      "moon.mod", ".gitignore", "factorium.toml", "slimfit.toml", "truefit.toml",
+      "README.md", "skills/plans/SKILL.md", "tide-cli.toml", "core/migrations.mbt",
     ].contains(file.0)
     assert_eq((file.0, headed), (file.0, !unheaded))
     assert_eq((file.0, file.2), (file.0, file.0.has_suffix(".sh")))
@@ -105,7 +105,7 @@ async test "every template under templates/ is written" {
     }
   })
   assert_eq(missing, [])
-  assert_eq(seen, 19)
+  assert_eq(seen, 18)
 }
 
 ///|
@@ -594,22 +594,23 @@ async test "new writes the release workflow: tide-cli's own, which reads the too
 }
 
 ///|
-test "one file names where moon is, and the gate, truefit and the idle line source it" {
+async test "one file names the toolchain, tide-cli's own, and the gate, release.sh, truefit and the idle line source it" {
   let files = @skeleton.files("plans")
   let text = (path : String) => {
     files.iter().find_first(f => f.0 == path).map(f => f.1).unwrap_or("")
   }
-  // packaging/release.sh, tide-cli's own as it is, installs moon there on
-  // the tap's runner, which has none.
-  let naming = files.filter(f => {
-    f.1.contains(".moon/bin") && f.0 != "packaging/release.sh"
-  })
+  let naming = files.filter(f => f.1.contains("cli.moonbitlang.com"))
   assert_eq(naming.map(f => f.0), ["scripts/moon-path"])
-  // Sourced, never run: headed as a shell script is, not executable.
-  guard @skeleton.unheaded(naming[0].0, naming[0].1) is Some(_) else {
+  // Sourced, never run: headed as a shell script is, not executable; its
+  // body tide-cli's own, the one resolver every tool runs.
+  guard @skeleton.unheaded(naming[0].0, naming[0].1) is Some((_, body)) else {
     fail(naming[0].1)
   }
+  assert_eq(body, @fs.read_text("scripts/moon-path"))
   assert_true(!naming[0].2)
+  assert_true(
+    text("packaging/release.sh").contains("\n    . scripts/moon-path\n"),
+  )
   assert_true(text("gate.sh").contains("\n. scripts/moon-path\n"))
   assert_true(
     text("truefit.toml").contains("\ntests = \". scripts/moon-path && moon "),
