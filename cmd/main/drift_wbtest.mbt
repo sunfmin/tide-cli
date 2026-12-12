@@ -144,7 +144,7 @@ async test "tide-cli doctor finds each step gate.sh lacks" {
       ("slimfit check", "slimfit check"),
       ("moon build --release", "moon build --target native --release"),
       ("docfit check", "docfit check"),
-      ("truefit contract", "truefit contract"),
+      ("truefit check", "truefit check"),
     ] {
     let root = scratch()
     defer @async.protect_from_cancel(() => remove_scratch(root))

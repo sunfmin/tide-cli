@@ -613,7 +613,7 @@ async test "one file names the toolchain, tide-cli's own, and the gate, release.
   )
   assert_true(text("gate.sh").contains("\n. scripts/moon-path\n"))
   assert_true(
-    text("truefit.toml").contains("\ntests = \". scripts/moon-path && moon "),
+    text("truefit.toml").contains("\ntests = \"scripts/test-names.sh\"\n"),
   )
   assert_true(
     text("factorium.toml").contains(

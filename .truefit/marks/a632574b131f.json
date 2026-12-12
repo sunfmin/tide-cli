@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "**Nothing half-made**: an install is built in a staging directory and named only once whole, by a link that fails when another named it first.",
+  "source": "docs/adr/0021-a-tool-builds-on-moonbit-s-newest-toolchain-resolved-each-run.md:9"
+}

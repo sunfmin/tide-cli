@@ -38,6 +38,7 @@ pub(all) enum Rule {
   Skeleton
   Gate
   GateStep
+  Tests
   Toolchain
   Release
   Doctor

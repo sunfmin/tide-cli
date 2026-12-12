@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**The default channel only**: `--dev` and nightly are opt-in channels.",
+  "source": "docs/adr/0021-a-tool-builds-on-moonbit-s-newest-toolchain-resolved-each-run.md:11",
+  "why": "names the channel the resolver reads, MoonBit's default; that --dev and nightly are opt-in is MoonBit's, nothing tide-cli's run decides"
+}

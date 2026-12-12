@@ -7,14 +7,16 @@ import {
   "moonbitlang/core/async",
   "moonbitlang/core/async/fs",
   "moonbitlang/core/async/process",
+  "moonbitlang/core/json",
 } for "test"
 
 // What `tide-cli new` writes, embedded when the package is built: each
 // template under templates/, tide-cli's own help and output packages, which
 // the new tool's binary is built on, its release script and workflow, its runtimes of `db`, `postgres`,
 // `serve`, `stream`, `jobs`, `session`, `operators` and `support`, its
-// scripts/moon-path, which names the toolchain, and moon.mod, whose imports
-// pin each capability's modules.
+// scripts/moon-path, which names the toolchain, its scripts/test-names.sh,
+// which lists the tests for truefit, and moon.mod, whose imports pin each
+// capability's modules.
 
 options(
   "pre-build": [
@@ -152,6 +154,11 @@ options(
       "input": "../.github/workflows/release.yml",
       "output": "embedded_v__github_workflows_release_yml.mbt",
       "command": ":embed -i $input -o $output --name v__github_workflows_release_yml",
+    },
+    {
+      "input": "../scripts/test-names.sh",
+      "output": "embedded_v_scripts_test_names_sh.mbt",
+      "command": ":embed -i $input -o $output --name v_scripts_test_names_sh",
     },
     {
       "input": "../scripts/moon-path",

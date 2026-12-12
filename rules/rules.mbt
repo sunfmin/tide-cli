@@ -241,6 +241,7 @@ pub fn manual() -> @help.Help[Command] {
     .table("rule", @drift.Rule::all())
     .constant("MAX_NAME", @skeleton.max_name())
     .constant("SKELETON", @skeleton.VERSION)
+    .constant("TRUEFIT", @skeleton.TRUEFIT)
     .constant("CAPABILITIES", @skeleton.added())
     .constant("UNCHECKED", @drift.UNCHECKED)
   for topic in topics() {
@@ -304,7 +305,7 @@ let new_text : String =
   #|
   #|It also writes seeds, the tool's own from the start, never headed: `moon.mod`, `.gitignore`, `factorium.toml` (`[gate]` running `./gate.sh` with docfit's baseline `regenerated`, `[idle]` running the fits' and `tide-cli next --all`, and `[cut]` releasing `sunfmin/tap/<name>`), `slimfit.toml`, `truefit.toml`, `README.md` and `skills/<name>/SKILL.md`, which sends an agent to `<name> --help`.
   #|
-  #|Then, in `--dir`, it runs `git init` (branch `main`), `. scripts/moon-path` (which finds, or downloads and installs, the toolchain its gate builds on), `slimfit init`, `docfit init` and `truefit promise`, and stages every file, committing none. It takes no step outside the machine but that toolchain's download: no push, no repository, no factorium checkout. Run the tool's `./gate.sh` next, then add its commands by the pattern of `doctor`.
+  #|Then, in `--dir`, it runs `git init` (branch `main`), `. scripts/moon-path` (which finds, or downloads and installs, the toolchain its gate builds on), `slimfit init`, `docfit init` and `truefit check`, and stages every file, committing none. It takes no step outside the machine but that toolchain's download: no push, no repository, no factorium checkout. Run the tool's `./gate.sh` next, then add its commands by the pattern of `doctor`.
   #|
   #|It answers `{"written": ["<dir>/moon.mod", …], "findings": [{"finding": "…", "fix": "…"}]}`: every file it wrote, and what the new tool still lacks, each with its fix: the README and the skill to fill in; the toolchain `scripts/moon-path` could not find or install (its gate builds on MoonBit's default channel's newest, [release](help:release)); and each program it ran that failed or is missing, with what to run by hand. With `--dry-run` it writes nothing and runs none of the programs, and answers the same but for what they would find.
   #|

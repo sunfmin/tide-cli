@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**Toolchain:** MoonBit's default channel's newest, resolved each run by `scripts/moon-path` (ADR 0021): every script that runs moon sources it first, and so does a shell you run moon in by hand (`. scripts/moon-path`). No file pins a version.",
+  "source": "CLAUDE.md:5",
+  "why": "an instruction to whoever runs moon in this repo; ADR 0021 holds the decision and its promises"
+}

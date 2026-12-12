@@ -2,8 +2,9 @@
 # with the test that checks it (`truefit --help`).
 [promises]
 sources = ["CLAUDE.md", "docs/adr/*.md"]
-# moon test -v prints `[module] test <file>:<line> ("<name>") ok` for each test.
-tests = ". scripts/moon-path && moon test --target native -v 2>&1 | sed -n 's/.*(\"\\(.*\\)\") ok$/\\1/p'"
+# The suite's test names, read from the sources (scripts/test-names.sh),
+# as the skeleton's truefit.toml lists a tool's.
+tests = "scripts/test-names.sh"
 
 # A job's lease, modelled; its simulation is the second half of `[sim]`.
 [[model]]
@@ -363,3 +364,29 @@ name = "next-answers-doctor-s-scan-whole"
 says = "`doctor` and `next` answer one scan. Where it is incomplete, `next` says what was not checked and why in its `next`, its keys and exit 0 as ever; `next --strict` adds `unchecked` and `error` and exits 2"
 source = "docs/adr/0020-add-doctor-and-next-say-what-is-left-undone-and-strict-refuses-it.md:14"
 check = ["test next answers an incomplete scan's unchecked and why, apart from nothing to do, and exits 0 unless strict", "test tide-cli next answers what doctor left unchecked offline, exit 0, and --strict exits apart; a tool's own is never read"]
+
+[[promise]]
+name = "a-toolchain-is-the-channel-s-pair-exactly"
+says = "a toolchain is used only when it prints the channel's pair exactly, installed from that version's own archive (sha256 checked) and core, never `latest`'s, so a channel moving mid-install cannot mix releases."
+source = "docs/adr/0021-a-tool-builds-on-moonbit-s-newest-toolchain-resolved-each-run.md:8"
+check = ["test moon-path follows the channel from one toolchain to the next, unedited, and reuses one it has", "test moon-path fails, changing nothing, when the channel cannot be read or an archive is not what it says"]
+
+[[promise]]
+name = "an-install-is-named-only-once-whole"
+says = "an install is built in a staging directory and named only once whole, by a link that fails when another named it first."
+source = "docs/adr/0021-a-tool-builds-on-moonbit-s-newest-toolchain-resolved-each-run.md:9"
+check = ["test an install killed midway names nothing, and the next run installs whole", "test two runs installing at once both use one whole toolchain"]
+why = "the name is one `ln -s` of a whole staging directory, which the filesystem makes or refuses at once: no order of two installs can name a half-made one, so the tests of a kill and of two at once keep it"
+why_forever = true
+
+[[promise]]
+name = "home-moon-is-never-written"
+says = "`$HOME/.moon`, which other checkouts may pin, is never written."
+source = "docs/adr/0021-a-tool-builds-on-moonbit-s-newest-toolchain-resolved-each-run.md:9"
+check = ["test moon-path follows the channel from one toolchain to the next, unedited, and reuses one it has"]
+
+[[promise]]
+name = "the-gate-refuses-an-older-truefit"
+says = "the skeleton's `gate.sh` runs `truefit check` in place of `truefit contract`, after refusing a `truefit --version` older than `@skeleton.TRUEFIT`, naming the upgrade; an older truefit is never run in an older step's place."
+source = "docs/adr/0022-a-tool-s-gate-runs-truefit-check-and-lists-its-tests-from-the-sources.md:5"
+check = ["test the gate refuses a truefit older than the first with check, naming the upgrade, and runs none in its place", "test a gate running truefit contract, or naming truefit check only in a comment or a message, does not run truefit check"]

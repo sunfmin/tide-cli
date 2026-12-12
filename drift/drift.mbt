@@ -6,6 +6,7 @@ pub(all) enum Rule {
   Skeleton
   Gate
   GateStep
+  Tests
   Toolchain
   Release
   Doctor
@@ -26,6 +27,7 @@ pub fn Rule::all() -> Array[Rule] {
     Skeleton,
     Gate,
     GateStep,
+    Tests,
     Toolchain,
     Release,
     Doctor,
@@ -46,6 +48,7 @@ pub impl @help.Table for Rule with fn code(self) {
     Skeleton => "skeleton"
     Gate => "gate"
     GateStep => "gate_step"
+    Tests => "tests"
     Toolchain => "toolchain"
     Release => "release"
     Doctor => "doctor"
@@ -68,6 +71,8 @@ pub impl @help.Table for Rule with fn help(self) {
       "A file headed as the skeleton's, its hash holding, is not what this tide-cli's skeleton writes: an older skeleton (or an older copy of tide-cli's `help/` and `output/`) wrote it, or this skeleton writes no such file."
     Gate => "There is no `gate.sh`, the one definition of \"may land\"."
     GateStep => "`gate.sh` lacks one of the steps [gate](help:gate) names."
+    Tests =>
+      "`truefit.toml`'s `[promises] tests` runs `moon test` to list the tests, which `truefit check` runs: the suite again in every gate, and behind a pipe a suite that fails read as a shorter list. The skeleton's `scripts/test-names.sh` lists them from the sources ([gate](help:gate))."
     Toolchain =>
       "`gate.sh` or an `[idle]` not sourcing `scripts/moon-path`, which names the toolchain, or a `.moon-version` left pinning one nothing reads."
     Release =>
@@ -170,6 +175,7 @@ pub fn findings(
   let found = []
   found.push_iter(skeleton_findings(files).iter())
   found.push_iter(gate_findings(files).iter())
+  found.push_iter(tests_findings(files).iter())
   found.push_iter(idle_findings(files).iter())
   found.push_iter(release_findings(files).iter())
   found.push_iter(binary_findings(files).iter())
@@ -279,6 +285,25 @@ fn commands(script : String) -> Array[String] {
 }
 
 ///|
+/// `line` without what it quotes: a step named in a message is not run.
+fn unquoted(line : String) -> String {
+  let kept = StringBuilder()
+  let mut quote : Char? = None
+  for c in line {
+    match quote {
+      Some(q) => if c == q { quote = None }
+      None =>
+        if c == '"' || c == '\'' || c == '`' {
+          quote = Some(c)
+        } else {
+          kept.write_char(c)
+        }
+    }
+  }
+  kept.to_string()
+}
+
+///|
 /// The steps a gate runs, each as `tide-cli help gate` names it, and the
 /// words a line of `gate.sh` holds when it runs it.
 let gate_steps : Array[(String, Array[String])] = [
@@ -288,7 +313,7 @@ let gate_steps : Array[(String, Array[String])] = [
   ("slimfit check", ["slimfit check"]),
   ("moon build --release", ["moon build", "--release"]),
   ("docfit check", ["docfit check"]),
-  ("truefit contract", ["truefit contract"]),
+  ("truefit check", ["truefit check"]),
 ]
 
 ///|
@@ -317,12 +342,25 @@ fn gate_findings(files : Map[String, String]) -> Array[Finding] {
   for step in gate_steps {
     let runs = lines
       .iter()
-      .any(line => step.1.iter().all(word => line.contains(word)))
+      .any(line => {
+        let line = unquoted(line)
+        step.1.iter().all(word => line.contains(word))
+      })
     if !runs {
+      let older = step.0 == "truefit check" &&
+        lines
+        .iter()
+        .any(line => {
+          line.contains("truefit contract") || line.contains("truefit promise")
+        })
       found.push({
         rule: GateStep,
         finding: "`gate.sh` does not run `\{step.0}`",
-        fix: "add `\{step.0}` to `gate.sh` where `tide-cli help gate` places it",
+        fix: if older {
+          "replace `gate.sh`'s `truefit contract` and any `truefit promise` with `truefit check`, then do each of its `failing` by its `fix` (`truefit check --help`); a `gate.sh` still the skeleton's is rewritten by `tide-cli upgrade`"
+        } else {
+          "add `\{step.0}` to `gate.sh` where `tide-cli help gate` places it"
+        },
         files: ["gate.sh"],
       })
     }
@@ -344,6 +382,27 @@ fn gate_findings(files : Map[String, String]) -> Array[Finding] {
     })
   }
   found
+}
+
+///|
+/// `truefit.toml`'s `[promises] tests`, where a line that is no comment
+/// sets it: one that runs `moon test` to list the tests.
+fn tests_findings(files : Map[String, String]) -> Array[Finding] {
+  let truefit = files.get("truefit.toml").unwrap_or("")
+  let runs = commands(truefit).any(line => {
+    line.has_prefix("tests") &&
+    line[5:].trim_start().has_prefix("=") &&
+    line.contains("moon test")
+  })
+  guard runs else { return [] }
+  [
+    {
+      rule: Tests,
+      finding: "`truefit.toml`'s `[promises] tests` runs `moon test` to list the tests: `truefit check` runs the suite again in every gate, and a pipe reads a suite that fails as a shorter list",
+      fix: "set `tests = \"scripts/test-names.sh\"` under `[promises]` in `truefit.toml`; `tide-cli upgrade` writes `scripts/test-names.sh` (\{fresh(files, "truefit.toml")})",
+      files: ["truefit.toml"],
+    },
+  ]
 }
 
 ///|
