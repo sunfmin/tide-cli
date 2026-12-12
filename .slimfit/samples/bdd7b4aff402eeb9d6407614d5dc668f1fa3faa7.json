@@ -1,0 +1,29 @@
+{
+  "tip": "bdd7b4aff402eeb9d6407614d5dc668f1fa3faa7",
+  "from": "f4bc9a02eb256833663f2d6abf4957a353fccf67",
+  "pool": 7,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "drift/drift.mbt:338:6: replace !lines.iter().any(line => line.trim() == \". scripts/moon-path\") with false in gate_findings [m-637a54d017043fea]",
+        "outcome": "killed"
+      },
+      {
+        "name": "drift/drift.mbt:299:6: replace files.contains(\".moon-version\") with false in gate_findings [m-021dfcf301571571]",
+        "outcome": "killed"
+      },
+      {
+        "name": "drift/drift.mbt:338:44: replace == with != in gate_findings [m-35de75e80ef87fca]",
+        "outcome": "killed"
+      },
+      {
+        "name": "drift/drift.mbt:299:6: replace files.contains(\".moon-version\") with true in gate_findings [m-7b9d1ca21e389bf4]",
+        "outcome": "killed"
+      },
+      {
+        "name": "drift/drift.mbt:330:6: replace lines.iter().any(line => line.contains(\".moon-version\")) with false in gate_findings [m-3cd23ec5519fdcb4]",
+        "outcome": "killed"
+      }
+    ]
+  }
+}
