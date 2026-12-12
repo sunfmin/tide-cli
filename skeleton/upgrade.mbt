@@ -201,7 +201,9 @@ fn plan(
   } else {
     " with \{chosen.map(c => "`\{c}`").join(", ")}"
   }
-  let before = chosen_in(files.get(record_path).unwrap_or(""))
+  // The skeleton as the tool's record has it, before `adding`.
+  let before = chosen.filter(c => !adding.contains(c))
+  let was = filled(name, before)
   for file in filled(name, chosen) {
     let (path, fresh, kind) = file
     let why = match (kind, files.get(path)) {
@@ -220,7 +222,10 @@ fn plan(
       (Skeleton, Some(text)) if text == fresh => continue
       (Skeleton, Some(text)) =>
         match unheaded(path, text) {
-          None => {
+          Some((header, body)) if hash(body) == header.hash =>
+            "as skeleton \{header.version} wrote it, its hash holding: written as this tide-cli's skeleton \{VERSION} writes it\{naming}"
+          headed => {
+            let old = was.iter().find_first(f => f.0 == path).map(f => f.1)
             left.push(
               kept(
                 name,
@@ -228,28 +233,13 @@ fn plan(
                 text,
                 recorded=before,
                 chosen~,
+                old~,
                 fresh~,
-                edited=false,
+                headed~,
               ),
             )
             continue
           }
-          Some((header, body)) if hash(body) != header.hash => {
-            left.push(
-              kept(
-                name,
-                path,
-                body,
-                recorded=before,
-                chosen~,
-                fresh~,
-                edited=true,
-              ),
-            )
-            continue
-          }
-          Some((header, _)) =>
-            "as skeleton \{header.version} wrote it, its hash holding: written as this tide-cli's skeleton \{VERSION} writes it\{naming}"
         }
     }
     written.push({ path, text: fresh, why, })
@@ -327,11 +317,6 @@ pub fn add(
       let other = [..lacks, ..adding]
         .iter()
         .find_first(c => stores.contains(c) && !has.is_empty())
-      if other is None && !lacks.is_empty() {
-        return Err([
-          Fault::new(NeedsCapability, name~, dir~, capability~, lacks~),
-        ])
-      }
       match other {
         Some(other) =>
           Err([
@@ -342,9 +327,11 @@ pub fn add(
               capability~,
               store=has[0],
               other~,
-              lacks=in_order([..requires, capability]),
+              lacks=[..requires, capability],
             ),
           ])
+        None if !lacks.is_empty() =>
+          Err([Fault::new(NeedsCapability, name~, dir~, capability~, lacks~)])
         None => {
           let plan = plan(files, name, [..chosen, ..adding], adding~)
           let unintegrated = plan.left.filter(l => l.integrate)

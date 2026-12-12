@@ -22,6 +22,13 @@ fn rebuilt(
 }
 
 ///|
+/// The commands that write the file at `path` of the tool `name` with the
+/// capabilities `chosen`, and where.
+fn writing(name : String, chosen : Array[String], path : String) -> String {
+  "running \{rebuilt(name, chosen)} writes it at `<scratch>/\{path}`"
+}
+
+///|
 /// How to see the file at `path` of the tool `name` as this tide-cli's
 /// skeleton writes it, outside the tool: the commands that write it with
 /// the capabilities the tool's record holds, `recorded`, `None` where it
@@ -40,7 +47,7 @@ pub fn where_written(
     } else {
       ""
     }
-    return "running \{rebuilt(name, chosen)} writes it at `<scratch>/\{path}`\{none}"
+    return writing(name, chosen, path) + none
   }
   match capability_of(name, path) {
     Some(capability) => {
@@ -105,48 +112,44 @@ fn adapted(text : String, was~ : String, will~ : String) -> Bool {
 }
 
 ///|
-/// The file at `path` that `upgrade` and `add` leave: `text` under any
-/// header, which the tool `name` keeps; its header deleted, or `edited`
-/// under it. It needs integrating when the skeleton's, `fresh`, changes
-/// between the capabilities `recorded` and those `chosen` and `text` does
-/// not hold that change.
+/// The file at `path` that `upgrade` and `add` leave: `text`, which the
+/// tool `name` keeps, its header deleted, or `headed` but edited under it.
+/// It needs integrating when the skeleton's, `old` with the capabilities
+/// `recorded` and `fresh` with those `chosen`, differ and `text` does not
+/// hold that change.
 fn kept(
   name : String,
   path : String,
   text : String,
   recorded~ : Array[String],
   chosen~ : Array[String],
+  old~ : String?,
   fresh~ : String,
-  edited~ : Bool,
+  headed~ : (Header, String)?,
 ) -> Left {
-  let was = filled(name, recorded)
-    .iter()
-    .find_first(f => f.0 == path)
-    .map(f => body(path, f.1))
-    .unwrap_or("")
-  let will = body(path, fresh)
-  let integrate = was != will && !adapted(text, was~, will~)
-  let why = if edited {
-    "edited under its header: the hash it records no longer holds"
-  } else {
-    "its header line was deleted: it is the tool's own, never written"
+  let (text, why) = match headed {
+    Some((_, body)) =>
+      (body, "edited under its header: the hash it records no longer holds")
+    None =>
+      (text, "its header line was deleted: it is the tool's own, never written")
   }
-  let changing = chosen.filter(c => !recorded.contains(c))
-  if integrate {
+  let (was, will) = (body(path, old.unwrap_or("")), body(path, fresh))
+  if was != will && !adapted(text, was~, will~) {
+    let changing = chosen.filter(c => !recorded.contains(c))
     return {
       path,
       why: "\{why}; the skeleton's changes with \{chosen_list(changing)}, and it does not hold that change: it needs integrating by hand",
       fix: integration(name, path, recorded~, chosen~),
-      integrate,
+      integrate: true,
     }
   }
-  let compare = where_written(name, path, recorded=Some(chosen))
-  let fix = if edited {
+  let compare = writing(name, chosen, path)
+  let fix = if headed is Some(_) {
     "make it the tool's own by deleting its header line, or, once nothing of yours in it would be lost, take the skeleton's back: \{compare}, which you copy over it"
   } else {
     "it stays the tool's own; to compare it with the skeleton's, \{compare}"
   }
-  { path, why, fix, integrate, }
+  { path, why, fix, integrate: false, }
 }
 
 ///|

@@ -246,24 +246,23 @@ fn skeleton_findings(files : Map[String, String]) -> Array[Finding] {
           fix: "delete it, or make it the tool's own by deleting its header line",
           files: [path],
         })
-      Some(text) if !files.contains(@skeleton.record_path) =>
-        if text != files[path] {
-          found.push({
-            rule: Skeleton,
-            finding: "`\{path}` is as skeleton \{header.version} wrote it, not as this tide-cli's skeleton \{@skeleton.VERSION} writes it with no capability, and no \{@skeleton.record_path} records those the tool chose",
-            fix: "write \{@skeleton.record_path} holding the tool's `name`, its `skeleton` and the `capabilities` it chose, then run `tide-cli upgrade`, which writes it as this tide-cli does",
-            files: [path],
-          })
+      Some(text) if text != files[path] => {
+        let (unrecorded, record) = if files.contains(@skeleton.record_path) {
+          ("", "")
+        } else {
+          (
+            " with no capability, and no \{@skeleton.record_path} records those the tool chose",
+            "write \{@skeleton.record_path} holding the tool's `name`, its `skeleton` and the `capabilities` it chose, then ",
+          )
         }
-      Some(text) =>
-        if text != files[path] {
-          found.push({
-            rule: Skeleton,
-            finding: "`\{path}` is as skeleton \{header.version} wrote it, not as this tide-cli's skeleton \{@skeleton.VERSION} writes it",
-            fix: "run `tide-cli upgrade`, which writes it as this tide-cli does",
-            files: [path],
-          })
-        }
+        found.push({
+          rule: Skeleton,
+          finding: "`\{path}` is as skeleton \{header.version} wrote it, not as this tide-cli's skeleton \{@skeleton.VERSION} writes it\{unrecorded}",
+          fix: "\{record}run `tide-cli upgrade`, which writes it as this tide-cli does",
+          files: [path],
+        })
+      }
+      Some(_) => ()
     }
   }
   found
