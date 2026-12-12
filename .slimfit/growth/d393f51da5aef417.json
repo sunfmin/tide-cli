@@ -1,0 +1,9 @@
+{
+  "tree": "7657aaa694bf31ed69f85a99c17d1f862aeb86fb+d1fba762150c532c",
+  "lines": 57,
+  "serves": "tide-cli#76",
+  "considered": "rewording the gate's version message so drift's plain substring match would not see 'truefit check' in it, in place of unquoted(); reading slimfit's last test log in place of scripts/test-names.sh; leaving truefit.toml's old moon test line to truefit check's tests_limit fault in place of the rule tests",
+  "reviewer": "grok:01a26a99-2bb0-7040-8c9a-4d55e5c365e1:grok-4.7-build",
+  "author": "claude-code:3035b182-1c91-5a57-af8e-630e5157e40f:opus",
+  "as_is": "The prod lines are the work itself: scripts/test-names.sh plus its embed and files_table row (the listing MoonBit has no command for, shipped as a skeleton file so upgrade can rewrite it), the gate template's TRUEFIT version guard (the only version compare, and it runs before truefit check), drift's Tests rule together with the gate_step older-contract fix and unquoted scan (truefit.toml is a seed upgrade leaves in place, and a quoted mention must not count as the step), and the TRUEFIT constant the template and the manual expand; the marks, promise rows, and help text are the records and manual that truefit check and tide-cli help require, and nothing already in the tree does these jobs."
+}
