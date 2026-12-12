@@ -366,6 +366,12 @@ source = "docs/adr/0020-add-doctor-and-next-say-what-is-left-undone-and-strict-r
 check = ["test next answers an incomplete scan's unchecked and why, apart from nothing to do, and exits 0 unless strict", "test tide-cli next answers what doctor left unchecked offline, exit 0, and --strict exits apart; a tool's own is never read"]
 
 [[promise]]
+name = "a-task-is-accepted-only-where-its-rule-was-read"
+says = "A task's `accept` holds only where its rule was read on its files: `doctor` answers no finding of that rule on them and names that rule in none of its `unchecked`, each begun by its rule's code."
+source = "docs/adr/0020-add-doctor-and-next-say-what-is-left-undone-and-strict-refuses-it.md:15"
+check = ["test a task is accepted only where its rule was read on its files and holds, whatever another rule left unchecked", "test each entry a scan leaves unchecked begins with its rule's code", "test a lost slimfit.toml or baseline is a task, taken back from git, never rebuilt; upgrade names it missing"]
+
+[[promise]]
 name = "a-toolchain-is-the-channel-s-pair-exactly"
 says = "a toolchain is used only when it prints the channel's pair exactly, installed from that version's own archive (sha256 checked) and core, never `latest`'s, so a channel moving mid-install cannot mix releases."
 source = "docs/adr/0021-a-tool-builds-on-moonbit-s-newest-toolchain-resolved-each-run.md:8"
@@ -399,6 +405,6 @@ check = ["test a slimfit.toml or baseline lost is taken back from its last known
 
 [[promise]]
 name = "a-step-printed-or-only-asked-its-version-is-not-run"
-says = "Printed, or only asked `--version`, is a finding that says so."
+says = "Printed, or only asked `--version` or, after its subcommand, its help (`--help` or `-h`, before any `--`), is a finding that says so; the step run anywhere else in the script still counts."
 source = "docs/adr/0022-doctor-reads-what-the-gate-and-idle-run-and-slimfit-s-own-judgement.md:11"
-check = ["test a gate step printed, asked its version or commented out is not run", "test an [idle] tasks line that runs no next of a fit's or tide-cli's, or only asks its version", "test a new tool's gate runs each step, slimfit check among them, as tide-cli doctor reads it", "test a new tool's idle line runs each fit's next and tide-cli's under the daemon's PATH, versions before the JSON"]
+check = ["test a gate step printed, asked its version or commented out is not run", "test an [idle] tasks line that runs no next of a fit's or tide-cli's, or only asks its version", "test a gate step that only asks for its help is not run, and next answers it", "test a gate step run beside its help, either first, or with --help as an argument, is run", "test an [idle] tasks line that only asks a next for its help, and next answers it", "test a new tool's gate runs each step, slimfit check among them, as tide-cli doctor reads it", "test a new tool's idle line runs each fit's next and tide-cli's under the daemon's PATH, versions before the JSON"]

@@ -507,7 +507,7 @@ test "next answers a task per rule, its fixes and files each once" {
     "steps": Json::string(
       "\{edited[0].fix}; \{edited[1].fix}; then run `./gate.sh` and commit",
     ),
-    "accept": "`tide-cli doctor` answers no `edited` finding of these files",
+    "accept": "`tide-cli doctor` answers no `edited` finding of these files (none whose `rule` is `edited` and whose `files` holds one of them), and its `unchecked` names no `edited` (none begins `edited: `): the rule was read on them and holds. Another rule's findings or `unchecked`, and doctor's exit, 0 whatever it finds, say nothing of this task",
   })
   guard tasks[1] is Object(readme) else { fail(tasks[1].stringify()) }
   assert_eq(
@@ -915,5 +915,202 @@ test "a slimfit.toml or baseline lost is taken back from its last known version"
   assert_eq(
     found[0].fix,
     "edit slimfit.toml where the fault points; or take back its last known version: `git checkout HEAD -- slimfit.toml`",
+  )
+}
+
+///|
+test "a gate step that only asks for its help is not run, and next answers it" {
+  for
+    line in [
+      "slimfit check --help", "slimfit check -h", "slimfit check --verbose --help",
+      "/opt/homebrew/bin/slimfit check -h >/dev/null",
+    ] {
+    let files = fresh()
+    own(files, "gate.sh", gate => {
+      gate.replace(old="\nslimfit check\n", new="\n\{line}\n")
+    })
+    let scan = @drift.scan(files, newest_agent_cli=None)
+    assert_eq(scan.unchecked, [], msg=line)
+    assert_eq(codes(scan.findings), ["gate_step"], msg=line)
+    assert_true(
+      scan.findings[0].finding.has_prefix(
+        "`gate.sh` does not run `slimfit check`: it only asks `",
+      ),
+      msg=scan.findings[0].finding,
+    )
+    let (answer, exit) = @drift.next(scan, by="t", all=true)
+    assert_eq(exit, 0, msg=line)
+    guard answer is Object(answer) &&
+      answer.get("tasks") is Some(Array([Object(task)])) else {
+      fail(answer.stringify())
+    }
+    assert_eq(task.get("kind"), Some(Json::string("drift-gate_step")))
+    assert_eq(
+      task.get("steps"),
+      Some(
+        Json::string(
+          "add `slimfit check` to `gate.sh` where `tide-cli help gate` places it; then run `./gate.sh` and commit",
+        ),
+      ),
+    )
+  }
+}
+
+///|
+test "a gate step run beside its help, either first, or with --help as an argument, is run" {
+  for
+    line in [
+      "slimfit check --help\nslimfit check", "slimfit check\nslimfit check -h", "slimfit check -- --help",
+    ] {
+    let files = fresh()
+    own(files, "gate.sh", gate => {
+      gate.replace(old="\nslimfit check\n", new="\n\{line}\n")
+    })
+    let scan = @drift.scan(files, newest_agent_cli=None)
+    assert_eq(scan, { findings: [], unchecked: [], }, msg=line)
+  }
+}
+
+///|
+test "an [idle] tasks line that only asks a next for its help, and next answers it" {
+  let files = fresh()
+  files["factorium.toml"] = files["factorium.toml"].replace(
+    old="slimfit next --all --sample 5",
+    new="slimfit next --help",
+  )
+  let scan = @drift.scan(files, newest_agent_cli=None)
+  assert_eq(scan.unchecked, [])
+  assert_eq(codes(scan.findings), ["idle"])
+  assert_eq(
+    scan.findings[0].finding,
+    "`factorium.toml`'s `[idle] tasks` does not run `slimfit next`: it only asks `slimfit next --help`, so factorium files none of its tasks",
+  )
+  let (answer, exit) = @drift.next(scan, by="t", all=true)
+  assert_eq(exit, 0)
+  guard answer is Object(answer) &&
+    answer.get("tasks") is Some(Array([Object(task)])) else {
+    fail(answer.stringify())
+  }
+  assert_eq(task.get("kind"), Some(Json::string("drift-idle")))
+  assert_true(
+    task.get("steps") is Some(String(steps)) &&
+    steps.has_prefix("add `slimfit next --all --sample 5` to `tasks`"),
+  )
+  // Its help beside the run, in either order: run.
+  for
+    edit in [
+      "slimfit next --help && slimfit next --all --sample 5", "slimfit next --all --sample 5 && slimfit next -h",
+    ] {
+    let files = fresh()
+    files["factorium.toml"] = files["factorium.toml"].replace(
+      old="slimfit next --all --sample 5",
+      new=edit,
+    )
+    assert_eq(@drift.scan(files, newest_agent_cli=None), {
+      findings: [],
+      unchecked: [],
+    })
+  }
+}
+
+///|
+/// Whether `scan` meets the `accept` of a task of rule `code` on `files`,
+/// as its words say: no finding of that rule on those files, and no
+/// `unchecked` entry of that rule.
+fn accepted(scan : @drift.Scan, code : String, files : Array[String]) -> Bool {
+  !scan.findings.any(f => {
+    @help.Table::code(f.rule) == code && f.files.any(p => files.contains(p))
+  }) &&
+  !scan.unchecked.any(why => why.has_prefix("\{code}: "))
+}
+
+///|
+test "a task is accepted only where its rule was read on its files and holds, whatever another rule left unchecked" {
+  let files = fresh()
+  let lost = slimfit(
+    [
+      (
+        "no_baseline", "no .slimfit/baseline.json: `slimfit check` holds nothing",
+        "`slimfit init` (it keeps slimfit.toml), then commit the baseline",
+      ),
+    ],
+    restore={
+      ".slimfit/baseline.json": "git checkout -- .slimfit/baseline.json",
+    },
+    baseline=false,
+  )
+  let baseline = [".slimfit/baseline.json"]
+  // The baseline still lost: the task, and its accept unmet.
+  let missing = @drift.scan(files, newest_agent_cli=None, slimfit=Ok(lost))
+  let (answer, exit) = @drift.next(missing, by="t", all=true)
+  assert_eq(exit, 0)
+  guard answer is Object(answer) &&
+    answer.get("tasks") is Some(Array([Object(task)])) else {
+    fail(answer.stringify())
+  }
+  assert_eq(task.get("kind"), Some(Json::string("drift-slimfit")))
+  guard task.get("accept") is Some(String(accept)) else { fail("no accept") }
+  assert_true(
+    accept.contains(
+      "its `unchecked` names no `slimfit` (none begins `slimfit: `)",
+    ),
+    msg=accept,
+  )
+  assert_true(!accepted(missing, "slimfit", baseline))
+  // slimfit not to be found: no finding, but unchecked, so not accepted;
+  // the default exit 0 and strict's 2 as ever.
+  let unread = @drift.scan(
+    files,
+    newest_agent_cli=None,
+    slimfit=Err("`slimfit doctor` could not be run"),
+  )
+  assert_eq(unread.findings, [])
+  assert_true(!accepted(unread, "slimfit", baseline))
+  assert_eq(@drift.next(unread, by="t", all=true).1, 0)
+  assert_eq(
+    @drift.next(unread, by="t", all=true, strict=true).1,
+    @drift.UNCHECKED,
+  )
+  // Taken back and read: accepted.
+  let back = @drift.scan(files, newest_agent_cli=None, slimfit=Ok(slimfit([])))
+  assert_true(accepted(back, "slimfit", baseline))
+  // Another rule unchecked (a gate step behind a wrapper, agent-cli
+  // offline): still accepted, though strict refuses the scan.
+  own(files, "gate.sh", gate => {
+    gate.replace(old="\nslimfit check\n", new="\nretry slimfit check\n")
+  })
+  let other = @drift.scan(
+    files,
+    newest_agent_cli=Some(Err("offline")),
+    slimfit=Ok(slimfit([])),
+  )
+  assert_eq(other.findings, [])
+  assert_eq(other.unchecked.length(), 2, msg=other.unchecked.join("; "))
+  assert_true(accepted(other, "slimfit", baseline))
+  assert_eq(@drift.next(other, by="t", all=true).1, 0)
+  assert_eq(
+    @drift.next(other, by="t", all=true, strict=true).1,
+    @drift.UNCHECKED,
+  )
+}
+
+///|
+test "each entry a scan leaves unchecked begins with its rule's code" {
+  let files = fresh()
+  own(files, "gate.sh", gate => {
+    gate.replace(old="\nslimfit check\n", new="\nretry slimfit check\n")
+  })
+  files["factorium.toml"] = files["factorium.toml"].replace(
+    old="&& docfit next --all",
+    new="&& $DOCFIT next --all",
+  )
+  let scan = @drift.scan(
+    files,
+    newest_agent_cli=Some(Err("offline")),
+    slimfit=Err("unread"),
+  )
+  assert_eq(
+    scan.unchecked.map(why => why.split(":").next().unwrap().to_owned()),
+    ["agent_cli", "slimfit", "gate_step", "idle"],
   )
 }

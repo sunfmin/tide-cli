@@ -77,7 +77,7 @@ pub impl @help.Table for Rule with fn help(self) {
       "A file headed as the skeleton's, its hash holding, is not what this tide-cli's skeleton writes: an older skeleton (or an older copy of tide-cli's `help/` and `output/`) wrote it, or this skeleton writes no such file."
     Gate => "There is no `gate.sh`, the one definition of \"may land\"."
     GateStep =>
-      "`gate.sh` does not run one of the steps [gate](help:gate) names: it lacks it, or only prints it or asks its version."
+      "`gate.sh` does not run one of the steps [gate](help:gate) names: it lacks it, or only prints it or asks its version or help."
     Tests =>
       "`truefit.toml`'s `[promises] tests` runs `moon test` to list the tests, which `truefit check` runs: the suite again in every gate, and behind a pipe a suite that fails read as a shorter list. The skeleton's `scripts/test-names.sh` lists them from the sources ([gate](help:gate))."
     Slimfit =>
@@ -351,7 +351,10 @@ fn gate_findings(
       Runs => ()
       Wrapped(line) =>
         unverified.push(
-          "gate_step: `gate.sh` runs `\{step}` only through `\{line}`, which tide-cli does not read: run `./gate.sh` with a stand-in `\{step.split(" ").next().unwrap_or("")}` first on PATH that records its arguments, and see `\{step}` recorded",
+          unread(
+            GateStep,
+            "`gate.sh` runs `\{step}` only through `\{line}`, which tide-cli does not read: run `./gate.sh` with a stand-in `\{step.split(" ").next().unwrap_or("")}` first on PATH that records its arguments, and see `\{step}` recorded",
+          ),
         )
       Lacks(how) => {
         let older = step == "truefit check" &&
@@ -439,7 +442,10 @@ fn idle_findings(
       Runs => ()
       Wrapped(line) =>
         unverified.push(
-          "idle: `factorium.toml`'s `[idle] tasks` runs `\{step}` only through `\{line}`, which tide-cli does not read: run `tasks` under `/bin/sh -c` with a stand-in `\{step.split(" ").next().unwrap_or("")}` first on PATH that records its arguments, and see `\{step}` recorded",
+          unread(
+            Idle,
+            "`factorium.toml`'s `[idle] tasks` runs `\{step}` only through `\{line}`, which tide-cli does not read: run `tasks` under `/bin/sh -c` with a stand-in `\{step.split(" ").next().unwrap_or("")}` first on PATH that records its arguments, and see `\{step}` recorded",
+          ),
         )
       Lacks(how) =>
         found.push({
@@ -705,6 +711,14 @@ fn agent_cli_findings(
 pub const UNCHECKED : Int32 = 2
 
 ///|
+/// An entry of a scan's `unchecked`: the code of the rule left unchecked,
+/// then why. A task's `accept` reads that code to tell its own rule left
+/// unchecked from another's.
+fn unread(rule : Rule, why : String) -> String {
+  "\{@help.Table::code(rule)}: \{why}"
+}
+
+///|
 /// What one read of a tool found: its drift, and what it could not check,
 /// each with why. `doctor` and `next` answer the same scan.
 #derive(Eq, Debug)
@@ -729,7 +743,7 @@ pub fn scan(
   let newest = match newest_agent_cli {
     Some(Ok(commit)) => Some(commit)
     Some(Err(why)) => {
-      unchecked.push("agent_cli: \{why}")
+      unchecked.push(unread(AgentCli, why))
       None
     }
     None => None
@@ -737,7 +751,7 @@ pub fn scan(
   let slimfit = match slimfit {
     Some(Ok(slimfit)) => Some(slimfit)
     Some(Err(why)) => {
-      unchecked.push("slimfit: \{why}")
+      unchecked.push(unread(Slimfit, why))
       None
     }
     None => None
@@ -801,7 +815,7 @@ fn task(rule : Rule, findings : Array[Finding]) -> Json {
       "\{fixes.join("; ")}; then run `./gate.sh` and commit",
     ),
     "accept": Json::string(
-      "`tide-cli doctor` answers no `\{code}` finding of these files",
+      "`tide-cli doctor` answers no `\{code}` finding of these files (none whose `rule` is `\{code}` and whose `files` holds one of them), and its `unchecked` names no `\{code}` (none begins `\{code}: `): the rule was read on them and holds. Another rule's findings or `unchecked`, and doctor's exit, 0 whatever it finds, say nothing of this task",
     ),
   }
 }
