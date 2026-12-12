@@ -254,7 +254,7 @@ pub fn manual() -> @help.Help[Command] {
   .constant("HELP_INTERFACE", help_interface.trim())
   .constant("CUT", cut())
   .constant("MOON", @skeleton.moon_version())
-  .constant("MOONC", moonc())
+  .constant("MOONC", @skeleton.moonc())
   .constant("SKILL", seed("<tool>", "skills/<tool>/SKILL.md").trim())
 }
 
@@ -267,19 +267,6 @@ fn cut() -> String {
     abort("the skeleton's factorium.toml has no [cut]")
   }
   factorium[at:].trim().to_owned()
-}
-
-///|
-/// The toolchain `.moon-version` pins, named by its compiler's version as
-/// MoonBit's installer takes it: `MOONC` in the skeleton's release script.
-fn moonc() -> String {
-  let script = seed("<name>", "packaging/release.sh")
-  for line in script.split("\n") {
-    if line.strip_prefix("MOONC=") is Some(version) {
-      return version.to_owned()
-    }
-  }
-  abort("the skeleton's packaging/release.sh sets no MOONC")
 }
 
 ///|
@@ -321,7 +308,7 @@ let new_text : String =
   #|
   #|Then, in `--dir`, it runs `git init` (branch `main`), `slimfit init`, `docfit init` and `truefit promise`, and stages every file, committing none. It takes no step outside the machine: no push, no repository, no factorium checkout. Run the tool's `./gate.sh` next, then add its commands by the pattern of `doctor`.
   #|
-  #|It answers `{"written": ["<dir>/moon.mod", …], "findings": [{"finding": "…", "fix": "…"}]}`: every file it wrote, and what the new tool still lacks, each with its fix: the README and the skill to fill in; a moon at `$HOME/.moon/bin` other than the one `.moon-version` pins; and each program it ran that failed or is missing, with what to run by hand. With `--dry-run` it writes nothing and runs none of the programs, and answers the same but for what they would find.
+  #|It answers `{"written": ["<dir>/moon.mod", …], "findings": [{"finding": "…", "fix": "…"}]}`: every file it wrote, and what the new tool still lacks, each with its fix: the README and the skill to fill in; a moon at `$HOME/.moon/bin` other than the one `.moon-version` pins, or a `moonc` there other than the one `MOONC` in `packaging/release.sh` names; and each program it ran that failed or is missing, with what to run by hand. With `--dry-run` it writes nothing and runs none of the programs, and answers the same but for what they would find.
   #|
   #|It may refuse, naming every fault at once, writing nothing, and exiting 1 with `{"error": "…", "faults": [{"code": "…", "message": "…", "fix": "…"}]}`, each code one of:
   #|

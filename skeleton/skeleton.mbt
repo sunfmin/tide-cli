@@ -1,7 +1,7 @@
 ///|
 /// The skeleton's version: what a file's header records, so `upgrade` can
 /// tell which skeleton wrote it.
-pub const VERSION : Int32 = 20
+pub const VERSION : Int32 = 21
 
 ///|
 /// The header's words, before the version and the hash.
@@ -483,6 +483,19 @@ pub fn findings(name : String) -> Array[(String, String)] {
 /// tide-cli's own `.moon-version` pins.
 pub fn moon_version() -> String {
   v__moon_version.trim().to_owned()
+}
+
+///|
+/// The same toolchain named by its compiler's version, as `moonc -v` prints
+/// it without its `v` and MoonBit's installer takes it: `MOONC` in
+/// tide-cli's `packaging/release.sh`, which the new tool's is.
+pub fn moonc() -> String {
+  for line in v_packaging_release_sh.split("\n") {
+    if line.strip_prefix("MOONC=") is Some(version) {
+      return version.to_owned()
+    }
+  }
+  abort("packaging/release.sh sets no MOONC")
 }
 
 ///|

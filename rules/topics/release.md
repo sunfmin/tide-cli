@@ -75,4 +75,11 @@ curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s '{const:MOONC}'
 
 (Windows: `install/powershell.ps1`, with `MOONBIT_INSTALL_VERSION` set to it.) The installer appends to the shell's rc files; the script gives it a `HOME` of its own to keep them as they are.
 
-Moving `.moon-version` moves `MOONC` in the script too, the same toolchain by its compiler's version: `dry` fails while the two differ. The script is the skeleton's, so a tool moves both by `tide-cli upgrade`, then `.moon-version` as a new tool's seed has it (`tide-cli upgrade --help`).
+Moving `.moon-version` moves `MOONC` in the script too, the same toolchain by its compiler's version: `dry` fails while the two differ, and `tide-cli new` names a `$HOME/.moon/bin` whose `moon version` or `moonc -v` is not the pair.
+
+A tool made by an older tide-cli moves to this pair, keeping every file it owns, in one change of its own:
+
+1. Install the pair where its gate looks. `$HOME/.moon/bin` is every checkout's on the host, so while others there still pin the old pair, try the move under a scratch `HOME` whose `.moon` is the new toolchain (`MOON_HOME=<dir>` given to the installer) and every other entry a link to the real one.
+2. `tide-cli upgrade`: it rewrites `packaging/release.sh`, `MOONC` among it, and each file still the skeleton's; a file the tool owns or edited under its header it leaves, naming it under `left`.
+3. Write `.moon-version` as `tide-cli new <name> --dir <scratch>` writes it, a seed `upgrade` never writes: `{const:MOON}`.
+4. Run the gate: `moon prove` and `--deny-warn` on the new compiler are part of the move.

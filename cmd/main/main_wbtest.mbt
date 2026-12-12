@@ -212,6 +212,31 @@ async test "tide-cli new sets a tool up whose gate is green as written" {
 }
 
 ///|
+async test "tide-cli new finds on the gate's host the toolchain its pins and the release script's compiler name" {
+  // The gate holds `moon version` to .moon-version and `release.sh dry` holds
+  // `moonc -v` to MOONC: where both pass, `new` finds the same toolchain, so
+  // a pin moved in one place and not the others goes red here. A Windows
+  // runner runs no gate, and its moon is `moon.exe`.
+  if @env.get_env_var("OS") is Some("Windows_NT") {
+    println("not run: no gate runs on Windows")
+    return
+  }
+  let root = scratch()
+  defer @async.protect_from_cancel(() => remove_scratch(root))
+  let (code, out, err) = tide_cli([
+    "new",
+    "plans",
+    "--dir",
+    "\{root}/plans",
+    "--dry-run",
+  ])
+  assert_eq((code, err), (0, ""), msg=out)
+  guard object(out).get("findings") is Some(Array(findings)) else { fail(out) }
+  let said = findings.map(finding => finding.stringify()).join("\n")
+  assert_true(!said.contains(".moon/bin"), msg=said)
+}
+
+///|
 /// The `[idle] tasks` line of the tool at `dir`, as its `factorium.toml`
 /// holds it.
 async fn idle_tasks(dir : String) -> String {

@@ -162,25 +162,43 @@ async fn run(step : Array[String], dir : String) -> (String, String)? {
 }
 
 ///|
-/// What the new tool's gate needs of moon that this machine lacks: the moon
-/// at `$HOME/.moon/bin`, at the version `.moon-version` pins.
+/// What the new tool's gate needs of moon that this machine lacks: the
+/// toolchain at `$HOME/.moon/bin` that `.moon-version` pins, `moon version`
+/// saying it, and `moonc -v` the compiler `MOONC` in `packaging/release.sh`
+/// names, which `release.sh dry` holds it to.
 async fn moon_findings() -> Array[(String, String)] {
   let want = @skeleton.moon_version()
+  let moonc = @skeleton.moonc()
   let home = @env.get_env_var("HOME").unwrap_or("~")
-  let moon = "\{home}/.moon/bin/moon"
-  let fix = "install moon `\{want}` at $HOME/.moon/bin (`moon upgrade`, or https://www.moonbitlang.com/download)"
-  let have = @process.run(moon, ["version"], stdout=Collect, stderr=Collect, accepted_exit_code=_ => {
-    true
-  }) catch {
-    _ =>
-      return [("this machine has no moon at \{moon}, which the gate runs", fix)]
+  let bin = "\{home}/.moon/bin"
+  let fix = "install the toolchain `.moon-version` pins at $HOME/.moon/bin: `packaging/release.sh moon` where none is there, or MoonBit's installer given `\{moonc}` (`tide-cli help release`)"
+  let said = async fn(program : String, arg : String) -> String? {
+    let ran = @process.run(
+      "\{bin}/\{program}",
+      [arg],
+      stdout=Collect,
+      stderr=Collect,
+      accepted_exit_code=_ => true,
+    ) catch {
+      _ => return None
+    }
+    Some(ran.stdout_text().trim().to_owned())
   }
-  if have.stdout_text().trim() == want {
+  guard said("moon", "version") is Some(have) else {
+    return [
+      ("this machine has no moon at \{bin}/moon, which the gate runs", fix),
+    ]
+  }
+  if have != want {
+    return [("the gate runs moon `\{want}`, and \{bin}/moon is `\{have}`", fix)]
+  }
+  let compiler = said("moonc", "-v").unwrap_or("").split(" ").next()
+  if compiler is Some(compiler) && compiler == "v\{moonc}" {
     []
   } else {
     [
       (
-        "the gate runs moon `\{want}`, and \{moon} is `\{have.stdout_text().trim()}`",
+        "packaging/release.sh builds with moonc `\{moonc}`, and \{bin}/moonc is `\{compiler.unwrap_or("")}`",
         fix,
       ),
     ]

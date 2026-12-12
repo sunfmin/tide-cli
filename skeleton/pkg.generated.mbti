@@ -8,7 +8,7 @@ import {
 }
 
 // Values
-pub const VERSION : Int32 = 20
+pub const VERSION : Int32 = 21
 
 pub fn add(Map[String, String], String, dir~ : String, strict? : Bool) -> Result[Plan, Array[Fault]]
 
@@ -33,6 +33,8 @@ pub let mark : String
 pub fn max_name() -> Int32
 
 pub fn moon_version() -> String
+
+pub fn moonc() -> String
 
 pub let record_path : String
 
