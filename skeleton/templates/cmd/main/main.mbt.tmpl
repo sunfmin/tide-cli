@@ -151,15 +151,20 @@ impl @help.Command for Command with fn help(self) {
           #|`list` answers `{"jobs": [<state>]}`, a state `{"job": "<id>", "status": "…", "command": {…}}` with `answer` once done and `why` once failed; its status `queued`, `running`, `lost` (its runner stopped beating its lease), `done`, `canceled` or `failed`. `show` answers one's state; `cancel` cancels it, `resume` queues a lost one again and spawns its runner; both answer its state. `wait` answers its command's answer once it has one, and a lost one's state; `--timeout` bounds it, as `tick --wait` does. `follow` prints each event as `{"event": …}`, then that answer. `run` is the runner, which `{{name}}` spawns itself: it runs the job, then the next queued, and prints nothing.
         ),
         args=[
-          @help.Arg::positional("verb", help="What of the jobs.", values=[
-            ("list", "Every job."),
-            ("show", "The job's state."),
-            ("wait", "Its answer, once it has one."),
-            ("follow", "Its events, then its answer."),
-            ("cancel", "Cancel it."),
-            ("resume", "Queue a lost job again."),
-            ("run", "Run it, here: the runner."),
-          ], own=["run"]),
+          @help.Arg::positional(
+            "verb",
+            help="What of the jobs.",
+            values=[
+              ("list", "Every job."),
+              ("show", "The job's state."),
+              ("wait", "Its answer, once it has one."),
+              ("follow", "Its events, then its answer."),
+              ("cancel", "Cancel it."),
+              ("resume", "Queue a lost job again."),
+              ("run", "Run it, here: the runner."),
+            ],
+            own=["run"],
+          ),
           @help.Arg::positional(
             "id",
             help="The job's id; `list` takes none, `run` takes the oldest queued without one.",
