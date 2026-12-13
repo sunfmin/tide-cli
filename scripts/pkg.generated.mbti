@@ -1,0 +1,55 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "sunfmin/tide-cli/scripts"
+
+// Values
+pub let gh : String
+
+pub async fn git(String, Array[String]) -> String
+
+pub let held_moon : (String, String)
+
+pub fn pair(String) -> (String, String)
+
+pub let recorder : String
+
+pub async fn remove_scratch(String) -> Unit
+
+pub async fn scratch() -> String
+
+pub let use_it : String
+
+// Errors
+
+// Types and methods
+pub struct Bench {
+  root : String
+  // private fields
+}
+pub async fn Bench::clear_log(Self) -> Unit
+pub async fn Bench::hold_moon(Self, beside? : Array[(String, String)]) -> Unit
+pub async fn Bench::log(Self) -> Array[String]
+pub async fn Bench::new() -> Self?
+pub async fn Bench::program(Self, String, String) -> Unit
+pub async fn Bench::remove(Self) -> Unit
+pub async fn Bench::run(Self, String, cwd~ : String, env? : Map[String, String]) -> Ran
+
+pub struct Channel {
+  bench : Bench
+  root : String
+}
+pub async fn Channel::add(Self, String, broken? : Bool) -> Unit
+pub async fn Channel::installed(Self) -> Array[String]
+pub async fn Channel::new() -> Self?
+pub async fn Channel::offer(Self, String) -> Unit
+pub async fn Channel::remove(Self) -> Unit
+pub async fn Channel::source(Self, String, env? : Map[String, String]) -> (Int32, String)
+
+pub struct Ran {
+  code : Int32
+  out : String
+  err : String
+}
+
+// Type aliases
+
+// Traits

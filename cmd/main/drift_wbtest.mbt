@@ -319,24 +319,6 @@ async test "tide-cli doctor finds a tool's .agent-cli-rev not this tide-cli's pi
 }
 
 ///|
-/// Runs git in `dir`, kept from the user's config and any enclosing repo.
-async fn git(dir : String, args : Array[String]) -> String {
-  let ran = @process.run(
-    "git",
-    ["-c", "user.name=t", "-c", "user.email=t@example.com"] + args,
-    cwd=dir,
-    extra_env={
-      "GIT_CEILING_DIRECTORIES": dir,
-      "GIT_CONFIG_GLOBAL": "/dev/null",
-      "GIT_CONFIG_NOSYSTEM": "1",
-    },
-    stdout=Collect,
-    stderr=Collect,
-  )
-  ran.stdout_text().trim().to_owned()
-}
-
-///|
 async test "tide-cli doctor finds agent-cli newer than tide-cli's own pin" {
   let root = scratch()
   defer @async.protect_from_cancel(() => remove_scratch(root))
