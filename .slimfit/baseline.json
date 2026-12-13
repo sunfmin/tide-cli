@@ -110,6 +110,14 @@
       "end": 300,
       "hash": "4bd3e384d67f839c",
       "reason": "sim's main, a binary run by scripts/sim under truefit sim; simulate, which it prints, is asserted by sim_wbtest, so a fast test could only run main"
+    },
+    {
+      "suite": "moonbit",
+      "file": "setup/setup.mbt",
+      "start": 50,
+      "end": 126,
+      "hash": "783dc7c83336bb13",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt's \"tide-cli new sets a tool up, the fits' records made, its gate running slimfit check\" (dry run, written files, the programs new runs and their findings) and \"tide-cli new refuses each fault at once, writing nothing\" (bad_name, not_empty, not_a_directory and the refusal's JSON)"
     }
   ],
   "kept_levels": [
