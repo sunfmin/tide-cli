@@ -267,6 +267,10 @@ fn plan(
   // The skeleton as the tool's record has it, before `adding`.
   let before = chosen.filter(c => !adding.contains(c))
   let was = filled(name, before)
+  let statuses : Map[String, Status] = Map([])
+  for status in sorting(files, { name, chosen, recorded: true, }, chosen) {
+    statuses[status.path] = status
+  }
   for file in filled(name, chosen) {
     let (path, fresh, kind) = file
     let why = match (kind, files.get(path)) {
@@ -282,27 +286,20 @@ fn plan(
       }
       (Seed | Record, _) => continue
       (Skeleton, None) => "missing: this skeleton writes it\{naming}"
-      (Skeleton, Some(text)) if text == fresh => continue
       (Skeleton, Some(text)) =>
-        match unheaded(path, text) {
-          Some((header, body)) if hash(body) == header.hash =>
-            "as skeleton \{header.version} wrote it, its hash holding: written as this tide-cli's skeleton \{VERSION} writes it\{naming}"
-          headed => {
+        match statuses.get(path) {
+          Some({ state: Outdated, .. }) => {
+            let version = unheaded(path, text).map(h => h.0.version)
+            "as skeleton \{version.unwrap_or(0)} wrote it, its hash holding: written as this tide-cli's skeleton \{VERSION} writes it\{naming}"
+          }
+          Some({ state: Edited | Owned, .. } as status) => {
             let old = was.iter().find_first(f => f.0 == path).map(f => f.1)
             left.push(
-              kept(
-                name,
-                path,
-                text,
-                recorded=before,
-                chosen~,
-                old~,
-                fresh~,
-                headed~,
-              ),
+              kept(name, status, text, recorded=before, chosen~, old~, fresh~),
             )
             continue
           }
+          _ => continue
         }
     }
     written.push({ path, text: fresh, why, })
