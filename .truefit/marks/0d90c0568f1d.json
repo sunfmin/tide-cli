@@ -1,0 +1,6 @@
+{
+  "kind": "fixed-often",
+  "mark": "not",
+  "summary": "cmd/main/drift_wbtest.mbt was changed by 3 fixes in 180 days, and no registered promise's check covers it",
+  "why": "the three fixes keep no promise a model or sim can stand for: ec3a2db gave the binary tests' scratch dirs a git repository once doctor began asking slimfit (a test's setup), b8b1398 held doctor's fix to the upgrade command once it was built (a message), 2fd0624 added the case that an edited capability file's fix names new then add per recorded capability (doctor's answer, ADR 0022's fixes); each is doctor's output for one tool's files, checked by tests (drift/drift_test.mbt, cmd/main/drift_wbtest.mbt), whose code truefit cannot see"
+}
