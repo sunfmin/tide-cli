@@ -112,7 +112,14 @@ pub fn files(
   name : String,
   chosen~ : Array[String] = [],
 ) -> Array[(String, String, Bool)] {
-  filled(name, chosen).map(file => (file.0, file.1, file.0.has_suffix(".sh")))
+  filled(name, chosen).map(file => (file.0, file.1, executable(file.0)))
+}
+
+///|
+/// Whether the file at `path` in a tool is written executable: a shell
+/// script, by its `.sh`. `new`, `upgrade` and `add` write each by this.
+pub fn executable(path : String) -> Bool {
+  path.has_suffix(".sh")
 }
 
 ///|
@@ -549,7 +556,13 @@ fn hexadecimal(text : String) -> UInt64? {
 /// The capabilities `add` adds, as the manual's `{const:CAPABILITIES}` and
 /// a refusal name them.
 pub fn added() -> String {
-  quoted(capabilities.map(c => c.name)).join(", ")
+  quoted(adds()).join(", ")
+}
+
+///|
+/// The capabilities `add` adds, in the order the manual names them.
+pub fn adds() -> Array[String] {
+  capabilities.map(c => c.name)
 }
 
 ///|

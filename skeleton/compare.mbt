@@ -67,7 +67,7 @@ pub fn where_written(
 /// The capability whose file of the tool `name` is at `path`, as a
 /// sentence names it, where a template writes it only with one: any of
 /// the stores for a store's.
-pub fn capability_of(name : String, path : String) -> String? {
+fn capability_of(name : String, path : String) -> String? {
   let template = files_table
     .iter()
     .find_first(f => f.0.replace_all(old="{{name}}", new=name) == path)
@@ -112,29 +112,28 @@ fn adapted(text : String, was~ : String, will~ : String) -> Bool {
 }
 
 ///|
-/// The file at `path` that `upgrade` and `add` leave: `text`, which the
-/// tool `name` keeps, its header deleted, or `headed` but edited under it.
-/// It needs integrating when the skeleton's, `old` with the capabilities
-/// `recorded` and `fresh` with those `chosen`, differ and `text` does not
-/// hold that change.
+/// The file whose status is `status` that `upgrade` and `add` leave:
+/// `text`, which the tool `name` keeps, its header deleted, or headed but
+/// edited under it. It needs integrating when the skeleton's, `old` with
+/// the capabilities `recorded` and `fresh` with those `chosen`, differ and
+/// `text` does not hold that change.
 fn kept(
   name : String,
-  path : String,
+  status : Status,
   text : String,
   recorded~ : Array[String],
   chosen~ : Array[String],
   old~ : String?,
   fresh~ : String,
-  headed~ : (Header, String)?,
 ) -> Left {
-  let (text, why) = match headed {
-    Some((_, body)) =>
-      (body, "edited under its header: the hash it records no longer holds")
-    None =>
-      (text, "its header line was deleted: it is the tool's own, never written")
+  let path = status.path
+  let why = if status.state is Edited {
+    "edited under its header: the hash it records no longer holds"
+  } else {
+    "its header line was deleted: it is the tool's own, never written"
   }
   let (was, will) = (body(path, old.unwrap_or("")), body(path, fresh))
-  if was != will && !adapted(text, was~, will~) {
+  if was != will && !adapted(body(path, text), was~, will~) {
     let changing = chosen.filter(c => !recorded.contains(c))
     return {
       path,
@@ -143,13 +142,7 @@ fn kept(
       integrate: true,
     }
   }
-  let compare = writing(name, chosen, path)
-  let fix = if headed is Some(_) {
-    "make it the tool's own by deleting its header line, which keeps your edits, or, once nothing of yours in it would be lost, take the skeleton's back: \{compare}, headed `\{header(path, will)}`, which you copy over it"
-  } else {
-    "it stays the tool's own; to compare it with the skeleton's, \{compare}"
-  }
-  { path, why, fix, integrate: false, }
+  { path, why, fix: status.fix, integrate: false, }
 }
 
 ///|

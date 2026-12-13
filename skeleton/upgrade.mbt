@@ -255,28 +255,28 @@ fn plan(
         "missing: the tool's own from here, which `\{capability}` starts"
       }
       (Seed | Record, _) => continue
-      (Skeleton, None) => "missing: this skeleton writes it\{naming}"
-      (Skeleton, Some(text)) if text == fresh => continue
-      (Skeleton, Some(text)) =>
-        match unheaded(path, text) {
-          Some((header, body)) if hash(body) == header.hash =>
-            "as skeleton \{header.version} wrote it, its hash holding: written as this tide-cli's skeleton \{VERSION} writes it\{naming}"
-          headed => {
+      (Skeleton, text) =>
+        match
+          status(
+            { name, chosen, recorded: true, },
+            chosen,
+            path,
+            text,
+            fresh=Some(fresh),
+          ) {
+          Some({ state: Missing, .. }) =>
+            "missing: this skeleton writes it\{naming}"
+          Some({ state: Outdated(version), .. }) =>
+            "as skeleton \{version} wrote it, its hash holding: written as this tide-cli's skeleton \{VERSION} writes it\{naming}"
+          Some({ state: Edited | Owned, .. } as status) => {
             let old = was.iter().find_first(f => f.0 == path).map(f => f.1)
+            let text = text.unwrap_or("")
             left.push(
-              kept(
-                name,
-                path,
-                text,
-                recorded=before,
-                chosen~,
-                old~,
-                fresh~,
-                headed~,
-              ),
+              kept(name, status, text, recorded=before, chosen~, old~, fresh~),
             )
             continue
           }
+          _ => continue
         }
     }
     written.push({ path, text: fresh, why, })
