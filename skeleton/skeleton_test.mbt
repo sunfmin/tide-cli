@@ -146,6 +146,14 @@ test "a header read back gives the version, the hash and the body it heads" {
     ),
     None,
   )
+  // A comment of the tool's own, as long as the old header's words and
+  // ending in a version and a hash, is no header.
+  assert_eq(
+    @skeleton.unheaded(
+      "core/core.mbt", "// written by hand, not tide-cli's own skeleton 7, 00000000000000ff\n\n///|\nlet x = 1\n",
+    ),
+    None,
+  )
 }
 
 ///|

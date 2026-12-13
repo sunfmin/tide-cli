@@ -1,0 +1,29 @@
+{
+  "tip": "9079c9241bdaa5c351457412f12d640d222b36b9",
+  "from": "3f36f8938645efbba416e36255515a983877c2a2",
+  "pool": 6,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "skeleton/skeleton.mbt:274:6: replace slashes with false in comment [m-99b5548945140c80]",
+        "outcome": "killed"
+      },
+      {
+        "name": "skeleton/skeleton.mbt:535:19: replace line.has_prefix(new) with true in unheaded [m-dfa534e5510a2bea]",
+        "outcome": "killed"
+      },
+      {
+        "name": "skeleton/skeleton.mbt:535:19: replace line.has_prefix(new) with false in unheaded [m-d81f87ff12916daf]",
+        "outcome": "killed"
+      },
+      {
+        "name": "skeleton/skeleton.mbt:539:13: replace line.has_prefix(old) with false in unheaded [m-d5f1597b03c059aa]",
+        "outcome": "killed"
+      },
+      {
+        "name": "skeleton/skeleton.mbt:274:6: replace slashes with true in comment [m-8b44516edbb60e6b]",
+        "outcome": "killed"
+      }
+    ]
+  }
+}

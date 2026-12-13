@@ -1,0 +1,16 @@
+{
+  "tree": "9079c9241bdaa5c351457412f12d640d222b36b9+6ecddf9f46f83973",
+  "picker": "codex:01a26f39-dda1-73e0-98c3-db331dae3828:default",
+  "author": "claude-code:3841df9b-3803-52d3-a9a4-a185efe0fae5:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "skeleton/skeleton.mbt:539:13: replace line.has_prefix(old) with true in unheaded [m-f7ab5ab3a8bfbacd]",
+        "why": "The shown unheaded fixture has a short first line, so it does not test whether an unrelated long comment with a version and hash at the legacy offsets is mistaken for a skeleton header.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 35
+}
