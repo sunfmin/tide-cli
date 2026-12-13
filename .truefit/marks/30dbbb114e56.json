@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "`Help::request` reads argv into that JSON, so `main` has one arm for every command but the binary's own.",
+  "source": "docs/adr/0025-the-manual-declares-a-command-s-fields-and-the-request-is-generated-from-it.md:6",
+  "why": "describes skeleton 23's shape, not a promise a check keeps: main's one arm is how the template is written, and job's JSON records what changed"
+}
