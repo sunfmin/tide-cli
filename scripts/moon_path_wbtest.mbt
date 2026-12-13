@@ -1,4 +1,11 @@
 ///|
+/// What sourcing moon-path once leaves: the toolchain on PATH, by what it
+/// prints, and MOON_HOME.
+let use_it : String =
+  #|. "$MOON_PATH" || exit 1
+  #|moon version; moonc -v; echo "home $MOON_HOME"
+
+///|
 async test "moon-path follows the channel from one toolchain to the next, unedited, and reuses one it has" {
   guard Channel::new() is Some(c) else { return }
   defer @async.protect_from_cancel(() => c.remove())

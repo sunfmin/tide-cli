@@ -2,8 +2,6 @@
 package "sunfmin/tide-cli/scripts"
 
 // Values
-pub let gh : String
-
 pub async fn git(String, Array[String]) -> String
 
 pub let held_moon : (String, String)
@@ -15,8 +13,6 @@ pub let recorder : String
 pub async fn remove_scratch(String) -> Unit
 
 pub async fn scratch() -> String
-
-pub let use_it : String
 
 // Errors
 

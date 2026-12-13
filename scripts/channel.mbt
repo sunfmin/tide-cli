@@ -133,13 +133,6 @@ pub async fn Channel::source(
 }
 
 ///|
-/// What sourcing moon-path once leaves: the toolchain on PATH, by what it
-/// prints, and MOON_HOME.
-pub let use_it : String =
-  #|. "$MOON_PATH" || exit 1
-  #|moon version; moonc -v; echo "home $MOON_HOME"
-
-///|
 /// What `root`/moon holds, each name with what its link names: the
 /// toolchains installed, by version.
 pub async fn Channel::installed(self : Channel) -> Array[String] {

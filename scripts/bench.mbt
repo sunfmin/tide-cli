@@ -47,7 +47,8 @@ pub let held_moon : (String, String) = (
 )
 
 ///|
-/// The stand-in of every program a script runs but GitHub's `gh`: it appends
+/// The stand-in of every program a script runs but GitHub's `gh` (the
+/// release's tests hold theirs): it appends
 /// its name and arguments to `$LOG` as a line and exits 0. It answers
 /// `moon version` and `moonc -v` as `held_moon`; `moon build` makes
 /// `$HOME/main.exe`, a binary that says the `$RELEASE_VERSION` it was built
@@ -70,97 +71,6 @@ pub let recorder : String =
   #|*" next") echo '{"by":"'"$name"'","tasks":[]}' ;;
   #|esac
   #|exit 0
-  #|
-
-///|
-/// `gh`, answering as GitHub does of a tool `demo`'s release v1.2.3 and of
-/// the tap's runs dispatched to build it, its `--jq` applied by jq; each call
-/// appended to `$LOG` as a line. Its state is under `$GH`:
-///
-/// - `release`, there while the release is: `draft` or `published` (empty
-///   when origin's hook made it, as the tool's release.yml does once the tag
-///   is pushed); `assets/` its files. As GitHub does, an upload leaves a
-///   draft a draft;
-/// - `tag`, there while origin has the tag, which `--verify-tag` requires;
-/// - `clock`, the time `date` reads, and `plan`, how each run goes, a line a
-///   run:
-///   - `ok`: its step runs, and it ends green 195s after its dispatch;
-///   - `red`: its step fails, 60s after;
-///   - `lost`: GitHub gives it no runner, and fails it 903s after;
-///   - `stopped`: someone cancels it in the queue, 60s after;
-///   - `nojobs`: its workflow does not start, so it has no job.
-///
-/// The first list after a dispatch and the first read of a run's jobs fail,
-/// as GitHub's API at times does, the error's body on stdout, where `gh api`
-/// prints it.
-pub let gh : String =
-  #|#!/bin/sh
-  #|echo "gh $*" >>"$LOG"
-  #|for a in "$@"; do jq=$a; done # --jq's filter comes last
-  #|case " $* " in
-  #|*" --verify-tag "*) [ -f "$GH/tag" ] || { echo "tag v1.2.3 doesn't exist in the repo" >&2; exit 1; } ;;
-  #|esac
-  #|flaky() { [ -f "$GH/$1" ] || { : >"$GH/$1"; echo '{"message": "Server Error"}'; echo "gh: HTTP 502" >&2; exit 1; }; }
-  #|assets() { while [ "$1" != -- ]; do shift; done; shift; cp -- "$@" "$GH/assets/"; }
-  #|now=$(cat "$GH/clock" 2>/dev/null)
-  #|count=$(ls "$GH/runs" 2>/dev/null | wc -l | tr -d ' ')
-  #|of() {
-  #|    read -r kind at <"$GH/runs/$1"
-  #|    runner=7 steps='{"name": "Build"}' why="Process completed with exit code 1."
-  #|    case $kind in
-  #|    ok) ends=195 conclusion=success ;;
-  #|    red) ends=60 conclusion=failure ;;
-  #|    lost) ends=903 conclusion=failure runner=0 steps= why="The job was not acquired by Runner" ;;
-  #|    stopped) ends=60 conclusion=cancelled runner=0 steps= why="The run was canceled" ;;
-  #|    nojobs) ends=0 conclusion=startup_failure ;;
-  #|    esac
-  #|    status=completed
-  #|    [ $((now - at)) -ge "$ends" ] || status=queued conclusion=
-  #|}
-  #|case "$1 $2" in
-  #|"release view") [ -f "$GH/release" ] || { echo "release not found" >&2; exit 1; } ;;
-  #|"release delete") rm "$GH/release" ;;
-  #|"release upload") [ -f "$GH/release" ] || exit 1; assets "$@" ;;
-  #|"release create") [ ! -f "$GH/release" ] || exit 1; echo published >"$GH/release"; assets "$@" ;;
-  #|"release edit")
-  #|    [ -f "$GH/release" ] || exit 1
-  #|    case " $* " in *" --draft=false "*) echo published >"$GH/release" ;; esac
-  #|    ;;
-  #|"run cancel") ;;
-  #|"workflow run")
-  #|    count=$((count + 1))
-  #|    echo "$(sed -n "${count}p" "$GH/plan") $now" >"$GH/runs/$count"
-  #|    ;;
-  #|"run list")
-  #|    [ "$count" = 0 ] || flaky "listed-$count"
-  #|    for r in $(ls "$GH/runs"); do echo "{\"databaseId\": $r, \"displayTitle\": \"demo v1.2.3\"}"; done | jq -s . | jq -r "$jq"
-  #|    ;;
-  #|"run view")
-  #|    of "$3"
-  #|    case " $* " in
-  #|    *" --log-failed "*) [ "$kind" != red ] || echo "the failed step's log" ;;
-  #|    *) echo "{\"status\": \"$status\", \"conclusion\": \"$conclusion\"}" | jq -r "$jq" ;;
-  #|    esac
-  #|    ;;
-  #|"api repos/sunfmin/homebrew-tap/actions/runs/"*)
-  #|    r=${2%/jobs}
-  #|    r=${r##*/}
-  #|    flaky "read-$r"
-  #|    of "$r"
-  #|    job="{\"id\": 90$r, \"steps\": [$steps], \"runner_id\": $runner}"
-  #|    [ "$kind" != nojobs ] || job=
-  #|    echo "{\"jobs\": [$job]}" | jq -r "$jq"
-  #|    ;;
-  #|"api repos/sunfmin/homebrew-tap/check-runs/90"*)
-  #|    r=${2%/annotations}
-  #|    of "${r##*/90}"
-  #|    echo "[{\"annotation_level\": \"failure\", \"message\": \"$why\"}]" | jq -r "$jq"
-  #|    ;;
-  #|*)
-  #|    echo "the stand-in gh has no: $*" >&2
-  #|    exit 1
-  #|    ;;
-  #|esac
   #|
 
 ///|
