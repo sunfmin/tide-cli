@@ -10,7 +10,7 @@ import {
 // Values
 pub const TRUEFIT : String = "0.1.44"
 
-pub const VERSION : Int32 = 22
+pub const VERSION : Int32 = 23
 
 pub fn add(Map[String, String], String, dir~ : String, strict? : Bool) -> Result[Plan, Array[Fault]]
 

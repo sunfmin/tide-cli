@@ -229,6 +229,14 @@ fn tool(
 }
 
 ///|
+/// The file of the binary, whose manual declares each command's fields.
+let manual_path : String = "cmd/main/main.mbt"
+
+///|
+/// The core's `Request`, generated from the manual of `manual_path`.
+let request_path : String = "core/request.mbt"
+
+///|
 /// What `tide-cli upgrade` does to the tool at `dir`, whose files are
 /// `files` by their paths in it: each skeleton file missing, or headed with
 /// its hash holding but not what this skeleton writes, written as this
@@ -306,6 +314,19 @@ fn plan(
         }
     }
     written.push({ path, text: fresh, why, })
+  }
+  // core/request.mbt is generated from cmd/main/main.mbt's manual: beside
+  // a manual the tool keeps, the skeleton's would be another tool's.
+  if left.iter().any(l => l.path == manual_path) &&
+    written.search_by(w => w.path == request_path) is Some(i) {
+    written.remove(i) |> ignore
+    let upper = name.to_upper().replace_all(old="-", new="_")
+    left.push({
+      path: request_path,
+      why: "generated from the manual of `\{manual_path}`, which upgrade leaves: the skeleton's would be another tool's",
+      fix: "once `\{manual_path}` holds what it should, run `\{upper}_REQUEST=write moon test --target native -p \{name}/cmd/main`, which writes it from the tool's manual",
+      integrate: false,
+    })
   }
   let importers = capabilities.filter(c => {
     adding.contains(c.0) && !c.1.is_empty()

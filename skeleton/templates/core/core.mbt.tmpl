@@ -2,73 +2,7 @@
 /// The binary's name, as its messages write it.
 pub let binary : String = "{{name}}"
 
-///|
-/// A command, as data: what the binary parsed.
-#derive(Eq, Debug)
-pub(all) enum Request {
-  /// `{{name}} doctor`.
-  Doctor
-{{#store}}
-{{^stream}}
-  /// `{{name}} changes [--since <cursor>]`.
-  Changes(since~ : String?)
-{{/stream}}
-{{#stream}}
-  /// `{{name}} changes [--since <cursor>] [--follow]`: a stream, whose
-  /// events `--follow` emits.
-  Changes(since~ : String?, follow~ : Bool)
-{{/stream}}
-  /// `{{name}} db <verb>`.
-  Db(DbVerb)
-{{/store}}
-{{#stream}}
-  /// `{{name}} count`: a stream, of stdin's lines.
-  Count
-{{/stream}}
 {{#jobs}}
-  /// `{{name}} tick [--steps <n>]`: a job, of `steps` steps.
-  Tick(steps~ : Int32)
-  /// `{{name}} job <verb> [<id>]`: the jobs, each by its id.
-  Job(JobVerb)
-{{/jobs}}
-{{#session}}
-  /// `{{name}} login`: the tool's own, decided in its own auth record; a
-  /// stub until it is written.
-  Login
-  /// `{{name}} session <verb>`: the sessions a login starts.
-  Session(SessionVerb)
-{{/session}}
-{{#operators}}
-  /// `{{name}} operator <verb>`: the operators' credentials.
-  Operator(OperatorVerb)
-{{/operators}}
-{{#support}}
-  /// `{{name}} support <verb>`: the users' feedback and inbox, and the
-  /// operators' tickets.
-  Support(SupportVerb)
-{{/support}}
-}
-
-{{#jobs}}
-///|
-/// The verbs of `{{name}} job`, but `run`, the binary's own, never a
-/// request.
-#derive(Eq, Debug)
-pub(all) enum JobVerb {
-  /// `job list`: every job.
-  List
-  /// `job show <id>`: the job's state.
-  Show(id~ : String)
-  /// `job wait <id> [--timeout <seconds>]`: its answer, once it has one.
-  Wait(id~ : String, timeout~ : Int32?)
-  /// `job follow <id>`: a stream, its events then its answer.
-  Follow(id~ : String)
-  /// `job cancel <id>`.
-  Cancel(id~ : String)
-  /// `job resume <id>`: a lost job queued again.
-  Resume(id~ : String)
-}
-
 ///|
 /// Whether `request` runs as a job: answered at once, run by a process of
 /// its own. Declared here, once; the command's help says so.
@@ -77,38 +11,7 @@ pub fn Request::job(self : Request) -> Bool {
 }
 
 {{/jobs}}
-{{#session}}
-///|
-/// The verbs of `{{name}} session`, each taking the token or user it acts
-/// on.
-#derive(Eq, Debug)
-pub(all) enum SessionVerb {
-  /// `session refresh --refresh <token>`: the token traded for the next pair.
-  Refresh(refresh~ : String)
-  /// `session logout --refresh <token> [--dry-run]`: its session ended.
-  Logout(refresh~ : String, dry_run~ : Bool)
-  /// `session revoke --user <id> [--dry-run]`: every session of the user
-  /// ended.
-  Revoke(user~ : String, dry_run~ : Bool)
-}
-
-{{/session}}
 {{#operators}}
-///|
-/// The verbs of `{{name}} operator`.
-#derive(Eq, Debug)
-pub(all) enum OperatorVerb {
-  /// `operator issue --operator <name> --role <role> [--contact <text>]
-  /// [--dry-run]`: a credential issued to one person, shown once.
-  Issue(operator~ : String, role~ : Role, contact~ : String, dry_run~ : Bool)
-  /// `operator revoke --operator <name> [--credential <id>] [--confirm
-  /// <plan-id>]`: every credential of the person ended, or the one named.
-  /// Irreversible: without `--confirm` it answers its plan.
-  Revoke(operator~ : String, credential~ : String?, confirm~ : String?)
-  /// `operator list [--reveal]`: every live credential, never a token.
-  List(reveal~ : Bool)
-}
-
 ///|
 /// The operators' roles, least first: each admits every command the roles
 /// before it admit.
@@ -256,34 +159,6 @@ pub(all) struct Listed {
 
 {{/operators}}
 {{#support}}
-///|
-/// The verbs of `{{name}} support`: `feedback`, `inbox` and `read` a
-/// user's, each of their own; the others an operator's.
-#derive(Eq, Debug)
-pub(all) enum SupportVerb {
-  /// `support feedback --text <text> [--screenshot <file>] [--diagnostics
-  /// <file>]`: a ticket opened. Never withdrawn.
-  Feedback(text~ : String, screenshot~ : String?, diagnostics~ : String?)
-  /// `support inbox`: the user's messages, newest first.
-  Inbox
-  /// `support read --message <id>`: a message of theirs marked read.
-  Read(message~ : String)
-  /// `support tickets [--reveal]`: every ticket.
-  Tickets(reveal~ : Bool)
-  /// `support show --ticket <id> [--reveal]`: a ticket and its replies.
-  Show(ticket~ : String, reveal~ : Bool)
-  /// `support attachment --ticket <id> --attachment <name> [--reveal]`: a
-  /// ticket's screenshot or diagnostics file.
-  Attachment(ticket~ : String, attachment~ : String, reveal~ : Bool)
-  /// `support reply --ticket <id> --text <text> [--confirm <plan-id>]`: a
-  /// reply landing in the user's inbox, its push queued. Irreversible:
-  /// without `--confirm` it answers its plan.
-  Reply(ticket~ : String, text~ : String, confirm~ : String?)
-  /// `support close --ticket <id> [--dry-run]`: the ticket closed, never
-  /// opened again.
-  Close(ticket~ : String, dry_run~ : Bool)
-}
-
 ///|
 /// The most characters the text of feedback or of a reply holds: it lowers
 /// the runtime's limit, never raises it.
@@ -498,16 +373,6 @@ pub fn Request::files(self : Request) -> Array[String] {
 }
 
 {{/serve}}
-{{#store}}
-///|
-/// The verbs of `{{name}} db`.
-#derive(Eq, Debug)
-pub(all) enum DbVerb {
-  /// `{{name}} db export`: the whole store, as JSON.
-  Export
-}
-
-{{/store}}
 ///|
 /// What `doctor` found, and the line that fixes it.
 #derive(Eq, Debug)

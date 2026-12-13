@@ -435,7 +435,7 @@ fn[C] Help::arguments(
     if arg.kind is Valued(repeatable=true) {
       out.write_string("  - Repeatable: give it once per value\n")
     }
-    if arg.default is Some(default) {
+    if arg.default is Some(default) && default != "" {
       out.write_string("  - Default: `\{default}`\n")
     }
     if arg.env is Some(env) {

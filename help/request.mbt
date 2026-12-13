@@ -203,14 +203,7 @@ pub fn[C] Help::request_source(self : Help[C], rewrite~ : String) -> String {
     "///|\n/// A command, as data: what the binary parsed, one variant per command of\n/// the manual, each field declared by an argument of the command.\n#derive(Eq, Debug)\npub(all) enum Request {\n",
   )
   for shape in shapes {
-    let command = self.commands
-      .iter()
-      .find_first(c => c.1.name == shape.name)
-      .unwrap().1
-    let title = "\{self.name} \{command.name}"
-    let text = self.expand(command.text, "`\{title}`", [])
-    let line = lines(text.trim(chars="\n ").to_owned())[0]
-    out.write_string(doc("`\{title}`: \{line}", "  "))
+    out.write_string("  /// `\{shape.name}`, as `--help` says.\n")
     let common = fields_of(shape.args, None).filter(arg => arg.verbs.is_empty())
     let inner = if shape.verbs.is_empty() {
       declared(shape.args)
@@ -227,10 +220,10 @@ pub fn[C] Help::request_source(self : Help[C], rewrite~ : String) -> String {
       continue
     }
     out.write_string(
-      "\n///|\n/// The verbs of `\{self.name} \{shape.name}`.\n#derive(Eq, Debug)\npub(all) enum \{pascal(shape.name)}Verb {\n",
+      "\n///|\n/// The verbs of `\{shape.name}`.\n#derive(Eq, Debug)\npub(all) enum \{pascal(shape.name)}Verb {\n",
     )
     for v in shape.verbs {
-      out.write_string(doc("`\{self.name} \{shape.name} \{v.0}`: \{v.1}", "  "))
+      out.write_string(doc("`\{shape.name} \{v.0}`: \{v.1}", "  "))
       let own = shape.args.filter(arg => arg.verbs.contains(v.0))
       out.write_string("  \{applied(pascal(v.0), declared(own))}\n")
     }
@@ -530,7 +523,11 @@ pub fn[C : Command] Help::request(
         }
         Ok(Json::array(values))
       }
-      (_, []) => Err("`\{title}` takes `\{arg.label()}`")
+      (field, []) =>
+        match arg.default {
+          Some(default) => parsed(field, default, arg)
+          None => Err("`\{title}` takes `\{takes(arg)}`")
+        }
       (field, [one, ..]) => parsed(field, one, arg)
     }
     match value {
@@ -539,6 +536,15 @@ pub fn[C : Command] Help::request(
     }
   }
   Ok(Json::object(object))
+}
+
+///|
+/// How a refusal names what `arg` takes: `<id>`, `--user <ID>`.
+fn takes(arg : Arg) -> String {
+  match arg.kind {
+    Positional => "<\{arg.name}>"
+    _ => "--\{arg.name} <\{arg.value_name}>"
+  }
 }
 
 ///|

@@ -20,6 +20,7 @@ import {
 {{/stream}}
   "moonbitlang/core/argparse",
   "moonbitlang/core/env",
+  "moonbitlang/core/json",
 {{#jobs}}
   "moonbitlang/core/string",
 {{/jobs}}
@@ -33,19 +34,7 @@ import {
   "{{name}}/postgres" @db,
 {{/postgres}}
   "moonbitlang/core/async",
-{{#db}}
   "moonbitlang/core/async/fs",
-{{/db}}
-{{^db}}
-{{#serve}}
-  "moonbitlang/core/async/fs",
-{{/serve}}
-{{^serve}}
-{{#stream}}
-  "moonbitlang/core/async/fs",
-{{/stream}}
-{{/serve}}
-{{/db}}
 {{#serve}}
   "moonbitlang/core/async/http",
   "moonbitlang/core/async/socket",
@@ -69,7 +58,6 @@ import {
   "{{name}}/jobs",
 {{/jobs}}
   "moonbitlang/core/async/process",
-  "moonbitlang/core/json",
 } for "wbtest"
 
 pkgtype(kind: "executable")

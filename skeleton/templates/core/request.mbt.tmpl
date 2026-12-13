@@ -1,0 +1,360 @@
+// Generated from the manual by `{{NAME}}_REQUEST=write moon test --target native -p {{name}}/cmd/main`: never edit it by hand.
+
+///|
+/// A command, as data: what the binary parsed, one variant per command of
+/// the manual, each field declared by an argument of the command.
+#derive(Eq, Debug)
+pub(all) enum Request {
+  /// `doctor`, as `--help` says.
+  Doctor
+{{#store}}
+{{^stream}}
+  /// `changes`, as `--help` says.
+  Changes(since~ : String?)
+{{/stream}}
+{{#stream}}
+  /// `changes`, as `--help` says.
+  Changes(since~ : String?, follow~ : Bool)
+{{/stream}}
+  /// `db`, as `--help` says.
+  Db(DbVerb)
+{{/store}}
+{{#stream}}
+  /// `count`, as `--help` says.
+  Count
+{{/stream}}
+{{#jobs}}
+  /// `tick`, as `--help` says.
+  Tick(steps~ : Int32)
+  /// `job`, as `--help` says.
+  Job(JobVerb)
+{{/jobs}}
+{{#session}}
+  /// `login`, as `--help` says.
+  Login
+  /// `session`, as `--help` says.
+  Session(SessionVerb)
+{{/session}}
+{{#operators}}
+  /// `operator`, as `--help` says.
+  Operator(OperatorVerb)
+{{/operators}}
+{{#support}}
+  /// `support`, as `--help` says.
+  Support(SupportVerb)
+{{/support}}
+}
+{{#store}}
+
+///|
+/// The verbs of `db`.
+#derive(Eq, Debug)
+pub(all) enum DbVerb {
+  /// `db export`: The whole store as JSON.
+  Export
+}
+{{/store}}
+{{#jobs}}
+
+///|
+/// The verbs of `job`.
+#derive(Eq, Debug)
+pub(all) enum JobVerb {
+  /// `job list`: Every job.
+  List
+  /// `job show`: The job's state.
+  Show(id~ : String)
+  /// `job wait`: Its answer, once it has one.
+  Wait(id~ : String, timeout~ : Int32?)
+  /// `job follow`: Its events, then its answer.
+  Follow(id~ : String)
+  /// `job cancel`: Cancel it.
+  Cancel(id~ : String)
+  /// `job resume`: Queue a lost job again.
+  Resume(id~ : String)
+}
+{{/jobs}}
+{{#session}}
+
+///|
+/// The verbs of `session`.
+#derive(Eq, Debug)
+pub(all) enum SessionVerb {
+  /// `session refresh`: Trade a refresh token for the next pair.
+  Refresh(refresh~ : String)
+  /// `session logout`: End a refresh token's session.
+  Logout(refresh~ : String, dry_run~ : Bool)
+  /// `session revoke`: End every session of a user.
+  Revoke(user~ : String, dry_run~ : Bool)
+}
+{{/session}}
+{{#operators}}
+
+///|
+/// The verbs of `operator`.
+#derive(Eq, Debug)
+pub(all) enum OperatorVerb {
+  /// `operator issue`: Issue one person a credential.
+  Issue(operator~ : String, role~ : Role, contact~ : String, dry_run~ : Bool)
+  /// `operator revoke`: End a person's credentials.
+  Revoke(operator~ : String, credential~ : String?, confirm~ : String?)
+  /// `operator list`: Every live credential.
+  List(reveal~ : Bool)
+}
+{{/operators}}
+{{#support}}
+
+///|
+/// The verbs of `support`.
+#derive(Eq, Debug)
+pub(all) enum SupportVerb {
+  /// `support feedback`: Send feedback: a ticket opened.
+  Feedback(text~ : String, screenshot~ : String?, diagnostics~ : String?)
+  /// `support inbox`: The user's messages.
+  Inbox
+  /// `support read`: Mark a message read.
+  Read(message~ : String)
+  /// `support tickets`: Every ticket.
+  Tickets(reveal~ : Bool)
+  /// `support show`: A ticket and its replies.
+  Show(ticket~ : String, reveal~ : Bool)
+  /// `support attachment`: A ticket's screenshot or diagnostics file.
+  Attachment(ticket~ : String, attachment~ : String, reveal~ : Bool)
+  /// `support reply`: Reply to a ticket.
+  Reply(ticket~ : String, text~ : String, confirm~ : String?)
+  /// `support close`: Close a ticket.
+  Close(ticket~ : String, dry_run~ : Bool)
+}
+{{/support}}
+
+///|
+/// The request as JSON: its command under `command`, its verb under `verb`,
+/// its fields beside them, an optional field `null` when `None`.
+pub impl ToJson for Request with fn to_json(self) {
+  match self {
+    Doctor => @help.tagged("doctor", [])
+{{#store}}
+{{^stream}}
+    Changes(since~) =>
+      @help.tagged("changes", [("since", @help.nullable(since))])
+{{/stream}}
+{{#stream}}
+    Changes(since~, follow~) =>
+      @help.tagged(
+        "changes",
+        [("since", @help.nullable(since)), ("follow", ToJson::to_json(follow))],
+      )
+{{/stream}}
+    Db(Export) => @help.tagged("db", [], verb="export")
+{{/store}}
+{{#stream}}
+    Count => @help.tagged("count", [])
+{{/stream}}
+{{#jobs}}
+    Tick(steps~) => @help.tagged("tick", [("steps", ToJson::to_json(steps))])
+    Job(List) => @help.tagged("job", [], verb="list")
+    Job(Show(id~)) =>
+      @help.tagged("job", [("id", ToJson::to_json(id))], verb="show")
+    Job(Wait(id~, timeout~)) =>
+      @help.tagged(
+        "job",
+        [("id", ToJson::to_json(id)), ("timeout", @help.nullable(timeout))],
+        verb="wait",
+      )
+    Job(Follow(id~)) =>
+      @help.tagged("job", [("id", ToJson::to_json(id))], verb="follow")
+    Job(Cancel(id~)) =>
+      @help.tagged("job", [("id", ToJson::to_json(id))], verb="cancel")
+    Job(Resume(id~)) =>
+      @help.tagged("job", [("id", ToJson::to_json(id))], verb="resume")
+{{/jobs}}
+{{#session}}
+    Login => @help.tagged("login", [])
+    Session(Refresh(refresh~)) =>
+      @help.tagged(
+        "session",
+        [("refresh", ToJson::to_json(refresh))],
+        verb="refresh",
+      )
+    Session(Logout(refresh~, dry_run~)) =>
+      @help.tagged(
+        "session",
+        [
+          ("refresh", ToJson::to_json(refresh)),
+          ("dry_run", ToJson::to_json(dry_run)),
+        ],
+        verb="logout",
+      )
+    Session(Revoke(user~, dry_run~)) =>
+      @help.tagged(
+        "session",
+        [
+          ("user", ToJson::to_json(user)),
+          ("dry_run", ToJson::to_json(dry_run)),
+        ],
+        verb="revoke",
+      )
+{{/session}}
+{{#operators}}
+    Operator(Issue(operator~, role~, contact~, dry_run~)) =>
+      @help.tagged(
+        "operator",
+        [
+          ("operator", ToJson::to_json(operator)),
+          ("role", ToJson::to_json(role)),
+          ("contact", ToJson::to_json(contact)),
+          ("dry_run", ToJson::to_json(dry_run)),
+        ],
+        verb="issue",
+      )
+    Operator(Revoke(operator~, credential~, confirm~)) =>
+      @help.tagged(
+        "operator",
+        [
+          ("operator", ToJson::to_json(operator)),
+          ("credential", @help.nullable(credential)),
+          ("confirm", @help.nullable(confirm)),
+        ],
+        verb="revoke",
+      )
+    Operator(List(reveal~)) =>
+      @help.tagged(
+        "operator",
+        [("reveal", ToJson::to_json(reveal))],
+        verb="list",
+      )
+{{/operators}}
+{{#support}}
+    Support(Feedback(text~, screenshot~, diagnostics~)) =>
+      @help.tagged(
+        "support",
+        [
+          ("text", ToJson::to_json(text)),
+          ("screenshot", @help.nullable(screenshot)),
+          ("diagnostics", @help.nullable(diagnostics)),
+        ],
+        verb="feedback",
+      )
+    Support(Inbox) => @help.tagged("support", [], verb="inbox")
+    Support(Read(message~)) =>
+      @help.tagged(
+        "support",
+        [("message", ToJson::to_json(message))],
+        verb="read",
+      )
+    Support(Tickets(reveal~)) =>
+      @help.tagged(
+        "support",
+        [("reveal", ToJson::to_json(reveal))],
+        verb="tickets",
+      )
+    Support(Show(ticket~, reveal~)) =>
+      @help.tagged(
+        "support",
+        [
+          ("ticket", ToJson::to_json(ticket)),
+          ("reveal", ToJson::to_json(reveal)),
+        ],
+        verb="show",
+      )
+    Support(Attachment(ticket~, attachment~, reveal~)) =>
+      @help.tagged(
+        "support",
+        [
+          ("ticket", ToJson::to_json(ticket)),
+          ("attachment", ToJson::to_json(attachment)),
+          ("reveal", ToJson::to_json(reveal)),
+        ],
+        verb="attachment",
+      )
+    Support(Reply(ticket~, text~, confirm~)) =>
+      @help.tagged(
+        "support",
+        [
+          ("ticket", ToJson::to_json(ticket)),
+          ("text", ToJson::to_json(text)),
+          ("confirm", @help.nullable(confirm)),
+        ],
+        verb="reply",
+      )
+    Support(Close(ticket~, dry_run~)) =>
+      @help.tagged(
+        "support",
+        [
+          ("ticket", ToJson::to_json(ticket)),
+          ("dry_run", ToJson::to_json(dry_run)),
+        ],
+        verb="close",
+      )
+{{/support}}
+  }
+}
+
+///|
+/// The request `json` holds, every key known: what [ToJson] writes, an
+/// optional field or a flag also left out.
+pub impl @json.FromJson for Request with fn from_json(json, path) {
+  let fields = @help.Fields::new(json, path)
+  let request : Request = match (fields.command(), fields.verb()) {
+    ("doctor", None) => Doctor
+{{#store}}
+{{^stream}}
+    ("changes", None) => Changes(since=fields.optional("since"))
+{{/stream}}
+{{#stream}}
+    ("changes", None) =>
+      Changes(since=fields.optional("since"), follow=fields.or("follow", false))
+{{/stream}}
+    ("db", Some("export")) => Db(Export)
+{{/store}}
+{{#stream}}
+    ("count", None) => Count
+{{/stream}}
+{{#jobs}}
+    ("tick", None) => Tick(steps=fields.or("steps", 3))
+    ("job", Some("list")) => Job(List)
+    ("job", Some("show")) => Job(Show(id=fields.need("id")))
+    ("job", Some("wait")) =>
+      Job(Wait(id=fields.need("id"), timeout=fields.optional("timeout")))
+    ("job", Some("follow")) => Job(Follow(id=fields.need("id")))
+    ("job", Some("cancel")) => Job(Cancel(id=fields.need("id")))
+    ("job", Some("resume")) => Job(Resume(id=fields.need("id")))
+{{/jobs}}
+{{#session}}
+    ("login", None) => Login
+    ("session", Some("refresh")) =>
+      Session(Refresh(refresh=fields.need("refresh")))
+    ("session", Some("logout")) =>
+      Session(Logout(refresh=fields.need("refresh"), dry_run=fields.or("dry_run", false)))
+    ("session", Some("revoke")) =>
+      Session(Revoke(user=fields.need("user"), dry_run=fields.or("dry_run", false)))
+{{/session}}
+{{#operators}}
+    ("operator", Some("issue")) =>
+      Operator(Issue(operator=fields.need("operator"), role=fields.need("role"), contact=fields.or("contact", ""), dry_run=fields.or("dry_run", false)))
+    ("operator", Some("revoke")) =>
+      Operator(Revoke(operator=fields.need("operator"), credential=fields.optional("credential"), confirm=fields.optional("confirm")))
+    ("operator", Some("list")) =>
+      Operator(List(reveal=fields.or("reveal", false)))
+{{/operators}}
+{{#support}}
+    ("support", Some("feedback")) =>
+      Support(Feedback(text=fields.need("text"), screenshot=fields.optional("screenshot"), diagnostics=fields.optional("diagnostics")))
+    ("support", Some("inbox")) => Support(Inbox)
+    ("support", Some("read")) => Support(Read(message=fields.need("message")))
+    ("support", Some("tickets")) =>
+      Support(Tickets(reveal=fields.or("reveal", false)))
+    ("support", Some("show")) =>
+      Support(Show(ticket=fields.need("ticket"), reveal=fields.or("reveal", false)))
+    ("support", Some("attachment")) =>
+      Support(Attachment(ticket=fields.need("ticket"), attachment=fields.need("attachment"), reveal=fields.or("reveal", false)))
+    ("support", Some("reply")) =>
+      Support(Reply(ticket=fields.need("ticket"), text=fields.need("text"), confirm=fields.optional("confirm")))
+    ("support", Some("close")) =>
+      Support(Close(ticket=fields.need("ticket"), dry_run=fields.or("dry_run", false)))
+{{/support}}
+    (command, verb) => raise fields.unknown(command, verb)
+  }
+  fields.end()
+  request
+}

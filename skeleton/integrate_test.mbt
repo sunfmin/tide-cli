@@ -361,3 +361,35 @@ test "upgrade rewrites a file under the old header whose hash holds, and leaves 
   guard plan.left is [left] else { fail("left \{plan.left.length()}") }
   assert_eq(left.path, "core/core.mbt")
 }
+
+///|
+test "upgrade leaves core/request.mbt beside a cmd/main/main.mbt the tool keeps, naming the command that writes it from the manual" {
+  let files = taken_over("cmd/main/main.mbt", body => body)
+  // A tool whose `Request` is written by hand has no core/request.mbt.
+  files.remove("core/request.mbt")
+  guard @skeleton.upgrade(files, dir="plans") is Ok(plan) else {
+    fail("refused")
+  }
+  assert_true(!plan.written.iter().any(w => w.path == "core/request.mbt"))
+  guard plan.left.iter().find_first(l => l.path == "core/request.mbt")
+    is Some(left) else {
+    fail("not left")
+  }
+  assert_true(!left.integrate)
+  assert_true(
+    left.fix.contains(
+      "`PLANS_REQUEST=write moon test --target native -p plans/cmd/main`",
+    ),
+    msg=left.fix,
+  )
+  // Beside the skeleton's own manual, it is written.
+  let fresh : Map[String, String] = Map([])
+  for file in @skeleton.files("plans") {
+    fresh[file.0] = file.1
+  }
+  fresh.remove("core/request.mbt")
+  guard @skeleton.upgrade(fresh, dir="plans") is Ok(plan) else {
+    fail("refused")
+  }
+  assert_true(plan.written.iter().any(w => w.path == "core/request.mbt"))
+}

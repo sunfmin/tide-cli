@@ -5,17 +5,17 @@
 /// the manual, each field declared by an argument of the command.
 #derive(Eq, Debug)
 pub(all) enum Request {
-  /// `notes note`: Adds or removes a note.
+  /// `note`, as `--help` says.
   Note(NoteVerb, dry_run~ : Bool)
 }
 
 ///|
-/// The verbs of `notes note`.
+/// The verbs of `note`.
 #derive(Eq, Debug)
 pub(all) enum NoteVerb {
-  /// `notes note add`: Adds a note.
+  /// `note add`: Adds a note.
   Add(text~ : String)
-  /// `notes note remove`: Removes a note.
+  /// `note remove`: Removes a note.
   Remove(id~ : String)
 }
 
