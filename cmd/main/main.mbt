@@ -52,7 +52,7 @@ fn tool_dir(args : @argparse.Matches) -> String {
 
 ///|
 /// Answers `upgrade`, or `add` when given a capability: what it wrote and
-/// left, or its refusal, exit 1.
+/// left and what is still missing, or its refusal, exit 1.
 async fn upgrade(args : @argparse.Matches, capability? : String) -> Unit {
   let dir = tool_dir(args)
   let dry_run = args.flags.get("dry-run") is Some(true)
@@ -63,39 +63,10 @@ async fn upgrade(args : @argparse.Matches, capability? : String) -> Unit {
     }
     None => @setup.upgrade(dir, dry_run~)
   }
-  let json = ToJson::to_json(answer)
-  // What it never writes, slimfit's setup, named as still missing.
-  let json = match (answer, json) {
-    (Upgraded(_), Object(fields)) => {
-      let more = @drift.missing(@setup.read(dir), @setup.slimfit(dir))
-      if more is Object(more) {
-        for key, value in more {
-          fields[key] = value
-        }
-      }
-      Json::object(fields)
-    }
-    _ => json
-  }
-  @output.answer(json)
+  @output.answer(ToJson::to_json(answer))
   if answer is Refused(_) {
     @env.exit(1)
   }
-}
-
-///|
-/// The scan of the tool `--dir` names, `.` when not given, which `doctor`
-/// and `next` both answer: agent-cli's newest commit read for tide-cli's
-/// own repository alone, and slimfit's setup as `slimfit doctor` judges it.
-async fn drift(args : @argparse.Matches) -> @drift.Scan {
-  let dir = tool_dir(args)
-  let files = @setup.read(dir)
-  let newest = if @drift.is_tide_cli(files) {
-    Some(@setup.newest_agent_cli())
-  } else {
-    None
-  }
-  @drift.scan(files, newest_agent_cli=newest, slimfit=@setup.slimfit(dir))
 }
 
 ///|
@@ -114,7 +85,8 @@ async fn main {
     Run(New, args) => new(args)
     Run(Upgrade, args) => upgrade(args)
     Run(Add, args) => upgrade(args, capability=value(args, "capability"))
-    Run(Doctor, args) => @output.answer(@drift.doctor(drift(args)))
+    Run(Doctor, args) =>
+      @output.answer(@drift.doctor(@setup.scan(tool_dir(args))))
     Run(Moon, _) =>
       match @setup.moon() {
         Ok(toolchain) => @output.answer(toolchain)
@@ -124,7 +96,7 @@ async fn main {
       let all = args.flags.get("all") is Some(true)
       let strict = args.flags.get("strict") is Some(true)
       let (answer, exit) = @drift.next(
-        drift(args),
+        @setup.scan(tool_dir(args)),
         by="tide-cli \{version}",
         all~,
         strict~,
