@@ -1,0 +1,10 @@
+{
+  "tree": "e508829f408ff924a577947a08cb3c2772550aa8+41e8671407ca9a31",
+  "lines": 81,
+  "serves": "tide-cli#92",
+  "considered": "drift's own sorting of skeleton files (deleted, ~90 lines), compare.mbt's kept prose (now the status's fix), drift's module_name/tool_name (moved, not copied)",
+  "reviewer": "codex:01a26f77-8712-7441-9588-a3f043c06b1f:default",
+  "author": "claude-code:ec238c6a-a8e4-522c-acb6-c85f1eda4ae6:opus",
+  "cut": "In skeleton/status.mbt, extract one per-path classifier that checks the header and hash once, handles both expected and extra files, and carries the parsed version for outdated files. In skeleton/upgrade.mbt, call it from the existing filled loop, use its Missing result for the write reason, and drop the second template expansion, the status map, and the header reparse with its zero fallback.",
+  "answer": "made: one classifier status() per path, Outdated carries its version, the plan calls it from its filled loop with no status map, no second expansion and no header reparse; growth 87 -> 81 lines, the rest is the shared status prose and the tool reading drift needed, now in one place"
+}
