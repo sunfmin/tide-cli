@@ -145,7 +145,7 @@ fn kept(
   }
   let compare = writing(name, chosen, path)
   let fix = if headed is Some(_) {
-    "make it the tool's own by deleting its header line, or, once nothing of yours in it would be lost, take the skeleton's back: \{compare}, which you copy over it"
+    "make it the tool's own by deleting its header line, which keeps your edits, or, once nothing of yours in it would be lost, take the skeleton's back: \{compare}, headed `\{header(path, will)}`, which you copy over it"
   } else {
     "it stays the tool's own; to compare it with the skeleton's, \{compare}"
   }
