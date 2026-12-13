@@ -554,8 +554,11 @@ test "an edited file's fix writes the skeleton's with the capabilities the recor
   assert_eq(codes(found), ["edited", "edited"])
   for f in found {
     assert_true(
-      f.fix.has_suffix(
-        "take the skeleton's back: running `tide-cli new plans --dir <scratch>`, then `tide-cli add db --dir <scratch>`, then `tide-cli add stream --dir <scratch>`, then `tide-cli add jobs --dir <scratch>` writes it at `<scratch>/\{f.files[0]}`",
+      f.fix.contains(
+        "take the skeleton's back: running `tide-cli new plans --dir <scratch>`, then `tide-cli add db --dir <scratch>`, then `tide-cli add stream --dir <scratch>`, then `tide-cli add jobs --dir <scratch>` writes it at `<scratch>/\{f.files[0]}`, headed `// tide-cli skeleton \{@skeleton.VERSION}, ",
+      ) &&
+      f.fix.has_prefix(
+        "make it the tool's own by deleting its header line, which keeps your edits, or",
       ),
       msg=f.fix,
     )

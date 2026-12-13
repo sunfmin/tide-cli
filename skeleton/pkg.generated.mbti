@@ -30,6 +30,8 @@ pub fn hash(String) -> UInt64
 
 pub fn headed(String, String) -> String
 
+pub fn header(String, String) -> String
+
 pub let mark : String
 
 pub fn max_name() -> Int32
