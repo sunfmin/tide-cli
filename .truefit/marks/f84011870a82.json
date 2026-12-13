@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "Hand edits would drop to three only where `Answer` is unchanged.",
+  "source": "docs/adr/0024-a-command-s-shape-stays-in-four-files-until-the-manual-declares-its-fields.md:10"
+}

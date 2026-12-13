@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "pstack-cli never changes its `Answer` JSON, yet 21 of its 22 commits still touched all four files.",
+  "source": "docs/adr/0024-a-command-s-shape-stays-in-four-files-until-the-manual-declares-its-fields.md:5"
+}

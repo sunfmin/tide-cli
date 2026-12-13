@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "The `.mbti` exists only once core compiles, and it has no place to declare a key that differs from its field (tide-xcode's `capability` is `\"module\"`).",
+  "source": "docs/adr/0024-a-command-s-shape-stays-in-four-files-until-the-manual-declares-its-fields.md:10"
+}

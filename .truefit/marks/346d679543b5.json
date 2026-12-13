@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "By the diffs' hunk headers, 28 commits changed only `Request`'s impls, 7 only `Answer`'s, and 25 both.",
+  "source": "docs/adr/0024-a-command-s-shape-stays-in-four-files-until-the-manual-declares-its-fields.md:5"
+}
