@@ -31,6 +31,8 @@ pub fn read(@db.Store, user~ : String, id~ : String, now? : Int64) -> Bool raise
 
 pub fn reply(@db.Tx, ticket~ : String, operator~ : String, text~ : String, limits? : Limits, now? : Int64) -> Replied raise
 
+pub fn[A] reply_then_deliver(@db.Store, ((@db.Tx) -> Replied raise) -> A raise, (Push) -> Bool raise, ticket~ : String, operator~ : String, text~ : String, limits? : Limits, now? : Int64) -> A raise
+
 pub fn replying(@db.Tx, String) -> String raise
 
 pub let tables : String
