@@ -4,12 +4,16 @@ package "sunfmin/tide-cli/support"
 import {
   "moonbitlang/core/debug",
   "sunfmin/tide-cli/db",
+  "sunfmin/tide-cli/operators",
+  "sunfmin/tide-cli/session",
 }
 
 // Values
 pub fn answerable(@db.Store, String) -> Unit raise
 
 pub fn attachment(@db.Store, String, Attachment) -> Bytes raise
+
+pub fn bearer(@db.Store, String, @session.Keys) -> @operators.Bearer[String] raise
 
 pub fn close(@db.Store, String, dry_run~ : Bool, now? : Int64) -> Bool raise
 
