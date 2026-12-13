@@ -149,12 +149,13 @@ fn kept(
 /// How to integrate by hand, never deleting the tool's own, what the
 /// skeleton's `path` changes between the capabilities `recorded` and
 /// `chosen`: the commands that write both outside the tool, the diff
-/// between them, and the checks after.
+/// between them, and `then`, the checks after.
 fn integration(
   name : String,
   path : String,
   recorded~ : Array[String],
   chosen~ : Array[String],
+  then~ : String = "run `moon check --deny-warn --target native` and `./gate.sh`",
 ) -> String {
-  "keep it and carry the skeleton's change into it by hand: outside the repository, run \{rebuilt(name, recorded, scratch="<before>")}; and \{rebuilt(name, chosen, scratch="<after>")}; `diff <before>/\{path} <after>/\{path}` shows the change; make it in `\{path}`, then run `moon check --deny-warn --target native` and `./gate.sh`"
+  "keep it and carry the skeleton's change into it by hand: outside the repository, run \{rebuilt(name, recorded, scratch="<before>")}; and \{rebuilt(name, chosen, scratch="<after>")}; `diff <before>/\{path} <after>/\{path}` shows the change; make it in `\{path}`, then \{then}"
 }
