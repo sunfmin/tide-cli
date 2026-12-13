@@ -179,3 +179,13 @@ test "release says how the cut reads a run, and how to try a cut with nothing pu
     assert_true(release.contains(fact), msg=fact)
   }
 }
+
+///|
+test "tide-cli add --help says what each capability brings and requires as the skeleton's catalogue holds it" {
+  let page = @rules.manual().command_help("add")
+  for constant in @skeleton.catalogue_constants() {
+    if constant.0 == "BRINGS" || constant.0 == "REQUIRES" {
+      assert_true(page.contains(constant.1))
+    }
+  }
+}

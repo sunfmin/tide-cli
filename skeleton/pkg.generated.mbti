@@ -18,6 +18,8 @@ pub fn added() -> String
 
 pub fn adds() -> Array[String]
 
+pub fn catalogue_constants() -> Array[(String, String)]
+
 pub fn chosen(Map[String, String]) -> Array[String]
 
 pub fn executable(String) -> Bool

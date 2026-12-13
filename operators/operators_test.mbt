@@ -218,3 +218,17 @@ async test "a plan is confirmed once by its operator for its request in its time
     assert_eq(runs.val, 1)
   })
 }
+
+///|
+async test "bearer verifies an op_ token as an operator's credential and hands any other to the user's verifier" {
+  with_operators(store => {
+    let (credential, token) = issued(store, "ana")
+    let user : (String) -> String raise = token => "user of \{token}"
+    assert_eq(@operators.bearer(store, token, user~), Operator(credential))
+    assert_eq(@operators.bearer(store, "x.y.z", user~), User("user of x.y.z"))
+    assert_eq(
+      refused(() => @operators.bearer(store, "op_nosuch", user~) |> ignore),
+      Bad("no operator was issued it"),
+    )
+  })
+}

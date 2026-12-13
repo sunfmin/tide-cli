@@ -44,8 +44,8 @@ It may refuse, naming every fault at once, writing nothing, and exiting 1 with `
 - `no_skeleton`: `upgrade` and `add` found no tide-cli.toml recording a `skeleton`: they rewrite only what `tide-cli new` wrote, and `tide-cli doctor` answers what a tool made by hand lacks.
 - `newer_skeleton`: tide-cli.toml records a skeleton newer than this tide-cli's, 23: upgrade tide-cli first.
 - `unknown_capability`: `add` names a capability tide-cli does not add yet: it adds `db`, `postgres`, `serve`, `stream`, `jobs`, `session`, `operators`, `support`; the others come each with its own layer (ADR 0001).
-- `one_store`: A tool has one store, `db` or `postgres`: `add` refuses what would give it the other, `jobs` (which brings `db`) among them, and what needs the other, `session`, `operators` and `support` (which need `db`) on `postgres`; its fix names what to add, in order, in a new tool, never the other store beside the one the tool has.
-- `needs_capability`: `session` and `operators` need `db` and `serve`, and `support` all four, added first.
+- `one_store`: A tool has one store, `db` or `postgres`: `add` refuses what would give it the other (`jobs` brings `db`) and what needs the other (`session`, `operators` and `support` need `db`); its fix names what to add, in order, in a new tool, never the other store beside the one the tool has.
+- `needs_capability`: `session` and `operators` need `db` and `serve`; `support` needs `db`, `serve`, `session` and `operators`, added first.
 - `needs_integration`: With `--strict`: a file of the skeleton's that the tool keeps as its own (its header deleted, or edited under it) is written otherwise with the capability, and does not hold that change: integrate it by hand as the fault's fix says, or run `add` without `--strict`, which leaves the file and names it under `left` with `"integrate": true`.
 
 ##### Usage
@@ -83,9 +83,9 @@ tide-cli upgrade [OPTIONS]
 
 Adds one capability to a tool `tide-cli new` made: what `upgrade` does, with the capability chosen too.
 
-tide-cli adds `db`, `postgres`, `serve`, `stream`, `jobs`, `session`, `operators`, `support`; others are refused `unknown_capability`, writing nothing, until their layer comes.
+tide-cli adds `db`, `postgres`, `serve`, `stream`, `jobs`, `session`, `operators`, `support`; others are refused `unknown_capability`, writing nothing, until their layer comes. What a capability brings, `add` adds with it: `jobs` brings `db` and `stream`. What it requires must be added first, or `add` refuses `needs_capability`: `session` and `operators` need `db` and `serve`; `support` needs `db`, `serve`, `session` and `operators`.
 
-It records the capability in tide-cli.toml's `capabilities`, and writes the skeleton's files as they are with it: the capability's runtime, tide-cli's own package copied as it is with its tests, and its sections of `core`, `service` and `cmd/main`, each as its topic says, which [capabilities](help:capabilities) links. A capability brings those it needs: `jobs` adds `db` and `stream` when the tool has not chosen them. It also writes the capabilities' seeds where missing, for `db` `core/migrations.mbt`, the tool's own list of migration steps, and imports their modules in `moon.mod`, pinned as tide-cli pins them. Adding a capability the tool has is an upgrade.
+It records the capability in tide-cli.toml's `capabilities`, and writes the skeleton's files as they are with it: the capability's runtime, tide-cli's own package copied as it is with its tests, and its sections of `core`, `service` and `cmd/main`, each as its topic says, which [capabilities](help:capabilities) links. A capability brings those it needs when the tool has not chosen them. It also writes the capabilities' seeds where missing, for `db` `core/migrations.mbt`, the tool's own list of migration steps, and imports their modules in `moon.mod`, pinned as tide-cli pins them. Adding a capability the tool has is an upgrade.
 
 A file of the tool's own that it leaves (`upgrade` says which) may be one the capability changes: the skeleton writes it otherwise with the capability than without, the entry `cmd/main/main.mbt` most often, and the tool's does not hold that change, so the tool may not build until it is integrated by hand. Such a file is under `left` with `"integrate": true`, in the answer of `--dry-run` as in the run's; its fix names the commands that write the skeleton without and with the capability, each in a directory outside the repository, the `diff` between the two files, and the checks to run after: carry the change into the tool's file, never delete it. One the capability leaves as it was, or that already holds the change (every line the change adds, none it takes away), is `"integrate": false`. Under `--strict`, for a run no one reads, it refuses each file to integrate as `needs_integration`, writing nothing, tide-cli.toml neither; a tool with none is added as without it.
 
@@ -684,15 +684,15 @@ A tool made before skeleton 23 writes its `Request` and its JSON by hand, and `t
 Every tool has the core; a database, a server, jobs, streams, sessions, operators and support are capabilities it chooses, and a tool that does not need one does not take it.
 
 - **The core**, in every tool: the pure packages, `handle` ([handle](help:handle)), the help, the gate, the fits (slimfit, truefit, docfit).
-- **The capabilities**: `db` ([database](help:database)), `postgres`, the same store on Postgres for many servers sharing one database ([database](help:database)), `serve` ([serve](help:serve)), `jobs` ([jobs](help:jobs)), `stream` ([streams](help:streams)), `session` ([sessions](help:sessions)), `operators` ([operators](help:operators)), `support` ([support](help:support)). A tool has one store, `db` or `postgres`, never both. `jobs` brings `db` and `stream`; `session` and `operators` need `db` and `serve`; `support` needs `db`, `serve`, `session` and `operators`. So a tool on `postgres` has none of these four: `tide-cli add` refuses them `one_store`, naming the new tool to add them in, never `db` beside `postgres`.
+- **The capabilities**: `db` ([database](help:database)), `postgres`, the same store on Postgres for many servers sharing one database ([database](help:database)), `serve` ([serve](help:serve)), `jobs` ([jobs](help:jobs)), `stream` ([streams](help:streams)), `session` ([sessions](help:sessions)), `operators` ([operators](help:operators)), `support` ([support](help:support)). A tool has one store, `db` or `postgres`, never both. `jobs` brings `db` and `stream`; `session` and `operators` need `db` and `serve`; `support` needs `db`, `serve`, `session` and `operators`. So a tool on one store has none of what needs the other (`session`, `operators` and `support` need `db`): `tide-cli add` refuses them `one_store`, naming the new tool to add them in, never one store beside the other.
 - The rules of the database, HTTP and listening hold only for a tool with a store or `serve`; a core tool has none of them.
 
 #### The libraries
 
-On MoonBit's native target each capability but `support` rests on one library, pinned in the tool's `moon.mod`:
+On MoonBit's native target the capabilities rest on these libraries; `add` imports their modules into the tool's `moon.mod` at the versions tide-cli's own `moon.mod` pins: `db` imports `moonbitstack/moonsqlite@0.4.3` and `moonbitstack/moondb@0.3.3`; `postgres` imports `moonbit-community/postgres@0.1.4` and `moonbitlang/async@0.22.11`; `session`, `operators` and `support` import `moonbitlang/x@0.5.10`.
 
-- `db`: `moonbitstack/moonsqlite@0.4.3`, SQLite vendored, so no host library is needed.
-- `postgres`: `moonbit-community/postgres@0.1.4`, a pure MoonBit async client and pool.
+- `db`: `moonbitstack/moonsqlite`, SQLite vendored, so no host library is needed.
+- `postgres`: `moonbit-community/postgres`, a pure MoonBit async client and pool.
 - `serve`: `moonbitlang/async`'s `http` server and client, which the toolchain ships in its core: no module to pin.
 - `jobs`: a row in the store, its runner a process of `moonbitlang/async`'s `process`.
 - `stream`: one JSON line per event over `moonbitlang/async`'s HTTP and stdout.

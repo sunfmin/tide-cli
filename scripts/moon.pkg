@@ -1,0 +1,14 @@
+// The tests of the scripts every tool carries a copy of (ADR 0007, ADR
+// 0021), `packaging/release.sh` and `scripts/moon-path`, and the bench they
+// run on: a scratch directory, its stand-in programs and the PATH a script
+// finds them on, which cmd/main's tests of a tool's gate share.
+
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+}
+
+import {
+  "moonbitlang/core/async",
+} for "wbtest"

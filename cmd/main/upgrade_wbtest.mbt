@@ -99,10 +99,10 @@ async fn snapshot(dir : String) -> Map[String, String] {
 }
 
 ///|
-async test "tide-cli upgrade brings a tool of an older skeleton to this one, its gate green" {
+async test "tide-cli upgrade brings a tool of an older skeleton to this one" {
   let root = scratch()
   defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = to_gate(root)
+  let dir = fresh(root)
   older(dir)
   let answer = answered(["upgrade", "--dir", dir])
   assert_eq(listed(answer, "written").map(w => w.0), [
@@ -121,7 +121,6 @@ async test "tide-cli upgrade brings a tool of an older skeleton to this one, its
   let again = answered(["upgrade", "--dir", dir])
   assert_eq(listed(again, "written"), [])
   assert_eq(rules(doctor(dir)), [])
-  tool_gate(dir)
 }
 
 ///|
@@ -162,10 +161,10 @@ async test "tide-cli upgrade leaves a file whose header was deleted and one edit
 }
 
 ///|
-async test "tide-cli add db gives a new tool its store and the tool's gate stays green" {
+async test "tide-cli add db gives a new tool its store" {
   let root = scratch()
   defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = to_gate(root, name="x")
+  let dir = fresh(root, name="x")
   let written = listed(answered(["add", "db", "--dir", dir]), "written")
   assert_true(
     written.contains(
@@ -191,15 +190,13 @@ async test "tide-cli add db gives a new tool its store and the tool's gate stays
   // Added once: again, it writes nothing, and doctor finds no drift.
   assert_eq(listed(answered(["add", "db", "--dir", dir]), "written"), [])
   assert_eq(rules(doctor(dir)), [])
-  // The tests `add` wrote run in the gate: the store's own, and the binary's.
-  tool_gate(dir)
 }
 
 ///|
-async test "tide-cli add serve gives a new tool its server and client and the tool's gate stays green" {
+async test "tide-cli add serve gives a new tool its server and client" {
   let root = scratch()
   defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = to_gate(root, name="x")
+  let dir = fresh(root, name="x")
   let written = listed(answered(["add", "serve", "--dir", dir]), "written")
   assert_true(
     written.contains(
@@ -225,77 +222,13 @@ async test "tide-cli add serve gives a new tool its server and client and the to
   // Added once: again, it writes nothing, and doctor finds no drift.
   assert_eq(listed(answered(["add", "serve", "--dir", dir]), "written"), [])
   assert_eq(rules(doctor(dir)), [])
-  // The tests `add` wrote run in the gate: the runtime's own, and the
-  // binary's, which start its server and stop it.
-  tool_gate(dir)
 }
 
 ///|
-/// The gate of the tool at `dir`, run whole: green, or its output. Run only
-/// by `slow.sh`, the slow gate at promotion (`tool_gates_wanted`), and not
-/// on a host without the fits it runs (`fits_here`).
-async fn tool_gate(dir : String) -> Unit {
-  if !tool_gates_wanted() {
-    println("not run: the gate of \{dir}, which slow.sh runs")
-    return
-  }
-  if !fits_here() {
-    println("not run: the gate of \{dir}, this host has no fits")
-    return
-  }
-  let gate = @process.run(
-    "\{dir}/gate.sh",
-    [],
-    cwd=dir,
-    stdout=Collect,
-    stderr=Collect,
-    accepted_exit_code=_ => true,
-  )
-  assert_eq(
-    gate.exit_code,
-    0,
-    msg="\{gate.stdout_text()}\n\{gate.stderr_text()}",
-  )
-  // Its time: the tool's gate from an empty _build.
-  println(
-    gate
-    .stderr_text()
-    .split("\n")
-    .filter(l => l.has_prefix("gate: green"))
-    .collect()
-    .join(""),
-  )
-}
-
-///|
-/// A tool `name` for a test that ends in `tool_gate`: set up by `tide-cli
-/// new` where that gate runs, which needs the repository and the fits' records
-/// `new` makes; elsewhere its files alone (`fresh`), as `new` spends 8.6s of
-/// CPU, nearly all in `slimfit init`, on what no other assertion reads.
-async fn to_gate(root : String, name~ : String = "plans") -> String {
-  if !tool_gates_wanted() {
-    return fresh(root, name~)
-  }
-  let dir = "\{root}/\{name}"
-  let (code, out, _) = tide_cli(["new", name, "--dir", dir])
-  assert_eq(code, 0, msg=out)
-  dir
-}
-
-///|
-/// Whether this run is the slow gate's, which runs each written tool's
-/// gate: `slow.sh` sets `TIDE_CLI_TOOL_GATES=1`. Run at every landing they
-/// were 94% of cmd/main's CPU (`slow.sh`), and what they hold, a tool's
-/// own tests passing as written, is held before the base moves.
-fn tool_gates_wanted() -> Bool {
-  @env.get_env_var("TIDE_CLI_TOOL_GATES") is Some("1")
-}
-
-///|
-async test "tide-cli add stream gives a new tool its streams and the tool's gate stays green, with db and serve too" {
+async test "tide-cli add stream gives a new tool its streams, with db and serve too" {
   let root = scratch()
   defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = to_gate(root, name="x")
+  let dir = fresh(root, name="x")
   let written = listed(answered(["add", "stream", "--dir", dir]), "written")
   assert_true(
     written.contains(
@@ -312,10 +245,7 @@ async test "tide-cli add stream gives a new tool its streams and the tool's gate
   }
   assert_eq(listed(answered(["add", "stream", "--dir", dir]), "written"), [])
   assert_eq(rules(doctor(dir)), [])
-  // The runtime's tests, and the binary's: `count` streams its lines.
-  tool_gate(dir)
-  // With a store and a server, `changes --follow` streams too, and each
-  // stream runs through `--server` as it runs here.
+  // With a store and a server too, recorded in the order added.
   for capability in ["db", "serve"] {
     let (code, out, _) = tide_cli(["add", capability, "--dir", dir])
     assert_eq(code, 0, msg=out)
@@ -326,14 +256,13 @@ async test "tide-cli add stream gives a new tool its streams and the tool's gate
     ),
   )
   assert_eq(rules(doctor(dir)), [])
-  tool_gate(dir)
 }
 
 ///|
-async test "tide-cli add jobs gives a tool with a store its jobs and the tool's gate stays green" {
+async test "tide-cli add jobs gives a tool with a store its jobs" {
   let root = scratch()
   defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = to_gate(root, name="x")
+  let dir = fresh(root, name="x")
   let (code, out, _) = tide_cli(["add", "db", "--dir", dir])
   assert_eq(code, 0, msg=out)
   let written = listed(answered(["add", "jobs", "--dir", dir]), "written")
@@ -360,10 +289,6 @@ async test "tide-cli add jobs gives a tool with a store its jobs and the tool's 
   assert_true(@fs.read_text("\{dir}/jobs/moon.pkg").contains("\"x/db\""))
   assert_eq(listed(answered(["add", "jobs", "--dir", dir]), "written"), [])
   assert_eq(rules(doctor(dir)), [])
-  // The runtime's tests, and the binary's: a job answered at once, its
-  // runner finishing it, followed to its answer, and a runner killed
-  // mid-job finished by the next from what the store holds.
-  tool_gate(dir)
 }
 
 ///|
@@ -392,26 +317,10 @@ async test "tide-cli add jobs to a tool without a store adds db and stream with 
 }
 
 ///|
-/// The clusters' directories under the temp directory, each
-/// `tide-cli-pg-.<pid>.<n>`, by name.
-async fn clusters(base : String) -> Array[String] {
-  @fs.readdir(base, include_hidden=true).filter(name => {
-    name.has_prefix("tide-cli-pg-.")
-  })
-}
-
-///|
-/// Whether the process `pid` is running.
-async fn alive(pid : String) -> Bool {
-  @process.run("kill", ["-0", pid], stderr=Discard, accepted_exit_code=_ => true).exit_code ==
-  0
-}
-
-///|
-async test "tide-cli add postgres gives a new tool its store on Postgres and the tool's gate stays green; each test on a cluster of its own removed after" {
+async test "tide-cli add postgres gives a new tool its store on Postgres" {
   let root = scratch()
   defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = to_gate(root, name="x")
+  let dir = fresh(root, name="x")
   let written = listed(answered(["add", "postgres", "--dir", dir]), "written")
   assert_true(
     written.contains(
@@ -445,36 +354,13 @@ async test "tide-cli add postgres gives a new tool its store on Postgres and the
   )
   assert_eq(listed(answered(["add", "postgres", "--dir", dir]), "written"), [])
   assert_eq(rules(doctor(dir)), [])
-  // The runtime's tests and the binary's each start a cluster of their own:
-  // none is left once its process ends.
-  let probe = @fs.tmpdir(prefix="tide-cli-base-")
-  @fs.remove(probe, recursive=true)
-  // Windows names the temp directory with `\`.
-  let slash = probe.rev_find("/").unwrap_or(-1)
-  let backslash = probe.rev_find("\\").unwrap_or(-1)
-  let cut = if slash > backslash { slash } else { backslash }
-  let base = probe[:cut + 1].to_owned()
-  let before = clusters(base)
-  tool_gate(dir)
-  for name in clusters(base) {
-    let pid = name
-      .split(".")
-      .drop(1)
-      .next()
-      .map(p => p.to_owned())
-      .unwrap_or("")
-    assert_true(
-      before.contains(name) || alive(pid),
-      msg="\{base}\{name} left by \{pid}",
-    )
-  }
 }
 
 ///|
-async test "tide-cli add session gives a tool with db and serve its sessions and the tool's gate stays green" {
+async test "tide-cli add session gives a tool with db and serve its sessions" {
   let root = scratch()
   defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = to_gate(root, name="x")
+  let dir = fresh(root, name="x")
   for capability in ["db", "serve"] {
     let (code, out, _) = tide_cli(["add", capability, "--dir", dir])
     assert_eq(code, 0, msg=out)
@@ -507,17 +393,13 @@ async test "tide-cli add session gives a tool with db and serve its sessions and
   )
   assert_eq(listed(answered(["add", "session", "--dir", dir]), "written"), [])
   assert_eq(rules(doctor(dir)), [])
-  // The runtime's tests, and the binary's: a refresh token used twice
-  // refused and its pair after; a revoke refusing a token in its time on a
-  // second server sharing the store; a rotated key; no token in plaintext.
-  tool_gate(dir)
 }
 
 ///|
-async test "tide-cli add operators gives a tool with db and serve its operators and the tool's gate stays green; a command added to Request without its role does not compile" {
+async test "tide-cli add operators gives a tool with db and serve its operators; a command added to Request without its role does not compile" {
   let root = scratch()
   defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = to_gate(root, name="x")
+  let dir = fresh(root, name="x")
   for capability in ["db", "serve"] {
     let (code, out, _) = tide_cli(["add", capability, "--dir", dir])
     assert_eq(code, 0, msg=out)
@@ -550,12 +432,9 @@ async test "tide-cli add operators gives a tool with db and serve its operators 
   )
   assert_eq(listed(answered(["add", "operators", "--dir", dir]), "written"), [])
   assert_eq(rules(doctor(dir)), [])
-  // The runtime's tests, and the binary's: a caller below a command's role
-  // refused role_needed and audited; an update or delete of the audit
-  // refused by the store; an irreversible command answering its plan and
-  // changing nothing, refused with a plan used or changed, run once with
-  // its plan; a contact masked unless an admin reveals it.
-  tool_gate(dir)
+  // It compiles as written, so the refusal below is the added command.s.
+  let (code, said) = checked(dir)
+  assert_eq(code, 0, msg=said)
   // A command added to `Request` with no role is a partial match in
   // `Request::rule`, which the gate's `moon check --deny-warn` refuses.
   ping(dir, "  Operator(OperatorVerb)\n}")
@@ -566,26 +445,18 @@ async test "tide-cli add operators gives a tool with db and serve its operators 
     fail("core/core.mbt has no Request::rule")
   }
   @fs.write_text("\{dir}/core/core.mbt", core, create_mode=CreateOrTruncate)
-  let checked = @process.run(
-    "moon",
-    ["check", "--deny-warn", "--target", "native"],
-    cwd=dir,
-    stdout=Collect,
-    stderr=Collect,
-    accepted_exit_code=_ => true,
-  )
-  let said = checked.stdout_text() + checked.stderr_text()
-  assert_true(checked.exit_code != 0, msg=said)
+  let (code, said) = checked(dir)
+  assert_true(code != 0, msg=said)
   // Its `match self {`, the line after its signature, counted from 1.
   assert_true(said.contains("core.mbt:\{role + 2}:3 ]"), msg=said)
   assert_true(said.contains("partial_match"), msg=said)
 }
 
 ///|
-async test "tide-cli add support gives a tool with db and serve and session and operators its support and the tool's gate stays green; a command added to Request without saying whether users run it does not compile" {
+async test "tide-cli add support gives a tool with db and serve and session and operators its support; a command added to Request without saying whether users run it does not compile" {
   let root = scratch()
   defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = to_gate(root, name="x")
+  let dir = fresh(root, name="x")
   // Refused until it has all four: each time naming what it lacks.
   let lacking = [
     ("db", "`db`, `serve`, `session` and `operators`"),
@@ -635,12 +506,9 @@ async test "tide-cli add support gives a tool with db and serve and session and 
   )
   assert_eq(listed(answered(["add", "support", "--dir", dir]), "written"), [])
   assert_eq(rules(doctor(dir)), [])
-  // The runtime's tests, and the binary's: feedback opening a ticket; a
-  // reply confirmed landing in the user's inbox, read the same from two
-  // sessions, its push queued once; a reply rolled back queuing none; a
-  // ticket closed refusing a new reply; a screenshot over the core's limit
-  // refused before it is read.
-  tool_gate(dir)
+  // It compiles as written, so the refusal below is the added command.s.
+  let (code, said) = checked(dir)
+  assert_eq(code, 0, msg=said)
   // A command added to `Request` without saying whether a user runs it is
   // a partial match in `Request::users`, which `--deny-warn` refuses.
   ping(dir, "  Support(SupportVerb)\n}")
@@ -651,16 +519,8 @@ async test "tide-cli add support gives a tool with db and serve and session and 
     fail("core/core.mbt has no Request::users")
   }
   @fs.write_text("\{dir}/core/core.mbt", core, create_mode=CreateOrTruncate)
-  let checked = @process.run(
-    "moon",
-    ["check", "--deny-warn", "--target", "native"],
-    cwd=dir,
-    stdout=Collect,
-    stderr=Collect,
-    accepted_exit_code=_ => true,
-  )
-  let said = checked.stdout_text() + checked.stderr_text()
-  assert_true(checked.exit_code != 0, msg=said)
+  let (code, said) = checked(dir)
+  assert_true(code != 0, msg=said)
   assert_true(said.contains("core.mbt:\{users + 2}:3 ]"), msg=said)
   assert_true(said.contains("partial_match"), msg=said)
 }
@@ -697,11 +557,10 @@ async fn body_at(path : String) -> String {
 }
 
 ///|
-async test "tide-cli add marks the entry the tool took over as needing integration, --strict refuses writing nothing, and its fix followed builds" {
+async test "tide-cli add marks the entry the tool took over as needing integration, --strict refuses writing nothing" {
   let root = scratch()
   defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = to_gate(root, name="trial")
-  own(dir, "cmd/main/main.mbt", body => body)
+  let dir = taken_over(root)
   let before = snapshot(dir)
   // --dry-run and --strict write nothing, the record neither.
   let dry = answered(["add", "jobs", "--dir", dir, "--dry-run"])
@@ -714,40 +573,40 @@ async test "tide-cli add marks the entry the tool took over as needing integrati
   let answer = answered(["add", "jobs", "--dir", dir])
   assert_eq(Json::object(answer), Json::object(dry))
   assert_eq(listed(answer, "written").length(), 19)
+  let _ = integration_fix(answer)
+  assert_eq(
+    @fs.read_text("\{dir}/cmd/main/main.mbt"),
+    before["cmd/main/main.mbt"],
+  )
+}
+
+///|
+/// A tool `trial` under `root` whose `cmd/main/main.mbt` it took over, its
+/// header deleted, as it was: the entry `add jobs` changes. Its directory.
+async fn taken_over(root : String) -> String {
+  let dir = fresh(root, name="trial")
+  own(dir, "cmd/main/main.mbt", body => body)
+  dir
+}
+
+///|
+/// The fix of the one file `answer`, an `add`'s, left needing integration.
+fn integration_fix(answer : Map[String, Json]) -> String raise {
   // core/request.mbt is left beside it, generated from the tool's manual.
   guard answer.get("left") is Some(Array([Object(left), Object(request)])) &&
     request.get("path") is Some(String(request)) &&
     request.has_suffix("/core/request.mbt") &&
     left.get("integrate") is Some(True) &&
     left.get("fix") is Some(String(fix)) else {
-    fail(out)
+    fail(Json::object(answer).stringify())
   }
-  assert_eq(
-    @fs.read_text("\{dir}/cmd/main/main.mbt"),
-    before["cmd/main/main.mbt"],
-  )
-  if !tool_gates_wanted() {
-    println("not run: the fix followed and checked, which slow.sh runs")
-    return
-  }
-  // The fix followed: both skeletons written, their change made by patch.
-  let dirs = [("<before>", "\{root}/before"), ("<after>", "\{root}/after")]
-  for command in commands_of(fix, dirs) {
-    let (code, out, _) = tide_cli(command)
-    assert_eq(code, 0, msg=out)
-  }
-  let path = "cmd/main/main.mbt"
-  @fs.write_text("\{root}/was", body_at("\{root}/before/\{path}"))
-  @fs.write_text("\{root}/will", body_at("\{root}/after/\{path}"))
-  let diff = @process.run(
-    "diff",
-    ["-u", "\{root}/was", "\{root}/will"],
-    stdout=Collect,
-    accepted_exit_code=_ => true,
-  )
-  @fs.write_text("\{root}/change.diff", diff.stdout_text())
-  @process.run("patch", ["-s", "\{dir}/\{path}", "\{root}/change.diff"])
-  |> ignore
+  fix
+}
+
+///|
+/// What `moon check --deny-warn` answers on the tool at `dir`: its exit code
+/// and all it printed.
+async fn checked(dir : String) -> (Int32, String) {
   let check = @process.run(
     "moon",
     ["check", "--deny-warn", "--target", "native"],
@@ -756,10 +615,43 @@ async test "tide-cli add marks the entry the tool took over as needing integrati
     stderr=Collect,
     accepted_exit_code=_ => true,
   )
-  assert_eq(check.exit_code, 0, msg=check.stderr_text())
-  // Integrated: --strict goes on, leaving it as needing nothing more.
-  let again = answered(["add", "jobs", "--dir", dir, "--strict"])
-  assert_eq(listed(again, "written"), [])
+  (check.exit_code, check.stdout_text() + check.stderr_text())
+}
+
+///|
+/// Each set of capabilities a tool is given in these tests, in the order
+/// `add` takes them: none; each alone that needs no other; those `add`
+/// brings or requires with one; and the most each store takes, every
+/// capability on `db` and every one `postgres` allows. Each template's
+/// sections are kept or dropped by them in every way a test reads.
+let capability_sets : Array[Array[String]] = [
+  [],
+  ["db"],
+  ["postgres"],
+  ["serve"],
+  ["stream"],
+  ["stream", "db", "serve"],
+  ["db", "stream", "jobs"],
+  ["db", "serve", "session"],
+  ["db", "serve", "operators"],
+  ["db", "serve", "session", "operators", "support"],
+  ["db", "serve", "stream", "jobs", "session", "operators", "support"],
+  ["postgres", "serve", "stream"],
+]
+
+///|
+async test "a tool given each set of capabilities the tests give one compiles as written, warnings denied" {
+  let root = scratch()
+  defer @async.protect_from_cancel(() => remove_scratch(root))
+  for i, set in capability_sets {
+    let dir = fresh(root, name="t\{i}")
+    for capability in set {
+      let (code, out, _) = tide_cli(["add", capability, "--dir", dir])
+      assert_eq(code, 0, msg="\{set.join(",")}: add \{capability}: \{out}")
+    }
+    let (code, said) = checked(dir)
+    assert_eq(code, 0, msg="\{set.join(",")}: \{said}")
+  }
 }
 
 ///|

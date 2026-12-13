@@ -31,27 +31,6 @@ pub(all) struct Plan {
 }
 
 ///|
-/// The capabilities `add` adds, each with the modules it imports into the
-/// tool's `moon.mod`, at the versions tide-cli's own `moon.mod` pins; the
-/// capabilities it brings, which `add` adds with it: `jobs` keeps its jobs
-/// in the store, and `job follow` is a stream; and those it requires, which
-/// `add` refuses it without: `session` and `operators` keep their rows in
-/// `db`'s store and authenticate `serve`'s requests, and `support`'s users
-/// are `session`'s, who answers them `operators`'. `postgres` imports
-/// `moonbitlang/async` for its driver's sake: at the version pinned here,
-/// the driver runs on `moonbitlang/core/async`, as the tool does.
-let capabilities : Array[(String, Array[String], Array[String], Array[String])] = [
-  ("db", ["moonbitstack/moonsqlite", "moonbitstack/moondb"], [], []),
-  ("postgres", ["moonbit-community/postgres", "moonbitlang/async"], [], []),
-  ("serve", [], [], []),
-  ("stream", [], [], []),
-  ("jobs", [], ["db", "stream"], []),
-  ("session", ["moonbitlang/x"], [], ["db", "serve"]),
-  ("operators", ["moonbitlang/x"], [], ["db", "serve"]),
-  ("support", ["moonbitlang/x"], [], ["db", "serve", "session", "operators"]),
-]
-
-///|
 /// The line of the record `text` that is `<key> = <value>`, split where its
 /// value starts and ends: what is before it, the key and `=` and the blanks
 /// after it; the value, its quotes and brackets kept; and what is after it,
@@ -180,12 +159,7 @@ fn rerecorded(text : String, chosen : Array[String]) -> String {
 fn importing(moon_mod : String, modules : Array[String]) -> String {
   let lines = modules
     .filter(m => !moon_mod.contains("\"\{m}@"))
-    .map(m => {
-      // A line of the import block: its comment names modules too.
-      let from = v_moon_mod.find("\n  \"\{m}@").map(i => i + 3).unwrap_or(0)
-      let pin = v_moon_mod[from:].split(",").next().unwrap_or("")
-      "  \{pin},\n"
-    })
+    .map(m => "  \"\{pin(m)}\",\n")
     .join("")
   if lines == "" {
     moon_mod
@@ -329,16 +303,16 @@ fn plan(
     })
   }
   let importers = capabilities.filter(c => {
-    adding.contains(c.0) && !c.1.is_empty()
+    adding.contains(c.name) && !c.modules.is_empty()
   })
   let moon_mod = files.get("moon.mod").unwrap_or("")
-  let text = importing(moon_mod, importers.map(c => c.1).flatten())
+  let text = importing(moon_mod, importers.map(c => c.modules).flatten())
   if text != moon_mod {
     written.push({
       path: "moon.mod",
       text,
       why: importers
-      .map(c => "`\{c.0}` imports \{c.1.map(m => "`\{m}`").join(" and ")}")
+      .map(c => "`\{c.name}` imports \{quoted(c.modules).join(" and ")}")
       .join("; ") +
       ", pinned as tide-cli pins them",
     })
@@ -387,12 +361,12 @@ pub fn add(
     Ok(tool) => (Some(tool), [])
     Err(faults) => (None, faults)
   }
-  let known = capabilities.iter().find_first(c => c.0 == capability)
+  let known = capabilities.iter().find_first(c => c.name == capability)
   if known is None {
     faults.push(Fault::new(UnknownCapability, name="", dir~, capability~))
   }
   match (tool, known) {
-    (Some((name, _, chosen)), Some((_, _, needs, requires))) if faults.is_empty() => {
+    (Some((name, _, chosen)), Some({ brings: needs, requires, .. })) if faults.is_empty() => {
       let lacks = requires.filter(c => !chosen.contains(c))
       let adding = [..needs, capability].filter(c => !chosen.contains(c))
       let has = chosen.filter(c => stores.contains(c))

@@ -246,8 +246,10 @@ pub fn manual() -> @help.Help[Command] {
     .constant("MAX_NAME", @skeleton.max_name())
     .constant("SKELETON", @skeleton.VERSION)
     .constant("TRUEFIT", @skeleton.TRUEFIT)
-    .constant("CAPABILITIES", @skeleton.added())
     .constant("UNCHECKED", @drift.UNCHECKED)
+  for constant in @skeleton.catalogue_constants() {
+    help.constant(constant.0, constant.1) |> ignore
+  }
   for topic in topics() {
     help.topic(@help.Topic::new(topic.name, topic.markdown())) |> ignore
   }
@@ -350,9 +352,9 @@ let upgrade_text : String =
 let add_text : String =
   #|Adds one capability to a tool `tide-cli new` made: what `upgrade` does, with the capability chosen too.
   #|
-  #|tide-cli adds {const:CAPABILITIES}; others are refused `unknown_capability`, writing nothing, until their layer comes.
+  #|tide-cli adds {const:CAPABILITIES}; others are refused `unknown_capability`, writing nothing, until their layer comes. What a capability brings, `add` adds with it: {const:BRINGS}. What it requires must be added first, or `add` refuses `needs_capability`: {const:REQUIRES}.
   #|
-  #|It records the capability in tide-cli.toml's `capabilities`, and writes the skeleton's files as they are with it: the capability's runtime, tide-cli's own package copied as it is with its tests, and its sections of `core`, `service` and `cmd/main`, each as its topic says, which [capabilities](help:capabilities) links. A capability brings those it needs: `jobs` adds `db` and `stream` when the tool has not chosen them. It also writes the capabilities' seeds where missing, for `db` `core/migrations.mbt`, the tool's own list of migration steps, and imports their modules in `moon.mod`, pinned as tide-cli pins them. Adding a capability the tool has is an upgrade.
+  #|It records the capability in tide-cli.toml's `capabilities`, and writes the skeleton's files as they are with it: the capability's runtime, tide-cli's own package copied as it is with its tests, and its sections of `core`, `service` and `cmd/main`, each as its topic says, which [capabilities](help:capabilities) links. A capability brings those it needs when the tool has not chosen them. It also writes the capabilities' seeds where missing, for `db` `core/migrations.mbt`, the tool's own list of migration steps, and imports their modules in `moon.mod`, pinned as tide-cli pins them. Adding a capability the tool has is an upgrade.
   #|
   #|A file of the tool's own that it leaves (`upgrade` says which) may be one the capability changes: the skeleton writes it otherwise with the capability than without, the entry `cmd/main/main.mbt` most often, and the tool's does not hold that change, so the tool may not build until it is integrated by hand. Such a file is under `left` with `"integrate": true`, in the answer of `--dry-run` as in the run's; its fix names the commands that write the skeleton without and with the capability, each in a directory outside the repository, the `diff` between the two files, and the checks to run after: carry the change into the tool's file, never delete it. One the capability leaves as it was, or that already holds the change (every line the change adds, none it takes away), is `"integrate": false`. Under `--strict`, for a run no one reads, it refuses each file to integrate as `needs_integration`, writing nothing, tide-cli.toml neither; a tool with none is added as without it.
   #|
