@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "A tool's new command touches `core/core.mbt`, `core/json.mbt`, `cmd/main/main.mbt` and `service/service.mbt`. Measured 2026-12-13 on the six tools tide-cli made, each at `origin/proving`, with `git log --no-merges --name-only`. 55 of the 75 commits that changed core's JSON also changed the other three files.",
+  "source": "docs/adr/0024-a-command-s-shape-stays-in-four-files-until-the-manual-declares-its-fields.md:3"
+}
