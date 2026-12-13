@@ -44,7 +44,9 @@ fn added(
 test "add marks a file the tool took over that the capability changes as needing integration, and --strict refuses it, writing nothing" {
   let files = taken_over("cmd/main/main.mbt", body => body)
   guard added(files, "jobs") is Ok((written, left)) else { fail("refused") }
-  assert_eq(left, [("cmd/main/main.mbt", true)])
+  // core/request.mbt is generated from the tool's own manual, never the
+  // skeleton's: left, needing no integration.
+  assert_eq(left, [("cmd/main/main.mbt", true), ("core/request.mbt", false)])
   // The rest is written as without --strict: the record last.
   assert_eq(written.last(), Some(@skeleton.record_path))
   guard @skeleton.add(files, "jobs", dir="plans") is Ok(plan) else {
@@ -98,7 +100,7 @@ test "add needs no integration of a taken-over file that holds the capability's 
   guard added(files, "jobs", strict=true) is Ok((_, left)) else {
     fail("refused")
   }
-  assert_eq(left, [("cmd/main/main.mbt", false)])
+  assert_eq(left, [("cmd/main/main.mbt", false), ("core/request.mbt", false)])
   // A line the change takes away, kept, still needs it.
   files["cmd/main/main.mbt"] = files["cmd/main/main.mbt"] + "fn main {\n"
   assert_true(skeleton_body("cmd/main/main.mbt", []).contains("\nfn main {\n"))
