@@ -51,6 +51,11 @@ options(
       "command": ":embed -i $input -o $output --name t_core_core_mbt",
     },
     {
+      "input": "templates/core/request.mbt.tmpl",
+      "output": "embedded_t_core_request_mbt.mbt",
+      "command": ":embed -i $input -o $output --name t_core_request_mbt",
+    },
+    {
       "input": "templates/core/json.mbt.tmpl",
       "output": "embedded_t_core_json_mbt.mbt",
       "command": ":embed -i $input -o $output --name t_core_json_mbt",
@@ -119,6 +124,11 @@ options(
       "input": "../help/markdown.mbt",
       "output": "embedded_v_help_markdown_mbt.mbt",
       "command": ":embed -i $input -o $output --name v_help_markdown_mbt",
+    },
+    {
+      "input": "../help/request.mbt",
+      "output": "embedded_v_help_request_mbt.mbt",
+      "command": ":embed -i $input -o $output --name v_help_request_mbt",
     },
     {
       "input": "../help/parse.mbt",

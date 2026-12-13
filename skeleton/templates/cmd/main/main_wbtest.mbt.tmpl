@@ -1429,3 +1429,32 @@ async test "a screenshot over the core's limit is refused too_large before it is
   })
 }
 {{/support}}
+
+///|
+/// The core's `Request`, as committed: generated from the manual, whose one
+/// writer is the test below.
+let request_path : String = "core/request.mbt"
+
+///|
+/// The command that writes `core/request.mbt` again from the manual.
+let rewrite : String = "{{NAME}}_REQUEST=write moon test --target native -p {{name}}/cmd/main"
+
+///|
+async test "core/request.mbt is what the manual generates" {
+  let generated = manual().request_source(rewrite~)
+  if @env.get_env_var("{{NAME}}_REQUEST") == Some("write") {
+    @fs.write_text(request_path, generated)
+  }
+  // The skeleton's header, while it heads the file, is the skeleton's own
+  // line, not the manual's.
+  let committed = @fs.read_text(request_path)
+  let committed = match committed.split_once("\n\n") {
+    Some((first, rest)) if first.has_prefix("// tide-cli skeleton ") &&
+      !first.contains("\n") => rest.to_owned()
+    _ => committed
+  }
+  assert_true(
+    committed == generated,
+    msg="\{request_path} is not what the manual generates: run `\{rewrite}`",
+  )
+}

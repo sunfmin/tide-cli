@@ -4,11 +4,12 @@ package "sunfmin/tide-cli/rules/verbs"
 import {
   "moonbitlang/core/argparse",
   "moonbitlang/core/debug",
+  "moonbitlang/core/json",
   "sunfmin/tide-cli/help",
 }
 
 // Values
-pub fn note(@argparse.Matches) -> Result[Request, String]
+pub fn request(@help.Help[Command], Command, @argparse.Matches) -> Result[Request, String]
 
 // Errors
 
@@ -26,8 +27,10 @@ pub(all) enum NoteVerb {
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Request {
-  Note(NoteVerb)
+  Note(NoteVerb, dry_run~ : Bool)
 }
+pub impl @json.FromJson for Request
+pub impl @json.ToJson for Request
 
 // Type aliases
 

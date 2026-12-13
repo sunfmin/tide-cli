@@ -258,6 +258,10 @@ pub fn manual() -> @help.Help[Command] {
   help
   .constant("MAX_OPTIONS", MAX_OPTIONS)
   .constant("EXAMPLE_VERBS", example.trim_end(chars="\n"))
+  .constant(
+    "EXAMPLE_REQUEST",
+    example_request.replace_all(old="///|\n", new="").trim_end(chars="\n"),
+  )
   .constant("HELP_INTERFACE", help_interface.trim())
   .constant("CUT", cut())
   .constant("SKILL", seed("<tool>", "skills/<tool>/SKILL.md").trim())

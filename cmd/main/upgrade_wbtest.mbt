@@ -437,10 +437,8 @@ async test "tide-cli add operators gives a tool with db and serve its operators;
   assert_eq(code, 0, msg=said)
   // A command added to `Request` with no role is a partial match in
   // `Request::rule`, which the gate's `moon check --deny-warn` refuses.
-  let core = @fs.read_text("\{dir}/core/core.mbt").replace(
-    old="  Operator(OperatorVerb)\n}",
-    new="  Operator(OperatorVerb)\n  Ping\n}",
-  )
+  ping(dir, "  Operator(OperatorVerb)\n}")
+  let core = @fs.read_text("\{dir}/core/core.mbt")
   let lines = core.split("\n").map(line => line.to_owned()).collect()
   guard lines.search("pub fn Request::rule(self : Request) -> (Role, Bool) {")
     is Some(role) else {
@@ -513,10 +511,8 @@ async test "tide-cli add support gives a tool with db and serve and session and 
   assert_eq(code, 0, msg=said)
   // A command added to `Request` without saying whether a user runs it is
   // a partial match in `Request::users`, which `--deny-warn` refuses.
-  let core = @fs.read_text("\{dir}/core/core.mbt").replace(
-    old="  Support(SupportVerb)\n}",
-    new="  Support(SupportVerb)\n  Ping\n}",
-  )
+  ping(dir, "  Support(SupportVerb)\n}")
+  let core = @fs.read_text("\{dir}/core/core.mbt")
   let lines = core.split("\n").map(line => line.to_owned()).collect()
   guard lines.search("pub fn Request::users(self : Request) -> Bool {")
     is Some(users) else {
@@ -596,7 +592,10 @@ async fn taken_over(root : String) -> String {
 ///|
 /// The fix of the one file `answer`, an `add`'s, left needing integration.
 fn integration_fix(answer : Map[String, Json]) -> String raise {
-  guard answer.get("left") is Some(Array([Object(left)])) &&
+  // core/request.mbt is left beside it, generated from the tool's manual.
+  guard answer.get("left") is Some(Array([Object(left), Object(request)])) &&
+    request.get("path") is Some(String(request)) &&
+    request.has_suffix("/core/request.mbt") &&
     left.get("integrate") is Some(True) &&
     left.get("fix") is Some(String(fix)) else {
     fail(Json::object(answer).stringify())
@@ -691,4 +690,19 @@ async test "tide-cli add session on postgres is refused one_store, writing nothi
     ),
   )
   assert_eq(snapshot(dir), before)
+}
+
+///|
+/// Adds a variant `Ping` to the tool at `dir`'s `Request`, after `last`,
+/// its last variant and the enum's end, in `core/request.mbt`, as a command
+/// added to the manual and generated would.
+async fn ping(dir : String, last : String) -> Unit {
+  let path = "\{dir}/core/request.mbt"
+  let request = @fs.read_text(path)
+  guard request.contains(last) else { fail("\{path} has no `\{last}`") }
+  @fs.write_text(
+    path,
+    request.replace(old=last, new=last.replace(old="\n}", new="\n  Ping\n}")),
+    create_mode=CreateOrTruncate,
+  )
 }

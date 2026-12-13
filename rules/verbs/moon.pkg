@@ -1,6 +1,17 @@
 // A command with two verbs, from its help to its `Request`: verbs.mbt is the
-// example `tide-cli help handle` prints, embedded by rules/moon.pkg.
+// example `tide-cli help handle` prints, embedded by rules/moon.pkg, and
+// request.mbt the source the help package generates from it, which
+// verbs_test.mbt holds to it.
 import {
   "sunfmin/tide-cli/help",
   "moonbitlang/core/argparse",
+  "moonbitlang/core/json",
 }
+
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/env",
+} for "test"
+
+formatter(ignore: [ "request.mbt" ])

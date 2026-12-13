@@ -43,11 +43,26 @@ pub struct Arg {
   priv env : String?
   priv values : Array[(String, String)]
   priv required : Bool
+  priv field : FieldType?
+  priv key : String
+  priv verbs : Array[String]
+  priv own : Array[String]
 }
 
 ///|
 /// A flag, `--<name>`, set or not.
-pub fn Arg::flag(name : String, help~ : String, short? : Char) -> Arg {
+///
+/// A `field`, `Switch`, makes it a field of the command's `Request`,
+/// under `key` (its name in snake case when not given), for the `verbs`
+/// listed, or beside every verb when none is ([Help::request_source]).
+pub fn Arg::flag(
+  name : String,
+  help~ : String,
+  short? : Char,
+  field? : FieldType,
+  key? : String,
+  verbs~ : Array[String] = [],
+) -> Arg {
   {
     kind: Flag,
     name,
@@ -58,6 +73,10 @@ pub fn Arg::flag(name : String, help~ : String, short? : Char) -> Arg {
     env: None,
     values: [],
     required: false,
+    field,
+    key: key.unwrap_or(snake(name)),
+    verbs,
+    own: [],
   }
 }
 
@@ -65,7 +84,8 @@ pub fn Arg::flag(name : String, help~ : String, short? : Char) -> Arg {
 /// An option, `--<name> <VALUE>`. `values`, when given, is every value it
 /// accepts, each with its help; another is refused. A `repeatable` one may
 /// be given any number of times, its values kept in the order given; any
-/// other is refused when given twice.
+/// other is refused when given twice. `field`, `key` and `verbs` are as
+/// [Arg::flag] says.
 pub fn Arg::option(
   name : String,
   help~ : String,
@@ -75,6 +95,9 @@ pub fn Arg::option(
   values~ : Array[(String, String)] = [],
   short? : Char,
   repeatable~ : Bool = false,
+  field? : FieldType,
+  key? : String,
+  verbs~ : Array[String] = [],
 ) -> Arg {
   {
     kind: Valued(repeatable~),
@@ -86,6 +109,10 @@ pub fn Arg::option(
     env,
     values,
     required: false,
+    field,
+    key: key.unwrap_or(snake(name)),
+    verbs,
+    own: [],
   }
 }
 
@@ -93,12 +120,17 @@ pub fn Arg::option(
 /// A positional argument, `<name>`, or `[name]` when not `required`.
 /// `values`, when given, is every value it accepts, each with its help;
 /// another is refused. A command's verbs are the values of its positional
-/// `verb`.
+/// `verb`; those `own` lists the binary answers itself, never a
+/// `Request`. `field`, `key` and `verbs` are as [Arg::flag] says.
 pub fn Arg::positional(
   name : String,
   help~ : String,
   required~ : Bool = true,
   values~ : Array[(String, String)] = [],
+  own~ : Array[String] = [],
+  field? : FieldType,
+  key? : String,
+  verbs~ : Array[String] = [],
 ) -> Arg {
   {
     kind: Positional,
@@ -110,6 +142,10 @@ pub fn Arg::positional(
     env: None,
     values,
     required,
+    field,
+    key: key.unwrap_or(snake(name)),
+    verbs,
+    own,
   }
 }
 
@@ -138,21 +174,25 @@ pub struct CommandHelp {
   priv text : String
   priv args : Array[Arg]
   priv stream : Bool
+  priv request : Bool
 }
 
 ///|
 /// A command named `name`, run by `group` (such as `Run by the agent`), its
 /// `text` Markdown written as a page of its own: its first line is its line
 /// in the index, its sections `##` headings. A `stream` prints one JSON
-/// event per line, then its answer as the last line; its page says so.
+/// event per line, then its answer as the last line; its page says so. A
+/// command not a `request` is the binary's own, such as `help`: no
+/// variant of the `Request` ([Help::request_source]).
 pub fn CommandHelp::new(
   name : String,
   group~ : String,
   text~ : String,
   args~ : Array[Arg] = [],
   stream~ : Bool = false,
+  request~ : Bool = true,
 ) -> CommandHelp {
-  { name, group, text, args, stream, }
+  { name, group, text, args, stream, request, }
 }
 
 ///|
@@ -395,7 +435,7 @@ fn[C] Help::arguments(
     if arg.kind is Valued(repeatable=true) {
       out.write_string("  - Repeatable: give it once per value\n")
     }
-    if arg.default is Some(default) {
+    if arg.default is Some(default) && default != "" {
       out.write_string("  - Default: `\{default}`\n")
     }
     if arg.env is Some(env) {
@@ -697,6 +737,7 @@ pub fn[C] check(help : Help[C]) -> Unit raise Faults {
     if command.group.trim().is_empty() {
       faults.push("`\{help.name} \{command.name}` has no group")
     }
+    faults.push_iter(field_faults(command, help.name).iter())
     for arg in command.args {
       if arg.help.trim().is_empty() {
         faults.push(

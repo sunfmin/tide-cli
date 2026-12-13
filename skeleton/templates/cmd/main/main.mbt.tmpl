@@ -72,11 +72,13 @@ impl @help.Command for Command with fn help(self) {
             "since",
             help="A cursor `{{name}}` answered; opaque. Every change kept when not given.",
             value_name="CURSOR",
+            field=Optional(Text),
           ),
 {{#stream}}
           @help.Arg::flag(
             "follow",
             help="Print each change as its write commits, until the reader closes it.",
+            field=Switch,
           ),
 {{/stream}}
         ],
@@ -129,6 +131,7 @@ impl @help.Command for Command with fn help(self) {
             help="How many steps.",
             value_name="N",
             default="3",
+            field=Whole,
           ),
           @help.Arg::flag("wait", help="Wait for the job's answer."),
           @help.Arg::option(
@@ -148,24 +151,33 @@ impl @help.Command for Command with fn help(self) {
           #|`list` answers `{"jobs": [<state>]}`, a state `{"job": "<id>", "status": "…", "command": {…}}` with `answer` once done and `why` once failed; its status `queued`, `running`, `lost` (its runner stopped beating its lease), `done`, `canceled` or `failed`. `show` answers one's state; `cancel` cancels it, `resume` queues a lost one again and spawns its runner; both answer its state. `wait` answers its command's answer once it has one, and a lost one's state; `--timeout` bounds it, as `tick --wait` does. `follow` prints each event as `{"event": …}`, then that answer. `run` is the runner, which `{{name}}` spawns itself: it runs the job, then the next queued, and prints nothing.
         ),
         args=[
-          @help.Arg::positional("verb", help="What of the jobs.", values=[
-            ("list", "Every job."),
-            ("show", "The job's state."),
-            ("wait", "Its answer, once it has one."),
-            ("follow", "Its events, then its answer."),
-            ("cancel", "Cancel it."),
-            ("resume", "Queue a lost job again."),
-            ("run", "Run it, here: the runner."),
-          ]),
+          @help.Arg::positional(
+            "verb",
+            help="What of the jobs.",
+            values=[
+              ("list", "Every job."),
+              ("show", "The job's state."),
+              ("wait", "Its answer, once it has one."),
+              ("follow", "Its events, then its answer."),
+              ("cancel", "Cancel it."),
+              ("resume", "Queue a lost job again."),
+              ("run", "Run it, here: the runner."),
+            ],
+            own=["run"],
+          ),
           @help.Arg::positional(
             "id",
             help="The job's id; `list` takes none, `run` takes the oldest queued without one.",
             required=false,
+            field=Text,
+            verbs=["show", "wait", "follow", "cancel", "resume"],
           ),
           @help.Arg::option(
             "timeout",
             help="For `wait`, how long to wait at most.",
             value_name="SECONDS",
+            field=Optional(Whole),
+            verbs=["wait"],
           ),
         ],
         stream=true,
@@ -201,15 +213,21 @@ impl @help.Command for Command with fn help(self) {
             "refresh",
             help="For `refresh` and `logout`, the refresh token.",
             value_name="TOKEN",
+            field=Text,
+            verbs=["refresh", "logout"],
           ),
           @help.Arg::option(
             "user",
             help="For `revoke`, the user's id.",
             value_name="ID",
+            field=Text,
+            verbs=["revoke"],
           ),
           @help.Arg::flag(
             "dry-run",
             help="For `logout` and `revoke`, answer what it would end, and end nothing.",
+            field=Switch,
+            verbs=["logout", "revoke"],
           ),
         ],
       )
@@ -236,6 +254,8 @@ impl @help.Command for Command with fn help(self) {
             "operator",
             help="For `issue` and `revoke`, the person's name.",
             value_name="NAME",
+            field=Text,
+            verbs=["issue", "revoke"],
           ),
           @help.Arg::option(
             "role",
@@ -244,29 +264,42 @@ impl @help.Command for Command with fn help(self) {
             values=@core.Role::all().map(role => {
               (@help.Table::code(role), @help.Table::help(role))
             }),
+            field=Code("Role"),
+            verbs=["issue"],
           ),
           @help.Arg::option(
             "contact",
             help="For `issue`, how to reach the person: personal, masked unless revealed.",
             value_name="TEXT",
+            default="",
+            field=Text,
+            verbs=["issue"],
           ),
           @help.Arg::option(
             "credential",
             help="For `revoke`, the one credential to end.",
             value_name="ID",
+            field=Optional(Text),
+            verbs=["revoke"],
           ),
           @help.Arg::option(
             "confirm",
             help="For `revoke`, the plan to run, as its plan answered it.",
             value_name="PLAN-ID",
+            field=Optional(Text),
+            verbs=["revoke"],
           ),
           @help.Arg::flag(
             "reveal",
             help="For `list`, each contact whole: an admin's, and audited.",
+            field=Switch,
+            verbs=["list"],
           ),
           @help.Arg::flag(
             "dry-run",
             help="For `issue`, answer what it would issue, and issue nothing.",
+            field=Switch,
+            verbs=["issue"],
           ),
         ],
       )
@@ -297,47 +330,65 @@ impl @help.Command for Command with fn help(self) {
             ("close", "Close a ticket."),
           ]),
           @help.Arg::option(
+            "ticket",
+            help="For `show`, `attachment`, `reply` and `close`, the ticket's id.",
+            value_name="ID",
+            field=Text,
+            verbs=["show", "attachment", "reply", "close"],
+          ),
+          @help.Arg::option(
             "text",
             help="For `feedback` and `reply`, what it says.",
             value_name="TEXT",
+            field=Text,
+            verbs=["feedback", "reply"],
           ),
           @help.Arg::option(
             "screenshot",
             help="For `feedback`, a screenshot to attach.",
             value_name="FILE",
+            field=Optional(Text),
+            verbs=["feedback"],
           ),
           @help.Arg::option(
             "diagnostics",
             help="For `feedback`, a diagnostics file to attach.",
             value_name="FILE",
+            field=Optional(Text),
+            verbs=["feedback"],
           ),
           @help.Arg::option(
             "message",
             help="For `read`, the message's id.",
             value_name="ID",
-          ),
-          @help.Arg::option(
-            "ticket",
-            help="For `show`, `attachment`, `reply` and `close`, the ticket's id.",
-            value_name="ID",
+            field=Text,
+            verbs=["read"],
           ),
           @help.Arg::option(
             "attachment",
             help="For `attachment`, which: `screenshot` or `diagnostics`.",
             value_name="NAME",
+            field=Text,
+            verbs=["attachment"],
           ),
           @help.Arg::option(
             "confirm",
             help="For `reply`, the plan to run, as its plan answered it.",
             value_name="PLAN-ID",
+            field=Optional(Text),
+            verbs=["reply"],
           ),
           @help.Arg::flag(
             "reveal",
             help="For `tickets`, `show` and `attachment`, what the user wrote whole: an admin's, and audited.",
+            field=Switch,
+            verbs=["tickets", "show", "attachment"],
           ),
           @help.Arg::flag(
             "dry-run",
             help="For `close`, answer what it would close, and close nothing.",
+            field=Switch,
+            verbs=["close"],
           ),
         ],
       )
@@ -365,6 +416,7 @@ impl @help.Command for Command with fn help(self) {
             default="127.0.0.1:7878",
           ),
         ],
+        request=false,
       )
 {{/serve}}
     Help =>
@@ -379,6 +431,7 @@ impl @help.Command for Command with fn help(self) {
             required=false,
           ),
         ],
+        request=false,
       )
   }
 }
@@ -686,65 +739,71 @@ async fn main {
   match manual.parse(argv, env=@env.get_env_vars()) {
     Answer(text) => @output.markdown(text)
     Refused(why) => finish(@core.Answer::usage(why))
-{{^store}}
-{{^serve}}
-    Run(Doctor, _) => finish(@service.handle(Doctor))
-{{/serve}}
-{{/store}}
-{{#store}}
-    Run(Doctor, args) => finish(carry(Doctor, args))
-    Run(Changes, args) => {
-      let since = match value(args, "since") {
-        "" => None
-        since => Some(since)
-      }
-{{^stream}}
-      finish(carry(Changes(since~), args))
-{{/stream}}
-{{#stream}}
-      let follow = args.flags.get("follow") is Some(true)
-      stream(Changes(since~, follow~), args)
-{{/stream}}
-    }
-    Run(Db, args) => finish(carry(Db(Export), args))
-{{/store}}
-{{#stream}}
-{{^store}}
-{{^serve}}
-    Run(Count, _) => stream(Count)
-{{/serve}}
-{{/store}}
-{{#store}}
-    Run(Count, args) => stream(Count, args)
-{{/store}}
-{{#jobs}}
-    Run(Tick, args) => tick(args)
-    Run(Job, args) => job(args)
-{{/jobs}}
-{{^store}}
+    Run(Help, args) => help(manual, args)
 {{#serve}}
-    Run(Count, args) => stream(Count, args)
-{{/serve}}
-{{/store}}
-{{/stream}}
-{{#serve}}
-{{^store}}
-    Run(Doctor, args) => finish(carry(Doctor, args))
-{{/store}}
-{{#session}}
-    Run(Login, args) => finish(carry(Login, args))
-    Run(Session, args) => session(args)
-{{/session}}
-{{#operators}}
-    Run(Operator, args) => operator(args)
-{{/operators}}
-{{#support}}
-    Run(Support, args) => support(args)
-{{/support}}
     Run(Serve, args) => serve(manual, args)
 {{/serve}}
-    Run(Help, args) => help(manual, args)
+{{#jobs}}
+    Run(Tick, args) => tick(manual, args)
+    Run(Job, args) => job(manual, args)
+{{/jobs}}
+    // Every other command: its `Request`, read as its help declares it.
+    Run(command, args) => {
+      guard request(manual, command, args) is Some(request) else { return }
+{{#stream}}
+      if @help.Command::help(command).stream() {
+{{^store}}
+{{^serve}}
+        return stream(request)
+{{/serve}}
+{{#serve}}
+        return stream(request, args)
+{{/serve}}
+{{/store}}
+{{#store}}
+        return stream(request, args)
+{{/store}}
+      }
+{{/stream}}
+{{^store}}
+{{^serve}}
+      finish(@service.handle(request))
+{{/serve}}
+{{#serve}}
+      finish(carry(request, args))
+{{/serve}}
+{{/store}}
+{{#store}}
+{{#support}}
+      if @service.bounded(request) is Some(refused) {
+        return finish(refused)
+      }
+{{/support}}
+      finish(carry(request, args))
+{{/store}}
+    }
   }
+}
+
+///|
+/// `command`'s `Request`, read from `args` as its help declares each
+/// field; `None` once the refusal of what it lacks is printed.
+fn request(
+  manual : @help.Help[Command],
+  command : Command,
+  args : @argparse.Matches,
+) -> @core.Request? {
+  let refused = match manual.request(command, args) {
+    Ok(json) =>
+      try {
+        return Some(@json.from_json(json))
+      } catch {
+        error => error.to_string()
+      }
+    Err(why) => why
+  }
+  finish(@core.Answer::usage(refused))
+  None
 }
 
 ///|
@@ -912,9 +971,10 @@ async fn stream(request : @core.Request, args : @argparse.Matches) -> Unit {
 ///|
 /// `tick`: queued as a job, answered at once; with `--wait`, its answer,
 /// waited for as `job wait` waits.
-async fn tick(args : @argparse.Matches) -> Unit {
+async fn tick(manual : @help.Help[Command], args : @argparse.Matches) -> Unit {
   guard limited(args) else { return }
-  guard whole(value(args, "steps")) is Some(steps) && steps > 0 else {
+  guard request(manual, Tick, args) is Some(request) else { return }
+  guard request is Tick(steps~) && steps > 0 else {
     return finish(
       @core.Answer::usage("`--steps` is a whole number, at least 1"),
     )
@@ -924,7 +984,7 @@ async fn tick(args : @argparse.Matches) -> Unit {
       @core.Answer::usage("`--timeout` is a whole number of seconds"),
     )
   }
-  match carry(Tick(steps~), args) {
+  match carry(request, args) {
     Queued(job~) if args.flags.get("wait") is Some(true) =>
       stream(Job(Wait(id=job, timeout~)), args)
     answer => finish(answer)
@@ -934,7 +994,7 @@ async fn tick(args : @argparse.Matches) -> Unit {
 ///|
 /// `job <verb> [<id>]`: `run` here, the runner; every other verb as a stream,
 /// here or on the server `--server` names.
-async fn job(args : @argparse.Matches) -> Unit {
+async fn job(manual : @help.Help[Command], args : @argparse.Matches) -> Unit {
   guard limited(args) else { return }
   let id = value(args, "id")
   let verb = value(args, "verb")
@@ -952,23 +1012,13 @@ async fn job(args : @argparse.Matches) -> Unit {
     }
     return
   }
-  if verb != "list" && id == "" {
-    return finish(@core.Answer::usage("`job \{verb}` takes a job's id"))
-  }
-  guard seconds(args) is Ok(timeout) else {
+  guard seconds(args) is Ok(_) else {
     return finish(
       @core.Answer::usage("`--timeout` is a whole number of seconds"),
     )
   }
-  let verb : @core.JobVerb = match verb {
-    "list" => List
-    "show" => Show(id~)
-    "wait" => Wait(id~, timeout~)
-    "follow" => Follow(id~)
-    "cancel" => Cancel(id~)
-    _ => Resume(id~)
-  }
-  stream(Job(verb), args)
+  guard request(manual, Job, args) is Some(request) else { return }
+  stream(request, args)
 }
 
 ///|
@@ -1051,119 +1101,4 @@ fn bearer(args : @argparse.Matches) -> String? {
 fn keys() -> String {
   @env.get_env_vars().get("{{NAME}}_SESSION_KEYS").unwrap_or("")
 }
-
-///|
-/// `session <verb>`: `refresh` and `logout` take `--refresh`, `revoke`
-/// takes `--user`; here or on the server `--server` names.
-async fn session(args : @argparse.Matches) -> Unit {
-  let dry_run = args.flags.get("dry-run") is Some(true)
-  let verb : @core.SessionVerb = match
-    (value(args, "verb"), value(args, "refresh"), value(args, "user")) {
-    ("refresh", refresh, _) if refresh != "" => Refresh(refresh~)
-    ("logout", refresh, _) if refresh != "" => Logout(refresh~, dry_run~)
-    ("revoke", _, user) if user != "" => Revoke(user~, dry_run~)
-    ("revoke", _, _) =>
-      return finish(@core.Answer::usage("`session revoke` takes `--user`"))
-    (verb, _, _) =>
-      return finish(
-        @core.Answer::usage("`session \{verb}` takes `--refresh <token>`"),
-      )
-  }
-  finish(carry(Session(verb), args))
-}
 {{/session}}
-{{#operators}}
-
-///|
-/// `operator <verb>`: `issue` takes `--operator` and `--role`, `revoke`
-/// `--operator`; here or on the server `--server` names.
-async fn operator(args : @argparse.Matches) -> Unit {
-  let given = (name : String) => {
-    match value(args, name) {
-      "" => None
-      text => Some(text)
-    }
-  }
-  let operator = value(args, "operator")
-  let verb : @core.OperatorVerb = match (value(args, "verb"), operator) {
-    ("list", _) => List(reveal=args.flags.get("reveal") is Some(true))
-    (verb, "") =>
-      return finish(
-        @core.Answer::usage("`operator \{verb}` takes `--operator <name>`"),
-      )
-    ("issue", _) => {
-      guard @core.Role::parse(value(args, "role")) is Some(role) else {
-        return finish(
-          @core.Answer::usage(
-            "`operator issue` takes `--role`, one of the roles",
-          ),
-        )
-      }
-      Issue(
-        operator~,
-        role~,
-        contact=value(args, "contact"),
-        dry_run=args.flags.get("dry-run") is Some(true),
-      )
-    }
-    _ =>
-      Revoke(
-        operator~,
-        credential=given("credential"),
-        confirm=given("confirm"),
-      )
-  }
-  finish(carry(Operator(verb), args))
-}
-{{/operators}}
-{{#support}}
-
-///|
-/// `support <verb>`: `feedback` takes `--text`, `read` `--message`, every
-/// operator's verb but `tickets` `--ticket`, and `reply` `--text`; here or
-/// on the server `--server` names. A file past its limit is refused before
-/// it is read, here, whether it would be read here or sent.
-async fn support(args : @argparse.Matches) -> Unit {
-  let given = (name : String) => {
-    match value(args, name) {
-      "" => None
-      text => Some(text)
-    }
-  }
-  let flag = (name : String) => args.flags.get(name) is Some(true)
-  let (text, ticket) = (value(args, "text"), value(args, "ticket"))
-  let verb : @core.SupportVerb = match value(args, "verb") {
-    "feedback" if text != "" =>
-      Feedback(
-        text~,
-        screenshot=given("screenshot"),
-        diagnostics=given("diagnostics"),
-      )
-    "inbox" => Inbox
-    "read" if value(args, "message") != "" =>
-      Read(message=value(args, "message"))
-    "tickets" => Tickets(reveal=flag("reveal"))
-    "show" if ticket != "" => Show(ticket~, reveal=flag("reveal"))
-    "attachment" if ticket != "" =>
-      Attachment(
-        ticket~,
-        attachment=value(args, "attachment"),
-        reveal=flag("reveal"),
-      )
-    "reply" if ticket != "" && text != "" =>
-      Reply(ticket~, text~, confirm=given("confirm"))
-    "close" if ticket != "" => Close(ticket~, dry_run=flag("dry-run"))
-    verb =>
-      return finish(
-        @core.Answer::usage(
-          "`support \{verb}` lacks what it takes: `--text`, `--message` or `--ticket`, as `\{@core.binary} support --help` says",
-        ),
-      )
-  }
-  let request = @core.Request::Support(verb)
-  match @service.bounded(request) {
-    Some(refused) => finish(refused)
-    None => finish(carry(request, args))
-  }
-}
-{{/support}}

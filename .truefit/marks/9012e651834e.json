@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "`job`'s verbs now write only their own fields, `{\"command\": \"job\", \"verb\": \"list\"}` without `\"id\": null`; each variant's round trip is unchanged.",
+  "source": "docs/adr/0026-the-manual-declares-a-command-s-fields-and-the-request-is-generated-from-it.md:10",
+  "why": "describes skeleton 23's shape, not a promise a check keeps: main's one arm is how the template is written, and job's JSON records what changed"
+}

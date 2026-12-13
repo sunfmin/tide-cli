@@ -1,228 +1,4 @@
-///|
-/// `{"command": "doctor"}`: the command's name in snake case under
-/// `command`, its fields beside it.
-pub impl ToJson for Request with fn to_json(self) {
-  match self {
-    Doctor => { "command": "doctor" }
-{{#store}}
-{{^stream}}
-    Changes(since~) => { "command": "changes", "since": optional_json(since) }
-{{/stream}}
-{{#stream}}
-    Changes(since~, follow~) =>
-      {
-        "command": "changes",
-        "since": optional_json(since),
-        "follow": Json::boolean(follow),
-      }
-{{/stream}}
-    Db(Export) => { "command": "db", "verb": "export" }
-{{/store}}
-{{#stream}}
-    Count => { "command": "count" }
-{{/stream}}
-{{#jobs}}
-    Tick(steps~) =>
-      { "command": "tick", "steps": Json::number(steps.to_double()) }
-    Job(verb) => {
-      let (name, id, timeout) = match verb {
-        List => ("list", None, None)
-        Show(id~) => ("show", Some(id), None)
-        Wait(id~, timeout~) => ("wait", Some(id), timeout)
-        Follow(id~) => ("follow", Some(id), None)
-        Cancel(id~) => ("cancel", Some(id), None)
-        Resume(id~) => ("resume", Some(id), None)
-      }
-      {
-        "command": "job",
-        "verb": Json::string(name),
-        "id": optional_json(id),
-        "timeout": optional_json(timeout),
-      }
-    }
-{{/jobs}}
-{{#session}}
-    Login => { "command": "login" }
-    Session(Refresh(refresh~)) =>
-      {
-        "command": "session",
-        "verb": "refresh",
-        "refresh": Json::string(refresh),
-      }
-    Session(Logout(refresh~, dry_run~)) =>
-      {
-        "command": "session",
-        "verb": "logout",
-        "refresh": Json::string(refresh),
-        "dry_run": Json::boolean(dry_run),
-      }
-    Session(Revoke(user~, dry_run~)) =>
-      {
-        "command": "session",
-        "verb": "revoke",
-        "user": Json::string(user),
-        "dry_run": Json::boolean(dry_run),
-      }
-{{/session}}
 {{#operators}}
-    Operator(Issue(operator~, role~, contact~, dry_run~)) =>
-      {
-        "command": "operator",
-        "verb": "issue",
-        "operator": Json::string(operator),
-        "role": ToJson::to_json(role),
-        "contact": Json::string(contact),
-        "dry_run": Json::boolean(dry_run),
-      }
-    Operator(Revoke(operator~, credential~, confirm~)) =>
-      {
-        "command": "operator",
-        "verb": "revoke",
-        "operator": Json::string(operator),
-        "credential": optional_json(credential),
-        "confirm": optional_json(confirm),
-      }
-    Operator(List(reveal~)) =>
-      { "command": "operator", "verb": "list", "reveal": Json::boolean(reveal) }
-{{/operators}}
-{{#support}}
-    Support(verb) => support_json(verb)
-{{/support}}
-  }
-}
-
-///|
-pub impl @json.FromJson for Request with fn from_json(json, path) {
-  guard json is Object(object) && object.get("command") is Some(String(command)) else {
-    raise path.error("a request is an object naming its `command`")
-  }
-  match command {
-    "doctor" => Doctor
-{{#store}}
-{{^stream}}
-    "changes" => Changes(since=optional_from(object.get("since"), path))
-{{/stream}}
-{{#stream}}
-    "changes" =>
-      Changes(
-        since=optional_from(object.get("since"), path),
-        follow=object.get("follow") is Some(True),
-      )
-{{/stream}}
-    "db" if object.get("verb") is Some(String("export")) => Db(Export)
-{{/store}}
-{{#stream}}
-    "count" => Count
-{{/stream}}
-{{#jobs}}
-    "tick" if object.get("steps") is Some(Number(steps, ..)) =>
-      Tick(steps=steps.to_int())
-    "job" if object.get("verb") is Some(String(verb)) =>
-      Job(job_verb(verb, object, path))
-{{/jobs}}
-{{#session}}
-    "login" => Login
-    "session" if object.get("verb") is Some(String(verb)) =>
-      Session(session_verb(verb, object, path))
-{{/session}}
-{{#operators}}
-    "operator" if object.get("verb") is Some(String(verb)) =>
-      Operator(operator_verb(verb, object, path))
-{{/operators}}
-{{#support}}
-    "support" if object.get("verb") is Some(String(verb)) =>
-      Support(support_verb(verb, object, path))
-{{/support}}
-    _ => raise path.error("no command `\{command}`")
-  }
-}
-{{#jobs}}
-
-///|
-/// The verb `verb` of `job`, its id and timeout read from `object`.
-fn job_verb(
-  verb : String,
-  object : Map[String, Json],
-  path : @json.JsonPath,
-) -> JobVerb raise @json.JsonDecodeError {
-  if verb == "list" {
-    return List
-  }
-  guard object.get("id") is Some(String(id)) else {
-    raise path.error("`job \{verb}` names a job's `id`")
-  }
-  match verb {
-    "show" => Show(id~)
-    "wait" => Wait(id~, timeout=optional_from(object.get("timeout"), path))
-    "follow" => Follow(id~)
-    "cancel" => Cancel(id~)
-    "resume" => Resume(id~)
-    _ => raise path.error("no verb `job \{verb}`")
-  }
-}
-{{/jobs}}
-{{#session}}
-
-///|
-/// The verb `verb` of `session`, its token or user read from `object`; a
-/// `dry_run` left out is false.
-fn session_verb(
-  verb : String,
-  object : Map[String, Json],
-  path : @json.JsonPath,
-) -> SessionVerb raise @json.JsonDecodeError {
-  let dry_run = object.get("dry_run") is Some(True)
-  match (verb, object.get("refresh"), object.get("user")) {
-    ("refresh", Some(String(refresh)), _) => Refresh(refresh~)
-    ("logout", Some(String(refresh)), _) => Logout(refresh~, dry_run~)
-    ("revoke", _, Some(String(user))) => Revoke(user~, dry_run~)
-    _ =>
-      raise path.error(
-        "`session \{verb}` names its `refresh` token, or `revoke` its `user`",
-      )
-  }
-}
-{{/session}}
-{{#operators}}
-
-///|
-/// The verb `verb` of `operator`, its fields read from `object`; a flag left
-/// out is false, an optional field left out `None`.
-fn operator_verb(
-  verb : String,
-  object : Map[String, Json],
-  path : @json.JsonPath,
-) -> OperatorVerb raise @json.JsonDecodeError {
-  if verb == "list" {
-    return List(reveal=object.get("reveal") is Some(True))
-  }
-  guard object.get("operator") is Some(String(operator)) else {
-    raise path.error("`operator \{verb}` names its `operator`")
-  }
-  match (verb, object.get("role"), object.get("contact")) {
-    ("issue", Some(role), contact) =>
-      Issue(
-        operator~,
-        role=@json.from_json(role, path~),
-        contact=match contact {
-          Some(String(contact)) => contact
-          _ => ""
-        },
-        dry_run=object.get("dry_run") is Some(True),
-      )
-    ("revoke", _, _) =>
-      Revoke(
-        operator~,
-        credential=optional_from(object.get("credential"), path),
-        confirm=optional_from(object.get("confirm"), path),
-      )
-    _ =>
-      raise path.error(
-        "`operator \{verb}` is no verb, or `issue` names no `role`",
-      )
-  }
-}
-
 ///|
 pub impl ToJson for Role with fn to_json(self) {
   Json::string(@help.Table::code(self))
@@ -286,98 +62,9 @@ pub impl @json.FromJson for Listed with fn from_json(json, path) {
     issued: issued.to_int64(),
   }
 }
+
 {{/operators}}
 {{#support}}
-
-///|
-/// `support <verb>` as a request's JSON: its fields beside its verb.
-fn support_json(verb : SupportVerb) -> Json {
-  let (name, fields) : (String, Map[String, Json]) = match verb {
-    Feedback(text~, screenshot~, diagnostics~) =>
-      (
-        "feedback",
-        {
-          "text": Json::string(text),
-          "screenshot": optional_json(screenshot),
-          "diagnostics": optional_json(diagnostics),
-        },
-      )
-    Inbox => ("inbox", {})
-    Read(message~) => ("read", { "message": Json::string(message) })
-    Tickets(reveal~) => ("tickets", { "reveal": Json::boolean(reveal) })
-    Show(ticket~, reveal~) =>
-      (
-        "show",
-        { "ticket": Json::string(ticket), "reveal": Json::boolean(reveal) },
-      )
-    Attachment(ticket~, attachment~, reveal~) =>
-      (
-        "attachment",
-        {
-          "ticket": Json::string(ticket),
-          "attachment": Json::string(attachment),
-          "reveal": Json::boolean(reveal),
-        },
-      )
-    Reply(ticket~, text~, confirm~) =>
-      (
-        "reply",
-        {
-          "ticket": Json::string(ticket),
-          "text": Json::string(text),
-          "confirm": optional_json(confirm),
-        },
-      )
-    Close(ticket~, dry_run~) =>
-      (
-        "close",
-        { "ticket": Json::string(ticket), "dry_run": Json::boolean(dry_run) },
-      )
-  }
-  fields["command"] = "support"
-  fields["verb"] = Json::string(name)
-  Json::object(fields)
-}
-
-///|
-/// The verb `verb` of `support`, its fields read from `object`; a flag left
-/// out is false, an optional field left out `None`.
-fn support_verb(
-  verb : String,
-  object : Map[String, Json],
-  path : @json.JsonPath,
-) -> SupportVerb raise @json.JsonDecodeError {
-  let text = (key : String) => {
-    match object.get(key) {
-      Some(String(text)) => Some(text)
-      _ => None
-    }
-  }
-  let reveal = object.get("reveal") is Some(True)
-  match (verb, text("ticket"), text("text")) {
-    ("feedback", _, Some(text)) =>
-      Feedback(
-        text~,
-        screenshot=optional_from(object.get("screenshot"), path),
-        diagnostics=optional_from(object.get("diagnostics"), path),
-      )
-    ("inbox", _, _) => Inbox
-    ("read", _, _) if text("message") is Some(message) => Read(message~)
-    ("tickets", _, _) => Tickets(reveal~)
-    ("show", Some(ticket), _) => Show(ticket~, reveal~)
-    ("attachment", Some(ticket), _) if text("attachment") is Some(attachment) =>
-      Attachment(ticket~, attachment~, reveal~)
-    ("reply", Some(ticket), Some(text)) =>
-      Reply(ticket~, text~, confirm=optional_from(object.get("confirm"), path))
-    ("close", Some(ticket), _) =>
-      Close(ticket~, dry_run=object.get("dry_run") is Some(True))
-    _ =>
-      raise path.error(
-        "`support \{verb}` is no verb, or lacks its `ticket`, `text`, `message` or `attachment`",
-      )
-  }
-}
-
 ///|
 pub impl ToJson for Ticket with fn to_json(self) {
   {
@@ -386,8 +73,8 @@ pub impl ToJson for Ticket with fn to_json(self) {
     "status": Json::string(self.status),
     "text": ToJson::to_json(self.text),
     "opened": Json::number(self.opened.to_double()),
-    "screenshot": optional_json(self.screenshot.map(n => n.to_double())),
-    "diagnostics": optional_json(self.diagnostics.map(n => n.to_double())),
+    "screenshot": @help.nullable(self.screenshot.map(n => n.to_double())),
+    "diagnostics": @help.nullable(self.diagnostics.map(n => n.to_double())),
   }
 }
 
@@ -445,7 +132,7 @@ pub impl ToJson for Message with fn to_json(self) {
   {
     "message": Json::string(self.message),
     "kind": Json::string(self.kind),
-    "ticket": optional_json(self.ticket),
+    "ticket": @help.nullable(self.ticket),
     "text": Json::string(self.text),
     "at": Json::number(self.at.to_double()),
     "read": Json::boolean(self.read),
@@ -473,8 +160,8 @@ pub impl @json.FromJson for Message with fn from_json(json, path) {
     read: read is True,
   }
 }
-{{/support}}
 
+{{/support}}
 ///|
 pub impl ToJson for Finding with fn to_json(self) {
   { "finding": ToJson::to_json(self.finding), "fix": ToJson::to_json(self.fix) }
@@ -585,7 +272,7 @@ pub impl ToJson for Answer with fn to_json(self) {
         "operator": Json::string(operator),
         "role": ToJson::to_json(role),
         "credential": Json::string(credential),
-        "token": optional_json(token),
+        "token": @help.nullable(token),
         "changed": Json::boolean(true),
         "undo": [
           Json::string(
@@ -788,17 +475,7 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
 }
 
 ///|
-/// An optional field, as JSON: its value, or `null`. `ToJson::to_json` on
-/// the option itself writes MoonBit's own form, an array: `[4]`, `[]`.
-pub fn[T : ToJson] optional_json(value : T?) -> Json {
-  match value {
-    Some(value) => ToJson::to_json(value)
-    None => Json::null()
-  }
-}
-
-///|
-/// An optional field read back from `optional_json`: its value, or `None`
+/// An optional field read back from `@help.nullable`: its value, or `None`
 /// for `null` or no field at all. `json` is the object's field, as `get`
 /// answers it.
 pub fn[T : @json.FromJson] optional_from(

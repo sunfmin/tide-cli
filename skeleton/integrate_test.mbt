@@ -44,7 +44,9 @@ fn added(
 test "add marks a file the tool took over that the capability changes as needing integration, and --strict refuses it, writing nothing" {
   let files = taken_over("cmd/main/main.mbt", body => body)
   guard added(files, "jobs") is Ok((written, left)) else { fail("refused") }
-  assert_eq(left, [("cmd/main/main.mbt", true)])
+  // core/request.mbt is generated from the tool's own manual, never the
+  // skeleton's: left, needing no integration.
+  assert_eq(left, [("cmd/main/main.mbt", true), ("core/request.mbt", false)])
   // The rest is written as without --strict: the record last.
   assert_eq(written.last(), Some(@skeleton.record_path))
   guard @skeleton.add(files, "jobs", dir="plans") is Ok(plan) else {
@@ -98,7 +100,7 @@ test "add needs no integration of a taken-over file that holds the capability's 
   guard added(files, "jobs", strict=true) is Ok((_, left)) else {
     fail("refused")
   }
-  assert_eq(left, [("cmd/main/main.mbt", false)])
+  assert_eq(left, [("cmd/main/main.mbt", false), ("core/request.mbt", false)])
   // A line the change takes away, kept, still needs it.
   files["cmd/main/main.mbt"] = files["cmd/main/main.mbt"] + "fn main {\n"
   assert_true(skeleton_body("cmd/main/main.mbt", []).contains("\nfn main {\n"))
@@ -360,4 +362,36 @@ test "upgrade rewrites a file under the old header whose hash holds, and leaves 
   }
   guard plan.left is [left] else { fail("left \{plan.left.length()}") }
   assert_eq(left.path, "core/core.mbt")
+}
+
+///|
+test "upgrade leaves core/request.mbt beside a cmd/main/main.mbt the tool keeps, naming the command that writes it from the manual" {
+  let files = taken_over("cmd/main/main.mbt", body => body)
+  // A tool whose `Request` is written by hand has no core/request.mbt.
+  files.remove("core/request.mbt")
+  guard @skeleton.upgrade(files, dir="plans") is Ok(plan) else {
+    fail("refused")
+  }
+  assert_true(!plan.written.iter().any(w => w.path == "core/request.mbt"))
+  guard plan.left.iter().find_first(l => l.path == "core/request.mbt")
+    is Some(left) else {
+    fail("not left")
+  }
+  assert_true(!left.integrate)
+  assert_true(
+    left.fix.contains(
+      "`PLANS_REQUEST=write moon test --target native -p plans/cmd/main`",
+    ),
+    msg=left.fix,
+  )
+  // Beside the skeleton's own manual, it is written.
+  let fresh : Map[String, String] = Map([])
+  for file in @skeleton.files("plans") {
+    fresh[file.0] = file.1
+  }
+  fresh.remove("core/request.mbt")
+  guard @skeleton.upgrade(fresh, dir="plans") is Ok(plan) else {
+    fail("refused")
+  }
+  assert_true(plan.written.iter().any(w => w.path == "core/request.mbt"))
 }
