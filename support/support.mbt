@@ -173,6 +173,22 @@ pub let tables : String =
   #|);
 
 ///|
+/// Who sent the bearer `token` to the tool's server, verified against the
+/// store, so a credential ended on any server sharing it is refused: an
+/// operator's credential, told by its prefix, or else a user's access
+/// token, signed by one of `keys`, answered by its user's id. A refusal is
+/// `operators`' or `session`'s.
+pub fn bearer(
+  store : @db.Store,
+  token : String,
+  keys : @session.Keys,
+) -> @operators.Bearer[String] raise {
+  @operators.bearer(store, token, user=token => {
+    @session.verify(store, token, keys).user
+  })
+}
+
+///|
 /// Now, in milliseconds since the epoch.
 pub fn now() -> Int64 {
   @env.now().reinterpret_as_int64()
@@ -478,6 +494,37 @@ pub fn reply(
   }
   let message = message(tx, held.user, "reply", Some(ticket), text, now)
   { reply: id, message, }
+}
+
+///|
+/// Replies `text` as `operator` to the ticket `ticket`, `reply`, in the
+/// write `commit` runs it in, then hands each push queued to `send`, the
+/// tool's sender, as `deliver` does: only once that write committed with
+/// the reply, never when it raised or left the reply unrun, and a sender
+/// that fails leaves the push queued, its error never the reply's.
+/// `commit` is the irreversible command's protocol, which may answer its
+/// plan without running the reply; answers what `commit` answered.
+pub fn[A] reply_then_deliver(
+  store : @db.Store,
+  commit : ((@db.Tx) -> Replied raise) -> A raise,
+  send : (Push) -> Bool raise,
+  ticket~ : String,
+  operator~ : String,
+  text~ : String,
+  limits~ : Limits = limits,
+  now~ : Int64 = now(),
+) -> A raise {
+  let replied = Ref(false)
+  let answer = commit(tx => {
+    let sent = reply(tx, ticket~, operator~, text~, limits~, now~)
+    replied.val = true
+    sent
+  })
+  if replied.val {
+    // Committed: what it queued is sent now, never before.
+    let _ = deliver(store, send, now~) catch { _ => 0 }
+  }
+  answer
 }
 
 ///|

@@ -1,6 +1,21 @@
 ///|
-/// `tide-cli` built for native: the path of its binary.
+/// The path of the binary `binary` built, once per test run.
+let built : Ref[String?] = Ref(None)
+
+///|
+/// `tide-cli` built for native, once per test run: the path of its binary.
 async fn binary() -> String {
+  if built.val is Some(path) {
+    return path
+  }
+  let path = build()
+  built.val = Some(path)
+  path
+}
+
+///|
+/// Builds `tide-cli` for native: the path of its binary.
+async fn build() -> String {
   let built = @process.run(
     "moon",
     ["build", "--target", "native", "cmd/main"],
@@ -157,10 +172,16 @@ async test "tide-cli new sets a tool up whose gate is green as written" {
   let root = scratch()
   defer @async.protect_from_cancel(() => remove_scratch(root))
   let dir = "\{root}/plans"
+  // --dry-run writes nothing, and answers the same `written`.
+  let (code, out, err) = tide_cli(["new", "plans", "--dir", dir, "--dry-run"])
+  assert_eq((code, err), (0, ""), msg=out)
+  guard object(out).get("written") is Some(Array(dry)) else { fail(out) }
+  assert_eq(@fs.readdir(root, include_hidden=true), [])
   let (code, out, err) = tide_cli(["new", "plans", "--dir", dir])
   assert_eq((code, err), (0, ""), msg=out)
   let answer = object(out)
   guard answer.get("written") is Some(Array(written)) else { fail(out) }
+  assert_eq(written, dry)
   assert_true(written.contains(Json::string("\{dir}/gate.sh")), msg=out)
   for path in written {
     guard path is String(path) else { fail(out) }
@@ -223,19 +244,6 @@ async test "a new tool's idle line finds moon under the daemon's PATH, which has
   }
   let ran = bench.run(idle_tasks(dir), cwd=dir, env~)
   assert_eq(ran.code, 0, msg=ran.err)
-}
-
-///|
-async test "tide-cli new --dry-run writes nothing" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = "\{root}/plans"
-  let (code, out, err) = tide_cli(["new", "plans", "--dir", dir, "--dry-run"])
-  assert_eq((code, err), (0, ""), msg=out)
-  guard object(out).get("written") is Some(Array(written)) else { fail(out) }
-  assert_true(written.contains(Json::string("\{dir}/moon.mod")), msg=out)
-  assert_true(!@fs.exists(dir))
-  assert_eq(@fs.readdir(root, include_hidden=true), [])
 }
 
 ///|
