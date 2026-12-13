@@ -1,13 +1,16 @@
 // The runtime of the capability `support`: a tool's tickets, its users'
-// inbox and the pushes its replies queue, every rule of `tide-cli help
-// support` but the tool's commands and its sender held here. `tide-cli add
-// support` copies this package into the tool as it is, each file headed as
-// the skeleton's, its import of `db` renamed to the tool's.
+// inbox and the pushes its replies queue, and who sent a bearer, an
+// operator or a user, every rule of `tide-cli help support` but the tool's
+// commands and its sender held here. `tide-cli add support` copies this
+// package into the tool as it is, each file headed as the skeleton's, its
+// imports of `db`, `session` and `operators` renamed to the tool's.
 // It rests on `db`, linked from SQLite's C amalgamation: native only.
 supported_targets = "+native"
 
 import {
   "sunfmin/tide-cli/db",
+  "sunfmin/tide-cli/session",
+  "sunfmin/tide-cli/operators",
   "moonbitstack/moondb",
   "moonbitlang/x/crypto",
   "moonbitlang/core/env",
@@ -16,5 +19,4 @@ import {
 import {
   "moonbitlang/core/async",
   "moonbitlang/core/async/fs",
-  "sunfmin/tide-cli/operators",
 } for "test"

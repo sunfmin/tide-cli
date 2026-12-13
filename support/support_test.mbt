@@ -355,3 +355,44 @@ async test "a reply committed hands every push queued to the sender, after its w
     assert_eq(@support.inbox(store, "u1").map(m => m.id), [replied.message])
   })
 }
+
+///|
+async test "bearer answers the operator of an op_ credential and the user of an access token, and refuses an ended session and a revoked credential" {
+  let root = @fs.tmpdir(prefix="tide-cli-support-")
+  defer @fs.remove(root, recursive=true)
+  let store = @db.open(
+    "\{root}/support.db",
+    migrations=[],
+    tables=@support.tables + @session.tables + @operators.tables,
+  )
+  defer store.close()
+  let keys = @session.Keys::parse(
+    "first-key-0123456789abcdef0123456789,second-key-0123456789abcdef012345678",
+  )
+  let (credential, token) = store.write(dry_run=false, tx => {
+      @operators.issue(tx, operator="ana", role="admin", contact="a@x")
+    }).0
+  assert_eq(@support.bearer(store, token, keys), Operator(credential))
+  let pair = store.write(dry_run=false, tx => @session.issue(tx, "u1", keys)).0
+  assert_eq(@support.bearer(store, pair.access, keys), User("u1"))
+  // Ended: the session logged out, the credential revoked.
+  assert_true(@session.logout(store, pair.refresh, dry_run=false))
+  let ended = try {
+    @support.bearer(store, pair.access, keys) |> ignore
+    ""
+  } catch {
+    @session.Bad(why) => why
+    error => fail("refused for another reason: \{error}")
+  }
+  assert_true(ended.contains("ended"), msg=ended)
+  store.write(dry_run=false, tx => @operators.revoke(tx, [credential]))
+  |> ignore
+  let revoked = try {
+    @support.bearer(store, token, keys) |> ignore
+    ""
+  } catch {
+    @operators.Bad(why) => why
+    error => fail("refused for another reason: \{error}")
+  }
+  assert_eq(revoked, "it was revoked")
+}
