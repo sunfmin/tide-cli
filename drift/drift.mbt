@@ -222,7 +222,7 @@ fn skeleton_findings(files : Map[String, String]) -> Array[Finding] {
   @skeleton.statuses(files).filter_map(status => {
     let rule : Rule = match status.state {
       Edited => Edited
-      Outdated | Unrecorded | Unwritten => Skeleton
+      Outdated(_) | Unrecorded | Unwritten => Skeleton
       Current | Missing | Owned => return None
     }
     Some({

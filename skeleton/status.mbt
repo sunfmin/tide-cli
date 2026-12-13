@@ -8,8 +8,8 @@ pub(all) enum State {
   /// This skeleton writes it, and the tool has none.
   Missing
   /// Headed as the skeleton's, its hash holding, not what this skeleton
-  /// writes: an older skeleton wrote it.
-  Outdated
+  /// writes: the skeleton whose version it holds wrote it.
+  Outdated(Int32)
   /// Headed as the skeleton's and edited under its header: the hash it
   /// records no longer holds.
   Edited
@@ -90,9 +90,22 @@ pub fn module_name(files : Map[String, String]) -> String {
 /// skeleton writes for it, and every other file headed as the skeleton's.
 pub fn statuses(files : Map[String, String]) -> Array[Status] {
   let tool = reading(files)
-  let all = sorting(files, tool, tool.chosen)
-  all.sort_by_key(s => s.path)
-  all
+  let expected = filled(tool.name, tool.chosen)
+  let paths = files.keys().collect()
+  for f in expected {
+    if f.2 is Skeleton && !files.contains(f.0) {
+      paths.push(f.0)
+    }
+  }
+  paths.sort()
+  paths.filter_map(path => {
+    let fresh = match expected.iter().find_first(f => f.0 == path) {
+      Some((_, fresh, Skeleton)) => Some(fresh)
+      Some(_) => return None
+      None => None
+    }
+    status(tool, tool.chosen, path, files.get(path), fresh~)
+  })
 }
 
 ///|
@@ -100,112 +113,90 @@ pub fn statuses(files : Map[String, String]) -> Array[Status] {
 let owning : String = "make it the tool's own by deleting its header line"
 
 ///|
-/// The status of each file of the skeleton's of `tool`, whose files are
-/// `files`, with the capabilities `chosen`: each skeleton file it writes,
-/// in the order it writes them, then each other file headed as the
-/// skeleton's, by path.
-fn sorting(
-  files : Map[String, String],
+/// The status of the file at `path` of `tool` with the capabilities
+/// `chosen`, which holds `text`, `None` where the tool has none: `fresh`
+/// where this skeleton writes it so, `None` where it writes no such file.
+/// `None` for a file neither written by the skeleton nor headed as its.
+fn status(
   tool : Tool,
   chosen : Array[String],
-) -> Array[Status] {
-  let name = tool.name
-  let compare = (path : String) => {
+  path : String,
+  text : String?,
+  fresh~ : String?,
+) -> Status? {
+  let compare = () => {
     where_written(
-      name,
+      tool.name,
       path,
       recorded=if tool.recorded { Some(chosen) } else { None },
     )
   }
-  let expected = filled(name, chosen)
-  let found = []
-  let edited = (path : String, fresh : String?) => {
-    let heading = match fresh.map(text => unheaded(path, text)) {
-      Some(Some((_, body))) =>
-        ", headed `\{header(path, body)}`, which you copy over it"
-      _ => ""
-    }
-    {
-      path,
-      state: Edited,
-      finding: "`\{path}` is headed as the skeleton's and was edited under its header",
-      fix: "\{owning}, which keeps your edits, or, once nothing of yours in it would be lost, take the skeleton's back: \{compare(path)}\{heading}",
-    }
+  let found = (state : State, finding : String, fix : String) => {
+    Some({ path, state, finding, fix, })
   }
-  for file in expected {
-    guard file is (path, fresh, Skeleton) else { continue }
-    let status = match files.get(path) {
-      None =>
-        {
-          path,
-          state: Missing,
-          finding: "`\{path}` is missing: this skeleton writes it",
-          fix: "run `tide-cli upgrade`, which writes it",
-        }
-      Some(text) if text == fresh =>
-        {
-          path,
-          state: Current,
-          finding: "`\{path}` is as this tide-cli's skeleton \{VERSION} writes it",
-          fix: "",
-        }
-      Some(text) =>
-        match unheaded(path, text) {
-          Some((header, body)) if hash(body) == header.hash => {
-            let (unrecorded, record) = if tool.recorded {
-              ("", "")
-            } else {
-              (
-                " with no capability, and no \{record_path} records those the tool chose",
-                "write \{record_path} holding the tool's `name`, its `skeleton` and the `capabilities` it chose, then ",
-              )
-            }
-            {
-              path,
-              state: Outdated,
-              finding: "`\{path}` is as skeleton \{header.version} wrote it, not as this tide-cli's skeleton \{VERSION} writes it\{unrecorded}",
-              fix: "\{record}run `tide-cli upgrade`, which writes it as this tide-cli does",
-            }
-          }
-          Some(_) => edited(path, Some(fresh))
-          None =>
-            {
-              path,
-              state: Owned,
-              finding: "`\{path}` is the tool's own: its header line was deleted",
-              fix: "it stays the tool's own; to compare it with the skeleton's, \{compare(path)}",
-            }
-        }
-    }
-    found.push(status)
+  guard text is Some(text) else {
+    return found(
+      Missing,
+      "`\{path}` is missing: this skeleton writes it",
+      "run `tide-cli upgrade`, which writes it",
+    )
   }
-  let others = files
-    .keys()
-    .filter(path => !expected.iter().any(f => f.0 == path))
-    .collect()
-  others.sort()
-  for path in others {
-    guard unheaded(path, files[path]) is Some((header, body)) else { continue }
-    if hash(body) != header.hash {
-      found.push(edited(path, None))
-      continue
-    }
-    match capability_of(name, path) {
-      Some(capability) =>
-        found.push({
-          path,
-          state: Unrecorded,
-          finding: "`\{path}` is headed as skeleton \{header.version}'s, a file of \{capability}, which \{record_path} does not record",
-          fix: compare(path),
-        })
-      None =>
-        found.push({
-          path,
-          state: Unwritten,
-          finding: "`\{path}` is headed as skeleton \{header.version}'s, and this tide-cli's skeleton \{VERSION} writes no such file",
-          fix: "delete it, or \{owning}",
-        })
-    }
+  if fresh == Some(text) {
+    return found(
+      Current,
+      "`\{path}` is as this tide-cli's skeleton \{VERSION} writes it",
+      "",
+    )
   }
-  found
+  match (unheaded(path, text), fresh) {
+    (None, None) => None
+    (None, Some(_)) =>
+      found(
+        Owned,
+        "`\{path}` is the tool's own: its header line was deleted",
+        "it stays the tool's own; to compare it with the skeleton's, \{compare()}",
+      )
+    (Some((head, body)), _) if hash(body) != head.hash => {
+      let heading = match fresh.map(text => unheaded(path, text)) {
+        Some(Some((_, body))) =>
+          ", headed `\{header(path, body)}`, which you copy over it"
+        _ => ""
+      }
+      found(
+        Edited,
+        "`\{path}` is headed as the skeleton's and was edited under its header",
+        "\{owning}, which keeps your edits, or, once nothing of yours in it would be lost, take the skeleton's back: \{compare()}\{heading}",
+      )
+    }
+    (Some((header, _)), Some(_)) => {
+      let (unrecorded, record) = if tool.recorded {
+        ("", "")
+      } else {
+        (
+          " with no capability, and no \{record_path} records those the tool chose",
+          "write \{record_path} holding the tool's `name`, its `skeleton` and the `capabilities` it chose, then ",
+        )
+      }
+      found(
+        Outdated(header.version),
+        "`\{path}` is as skeleton \{header.version} wrote it, not as this tide-cli's skeleton \{VERSION} writes it\{unrecorded}",
+        "\{record}run `tide-cli upgrade`, which writes it as this tide-cli does",
+      )
+    }
+    (Some((header, _)), None) =>
+      match capability_of(tool.name, path) {
+        Some(capability) =>
+          found(
+            Unrecorded,
+            "`\{path}` is headed as skeleton \{header.version}'s, a file of \{capability}, which \{record_path} does not record",
+            compare(),
+          )
+        None =>
+          found(
+            Unwritten,
+            "`\{path}` is headed as skeleton \{header.version}'s, and this tide-cli's skeleton \{VERSION} writes no such file",
+            "delete it, or \{owning}",
+          )
+      }
+  }
 }

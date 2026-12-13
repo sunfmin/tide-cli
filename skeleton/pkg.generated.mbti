@@ -100,7 +100,7 @@ pub impl @help.Table for Refusal
 pub(all) enum State {
   Current
   Missing
-  Outdated
+  Outdated(Int32)
   Edited
   Owned
   Unrecorded
