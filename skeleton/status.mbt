@@ -121,7 +121,8 @@ fn sorting(
   let found = []
   let edited = (path : String, fresh : String?) => {
     let heading = match fresh.map(text => unheaded(path, text)) {
-      Some(Some((_, body))) => ", headed `\{header(path, body)}`, which you copy over it"
+      Some(Some((_, body))) =>
+        ", headed `\{header(path, body)}`, which you copy over it"
       _ => ""
     }
     {
