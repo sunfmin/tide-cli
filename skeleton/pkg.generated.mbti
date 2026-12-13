@@ -18,6 +18,8 @@ pub fn added() -> String
 
 pub fn capability_of(String, String) -> String?
 
+pub fn catalogue_constants() -> Array[(String, String)]
+
 pub fn chosen(Map[String, String]) -> Array[String]
 
 pub fn files(String, chosen? : Array[String]) -> Array[(String, String, Bool)]
