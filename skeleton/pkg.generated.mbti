@@ -16,7 +16,11 @@ pub fn add(Map[String, String], String, dir~ : String, strict? : Bool) -> Result
 
 pub fn added() -> String
 
+pub fn adds() -> Array[String]
+
 pub fn chosen(Map[String, String]) -> Array[String]
+
+pub fn executable(String) -> Bool
 
 pub fn files(String, chosen? : Array[String]) -> Array[(String, String, Bool)]
 
