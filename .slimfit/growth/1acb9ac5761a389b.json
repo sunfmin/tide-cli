@@ -1,0 +1,10 @@
+{
+  "tree": "26d94dd413f71168566d3505e4a1981b5b03907a+d1fba762150c532c",
+  "lines": 246,
+  "serves": "tide-cli#96",
+  "considered": "keeping cmd/main's scratch, remove_scratch and git and copying them into scripts/ (two homes); keeping gh and use_it in the shared package (moved into the tests that alone use them); hiding the bench in test files, which MoonBit cannot import across packages",
+  "reviewer": "codex:01a26fac-620b-78e1-a11f-d96223d144f5:default",
+  "author": "claude-code:aa468402-b745-56a8-a6c0-054656efd4dc:opus",
+  "cut": "In scripts/channel.mbt, drop the duplicate Channel.root field and use bench.root in the channel and its callers, and compute the Unix archive checksum once before copying the same archive to each target. In scripts/moon_path_wbtest.mbt, restore the compact Windows stub setup through Channel::source, keeping the PATH override and the System32 tar stub. In scripts/bench.mbt, make held_moon private and regenerate scripts/pkg.generated.mbti because only Bench::run uses it.",
+  "answer": "Done: Channel.root dropped for bench.root, the checksum computed once, held_moon private and the mbti regenerated. Not done: the compact Windows stubs, as their own PATH override is one of the separate restricted-PATH setups the issue asks to define once; they go on the bench's PATH instead"
+}
