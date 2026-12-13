@@ -294,24 +294,67 @@ fn plan(
   // the tool's is the skeleton's as it stood: then its manual declares no
   // command of its own, and the skeleton's is what it writes once
   // integrated, which the core written beside it needs to compile, and the
-  // test that writes it from the manual with it.
-  if left.iter().any(l => l.path == manual_path) &&
-    written.search_by(w => w.path == request_path) is Some(i) {
-    let skeletons = files.get(request_path) ==
-      was.iter().find_first(f => f.0 == request_path).map(f => f.1)
-    let why = if skeletons {
-      "generated from the manual of `\{manual_path}`, which is left: written as the skeleton's manual generates it, which the tool's was"
-    } else {
-      written.remove(i) |> ignore
-      "generated from the manual of `\{manual_path}`, which is left: the skeleton's would be another tool's"
-    }
+  // test that writes it from the manual with it. Else, the tool's lacking
+  // the skeleton's change, the core names commands it does not declare:
+  // the change is carried in by hand, which needs no compile, before it is
+  // written from the manual again.
+  if left.iter().any(l => l.path == manual_path) {
     let upper = name.to_upper().replace_all(old="-", new="_")
-    left.push({
-      path: request_path,
-      why,
-      fix: "once `\{manual_path}` holds what it should, run `\{upper}_REQUEST=write moon test --target native -p \{name}/cmd/main`, which writes it from the tool's manual",
-      integrate: false,
-    })
+    let regenerate = "once `\{manual_path}` holds what it should, run `\{upper}_REQUEST=write moon test --target native -p \{name}/cmd/main`, which writes it from the tool's manual"
+    let carried = integration(
+      name,
+      request_path,
+      recorded=before,
+      chosen~,
+      then="\{regenerate}, then run `moon check --deny-warn --target native` and `./gate.sh`",
+    )
+    let why = "generated from the manual of `\{manual_path}`, which is left"
+    match
+      (
+        left.search_by(l => l.path == request_path),
+        written.search_by(w => w.path == request_path),
+      ) {
+      (Some(j), _) if left[j].integrate =>
+        left[j] = { ..left[j], why: "\{why}; \{left[j].why}", fix: carried, }
+      (_, Some(i)) => {
+        let own = files.get(request_path)
+        let old = was.iter().find_first(f => f.0 == request_path).map(f => f.1)
+        let (had, wants) = (
+          body(request_path, old.unwrap_or("")),
+          body(request_path, written[i].text),
+        )
+        left.push(
+          if own == old {
+            {
+              path: request_path,
+              why: "\{why}: written as the skeleton's manual generates it, which the tool's was",
+              fix: regenerate,
+              integrate: false,
+            }
+          } else {
+            written.remove(i) |> ignore
+            match own {
+              Some(text) if had != wants &&
+                !adapted(body(request_path, text), was=had, will=wants) =>
+                {
+                  path: request_path,
+                  why: "\{why}: the skeleton's would be another tool's; it does not hold the skeleton's change with \{chosen_list(adding)}, which the core written beside it names: it needs integrating by hand",
+                  fix: carried,
+                  integrate: true,
+                }
+              _ =>
+                {
+                  path: request_path,
+                  why: "\{why}: the skeleton's would be another tool's",
+                  fix: regenerate,
+                  integrate: false,
+                }
+            }
+          },
+        )
+      }
+      _ => ()
+    }
   }
   let importers = capabilities.filter(c => {
     adding.contains(c.name) && !c.modules.is_empty()

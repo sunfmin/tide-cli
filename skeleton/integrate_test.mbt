@@ -433,3 +433,70 @@ test "add writes the skeleton's core/request.mbt beside a manual the tool keeps 
   }
   assert_true(!plan.written.iter().any(w => w.path == "core/request.mbt"))
 }
+
+///|
+/// `body`, a `core/request.mbt` as the skeleton writes it, generated from a
+/// manual with a command of its own, `greet`, as the tool writes it: no
+/// header.
+fn greeting(body : String) -> String {
+  body
+  .replace(
+    old="  Doctor\n",
+    new="  Doctor\n  /// `greet`, as `--help` says.\n  Greet\n",
+  )
+  .replace(
+    old="    Doctor => @help.tagged(\"doctor\", [])\n",
+    new="    Doctor => @help.tagged(\"doctor\", [])\n    Greet => @help.tagged(\"greet\", [])\n",
+  )
+  .replace(
+    old="    (\"doctor\", None) => Doctor\n",
+    new="    (\"doctor\", None) => Doctor\n    (\"greet\", None) => Greet\n",
+  )
+}
+
+///|
+test "add marks core/request.mbt from a manual with a command of its own as needing integration: its change carried in by the diff, then written from the manual" {
+  // core/core.mbt, written with jobs, names `Tick`: the tool's `Request`
+  // must declare it before the manual is integrated, or nothing compiles,
+  // the test that writes it from the manual neither. As the manual writes
+  // it, unheaded; and headed, its hash holding, which add would write over.
+  let own = greeting(skeleton_body("core/request.mbt", []))
+  for request in [own, @skeleton.headed("core/request.mbt", own)] {
+    let files = taken_over("cmd/main/main.mbt", body => body)
+    files["core/request.mbt"] = request
+    guard @skeleton.add(files, "jobs", dir="plans") is Ok(plan) else {
+      fail("refused")
+    }
+    assert_true(!plan.written.iter().any(w => w.path == "core/request.mbt"))
+    let left = plan.left.map(l => (l.path, l.integrate))
+    left.sort()
+    assert_eq(left, [("core/request.mbt", true), ("cmd/main/main.mbt", true)])
+    guard plan.left.iter().find_first(l => l.path == "core/request.mbt")
+      is Some({ fix, .. }) else {
+      fail("not left")
+    }
+    // The change seen by the diff of the skeleton's two, made without a
+    // compile; then the file written from the manual, which checks it.
+    assert_true(
+      fix.contains(
+        "`tide-cli new plans --dir <before>`; and `tide-cli new plans --dir <after>`, then `tide-cli add db --dir <after>`, then `tide-cli add stream --dir <after>`, then `tide-cli add jobs --dir <after>`; `diff <before>/core/request.mbt <after>/core/request.mbt` shows the change; make it in `core/request.mbt`, then once `cmd/main/main.mbt` holds what it should, run `PLANS_REQUEST=write moon test --target native -p plans/cmd/main`, which writes it from the tool's manual, then run `moon check --deny-warn --target native` and `./gate.sh`",
+      ),
+      msg=fix,
+    )
+    assert_true(!fix.contains("delete"), msg=fix)
+    // --strict refuses it beside the manual.
+    assert_eq(
+      added(files, "jobs", strict=true),
+      Err(["needs_integration", "needs_integration"]),
+    )
+  }
+  // Carried in, it needs integrating no more.
+  let files = taken_over("cmd/main/main.mbt", body => body)
+  files["core/request.mbt"] = greeting(
+    skeleton_body("core/request.mbt", ["db", "stream", "jobs"]),
+  )
+  guard added(files, "jobs") is Ok((written, left)) else { fail("refused") }
+  assert_true(!written.contains("core/request.mbt"))
+  left.sort()
+  assert_eq(left, [("core/request.mbt", false), ("cmd/main/main.mbt", true)])
+}
