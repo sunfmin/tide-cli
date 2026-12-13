@@ -1,0 +1,54 @@
+///|
+/// How long the changes are kept, by default: 30 days, in seconds. The
+/// store's config holds the value it prunes by.
+pub const RETENTION : Int32 = 2592000
+
+///|
+/// `since` read as a cursor a store handed out: `None` when it is not one,
+/// which the store refuses `NotACursor`.
+pub fn cursor_of(since : String) -> Int64? {
+  if since.length() == 0 || since.length() > 18 {
+    return None
+  }
+  let mut n = 0L
+  for c in since {
+    guard c is ('0'..<='9') else { return None }
+    n = n * 10L + (c.to_int() - '0'.to_int()).to_int64()
+  }
+  Some(n)
+}
+
+///|
+/// Whether every change after the cursor `after` is still kept, the store
+/// having pruned through `pruned`: `after` negative reads every change kept.
+/// One that is not is refused `Expired`.
+pub fn kept(after : Int64, pruned~ : Int64) -> Bool {
+  after < 0L || after >= pruned
+}
+
+///|
+/// A row of `changes`, as JSON: `{cursor, at, kind, id, from, to}`, the
+/// cursor as text, `from` and `to` the JSON they hold, `null` where none.
+pub fn change(
+  cursor~ : Int64,
+  at~ : String,
+  kind~ : String,
+  id~ : String,
+  from~ : String?,
+  to~ : String?,
+) -> Json raise {
+  let json = (text : String?) => {
+    match text {
+      Some(text) => @json.parse(text)
+      None => Json::null()
+    }
+  }
+  {
+    "cursor": Json::string(cursor.to_string()),
+    "at": Json::string(at),
+    "kind": Json::string(kind),
+    "id": Json::string(id),
+    "from": json(from),
+    "to": json(to),
+  }
+}

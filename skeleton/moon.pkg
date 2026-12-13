@@ -12,7 +12,8 @@ import {
 
 // What `tide-cli new` writes, embedded when the package is built: each
 // template under templates/, tide-cli's own help and output packages, which
-// the new tool's binary is built on, its release script and workflow, its runtimes of `db`, `postgres`,
+// the new tool's binary is built on, its release script and workflow, its runtimes of `db`, `postgres`
+// (and `store`, what either store keeps),
 // `serve`, `stream`, `jobs`, `session`, `operators` and `support`, its
 // scripts/moon-path, which names the toolchain, its scripts/test-names.sh,
 // which lists the tests for truefit, and moon.mod, whose imports pin each
@@ -169,6 +170,21 @@ options(
       "input": "templates/core/migrations.mbt.tmpl",
       "output": "embedded_t_core_migrations_mbt.mbt",
       "command": ":embed -i $input -o $output --name t_core_migrations_mbt",
+    },
+    {
+      "input": "../store/store.mbt",
+      "output": "embedded_v_store_store_mbt.mbt",
+      "command": ":embed -i $input -o $output --name v_store_store_mbt",
+    },
+    {
+      "input": "../store/contract.mbt",
+      "output": "embedded_v_store_contract_mbt.mbt",
+      "command": ":embed -i $input -o $output --name v_store_contract_mbt",
+    },
+    {
+      "input": "../store/moon.pkg",
+      "output": "embedded_v_store_moon_pkg.mbt",
+      "command": ":embed -i $input -o $output --name v_store_moon_pkg",
     },
     {
       "input": "../db/db.mbt",

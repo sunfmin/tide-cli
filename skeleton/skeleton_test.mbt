@@ -385,8 +385,9 @@ test "add db writes the capability's files and seed and modules and then the rec
   let paths = plan.written.map(w => w.path)
   for
     path in [
-      "db/db.mbt", "db/db_test.mbt", "db/moon.pkg", "core/migrations.mbt", "core/core.mbt",
-      "service/service.mbt", "cmd/main/main.mbt", "moon.mod",
+      "db/db.mbt", "db/db_test.mbt", "db/moon.pkg", "store/store.mbt", "store/contract.mbt",
+      "store/moon.pkg", "core/migrations.mbt", "core/core.mbt", "service/service.mbt",
+      "cmd/main/main.mbt", "moon.mod",
     ] {
     assert_true(paths.contains(path), msg=path)
   }
@@ -488,7 +489,8 @@ test "add postgres writes its runtime, the migrations seed and its modules, and 
   for
     path in [
       "postgres/postgres.mbt", "postgres/postgres_test.mbt", "postgres/moon.pkg",
-      "core/migrations.mbt", "core/core.mbt", "service/service.mbt", "moon.mod",
+      "store/store.mbt", "store/contract.mbt", "store/moon.pkg", "core/migrations.mbt",
+      "core/core.mbt", "service/service.mbt", "moon.mod",
     ] {
     assert_true(paths.contains(path), msg=path)
   }

@@ -9,6 +9,7 @@ supported_targets = "+native"
 import {
   "moonbitstack/moonsqlite" @sqlite,
   "moonbitstack/moondb",
+  "sunfmin/tide-cli/store",
   "moonbitlang/core/async/fs",
   "moonbitlang/core/json",
 }

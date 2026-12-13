@@ -116,7 +116,7 @@ check = ["test tide-cli add db gives a new tool its store and the tool's gate st
 name = "the-runtime-holds-the-store-s-rules"
 says = "a newer store refused unwritten), a read and a write each one transaction with a dry run rolled back, the `changes` table and its cursor, the retention its table `store_config` holds, pruned on write"
 source = "docs/adr/0010-a-capability-s-runtime-is-a-package-copied-into-the-tool.md:5"
-check = ["test a write run twice appends one change", "test changes --since a read's cursor misses none and repeats none", "test a --since older than the retention is refused cursor_expired", "test a store at a newer user_version is refused store_newer and not written", "test a dry run answers as the write would and writes nothing"]
+check = ["test a write run twice appends one change", "test changes --since a read's cursor misses none and repeats none", "test a --since older than the retention is refused cursor_expired", "test a store at a newer version is refused store_newer and not written", "test a dry run answers as the write would and writes nothing"]
 
 [[promise]]
 name = "capability-sections-kept-only-with-the-capability"
@@ -281,6 +281,12 @@ name = "postgres-offers-db-s-names"
 says = "Its runtime `postgres/` offers what `db/` does by the same names (`open`, `Store::read`, `write`, `changes`, `dump`, `Tx::change`, `cursor`, the same `StoreError` and `no_store_url` beside it), and the tool imports it as `@db`"
 source = "docs/adr/0014-postgres-is-db-s-interface-on-a-connection-per-transaction.md:3"
 check = ["test tide-cli add postgres gives a new tool its store on Postgres and the tool's gate stays green; each test on a cluster of its own removed after"]
+
+[[promise]]
+name = "both-stores-run-one-store-contract"
+says = "the store contract, the behaviours (a dry run, a change once, `--since` complete, `store_newer`, `cursor_expired`, the export, another runtime's tables) that `db/`'s tests and `postgres/`'s both run from that one source."
+source = "docs/adr/0014-postgres-is-db-s-interface-on-a-connection-per-transaction.md:13"
+check = ["test a dry run answers as the write would and writes nothing", "test a write run twice appends one change", "test changes --since a read's cursor misses none and repeats none", "test a store at a newer version is refused store_newer and not written", "test a --since older than the retention is refused cursor_expired", "test opening migrates once, on the store's version, and export answers the store whole", "test opening makes another runtime's tables when missing, whatever the version"]
 
 [[promise]]
 name = "a-revoke-ends-every-chain-of-its-user"

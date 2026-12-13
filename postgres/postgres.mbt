@@ -17,11 +17,6 @@ pub(all) suberror StoreError {
 }
 
 ///|
-/// How long the changes are kept, by default: 30 days, in seconds. The
-/// store's config holds the value it prunes by.
-pub const RETENTION : Int32 = 2592000
-
-///|
 /// The key of the advisory lock each migration step takes, the same in
 /// every process that opens a store.
 const MIGRATING : Int64 = 7_461_646_563_696_201
@@ -64,15 +59,20 @@ struct Store {
 /// Opens the store the connection string `url` names
 /// (`postgres://<user>[:<password>]@<host>[:<port>]/<database>[?sslmode=…]`)
 /// and migrates it (`migrate`). A store newer than `migrations` is refused
-/// `Newer`, never written; an empty `url`, `NoUrl`.
+/// `Newer`, never written; an empty `url`, `NoUrl`. `tables` is another
+/// runtime's own tables, made beside `changes` and `store_config` when
+/// missing, whatever the version.
 pub async fn open(
   url : String,
   migrations~ : Array[String],
+  tables~ : String = "",
 ) -> Store raise StoreError {
   let store = { config: config(url), }
   let known = migrations.length()
   let reached = guarded(() => {
-    session(store.config, client => migrate({ client, tx: None, }, migrations))
+    session(store.config, client => {
+      migrate({ client, tx: None, tables, known, }, migrations)
+    })
   })
   if reached > known {
     raise Newer(version=reached, known~)
@@ -86,7 +86,7 @@ pub async fn open(
 /// one crashes.
 pub(open) trait Migrating {
   /// The store's version, read without a lock: `None` while it has no
-  /// `store_version`.
+  /// `store_version`, or may lack a table `prepare` makes.
   async fn current(Self) -> Int32?
   /// `body` in one transaction: committed when it returns, rolled back
   /// when it raises.
@@ -94,7 +94,8 @@ pub(open) trait Migrating {
   /// Waits for the advisory lock every migration step takes, held until
   /// the transaction ends.
   async fn lock(Self) -> Unit
-  /// Makes the runtime's tables where they are not, `store_version` at 0.
+  /// Makes the runtime's tables, and the other runtimes' `open` was given,
+  /// where they are not, `store_version` at 0.
   async fn prepare(Self) -> Unit
   /// The store's version, read in the transaction.
   async fn version(Self) -> Int32
@@ -139,14 +140,24 @@ pub async fn[S : Migrating] migrate(
 }
 
 ///|
-/// Postgres's session, and in a transaction, the transaction.
+/// Postgres's session, and in a transaction, the transaction; with the
+/// other runtimes' tables `prepare` makes, in a store no newer than
+/// `known`.
 priv struct Migrated {
   client : @client.Client
   tx : @client.Transaction?
+  tables : String
+  known : Int32
 }
 
 ///|
+/// With other runtimes' tables to make it answers `None`, as for a store
+/// not made: `migrate` then takes the lock and `prepare` makes them, so they
+/// are made whatever the store's version.
 impl Migrating for Migrated with fn current(self) {
+  if self.tables != "" {
+    return None
+  }
   let made : Bool = self.client
     .query_one("SELECT to_regclass('store_version') IS NOT NULL")
     .get(0)
@@ -158,7 +169,7 @@ impl Migrating for Migrated with fn current(self) {
 
 ///|
 impl Migrating for Migrated with fn transaction(self, body) {
-  transaction(self.client, tx => body({ client: self.client, tx: Some(tx), }))
+  transaction(self.client, tx => body({ ..self, tx: Some(tx), }))
 }
 
 ///|
@@ -173,9 +184,12 @@ impl Migrating for Migrated with fn lock(self) {
 impl Migrating for Migrated with fn prepare(self) {
   let tx = self.tx.unwrap()
   tx.batch_execute(runtime_tables)
+  if self.tables != "" && Migrating::version(self) <= self.known {
+    tx.batch_execute(self.tables)
+  }
   tx.execute(
     "INSERT INTO store_config VALUES ('retention_seconds', $1), ('pruned_through', 0) ON CONFLICT DO NOTHING",
-    params=[RETENTION.to_int64()],
+    params=[@store.RETENTION.to_int64()],
   )
   |> ignore
 }
@@ -351,14 +365,18 @@ pub async fn Store::changes(
 ) -> (Array[Json], String) raise StoreError {
   let after = match since {
     None => -1L
-    Some(since) => cursor_of(since)
+    Some(since) =>
+      match @store.cursor_of(since) {
+        Some(after) => after
+        None => raise NotACursor(since)
+      }
   }
   let read = self.read(tx => {
     let pruned : Int64 = tx.query(
       "SELECT value FROM store_config WHERE key = 'pruned_through'",
       [],
     )[0].get(0)
-    if after >= 0L && after < pruned {
+    if !@store.kept(after, pruned~) {
       return None
     }
     let rows = tx.query(
@@ -374,41 +392,16 @@ pub async fn Store::changes(
 }
 
 ///|
-/// `since` read as a cursor the store handed out.
-fn cursor_of(since : String) -> Int64 raise StoreError {
-  if since.length() == 0 || since.length() > 18 {
-    raise NotACursor(since)
-  }
-  let mut n = 0L
-  for c in since {
-    guard c is ('0'..<='9') else { raise NotACursor(since) }
-    n = n * 10L + (c.to_int() - '0'.to_int()).to_int64()
-  }
-  n
-}
-
-///|
-/// A row of `changes`, as JSON: `from` and `to` the JSON they hold.
+/// A row of `changes`, as JSON.
 fn change(row : @client.Row) -> Json raise {
-  let json = (i : Int32) => {
-    let text : String? = row.get(i)
-    match text {
-      Some(text) => @json.parse(text)
-      None => Json::null()
-    }
-  }
-  let cursor : Int64 = row.get(0)
-  let at : String = row.get(1)
-  let kind : String = row.get(2)
-  let id : String = row.get(3)
-  {
-    "cursor": Json::string(cursor.to_string()),
-    "at": Json::string(at),
-    "kind": Json::string(kind),
-    "id": Json::string(id),
-    "from": json(4),
-    "to": json(5),
-  }
+  @store.change(
+    cursor=row.get(0),
+    at=row.get(1),
+    kind=row.get(2),
+    id=row.get(3),
+    from=row.get(4),
+    to=row.get(5),
+  )
 }
 
 ///|
