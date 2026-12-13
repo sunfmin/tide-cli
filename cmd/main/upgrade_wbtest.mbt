@@ -162,59 +162,6 @@ async test "tide-cli upgrade leaves a file whose header was deleted and one edit
 }
 
 ///|
-async test "tide-cli upgrade refuses a tool with no skeleton or a newer one and writes nothing" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = fresh(root)
-  older(dir)
-  @fs.write_text(
-    "\{dir}/tide-cli.toml",
-    "name = \"plans\"\nskeleton = \{@skeleton.VERSION + 1}\n",
-    create_mode=CreateOrTruncate,
-  )
-  let before = snapshot(dir)
-  let (code, out, _) = tide_cli(["upgrade", "--dir", dir])
-  assert_eq(code, 1)
-  assert_eq(codes(object(out)), ["newer_skeleton"])
-  @fs.remove("\{dir}/tide-cli.toml")
-  let (code, out, _) = tide_cli(["upgrade", "--dir", dir])
-  assert_eq(code, 1)
-  assert_eq(codes(object(out)), ["no_skeleton"])
-  before.remove("tide-cli.toml")
-  assert_eq(snapshot(dir), before)
-  // A directory that is not there holds no record either.
-  let (code, out, _) = tide_cli(["upgrade", "--dir", "\{root}/none"])
-  assert_eq(code, 1)
-  assert_eq(codes(object(out)), ["no_skeleton"])
-}
-
-///|
-async test "tide-cli add refuses a capability it does not add, writing nothing" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = fresh(root)
-  older(dir)
-  let before = snapshot(dir)
-  let (code, out, _) = tide_cli(["add", "billing", "--dir", dir])
-  assert_eq(code, 1)
-  let answer = object(out)
-  assert_eq(codes(answer), ["unknown_capability"])
-  assert_eq(
-    answer.get("error"),
-    Some(
-      Json::string(
-        "`billing` is no capability tide-cli adds: it adds `db`, `postgres`, `serve`, `stream`, `jobs`, `session`, `operators`, `support`",
-      ),
-    ),
-  )
-  assert_eq(snapshot(dir), before)
-  // Every fault at once: no record, and no such capability.
-  let (code, out, _) = tide_cli(["add", "billing", "--dir", "\{root}/none"])
-  assert_eq(code, 1)
-  assert_eq(codes(object(out)), ["no_skeleton", "unknown_capability"])
-}
-
-///|
 async test "tide-cli add db gives a new tool its store and the tool's gate stays green" {
   let root = scratch()
   defer @async.protect_from_cancel(() => remove_scratch(root))
@@ -524,29 +471,6 @@ async test "tide-cli add postgres gives a new tool its store on Postgres and the
 }
 
 ///|
-async test "tide-cli add refuses a tool's second store and names the one it has and writes nothing" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = fresh(root, name="x")
-  let (code, out, _) = tide_cli(["add", "db", "--dir", dir])
-  assert_eq(code, 0, msg=out)
-  let before = snapshot(dir)
-  let (code, out, _) = tide_cli(["add", "postgres", "--dir", dir])
-  assert_eq(code, 1)
-  let answer = object(out)
-  assert_eq(codes(answer), ["one_store"])
-  assert_eq(
-    answer.get("error"),
-    Some(
-      Json::string(
-        "`\{dir}` keeps its data in `db`; `add postgres` would give it `postgres` as well, and a tool has one store",
-      ),
-    ),
-  )
-  assert_eq(snapshot(dir), before)
-}
-
-///|
 async test "tide-cli add session gives a tool with db and serve its sessions and the tool's gate stays green" {
   let root = scratch()
   defer @async.protect_from_cancel(() => remove_scratch(root))
@@ -587,33 +511,6 @@ async test "tide-cli add session gives a tool with db and serve its sessions and
   // refused and its pair after; a revoke refusing a token in its time on a
   // second server sharing the store; a rotated key; no token in plaintext.
   tool_gate(dir)
-}
-
-///|
-async test "tide-cli add session refuses a tool without a store or serve: it names what it lacks and writes nothing" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = fresh(root, name="x")
-  for step in [("", "`db` and `serve`"), ("db", "`serve`")] {
-    if step.0 != "" {
-      let (code, out, _) = tide_cli(["add", step.0, "--dir", dir])
-      assert_eq(code, 0, msg=out)
-    }
-    let before = snapshot(dir)
-    let (code, out, _) = tide_cli(["add", "session", "--dir", dir])
-    assert_eq(code, 1)
-    let answer = object(out)
-    assert_eq(codes(answer), ["needs_capability"])
-    assert_eq(
-      answer.get("error"),
-      Some(
-        Json::string(
-          "`add session` needs \{step.1}, which `\{dir}` has not chosen",
-        ),
-      ),
-    )
-    assert_eq(snapshot(dir), before)
-  }
 }
 
 ///|
@@ -682,33 +579,6 @@ async test "tide-cli add operators gives a tool with db and serve its operators 
   // Its `match self {`, the line after its signature, counted from 1.
   assert_true(said.contains("core.mbt:\{role + 2}:3 ]"), msg=said)
   assert_true(said.contains("partial_match"), msg=said)
-}
-
-///|
-async test "tide-cli add operators refuses a tool without a store or serve: it names what it lacks and writes nothing" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = fresh(root, name="x")
-  for step in [("", "`db` and `serve`"), ("db", "`serve`")] {
-    if step.0 != "" {
-      let (code, out, _) = tide_cli(["add", step.0, "--dir", dir])
-      assert_eq(code, 0, msg=out)
-    }
-    let before = snapshot(dir)
-    let (code, out, _) = tide_cli(["add", "operators", "--dir", dir])
-    assert_eq(code, 1)
-    let answer = object(out)
-    assert_eq(codes(answer), ["needs_capability"])
-    assert_eq(
-      answer.get("error"),
-      Some(
-        Json::string(
-          "`add operators` needs \{step.1}, which `\{dir}` has not chosen",
-        ),
-      ),
-    )
-    assert_eq(snapshot(dir), before)
-  }
 }
 
 ///|

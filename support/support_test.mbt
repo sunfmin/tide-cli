@@ -262,3 +262,96 @@ async test "a text or file past its limit is refused before anything is written;
     assert_eq(@support.queued(store), [])
   })
 }
+
+///|
+async test "a reply confirmed delivers its push only once committed; planned, or raised in its run, nothing is sent and what was queued stays" {
+  let root = @fs.tmpdir(prefix="tide-cli-support-")
+  defer @fs.remove(root, recursive=true)
+  let store = @db.open(
+    "\{root}/support.db",
+    migrations=[],
+    tables=@support.tables + @operators.tables,
+  )
+  defer store.close()
+  let ticket = @support.feedback(store, user="u1", text="hi")
+  let sent : Array[String] = []
+  let up = Ref(false)
+  let send : (@support.Push) -> Bool raise = push => {
+    if up.val {
+      sent.push(push.text)
+    }
+    up.val
+  }
+  let reply = (text : String, confirm : String?) => {
+    let request : Json = { "command": "support", "verb": "reply", "text": text }
+    @support.reply_then_deliver(
+      store,
+      run => {
+        @operators.irreversible(
+          store,
+          who="ana",
+          request~,
+          confirm~,
+          tx => @support.replying(tx, ticket.id),
+          run,
+        )
+      },
+      send,
+      ticket=ticket.id,
+      operator="ana",
+      text~,
+      limits=@support.limits.lowered(
+        text=5,
+        screenshot=@support.limits.screenshot,
+        diagnostics=@support.limits.diagnostics,
+      ),
+    )
+  }
+  // Its sender down: the push stays queued.
+  guard reply("one", None) is Planned(plan) else { fail("not planned") }
+  assert_true(reply("one", Some(plan.id)) is Ran(_))
+  assert_eq(@support.queued(store).length(), 1)
+  // Planned: nothing runs, nothing is sent.
+  up.val = true
+  assert_true(reply("two", None) is Planned(_))
+  assert_eq(sent, [])
+  // Its run raises, past its limit: the write rolls back, nothing is sent.
+  guard reply("too long", None) is Planned(plan) else { fail("not planned") }
+  let raised = try {
+    reply("too long", Some(plan.id)) |> ignore
+    ""
+  } catch {
+    @db.Failed(why) => why
+    _ => "another error"
+  }
+  assert_true(raised.contains("TooLong"), msg=raised)
+  assert_eq(sent, [])
+  assert_eq(@support.queued(store).map(push => push.text), ["one"])
+}
+
+///|
+async test "a reply committed hands every push queued to the sender, after its write" {
+  with_support(store => {
+    let ticket = @support.feedback(store, user="u1", text="hi")
+    let committed = Ref(false)
+    let pushed : Array[(String, Bool)] = []
+    let replied = @support.reply_then_deliver(
+      store,
+      run => {
+        let (sent, _) = store.write(dry_run=false, run)
+        committed.val = true
+        sent
+      },
+      push => {
+        pushed.push((push.text, committed.val))
+        true
+      },
+      ticket=ticket.id,
+      operator="ana",
+      text="hello",
+    )
+    assert_eq(pushed, [("hello", true)])
+    assert_eq(@support.queued(store), [])
+    assert_eq(@support.inbox(store, "u1").map(m => m.id), [replied.message])
+  })
+}

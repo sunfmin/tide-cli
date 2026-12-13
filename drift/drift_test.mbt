@@ -1117,3 +1117,29 @@ test "each entry a scan leaves unchecked begins with its rule's code" {
     ["agent_cli", "slimfit", "gate_step", "idle"],
   )
 }
+
+///|
+test "doctor and upgrade read the same files of the skeleton when moon.mod names the module otherwise than the record" {
+  let files = fresh()
+  files["moon.mod"] = files["moon.mod"].replace(
+    old="name = \"plans\"",
+    new="name = \"acme/other\"",
+  )
+  // One file as an older skeleton wrote it, its hash holding; one edited
+  // under its header.
+  let path = "help/help.mbt"
+  let body = @skeleton.unheaded(path, files[path]).unwrap().1
+  files[path] = @skeleton.headed(path, body + "\n///|\nlet older = 1\n")
+  files["core/core.mbt"] = files["core/core.mbt"] + "// mine\n"
+  guard @skeleton.upgrade(files, dir="plans") is Ok(plan) else {
+    fail("upgrade refused")
+  }
+  let found = drift(files)
+  let of_rule = (rule : @drift.Rule) => {
+    found.filter(f => f.rule == rule).map(f => f.files[0])
+  }
+  assert_eq(of_rule(Skeleton), plan.written.map(w => w.path))
+  assert_eq(of_rule(Skeleton), [path])
+  assert_eq(of_rule(Edited), plan.left.map(l => l.path))
+  assert_eq(of_rule(Edited), ["core/core.mbt"])
+}

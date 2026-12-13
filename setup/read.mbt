@@ -19,6 +19,8 @@ fn readable(name : String) -> Bool {
   name == ".agent-cli-rev" ||
   name == "factorium.toml" ||
   name == "truefit.toml" ||
+  name == "slimfit.toml" ||
+  name == ".gitignore" ||
   name == "moon-path" ||
   name.has_suffix(".mbt") ||
   name.has_suffix(".c") ||
@@ -51,6 +53,24 @@ pub async fn read(dir : String) -> Map[String, String] {
 }
 
 ///|
+/// The scan of the tool at `dir`, which `doctor` and `next` both answer:
+/// its files as `read` reads them; agent-cli's newest commit, read from
+/// `agent_cli` (a repository git reaches; by default `TIDE_CLI_AGENT_CLI`
+/// when set, else agent-cli's public repository) for tide-cli's own
+/// repository alone, a tool's never; and slimfit's setup as `slimfit
+/// doctor` judges it. What could not be read is in its `unchecked`. It
+/// writes nothing.
+pub async fn scan(dir : String, agent_cli? : String) -> @drift.Scan {
+  let files = read(dir)
+  let newest = if @drift.is_tide_cli(files) {
+    Some(newest_agent_cli(agent_cli.unwrap_or(agent_cli_repository())))
+  } else {
+    None
+  }
+  @drift.scan(files, newest_agent_cli=newest, slimfit=slimfit(dir))
+}
+
+///|
 /// Where agent-cli's repository is read from: `TIDE_CLI_AGENT_CLI` when set
 /// (a test's stand-in), else its public repository.
 fn agent_cli_repository() -> String {
@@ -61,10 +81,9 @@ fn agent_cli_repository() -> String {
 }
 
 ///|
-/// agent-cli's newest commit, its `HEAD`, as `git ls-remote` reads it; or
-/// why it could not be read.
-pub async fn newest_agent_cli() -> Result[String, String] {
-  let url = agent_cli_repository()
+/// The newest commit, `HEAD`, of the repository at `url`, as `git
+/// ls-remote` reads it; or why it could not be read.
+async fn newest_agent_cli(url : String) -> Result[String, String] {
   let ran = @process.run(
     "git",
     ["ls-remote", url, "HEAD"],
@@ -139,7 +158,7 @@ async fn known(dir : String, path : String) -> String? {
 /// findings, the judgement this reuses, the last known version git holds of
 /// `slimfit.toml` and of the baseline, and whether the baseline is there;
 /// or why `slimfit doctor` could not answer. It writes nothing.
-pub async fn slimfit(dir : String) -> Result[@drift.Slimfit, String] {
+async fn slimfit(dir : String) -> Result[@drift.Slimfit, String] {
   let line = "slimfit doctor --repo \{dir}"
   let (code, out, err) = match ran("slimfit", ["doctor", "--repo", dir], dir) {
     Ok(answer) => answer

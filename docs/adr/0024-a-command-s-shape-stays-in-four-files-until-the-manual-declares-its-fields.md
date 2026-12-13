@@ -1,6 +1,6 @@
 # A command's shape stays in four files until the manual declares its fields
 
-Superseded by ADR 0025, which makes the manual the declaration.
+Superseded by ADR 0026, which makes the manual the declaration.
 
 A tool's new command touches `core/core.mbt`, `core/json.mbt`, `cmd/main/main.mbt` and `service/service.mbt`. Measured 2026-12-13 on the six tools tide-cli made, each at `origin/proving`, with `git log --no-merges --name-only`. 55 of the 75 commits that changed core's JSON also changed the other three files. In those JSON files, the hand-written `Request` impls are 1302 of 3192 lines and the `Answer` impls are 621.
 
