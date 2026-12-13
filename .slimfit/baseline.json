@@ -31,14 +31,6 @@
     },
     {
       "suite": "moonbit",
-      "file": "rules/rules.mbt",
-      "prod_lines": 245,
-      "commits_90d": 15,
-      "commits_total": 15,
-      "reason": "Deep enough: manual, skill and topics hide how a topic is assembled from agent-cli's common part and its MoonBit form, links renamed. Most of the file is the commands' help, whose one home is beside Command; its churn is that text changing with each command and capability, as the rules ask (help changes in the commit of its command). Moving the text to files of its own would move lines, not deepen the module"
-    },
-    {
-      "suite": "moonbit",
       "file": "postgres/postgres.mbt",
       "prod_lines": 550,
       "commits_90d": 7,
@@ -60,6 +52,14 @@
       "commits_90d": 21,
       "commits_total": 21,
       "reason": "Deep enough, read again at f541911: scan, findings, doctor, next and missing (with Rule, Finding, Scan, Slimfit) hide every rule's reading of a tool's files, the shell parsing of gate.sh and [idle] (shell.mbt) and slimfit's judgement (slimfit.mbt); drift_test.mbt asserts only through them (scan 15, next 17, findings 7). Its churn is rules added one at a time (#77's slimfit, the toolchain, the release), each a function of its own behind scan, which no split would make cheaper to change"
+    },
+    {
+      "suite": "moonbit",
+      "file": "rules/rules.mbt",
+      "prod_lines": 296,
+      "commits_90d": 35,
+      "commits_total": 35,
+      "reason": "Deep enough, read again at f541911: manual, skill, topics and rust_named hide how each topic is assembled from agent-cli's text at the pinned rev and tide-cli's own, and every command's help; the file is mostly the manual's prose, so its churn is the text of commands and topics as they change (new, add, moon, doctor), not its shape, and a topic's text belongs here once"
     }
   ],
   "kept_spans": [
