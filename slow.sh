@@ -1,15 +1,13 @@
 #!/bin/sh
 # The slow gate (factorium.toml's `[gate] slow`), run at promotion before the
-# base moves: what gate.sh leaves out, cmd/main's tests with each tool they
-# write gated whole (`tool_gates_wanted` in cmd/main/upgrade_wbtest.mbt), and
-# `truefit model`.
-# At every landing those gates were 94% of cmd/main's CPU (measured
-# 2026-12-07 with /usr/bin/time, each test alone: 612s of 652s).
+# base moves: what gate.sh leaves out, the tests of cmd/main/slow_wbtest.mbt,
+# each marked `#skip` so no other run takes them (each tool they write gated
+# whole), and `truefit model`.
 set -eu
 cd "$(dirname "$0")"
 . scripts/moon-path
 start=$(date +%s)
-TIDE_CLI_TOOL_GATES=1 moon test --target native -p sunfmin/tide-cli/cmd/main
+moon test --target native --include-skipped cmd/main/slow_wbtest.mbt
 # The models truefit.toml declares, and their traces: minutes, guarding the
 # base, so here and not in gate.sh (`tide-cli help gate`).
 truefit model >/dev/null

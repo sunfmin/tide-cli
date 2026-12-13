@@ -1,86 +1,37 @@
 ///|
-/// A stand-in for each program a tool's gate and `[idle]` run, which
-/// appends its name and arguments to `$LOG` as a line, answers `--version`
-/// as `<name> 0.0.0` (truefit as 9.0.0, past the gate's oldest truefit) and
-/// `next` as a JSON object; moon and moonc also answer
-/// as the toolchain `TIDE_CLI_MOON` and `TIDE_CLI_MOONC` name, so
-/// scripts/moon-path asks no channel.
-let recorder : String =
-  #|#!/bin/sh
-  #|name=$(basename "$0")
-  #|echo "$name $*" >>"$LOG"
-  #|case "$name $1" in
-  #|"moon version") echo "moon 0.1.0 (stand-in)" ;;
-  #|"moonc -v") echo "v0.0.0 (stand-in)" ;;
-  #|"truefit --version") echo "truefit 9.0.0" ;;
-  #|*" --version") echo "$name 0.0.0" ;;
-  #|*" next") echo '{"by":"'"$name"'","tasks":[]}' ;;
-  #|esac
-  #|exit 0
-
-///|
-/// Runs `script` under `/bin/sh -c` in the tool at `dir`, its programs the
-/// recorders under `root`, on a PATH like factorium's daemon's, which has no
-/// moon: what it printed, and each program it ran with its arguments, in
-/// order. `None` on Windows, where neither a gate's stand-ins nor the daemon
-/// run.
+/// Runs `script` under `/bin/sh -c` in the tool at `dir` on `bench`, each
+/// program a tool's gate and `[idle]` run a `@scripts.recorder` and the
+/// toolchain held: what it printed, and each program it ran with its
+/// arguments, in order.
 async fn recorded(
-  root : String,
+  bench : @scripts.Bench,
   dir : String,
   script : String,
-) -> (String, Array[String])? {
-  if @env.get_env_var("OS") is Some("Windows_NT") {
-    println("not run: the stand-ins are shell scripts")
-    return None
-  }
-  let bin = "\{root}/home/.moon/bin"
-  let stubs = "\{root}/stubs"
-  @fs.mkdir(bin, recursive=true, allow_existing=true)
-  @fs.mkdir(stubs, recursive=true, allow_existing=true)
-  for program in ["moon", "moonc"] {
-    @fs.write_text("\{bin}/\{program}", recorder, permission=0o755)
-  }
+) -> (String, Array[String]) {
+  bench.hold_moon()
   for program in ["slimfit", "docfit", "truefit", "tide-cli"] {
-    @fs.write_text("\{stubs}/\{program}", recorder, permission=0o755)
+    bench.program(program, @scripts.recorder)
   }
-  // The release's own steps are release.sh's tests': here it is a step.
-  // Removed first: a file rewritten keeps its mode.
+  // The release's own steps are tested beside it (scripts/): here it is a
+  // step. Removed first: a file rewritten keeps its mode.
   @fs.remove("\{dir}/packaging/release.sh")
-  @fs.write_text("\{dir}/packaging/release.sh", recorder, permission=0o755)
-  let log = "\{root}/argv.log"
-  @fs.write_text(log, "", create_mode=CreateOrTruncate)
-  let ran = @process.run(
-    "/bin/sh",
-    ["-c", script],
-    cwd=dir,
-    inherit_env=false,
-    extra_env={
-      "HOME": "\{root}/home",
-      "PATH": "\{stubs}:/usr/bin:/bin",
-      "LOG": log,
-      "TIDE_CLI_MOON_HOME": "\{root}/home/.moon",
-      "TIDE_CLI_MOON": "moon 0.1.0 (stand-in)",
-      "TIDE_CLI_MOONC": "v0.0.0 (stand-in)",
-    },
-    stdout=Collect,
-    stderr=Collect,
-    accepted_exit_code=_ => true,
+  @fs.write_text(
+    "\{dir}/packaging/release.sh",
+    @scripts.recorder,
+    permission=0o755,
   )
-  assert_eq(ran.exit_code, 0, msg=ran.stderr_text())
-  let lines = @fs.read_text(log)
-    .split("\n")
-    .filter(line => line != "")
-    .map(line => line.to_owned())
-    .collect()
-  Some((ran.stdout_text(), lines))
+  bench.clear_log()
+  let ran = bench.run(script, cwd=dir)
+  assert_eq(ran.code, 0, msg=ran.err)
+  (ran.out, bench.log())
 }
 
 ///|
 async test "a new tool's gate runs each step, slimfit check among them, as tide-cli doctor reads it" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = fresh(root)
-  guard recorded(root, dir, "sh gate.sh") is Some((_, ran)) else { return }
+  guard @scripts.Bench::new() is Some(bench) else { return }
+  defer @async.protect_from_cancel(() => bench.remove())
+  let dir = fresh(bench.root)
+  let (_, ran) = recorded(bench, dir, "sh gate.sh")
   for
     step in [
       "moon fmt --check", "moon check --deny-warn --target native", "moon prove",
@@ -93,7 +44,7 @@ async test "a new tool's gate runs each step, slimfit check among them, as tide-
   own(dir, "gate.sh", gate => {
     gate.replace(old="\nslimfit check\n", new="\necho \"slimfit check\"\n")
   })
-  guard recorded(root, dir, "sh gate.sh") is Some((_, ran)) else { return }
+  let (_, ran) = recorded(bench, dir, "sh gate.sh")
   assert_true(
     !ran.iter().any(line => line.has_prefix("slimfit")),
     msg=ran.join("\n"),
@@ -115,7 +66,7 @@ async test "a new tool's gate runs each step, slimfit check among them, as tide-
       new="\nslimfit check --help\n",
     )
   })
-  guard recorded(root, dir, "sh gate.sh") is Some((_, ran)) else { return }
+  let (_, ran) = recorded(bench, dir, "sh gate.sh")
   assert_eq(ran.filter(line => line.has_prefix("slimfit")), [
     "slimfit check --help",
   ])
@@ -132,12 +83,10 @@ async test "a new tool's gate runs each step, slimfit check among them, as tide-
 
 ///|
 async test "a new tool's idle line runs each fit's next and tide-cli's under the daemon's PATH, versions before the JSON" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = fresh(root)
-  guard recorded(root, dir, idle_tasks(dir)) is Some((said, ran)) else {
-    return
-  }
+  guard @scripts.Bench::new() is Some(bench) else { return }
+  defer @async.protect_from_cancel(() => bench.remove())
+  let dir = fresh(bench.root)
+  let (said, ran) = recorded(bench, dir, idle_tasks(dir))
   let runs = ran.filter(line => !line.has_prefix("moon"))
   assert_eq(runs, [
     "tide-cli --version", "slimfit --version", "truefit --version", "docfit --version",
@@ -156,7 +105,7 @@ async test "a new tool's idle line runs each fit's next and tide-cli's under the
     factorium.replace(old=" && slimfit next --all --sample 5", new=""),
     create_mode=CreateOrTruncate,
   )
-  guard recorded(root, dir, idle_tasks(dir)) is Some((_, ran)) else { return }
+  let (_, ran) = recorded(bench, dir, idle_tasks(dir))
   assert_true(!ran.iter().any(line => line.has_prefix("slimfit next")))
   let answer = found(doctor(dir))
   assert_eq(answer.map(f => f.0), ["idle"])
@@ -173,7 +122,7 @@ async test "a new tool's idle line runs each fit's next and tide-cli's under the
     ),
     create_mode=CreateOrTruncate,
   )
-  guard recorded(root, dir, idle_tasks(dir)) is Some((_, ran)) else { return }
+  let (_, ran) = recorded(bench, dir, idle_tasks(dir))
   assert_eq(ran.filter(line => line.has_prefix("slimfit next")), [
     "slimfit next --help",
   ])

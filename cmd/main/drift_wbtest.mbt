@@ -60,24 +60,6 @@ fn rules(answer : Map[String, Json]) -> Array[String] raise {
 }
 
 ///|
-/// Runs git in `dir`, kept from the user's config and any enclosing repo.
-async fn git(dir : String, args : Array[String]) -> String {
-  let ran = @process.run(
-    "git",
-    ["-c", "user.name=t", "-c", "user.email=t@example.com"] + args,
-    cwd=dir,
-    extra_env={
-      "GIT_CEILING_DIRECTORIES": dir,
-      "GIT_CONFIG_GLOBAL": "/dev/null",
-      "GIT_CONFIG_NOSYSTEM": "1",
-    },
-    stdout=Collect,
-    stderr=Collect,
-  )
-  ran.stdout_text().trim().to_owned()
-}
-
-///|
 /// `agent-cli next --all`'s answer, as agent-cli 0.1.34 printed it: the
 /// form factorium's idle work reads.
 let agent_cli_next : String =

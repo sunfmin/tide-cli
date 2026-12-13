@@ -10,6 +10,7 @@ import {
 
 import {
   "sunfmin/tide-cli/skeleton",
+  "sunfmin/tide-cli/scripts",
   "moonbitlang/core/async",
   "moonbitlang/core/async/fs",
   "moonbitlang/core/async/process",

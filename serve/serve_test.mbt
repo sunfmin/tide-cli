@@ -463,3 +463,80 @@ async test "a stream's client reads an answer of neither length nor chunks until
     server.close()
   })
 }
+
+///|
+/// What the server answers on `conn` once `text` is sent on it: the
+/// response whole, up to the end of its chunked body.
+async fn exchange(conn : @socket.Tcp, text : String) -> String {
+  conn.write(@utf8.encode(text))
+  let got = StringBuilder()
+  while !got.to_string().has_suffix("0\r\n\r\n") {
+    guard conn.read() is Some(bytes) else { break }
+    got.write_string(@utf8.decode(bytes))
+  }
+  got.to_string()
+}
+
+///|
+async test "cancelled, serve answers readyz not_ready on a connection open and the request in flight, takes no new connection, then ends" {
+  @async.with_task_group(group => {
+    let url = Ref("")
+    let ended = Ref(false)
+    let served = group.spawn(() => {
+      defer {
+        ended.val = true
+      }
+      @serve.serve(
+        "127.0.0.1:0",
+        paths=["/echo"],
+        answer=(request, _) => (200, request),
+        refused~,
+        listening=at => url.val = at,
+        max_file~,
+      )
+    })
+    while url.val == "" {
+      @async.sleep(5)
+    }
+    let address = @socket.Addr::parse(url.val.strip_prefix("http://").unwrap())
+    let idle = @socket.Tcp::connect(address)
+    defer idle.close()
+    let ready = exchange(idle, "GET /readyz HTTP/1.1\r\nHost: x\r\n\r\n")
+    assert_true(ready.has_prefix("HTTP/1.1 200"), msg=ready)
+    // A request in flight: its body only half sent.
+    let body = "{\"command\":\"echo\"}"
+    let flight = @socket.Tcp::connect(address)
+    defer flight.close()
+    flight.write(
+      @utf8.encode(
+        "POST /echo HTTP/1.1\r\nHost: x\r\nContent-Length: \{body.length()}\r\n\r\n" +
+        body[:5].to_owned(),
+      ),
+    )
+    @async.sleep(100)
+    served.cancel()
+    // It takes no new connection.
+    let mut refused = false
+    for i = 0; i < 200 && !refused; i = i + 1 {
+      refused = try {
+        @socket.Tcp::connect(address).close()
+        false
+      } catch {
+        _ => true
+      }
+      @async.sleep(10)
+    }
+    assert_true(refused, msg="it still takes new connections")
+    let ready = exchange(idle, "GET /readyz HTTP/1.1\r\nHost: x\r\n\r\n")
+    assert_true(ready.has_prefix("HTTP/1.1 503"), msg=ready)
+    assert_true(ready.contains("\"code\":\"not_ready\""), msg=ready)
+    let answered = exchange(flight, body[5:].to_owned())
+    assert_true(answered.has_prefix("HTTP/1.1 200"), msg=answered)
+    assert_true(answered.contains(body), msg=answered)
+    // Then it ends, nothing more sent to it.
+    for i = 0; i < 500 && !ended.val; i = i + 1 {
+      @async.sleep(10)
+    }
+    assert_true(ended.val, msg="it did not end")
+  })
+}

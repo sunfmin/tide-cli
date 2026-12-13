@@ -146,28 +146,6 @@ async test "tide-cli help refuses a topic that does not exist" {
 }
 
 ///|
-/// A directory of its own for one test, which the test removes with
-/// `remove_scratch`.
-async fn scratch() -> String {
-  @fs.tmpdir(prefix="tide-cli-new-")
-}
-
-///|
-/// Removes `root`, a `scratch` directory, and the git repositories it may
-/// hold. git writes its objects read-only, and Windows deletes a read-only
-/// file only once it is made writable, which `@fs.remove` does not do and
-/// Git Bash's `rm -rf` does. Every test removes its root through this, so
-/// none can miss it when what it runs starts making a repository.
-async fn remove_scratch(root : String) -> Unit {
-  let ran = @process.run("rm", ["-rf", root], stderr=Collect, accepted_exit_code=_ => {
-    true
-  })
-  guard ran.exit_code == 0 else {
-    fail("`rm -rf \{root}` exited \{ran.exit_code}: \{ran.stderr_text()}")
-  }
-}
-
-///|
 /// The one JSON object `out` holds.
 fn object(out : String) -> Map[String, Json] raise {
   match @json.parse(out) {
@@ -190,7 +168,7 @@ fn codes(answer : Map[String, Json]) -> Array[String] {
 }
 
 ///|
-async test "tide-cli new sets a tool up whose gate is green as written" {
+async test "tide-cli new sets a tool up, the fits' records made, its gate running slimfit check" {
   let root = scratch()
   defer @async.protect_from_cancel(() => remove_scratch(root))
   let dir = "\{root}/plans"
@@ -217,7 +195,7 @@ async test "tide-cli new sets a tool up whose gate is green as written" {
   assert_true(!gate_sh.contains("\nmoon test"), msg=gate_sh)
   assert_true(!said.contains("exited"), msg=said)
   assert_true(@fs.exists("\{dir}/.git"), msg=said)
-  // Where the fits do not run, it names each to install, and the gate,
+  // Where the fits do not run, it names each to install.
   // which runs them, is not run.
   if !fits_here() {
     for fit in fits {
@@ -229,7 +207,6 @@ async test "tide-cli new sets a tool up whose gate is green as written" {
   assert_true(!said.contains("slimfit"), msg=said)
   assert_true(@fs.exists("\{dir}/.slimfit/baseline.json"), msg=said)
   assert_true(@fs.exists("\{dir}/docfit.toml"), msg=said)
-  tool_gate(dir)
 }
 
 ///|
@@ -248,45 +225,24 @@ async fn idle_tasks(dir : String) -> String {
 ///|
 async test "a new tool's idle line finds moon under the daemon's PATH, which has none" {
   // factorium's daemon is launchd's on a Mac: no Windows host runs it.
-  if @env.get_env_var("OS") is Some("Windows_NT") {
-    println("not run: factorium runs no idle line on Windows")
-    return
-  }
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = fresh(root)
+  guard @scripts.Bench::new() is Some(bench) else { return }
+  defer @async.protect_from_cancel(() => bench.remove())
+  let dir = fresh(bench.root)
   // Each program the line runs, a stand-in that needs moon, as slimfit's
   // moonbit suite does to build and test.
-  let stubs = "\{root}/bin"
-  @fs.mkdir(stubs)
   for program in ["tide-cli", "slimfit", "truefit", "docfit"] {
-    @fs.write_text(
-      "\{stubs}/\{program}",
-      "#!/bin/sh\nexec moon version >/dev/null\n",
-      permission=0o755,
-    )
+    bench.program(program, "#!/bin/sh\nexec moon version >/dev/null\n")
   }
-  let env = {
-    "HOME": @env.get_env_var("HOME").unwrap_or(""),
-    "PATH": "\{stubs}:/usr/bin:/bin",
-  }
-  // The pair the gate holds, so scripts/moon-path asks no channel again.
+  // The real moon: the user's HOME, and the pair the gate holds, so
+  // scripts/moon-path asks no channel again.
+  let env = { "HOME": @env.get_env_var("HOME").unwrap_or("") }
   for name in ["TIDE_CLI_MOON", "TIDE_CLI_MOONC", "TIDE_CLI_MOON_HOME"] {
     if @env.get_env_var(name) is Some(value) {
       env[name] = value
     }
   }
-  let ran = @process.run(
-    "/bin/sh",
-    ["-c", idle_tasks(dir)],
-    cwd=dir,
-    inherit_env=false,
-    extra_env=env,
-    stdout=Collect,
-    stderr=Collect,
-    accepted_exit_code=_ => true,
-  )
-  assert_eq(ran.exit_code, 0, msg=ran.stderr_text())
+  let ran = bench.run(idle_tasks(dir), cwd=dir, env~)
+  assert_eq(ran.code, 0, msg=ran.err)
 }
 
 ///|
@@ -368,3 +324,6 @@ async test "the binary moon builds on this Mac is arm64 only" {
   }
   assert_eq(ran.stdout_text(), "arm64\n")
 }
+
+///|
+using @scripts {scratch, remove_scratch, git}
