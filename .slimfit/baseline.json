@@ -126,6 +126,14 @@
       "end": 106,
       "hash": "1f86bd4c3ad1cdbd",
       "reason": "the binary's main and its command handlers run only in the built program: cmd/main/main_wbtest.mbt (help, --help, help all, help <topic>, new, its refusals), upgrade_wbtest.mbt (upgrade, add and their refusals), drift_wbtest.mbt (doctor, next, --strict) and toolchain_wbtest.mbt (moon) spawn it and assert each answer and exit code"
+    },
+    {
+      "suite": "moonbit",
+      "file": "setup/moon.mbt",
+      "start": 10,
+      "end": 31,
+      "hash": "6a93de40e823ee69",
+      "reason": "run through the built program by cmd/main/toolchain_wbtest.mbt's \"tide-cli moon resolves the toolchain as scripts/moon-path does, outside any repository, and answers it\": it runs the real scripts/moon-path in sh against a stand-in channel and asserts the answered pair, home, reuse and the refusal; in-process it would need the same sh and channel"
     }
   ],
   "kept_levels": [
