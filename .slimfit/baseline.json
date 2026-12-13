@@ -1,12 +1,12 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 6887,
-      "test_lines": 7524,
-      "tests": 258,
+      "prod_lines": 8100,
+      "test_lines": 7599,
+      "tests": 262,
       "failures": 0,
       "test_seconds": 9.812,
-      "covered_lines": 2154,
+      "covered_lines": 2620,
       "uncovered_lines": 159
     }
   },
@@ -89,14 +89,6 @@
     },
     {
       "suite": "moonbit",
-      "file": "serve/serve.mbt",
-      "start": 389,
-      "end": 392,
-      "hash": "abf3329fda8e7f74",
-      "reason": "reason() picks the status line's phrase for 500, 502, 503 and any other status: a phrase RFC 9112 (4) tells a client to ignore and that serve's own call and call_stream never read (they read the code). No test here answers those statuses, and a fast one could only restate this table, asserting nothing a caller decides on"
-    },
-    {
-      "suite": "moonbit",
       "file": "stream/stream.mbt",
       "start": 64,
       "end": 67,
@@ -154,8 +146,8 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 381,
-      "test_seconds": 64.656
+      "uncovered_lines": 343,
+      "test_seconds": 83.55
     }
   }
 }

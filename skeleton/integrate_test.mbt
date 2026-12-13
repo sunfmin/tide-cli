@@ -490,13 +490,17 @@ test "add marks core/request.mbt from a manual with a command of its own as need
       Err(["needs_integration", "needs_integration"]),
     )
   }
-  // Carried in, it needs integrating no more.
-  let files = taken_over("cmd/main/main.mbt", body => body)
-  files["core/request.mbt"] = greeting(
+  // Carried in, it needs integrating no more: unheaded, and headed, its
+  // hash holding.
+  let carried = greeting(
     skeleton_body("core/request.mbt", ["db", "stream", "jobs"]),
   )
-  guard added(files, "jobs") is Ok((written, left)) else { fail("refused") }
-  assert_true(!written.contains("core/request.mbt"))
-  left.sort()
-  assert_eq(left, [("core/request.mbt", false), ("cmd/main/main.mbt", true)])
+  for request in [carried, @skeleton.headed("core/request.mbt", carried)] {
+    let files = taken_over("cmd/main/main.mbt", body => body)
+    files["core/request.mbt"] = request
+    guard added(files, "jobs") is Ok((written, left)) else { fail("refused") }
+    assert_true(!written.contains("core/request.mbt"))
+    left.sort()
+    assert_eq(left, [("core/request.mbt", false), ("cmd/main/main.mbt", true)])
+  }
 }
