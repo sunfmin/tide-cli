@@ -16,9 +16,11 @@ pub fn add(Map[String, String], String, dir~ : String, strict? : Bool) -> Result
 
 pub fn added() -> String
 
-pub fn capability_of(String, String) -> String?
+pub fn adds() -> Array[String]
 
 pub fn chosen(Map[String, String]) -> Array[String]
+
+pub fn executable(String) -> Bool
 
 pub fn files(String, chosen? : Array[String]) -> Array[(String, String, Bool)]
 
@@ -36,9 +38,15 @@ pub let mark : String
 
 pub fn max_name() -> Int32
 
+pub fn module_name(Map[String, String]) -> String
+
 pub fn moon_path() -> String
 
+pub fn name(Map[String, String]) -> String
+
 pub let record_path : String
+
+pub fn statuses(Map[String, String]) -> Array[Status]
 
 pub fn unheaded(String, String) -> (Header, String)?
 
@@ -91,6 +99,25 @@ pub(all) enum Refusal {
 }
 pub fn Refusal::all() -> Array[Self]
 pub impl @help.Table for Refusal
+
+#derive(Eq, @debug.Debug)
+pub(all) enum State {
+  Current
+  Missing
+  Outdated(Int32)
+  Edited
+  Owned
+  Unrecorded
+  Unwritten
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Status {
+  path : String
+  state : State
+  finding : String
+  fix : String
+}
 
 #derive(Eq, @debug.Debug)
 pub(all) struct Write {

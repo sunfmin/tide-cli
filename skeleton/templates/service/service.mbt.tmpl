@@ -626,37 +626,42 @@ fn operator(
         ),
       )
     }
-    Revoke(operator~, credential~, confirm~) => {
-      let request = ToJson::to_json(
-        @core.Request::Operator(Revoke(operator~, credential~, confirm=None)),
-      )
-      let who = caller.who()
-      let decide = tx => revoking(ending(tx, operator, credential), operator)
-      match confirm {
-        None => {
-          let plan = @operators.plan(store, who~, request~, decide)
+    Revoke(operator~, credential~, confirm~) =>
+      match
+        @operators.irreversible(
+          store,
+          who=caller.who(),
+          request=ToJson::to_json(@core.Request::Operator(verb)),
+          confirm~,
+          tx => revoking(ending(tx, operator, credential), operator),
+          tx => {
+            let ending = ending(tx, operator, credential)
+            @operators.revoke(tx, ending)
+            ending.length()
+          },
+        ) {
+        Planned(plan) => {
           let one = match credential {
             Some(id) => " --credential \{id}"
             None => ""
           }
-          Planned(
-            plan=plan.plan,
-            plan_id=plan.id,
-            plan_expires=plan.expires,
-            confirm="\{@core.binary} operator revoke --operator \{operator}\{one} --confirm \{plan.id}",
-          )
+          planned(plan, "operator revoke --operator \{operator}\{one}")
         }
-        Some(id) => {
-          let ended = @operators.confirmed(store, id~, who~, request~, decide, tx => {
-            let ending = ending(tx, operator, credential)
-            @operators.revoke(tx, ending)
-            ending.length()
-          })
-          Revoked(changed=ended > 0, credentials=ended)
-        }
+        Ran(ended) => Revoked(changed=ended > 0, credentials=ended)
       }
-    }
   }
+}
+
+///|
+/// An irreversible command's `plan`, answered: `command`, its words after
+/// the tool's name, is what confirms it, given the plan's id.
+fn planned(plan : @operators.Plan, command : String) -> @core.Answer {
+  Planned(
+    plan=plan.plan,
+    plan_id=plan.id,
+    plan_expires=plan.expires,
+    confirm="\{@core.binary} \{command} --confirm \{plan.id}",
+  )
 }
 
 ///|
@@ -810,31 +815,32 @@ async fn support(
     }
     (Reply(ticket~, text~, confirm~), _) => {
       @support.answerable(store, ticket) |> ignore
-      let request = ToJson::to_json(
-        @core.Request::Support(Reply(ticket~, text~, confirm=None)),
-      )
       let who = caller.who()
-      let decide = tx => @support.replying(tx, ticket)
-      match confirm {
-        None => {
-          let plan = @operators.plan(store, who~, request~, decide)
-          Planned(
-            plan=plan.plan,
-            plan_id=plan.id,
-            plan_expires=plan.expires,
-            confirm="\{@core.binary} support reply --ticket \{ticket} --text \{quoted(text)} --confirm \{plan.id}",
+      let answer = @support.reply_then_deliver(
+        store,
+        run => {
+          @operators.irreversible(
+            store,
+            who~,
+            request=ToJson::to_json(@core.Request::Support(verb)),
+            confirm~,
+            tx => @support.replying(tx, ticket),
+            run,
           )
-        }
-        Some(id) => {
-          let sent = @operators.confirmed(store, id~, who~, request~, decide, tx => {
-            @support.reply(tx, ticket~, operator=who, text~, limits~)
-          })
-          // Committed: what it queued is sent now, never before.
-          let _ = @support.deliver(store, queued => push(queued)) catch {
-            _ => 0
-          }
-          Replied(ticket~, message=sent.message)
-        }
+        },
+        queued => push(queued),
+        ticket~,
+        operator=who,
+        text~,
+        limits~,
+      )
+      match answer {
+        Planned(plan) =>
+          planned(
+            plan,
+            "support reply --ticket \{ticket} --text \{quoted(text)}",
+          )
+        Ran(sent) => Replied(ticket~, message=sent.message)
       }
     }
     (Close(ticket~, dry_run~), _) =>
@@ -1350,19 +1356,10 @@ async fn authenticated(
         let store = @db.open(db, migrations=@core.migrations, tables~)
         defer store.close()
 {{^session}}
-        Ok(operator_of(store, token))
+        Ok(caller_of(store, token))
 {{/session}}
 {{#session}}
-{{^operators}}
-        Ok(user_of(store, token, keys))
-{{/operators}}
-{{#operators}}
-        if token.has_prefix(@operators.prefix) {
-          Ok(operator_of(store, token))
-        } else {
-          Ok(user_of(store, token, keys))
-        }
-{{/operators}}
+        Ok(caller_of(store, token, keys))
 {{/session}}
       } catch {
         error => Err(refused(error, db))
@@ -1384,26 +1381,57 @@ async fn authenticated(
 {{#operators}}
 
 ///|
-/// The operator whose credential `token` is, as the store holds it.
-fn operator_of(store : @db.Store, token : String) -> @core.Caller raise {
-  let held = @operators.verify(store, token)
+/// The caller the operator's credential `held` is, by name and role.
+fn operator_caller(held : @operators.Credential) -> @core.Caller raise {
   guard @core.Role::parse(held.role) is Some(role) else {
     raise @operators.Bad("its role `\{held.role}` is no role of this tool's")
   }
   Operator(name=held.operator, role~)
 }
+{{^session}}
+
+///|
+/// The operator whose credential `token` is, as the store holds it.
+fn caller_of(store : @db.Store, token : String) -> @core.Caller raise {
+  operator_caller(@operators.verify(store, token))
+}
+{{/session}}
 {{/operators}}
 {{#session}}
 
 ///|
+{{^operators}}
 /// The user whose access token `token` is, verified by `keys` and against
 /// the store.
-fn user_of(
+{{/operators}}
+{{#operators}}
+/// Who sent `token`, as the runtimes verify it against the store: the
+/// operator whose credential it is, or the user whose access token,
+/// verified by `keys`.
+{{/operators}}
+fn caller_of(
   store : @db.Store,
   token : String,
   keys : String,
 ) -> @core.Caller raise {
-  User(@session.verify(store, token, @session.Keys::parse(keys)).user)
+  let keys = @session.Keys::parse(keys)
+{{^operators}}
+  User(@session.verify(store, token, keys).user)
+{{/operators}}
+{{#operators}}
+{{#support}}
+  let bearer = @support.bearer(store, token, keys)
+{{/support}}
+{{^support}}
+  let bearer = @operators.bearer(store, token, user=token => {
+    @session.verify(store, token, keys).user
+  })
+{{/support}}
+  match bearer {
+    Operator(held) => operator_caller(held)
+    User(id) => User(id)
+  }
+{{/operators}}
 }
 {{/session}}
 

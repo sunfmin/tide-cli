@@ -1,11 +1,12 @@
 ///|
 /// What `tide-cli new` answers: the files it wrote and what the new tool
 /// still lacks; what `upgrade` and `add` answer: the files they wrote and
-/// left, each with why, its path under the tool's directory; or the faults
-/// a command refused for.
+/// left, each with why, its path under the tool's directory, and what they
+/// never write still missing (`@drift.missing`: slimfit's setup); or the
+/// faults a command refused for.
 pub enum Answer {
   New(written~ : Array[String], findings~ : Array[(String, String)])
-  Upgraded(@skeleton.Plan)
+  Upgraded(@skeleton.Plan, missing~ : Json)
   Refused(Array[@skeleton.Fault])
 }
 
@@ -22,8 +23,8 @@ pub impl ToJson for Answer with fn to_json(self) {
           }),
         ),
       }
-    Upgraded(plan) =>
-      {
+    Upgraded(plan, missing~) => {
+      let answer : Map[String, Json] = {
         "written": Json::array(
           plan.written.map(w => {
             "path": Json::string(w.path),
@@ -39,6 +40,13 @@ pub impl ToJson for Answer with fn to_json(self) {
           }),
         ),
       }
+      if missing is Object(more) {
+        for key, value in more {
+          answer[key] = value
+        }
+      }
+      Json::object(answer)
+    }
     Refused(faults) => {
       let error = if faults.length() == 1 {
         faults[0].message
@@ -89,23 +97,20 @@ pub async fn new(name : String, dir~ : String, dry_run~ : Bool) -> Answer {
   if !faults.is_empty() {
     return Refused(faults)
   }
-  let files = @skeleton.files(name)
-  let written = files.map(file => "\{dir}/\{file.0}")
+  // A plan from nothing: every file of the skeleton's, written as
+  // `upgrade` writes its own.
+  let plan : @skeleton.Plan = {
+    written: @skeleton.files(name).map(file => {
+      path: file.0,
+      text: file.1,
+      why: "missing: `new` writes it",
+    }),
+    left: [],
+  }
+  let written = write(plan, dir~, dry_run~).written.map(w => w.path)
   let findings = @skeleton.findings(name)
   if dry_run {
     return New(written~, findings~)
-  }
-  for file in files {
-    let path = "\{dir}/\{file.0}"
-    if parent(path) is Some(parent) {
-      @fs.mkdir(parent, recursive=true, allow_existing=true)
-    }
-    @fs.write_text(
-      path,
-      file.1,
-      create_mode=CreateOrTruncate,
-      permission=if file.2 { 0o755 } else { 0o644 },
-    )
   }
   for
     step in [
@@ -208,6 +213,21 @@ async fn apply(
     Ok(plan) => plan
     Err(faults) => return Refused(faults)
   }
+  let plan = write(plan, dir~, dry_run~)
+  // Read after writing: what is missing of what it never writes.
+  Upgraded(plan, missing=@drift.missing(read(dir), slimfit(dir)))
+}
+
+///|
+/// Writes each file of `plan` into `dir`, unless `dry_run`: beside itself,
+/// then moved over it, in order, so a kill midway leaves a tool the next
+/// run finishes; executable as `@skeleton.executable` says. Answers `plan`,
+/// each path under `dir`.
+async fn write(
+  plan : @skeleton.Plan,
+  dir~ : String,
+  dry_run~ : Bool,
+) -> @skeleton.Plan {
   if !dry_run {
     for file in plan.written {
       let path = "\{dir}/\{file.path}"
@@ -219,13 +239,13 @@ async fn apply(
         beside,
         file.text,
         create_mode=CreateOrTruncate,
-        permission=if path.has_suffix(".sh") { 0o755 } else { 0o644 },
+        permission=if @skeleton.executable(file.path) { 0o755 } else { 0o644 },
       )
       @fs.rename(beside, path, replace=true)
     }
   }
-  Upgraded({
+  {
     written: plan.written.map(w => { ..w, path: "\{dir}/\{w.path}", }),
     left: plan.left.map(l => { ..l, path: "\{dir}/\{l.path}", }),
-  })
+  }
 }
