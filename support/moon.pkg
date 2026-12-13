@@ -16,4 +16,5 @@ import {
 import {
   "moonbitlang/core/async",
   "moonbitlang/core/async/fs",
+  "sunfmin/tide-cli/operators",
 } for "test"

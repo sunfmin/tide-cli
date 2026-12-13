@@ -481,6 +481,37 @@ pub fn reply(
 }
 
 ///|
+/// Replies `text` as `operator` to the ticket `ticket`, `reply`, in the
+/// write `commit` runs it in, then hands each push queued to `send`, the
+/// tool's sender, as `deliver` does: only once that write committed with
+/// the reply, never when it raised or left the reply unrun, and a sender
+/// that fails leaves the push queued, its error never the reply's.
+/// `commit` is the irreversible command's protocol, which may answer its
+/// plan without running the reply; answers what `commit` answered.
+pub fn[A] reply_then_deliver(
+  store : @db.Store,
+  commit : ((@db.Tx) -> Replied raise) -> A raise,
+  send : (Push) -> Bool raise,
+  ticket~ : String,
+  operator~ : String,
+  text~ : String,
+  limits~ : Limits = limits,
+  now~ : Int64 = now(),
+) -> A raise {
+  let replied = Ref(false)
+  let answer = commit(tx => {
+    let sent = reply(tx, ticket~, operator~, text~, limits~, now~)
+    replied.val = true
+    sent
+  })
+  if replied.val {
+    // Committed: what it queued is sent now, never before.
+    let _ = deliver(store, send, now~) catch { _ => 0 }
+  }
+  answer
+}
+
+///|
 /// Puts a system message of the tool's own, `text`, in `user`'s inbox
 /// beside support's replies, its push queued, in the write `tx`: its id.
 pub fn notify(

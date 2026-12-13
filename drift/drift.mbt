@@ -136,35 +136,9 @@ fn pinned_agent_cli() -> String {
 let tide_cli_module : String = "sunfmin/tide-cli"
 
 ///|
-/// The tool's module, as `moon.mod` names it; empty without one.
-fn module_name(files : Map[String, String]) -> String {
-  guard files.get("moon.mod") is Some(text) else { return "" }
-  for line in text.split("\n") {
-    let line = line.trim()
-    if line.has_prefix("name") && line.find("\"") is Some(open) {
-      let rest = line[open + 1:]
-      if rest.find("\"") is Some(close) {
-        return rest[:close].to_owned()
-      }
-    }
-  }
-  ""
-}
-
-///|
 /// Whether `files` are tide-cli's own repository's.
 pub fn is_tide_cli(files : Map[String, String]) -> Bool {
-  module_name(files) == tide_cli_module
-}
-
-///|
-/// The tool's name: its module's last part, as `new` wrote it.
-fn tool_name(files : Map[String, String]) -> String {
-  let modname = module_name(files)
-  match modname.rev_find("/") {
-    Some(i) => modname[i + 1:].to_owned()
-    None => modname
-  }
+  @skeleton.module_name(files) == tide_cli_module
 }
 
 ///|
@@ -238,77 +212,26 @@ fn fresh(files : Map[String, String], path : String) -> String {
   } else {
     None
   }
-  @skeleton.where_written(tool_name(files), path, recorded~)
-}
-
-///|
-/// What heads `text`, the file at `path` as this skeleton writes it, for a
-/// fix to show: empty where it writes no such file.
-fn heading(path : String, text : String?) -> String {
-  match text.map(text => @skeleton.unheaded(path, text)) {
-    Some(Some((_, body))) => ", headed `\{@skeleton.header(path, body)}`"
-    _ => ""
-  }
+  @skeleton.where_written(@skeleton.name(files), path, recorded~)
 }
 
 ///|
 /// The skeleton's files: each headed one edited under its header, or not
-/// what this skeleton writes.
+/// what this skeleton writes, as `@skeleton.statuses` reads them.
 fn skeleton_findings(files : Map[String, String]) -> Array[Finding] {
-  let name = tool_name(files)
-  let current : Map[String, String] = Map([])
-  for file in @skeleton.files(name, chosen=@skeleton.chosen(files)) {
-    current[file.0] = file.1
-  }
-  let found = []
-  for path in paths(files) {
-    guard @skeleton.unheaded(path, files[path]) is Some((header, body)) else {
-      continue
+  @skeleton.statuses(files).filter_map(status => {
+    let rule : Rule = match status.state {
+      Edited => Edited
+      Outdated(_) | Unrecorded | Unwritten => Skeleton
+      Current | Missing | Owned => return None
     }
-    if @skeleton.hash(body) != header.hash {
-      found.push({
-        rule: Edited,
-        finding: "`\{path}` is headed as the skeleton's and was edited under its header",
-        fix: "make it the tool's own by deleting its header line, which keeps your edits, or, once nothing of yours in it would be lost, take the skeleton's back: \{fresh(files, path)}\{heading(path, current.get(path))}",
-        files: [path],
-      })
-      continue
-    }
-    match current.get(path) {
-      None if @skeleton.capability_of(name, path) is Some(capability) =>
-        found.push({
-          rule: Skeleton,
-          finding: "`\{path}` is headed as skeleton \{header.version}'s, a file of \{capability}, which \{@skeleton.record_path} does not record",
-          fix: fresh(files, path),
-          files: [path],
-        })
-      None =>
-        found.push({
-          rule: Skeleton,
-          finding: "`\{path}` is headed as skeleton \{header.version}'s, and this tide-cli's skeleton \{@skeleton.VERSION} writes no such file",
-          fix: "delete it, or make it the tool's own by deleting its header line",
-          files: [path],
-        })
-      Some(text) if text != files[path] => {
-        let (unrecorded, record) = if files.contains(@skeleton.record_path) {
-          ("", "")
-        } else {
-          (
-            " with no capability, and no \{@skeleton.record_path} records those the tool chose",
-            "write \{@skeleton.record_path} holding the tool's `name`, its `skeleton` and the `capabilities` it chose, then ",
-          )
-        }
-        found.push({
-          rule: Skeleton,
-          finding: "`\{path}` is as skeleton \{header.version} wrote it, not as this tide-cli's skeleton \{@skeleton.VERSION} writes it\{unrecorded}",
-          fix: "\{record}run `tide-cli upgrade`, which writes it as this tide-cli does",
-          files: [path],
-        })
-      }
-      Some(_) => ()
-    }
-  }
-  found
+    Some({
+      rule,
+      finding: status.finding,
+      fix: status.fix,
+      files: [status.path],
+    })
+  })
 }
 
 ///|
@@ -446,7 +369,7 @@ fn idle_findings(
       files: ["factorium.toml"],
     })
   }
-  for producer in producers(tool_name(files)) {
+  for producer in producers(@skeleton.name(files)) {
     let (step, written) = producer
     match held(tasks, step) {
       Runs => ()
@@ -520,7 +443,7 @@ let release_script : String = "packaging/release.sh"
 /// running it, and the gate running its `dry`.
 fn release_findings(files : Map[String, String]) -> Array[Finding] {
   let found = []
-  let name = tool_name(files)
+  let name = @skeleton.name(files)
   if !files.contains(release_script) {
     found.push({
       rule: Release,
@@ -627,7 +550,7 @@ fn binary_findings(files : Map[String, String]) -> Array[Finding] {
       },
     })
   }
-  let modname = module_name(files)
+  let modname = @skeleton.module_name(files)
   let imports = (pkg : String) => {
     paths(files)
     .iter()
@@ -658,7 +581,7 @@ fn binary_findings(files : Map[String, String]) -> Array[Finding] {
 /// The documents every tool has: its README and its skill.
 fn document_findings(files : Map[String, String]) -> Array[Finding] {
   let found = []
-  let name = tool_name(files)
+  let name = @skeleton.name(files)
   if !files.contains("README.md") {
     found.push({
       rule: Readme,
