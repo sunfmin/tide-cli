@@ -290,14 +290,25 @@ fn plan(
     written.push({ path, text: fresh, why, })
   }
   // core/request.mbt is generated from cmd/main/main.mbt's manual: beside
-  // a manual the tool keeps, the skeleton's would be another tool's.
+  // a manual the tool keeps, the skeleton's would be another tool's. Unless
+  // the tool's is the skeleton's as it stood: then its manual declares no
+  // command of its own, and the skeleton's is what it writes once
+  // integrated, which the core written beside it needs to compile, and the
+  // test that writes it from the manual with it.
   if left.iter().any(l => l.path == manual_path) &&
     written.search_by(w => w.path == request_path) is Some(i) {
-    written.remove(i) |> ignore
+    let skeletons = files.get(request_path) ==
+      was.iter().find_first(f => f.0 == request_path).map(f => f.1)
+    let why = if skeletons {
+      "generated from the manual of `\{manual_path}`, which is left: written as the skeleton's manual generates it, which the tool's was"
+    } else {
+      written.remove(i) |> ignore
+      "generated from the manual of `\{manual_path}`, which is left: the skeleton's would be another tool's"
+    }
     let upper = name.to_upper().replace_all(old="-", new="_")
     left.push({
       path: request_path,
-      why: "generated from the manual of `\{manual_path}`, which upgrade leaves: the skeleton's would be another tool's",
+      why,
       fix: "once `\{manual_path}` holds what it should, run `\{upper}_REQUEST=write moon test --target native -p \{name}/cmd/main`, which writes it from the tool's manual",
       integrate: false,
     })

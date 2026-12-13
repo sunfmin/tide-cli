@@ -395,3 +395,41 @@ test "upgrade leaves core/request.mbt beside a cmd/main/main.mbt the tool keeps,
   }
   assert_true(plan.written.iter().any(w => w.path == "core/request.mbt"))
 }
+
+///|
+test "add writes the skeleton's core/request.mbt beside a manual the tool keeps while its own is the skeleton's, so the core it writes compiles" {
+  // core/core.mbt, written with jobs, names `Tick`: the `Request` beside it
+  // must declare it before the manual is integrated, or nothing compiles,
+  // the test that writes it from the manual neither.
+  let files = taken_over("cmd/main/main.mbt", body => body)
+  guard @skeleton.add(files, "jobs", dir="plans") is Ok(plan) else {
+    fail("refused")
+  }
+  guard plan.written.iter().find_first(w => w.path == "core/request.mbt")
+    is Some(request) else {
+    fail("not written")
+  }
+  let jobs = @skeleton.files("plans", chosen=["db", "stream", "jobs"])
+  assert_eq(
+    Some(request.text),
+    jobs.iter().find_first(f => f.0 == "core/request.mbt").map(f => f.1),
+  )
+  // Still left: the manual's own once it is integrated.
+  guard plan.left.iter().find_first(l => l.path == "core/request.mbt")
+    is Some(left) else {
+    fail("not left")
+  }
+  assert_true(
+    left.fix.contains(
+      "`PLANS_REQUEST=write moon test --target native -p plans/cmd/main`",
+    ),
+    msg=left.fix,
+  )
+  // One the tool wrote from a manual of its own is its own: left unwritten.
+  files["core/request.mbt"] = files["core/request.mbt"] +
+    "\n///|\nlet own = 1\n"
+  guard @skeleton.add(files, "jobs", dir="plans") is Ok(plan) else {
+    fail("refused")
+  }
+  assert_true(!plan.written.iter().any(w => w.path == "core/request.mbt"))
+}

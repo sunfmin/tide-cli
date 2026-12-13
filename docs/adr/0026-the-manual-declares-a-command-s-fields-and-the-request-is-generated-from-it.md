@@ -12,5 +12,5 @@ A command with two fields and no new `Answer` kind, added to a tool `tide-cli ne
 ## A stale file, upgrade and doctor
 
 - A `core/request.mbt` that differs from the manual fails the tool's own test in its gate, naming the command that writes it. `doctor` cannot run a manual, and says nothing of it.
-- `upgrade` rewrites the file while its skeleton header's hash holds, and leaves it whenever it leaves `cmd/main/main.mbt`, naming that command. A regenerated file has no skeleton header: the tool's own.
+- `upgrade` rewrites the file while its skeleton header's hash holds, and leaves it whenever it leaves `cmd/main/main.mbt`, naming that command. `add` writes it there too while it is the skeleton's as it stood: the core it writes names the capability's commands, so without them nothing compiles, that command neither; the manual, once integrated, writes the same file. A regenerated file has no skeleton header: the tool's own.
 - A tool whose `Request` is written by hand keeps it, with no `doctor` finding. Adopting the generator is `help handle`'s last section; a key unlike its field's name keeps it with `key=`.
