@@ -231,6 +231,31 @@ pub fn verify(store : @db.Store, token : String) -> Credential raise {
 }
 
 ///|
+/// Who sent a bearer token: an operator, by the credential it is, or
+/// another the tool takes, a user, as that verifier answered.
+#derive(Eq, Debug)
+pub(all) enum Bearer[U] {
+  Operator(Credential)
+  User(U)
+}
+
+///|
+/// Who sent `token`, told by its prefix: an operator's credential is
+/// verified as `verify` does, any other token by `user`, the verifier of
+/// the tool's other credential. Either refusal is its verifier's.
+pub fn[U] bearer(
+  store : @db.Store,
+  token : String,
+  user~ : (String) -> U raise,
+) -> Bearer[U] raise {
+  if token.has_prefix(prefix) {
+    Operator(verify(store, token))
+  } else {
+    User(user(token))
+  }
+}
+
+///|
 /// Appends one row to the audit, in a write of its own, so it is kept
 /// whether the call it records was answered or refused: `who` called,
 /// `request` whole, and its `outcome`, `answered` or the refusal's code.

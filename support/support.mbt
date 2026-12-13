@@ -173,6 +173,22 @@ pub let tables : String =
   #|);
 
 ///|
+/// Who sent the bearer `token` to the tool's server, verified against the
+/// store, so a credential ended on any server sharing it is refused: an
+/// operator's credential, told by its prefix, or else a user's access
+/// token, signed by one of `keys`, answered by its user's id. A refusal is
+/// `operators`' or `session`'s.
+pub fn bearer(
+  store : @db.Store,
+  token : String,
+  keys : @session.Keys,
+) -> @operators.Bearer[String] raise {
+  @operators.bearer(store, token, user=token => {
+    @session.verify(store, token, keys).user
+  })
+}
+
+///|
 /// Now, in milliseconds since the epoch.
 pub fn now() -> Int64 {
   @env.now().reinterpret_as_int64()
