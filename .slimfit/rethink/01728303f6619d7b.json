@@ -1,0 +1,58 @@
+{
+  "evidence": {
+    "brief": {
+      "constraints": "a new tool's name becomes its directory, its binary and its package names",
+      "preserve": "only lowercase letters and digits joined by single dashes, starting with a letter and at most forty long, are accepted",
+      "problem": "a person chooses the name of a tool they are about to make"
+    },
+    "discovery": {
+      "basis": "Passing Given/When/Then test, a named call and per-test production lines",
+      "contract": "skeleton/skeleton_test.mbt",
+      "hits": {
+        "skeleton/catalogue.mbt": [
+          39,
+          42,
+          48,
+          52,
+          56,
+          62,
+          69,
+          78,
+          99,
+          109,
+          114,
+          118,
+          123,
+          129,
+          130,
+          131,
+          137
+        ],
+        "skeleton/skeleton.mbt": [
+          104,
+          272,
+          273,
+          277,
+          278,
+          279,
+          280,
+          283
+        ]
+      },
+      "line": 5,
+      "production": [
+        "skeleton/catalogue.mbt",
+        "skeleton/skeleton.mbt"
+      ],
+      "suite": "moonbit",
+      "test": "skeleton/skeleton_test.mbt::a tool's name is lowercase letters, digits and single dashes"
+    },
+    "facts": "0605e129fc1b1f4c",
+    "interface": "skeleton/skeleton.mbt:271 good_name",
+    "name": "moonbit::skeleton/skeleton_test.mbt::a tool's name is lowercase letters, digits and single dashes",
+    "scope": "feature"
+  },
+  "initiator": "8d2ccb3e-41c3-4d75-9096-6f5ede99a12a",
+  "reviewer": "fecfba28-7217-4696-ae73-25675bea9039",
+  "design": "**Design: a validated tool name**\n\n**What the person is trying to do**\n\nThey want to pick a name once and have it work everywhere it ends up: the directory, the binary and the package. They don't want to learn three ecosystems' naming rules or discover a bad name halfway through scaffolding.\n\n**Reframing**\n\nThe real problem isn't \"validate a string.\" It's \"make one fact, the name, safe to reuse in several places.\" So the feature is a value type, not a check sprinkled across code. If the name can only exist once it has been validated, every later step stops checking, and a whole class of half-made tools disappears. We can't remove the choosing itself, since only the person knows what the tool is.\n\n**Essential**\n\n1. One grammar: segments of `[a-z0-9]+` joined by single `-`, first character `[a-z]`, total length 1–40.\n2. One place that turns a raw string into a `ToolName` or a list of reasons it can't be one.\n3. One place that derives each spelling (directory, binary, package) from a `ToolName`.\n\n**Interface**\n\n```\nparse(raw: string) -> ToolName | Rejection\nToolName.text            -> \"log-tail2\"   (canonical, used as given)\nToolName.directory       -> \"log-tail2\"\nToolName.binary          -> \"log-tail2\"\nToolName.package         -> per-ecosystem derivation, e.g. \"log_tail2\"\nRejection.reasons        -> list of {rule, position, message}\nRejection.suggestion     -> optional nearest valid name, never applied silently\n```\n\nThe small interface hides:\n\n- the regular expression and length rule;\n- how each target spells the name (dash→underscore, etc.);\n- the ordering of checks.\n\nCallers never see raw strings after `parse`.\n\n**Where facts live**\n\n- The grammar lives in `parse` only.\n- Each derivation lives on `ToolName` only.\n- Documentation and error messages are generated from the same rule table, so they can't drift.\n\n**Composition**\n\n- `parse` is pure and total. It reports all violations at once, such as \"uppercase at 1; double dash at 5; 43 > 40,\" rather than making the person fix one error at a time.\n- Interactive prompts, flags and config files all call the same `parse`.\n- Other checks compose after it as separate steps: \"directory already exists,\" \"package name taken in registry.\" Those are facts about the world, not about the name, so they stay out of `ToolName`.\n\n**What must last**\n\n- The grammar is a contract. Loosening it is safe. Tightening it orphans existing tools, so any tightening needs a versioned rule and a migration path.\n- The chosen name should be recorded once in the tool's manifest, and everything else re-derived from it. Renaming then means changing one fact and re-deriving, not hunting through files.\n- `parse` has no side effects, so a failed or interrupted creation leaves nothing behind. Scaffolding starts only once a `ToolName` exists.\n\n**Example**\n\n```\nparse(\"Log--Tail\")\n  -> Rejection\n     reasons:\n       - uppercase 'L' at 1\n       - empty segment at 5 (double dash)\n     suggestion: \"log-tail\"\n\nparse(\"log-tail2\")\n  -> ToolName\n     directory: log-tail2/\n     binary:    log-tail2\n     package:   log_tail2\n```\n\n**What could disprove this design**\n\n- **A target rejects a valid name.** Some ecosystems forbid segments starting with a digit (e.g. `log-2x` → package segment `2x`), forbid reserved words (`import`, `test`), or have shorter limits. If that happens, either the grammar is too loose or derivations need to fail, which breaks \"valid name ⇒ safe everywhere.\" Test: derive every package spelling for adversarial valid names and run each target's own validator on them.\n- **Derivations collide.** For example, `a-b` and a future grammar permitting `a_b` would map to the same package. With today's grammar the mapping is injective, and that should be tested.\n- **People need case or Unicode in display names.** That argues for a separate display label, not a looser `ToolName`.\n- **Suggestions mislead.** If people accept suggestions they didn't mean, drop the suggestions and keep only the reasons."
+}
