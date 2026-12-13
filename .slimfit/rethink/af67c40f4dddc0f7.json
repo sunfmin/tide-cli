@@ -1,0 +1,46 @@
+{
+  "after": ".slimfit/rethink/307331d32125ffb4.json",
+  "reviewer": "583133f7-a617-473f-8a79-401b5d05911d",
+  "findings": [
+    {
+      "verdict": "keep",
+      "reference": "skeleton/upgrade.mbt:221 upgrade → plan (upgrade.mbt:236) → setup/setup.mbt:176 upgrade → apply → write (setup.mbt:226); test skeleton/skeleton_test.mbt:187",
+      "cost": "Two layers: a pure planner over a Map[String,String] that returns a Plan, and an async writer. Callers read only Plan.written and Plan.left. The planner is shared with `add` through `plan(..., adding~)`, which brings seed and moon.mod logic into the same function.",
+      "value": "This is the same plan/apply split as the blind design. Plan is plain data, so dry-run (setup.mbt:231), tests (skeleton_test.mbt:203 `applied`), and drift_test/integrate_test reuse it without touching disk. It is a deep module: callers never see the record format, the header hashes or the rename-beside step.",
+      "alternative": "Blind design: plan(dir) -> [Restore…, SetVersion]; apply. What exists takes the file map rather than a dir, which makes it purer. Its Write steps carry the full text plus a `why`, not an opcode, so apply has nothing to decide. Simpler than the blind version: there is no step vocabulary.",
+      "impact": "None. No change proposed.",
+      "verify": "Grep `@skeleton.upgrade(`: callers are setup.mbt:177, drift_test.mbt:1134, integrate_test.mbt and skeleton_test.mbt. Run skeleton_test.mbt:203-232 (`applied` then `again.written == []`).",
+      "counterexample": "None found against the split. Merging plan into apply would lose dry-run and the in-memory tests. Splitting `add` out of `plan` would duplicate the record-last and kept-file logic."
+    },
+    {
+      "verdict": "keep",
+      "reference": "upgrade.mbt:320-328: the record Write is pushed after every file and after moon.mod; setup.mbt:232-245 writes in order with write-beside then rename",
+      "cost": "Order is guaranteed only by the position in the array, and only one test pins it (`paths.last()` at skeleton_test.mbt:393, path order at :194). Nothing in the Plan type says the record is last.",
+      "value": "The record acts as a commit marker. A process killed midway leaves the old `skeleton =`, so the next run re-plans from disk and finishes the job. There is no progress file, as the blind design wanted.",
+      "alternative": "The blind design had a typed SetVersion step that is always last. What exists uses a convention, which is fewer concepts. A separate `record : Write?` field on Plan would make the order structural, at the cost of a type change (.mbti) for every caller.",
+      "impact": "Only matters on OS crash or power loss. Adding fsync is invisible to users but slower. Restructuring Plan changes the public .mbti.",
+      "verify": "Fault-inject between renames in a setup test. Check whether `@fs` offers sync. Grep for `.tide-cli-upgrade` cleanup.",
+      "counterexample": "Process kill: safe. Power loss: on APFS, write_text then rename has no fsync, so the record's rename can reach disk before an earlier file's data. The record would then say current while gate.sh is empty. Ordering protects against kills, not against crashes of the OS. A stray `*.tide-cli-upgrade` left by a kill is truncated on the next run but not cleaned if the plan changes."
+    },
+    {
+      "verdict": "ask-user",
+      "reference": "upgrade.mbt:123 rerecorded and upgrade.mbt:39 entry: line-wise splice of `skeleton` and `capabilities` values, remark and spacing kept; tests skeleton_test.mbt:187, :215, :235, :325",
+      "cost": "A hand-written TOML-ish line lexer (quotes, escapes, UTF-16 widths, remarks) of about 80 lines. Readers must trust that it agrees with what moon/TOML would parse.",
+      "value": "It splices instead of re-serialising, which is the blind design's core rule. Notes, comments, `skeleton=N\\t# note` spacing and the tool's own list spelling (`['db']`) survive byte for byte. An unchanged record is not written at all, which makes runs idempotent (:228, :235, :325).",
+      "alternative": "The blind design said to refuse when the key is missing or appears more than once. What exists refuses when it is missing or unparseable (NoSkeleton, :259). With duplicates, `tool` reads the first, but `rerecorded` rewrites every line whose key is `skeleton`.",
+      "impact": "Changing this means picking between rewriting only the first top-level occurrence or refusing duplicates. Either is a new fault or new behaviour visible to users with such records.",
+      "verify": "Add a test with the record `name = \"plans\"\\nskeleton = 0\\n[history]\\nskeleton = 0 # mine\\n` and assert the second line is unchanged, or that upgrade refuses.",
+      "counterexample": "A person writes a TOML table in their notes, `[history]\\nskeleton = 3  # what I started on`. upgrade rewrites that line too, which violates 'notes stay as they wrote them'. Commented lines (`# skeleton = 3`) are safe because the key compare trims to `# skeleton`. A multi-line string in the record that contains `skeleton = …` would also be rewritten."
+    },
+    {
+      "verdict": "keep",
+      "reference": "upgrade.mbt:254-288 status(...) states Missing / Outdated / Edited / Owned; Plan.left (upgrade.mbt:17)",
+      "cost": "Four states plus the Left{why,fix,integrate} type, compared with the blind design's single 'write if missing'. Header hashes are carried by every skeleton file.",
+      "value": "It fixes the blind design's first predicted counterexample: versions that change the contents of existing files. An untouched file with a holding hash is rewritten (help package, :336). An edited file, or one whose header was removed, is left and reported with a fix. Without this, upgrade would either never deliver new contents or overwrite the person's edits.",
+      "alternative": "The blind 'restore missing only' design is simpler but under-delivers. What exists keeps convergence (no per-version migration chain) while still handling changed contents. The extra concept is earned.",
+      "impact": "An opt-out for deleted files would be a new record field or convention, visible to users.",
+      "verify": "Run skeleton_test.mbt:336 (Outdated rewritten) and integrate_test.mbt (Edited/Owned left). Check whether any test covers a file deleted on purpose.",
+      "counterexample": "Deleting on purpose: a person who deletes a skeleton file gets it restored as Missing (:190-194). The blind design flagged this too. Neither has an opt-out, so the only way to keep it deleted is to keep it as an Owned stub."
+    }
+  ]
+}
