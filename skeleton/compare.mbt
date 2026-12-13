@@ -73,7 +73,7 @@ pub fn capability_of(name : String, path : String) -> String? {
     .find_first(f => f.0.replace_all(old="{{name}}", new=name) == path)
   match template {
     Some((_, _, _, "")) | None => None
-    Some((_, _, _, "store")) => Some(quoted(stores).join(" or "))
+    Some((_, _, _, "store")) => Some(any_store)
     Some((_, _, _, mark)) => Some("`\{mark}`")
   }
 }

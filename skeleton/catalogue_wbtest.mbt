@@ -48,7 +48,7 @@ async test "moon.pkg embeds each capability's runtime files as the catalogue lis
     path != "moon.mod" &&
     !core.contains(path.split("/").next().unwrap_or("").to_owned())
   })
-  let catalogued = capabilities.map(c => c.files.map(f => f.0)).flatten()
+  let catalogued = capability_files().map(f => f.0)
   runtime.sort()
   catalogued.sort()
   assert_eq(runtime, catalogued)

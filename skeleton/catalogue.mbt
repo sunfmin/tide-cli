@@ -36,103 +36,73 @@ priv struct Capability {
 /// authenticates `serve`'s requests; `support`'s users are `session`'s,
 /// who answers them `operators'`.
 let capabilities : Array[Capability] = [
-  {
-    name: "db",
-    role: Store,
-    files: [
-      ("db/moon.pkg", v_db_moon_pkg),
-      ("db/db.mbt", v_db_db_mbt),
-      ("db/db_test.mbt", v_db_db_test_mbt),
-    ],
-    modules: ["moonbitstack/moonsqlite", "moonbitstack/moondb"],
-    brings: [],
-    requires: [],
-  },
-  {
-    name: "postgres",
-    role: Store,
-    files: [
-      ("postgres/moon.pkg", v_postgres_moon_pkg),
-      ("postgres/postgres.mbt", v_postgres_postgres_mbt),
-      ("postgres/postgres_test.mbt", v_postgres_postgres_test_mbt),
-    ],
-    modules: ["moonbit-community/postgres", "moonbitlang/async"],
-    brings: [],
-    requires: [],
-  },
-  {
-    name: "serve",
-    role: Other,
-    files: [
-      ("serve/moon.pkg", v_serve_moon_pkg),
-      ("serve/serve.mbt", v_serve_serve_mbt),
-      ("serve/serve_test.mbt", v_serve_serve_test_mbt),
-    ],
-    modules: [],
-    brings: [],
-    requires: [],
-  },
-  {
-    name: "stream",
-    role: Other,
-    files: [
-      ("stream/moon.pkg", v_stream_moon_pkg),
-      ("stream/stream.mbt", v_stream_stream_mbt),
-      ("stream/stream_test.mbt", v_stream_stream_test_mbt),
-    ],
-    modules: [],
-    brings: [],
-    requires: [],
-  },
-  {
-    name: "jobs",
-    role: Other,
-    files: [
-      ("jobs/moon.pkg", v_jobs_moon_pkg),
-      ("jobs/jobs.mbt", v_jobs_jobs_mbt),
-      ("jobs/jobs_wbtest.mbt", v_jobs_jobs_wbtest_mbt),
-    ],
-    modules: [],
-    brings: ["db", "stream"],
-    requires: [],
-  },
-  {
-    name: "session",
-    role: Authenticator,
-    files: [
-      ("session/moon.pkg", v_session_moon_pkg),
-      ("session/session.mbt", v_session_session_mbt),
-      ("session/session_test.mbt", v_session_session_test_mbt),
-    ],
-    modules: ["moonbitlang/x"],
-    brings: [],
-    requires: ["db", "serve"],
-  },
-  {
-    name: "operators",
-    role: Authenticator,
-    files: [
-      ("operators/moon.pkg", v_operators_moon_pkg),
-      ("operators/operators.mbt", v_operators_operators_mbt),
-      ("operators/operators_test.mbt", v_operators_operators_test_mbt),
-    ],
-    modules: ["moonbitlang/x"],
-    brings: [],
-    requires: ["db", "serve"],
-  },
-  {
-    name: "support",
-    role: Other,
-    files: [
-      ("support/moon.pkg", v_support_moon_pkg),
-      ("support/support.mbt", v_support_support_mbt),
-      ("support/support_test.mbt", v_support_support_test_mbt),
-    ],
-    modules: ["moonbitlang/x"],
-    brings: [],
-    requires: ["db", "serve", "session", "operators"],
-  },
+  capability("db", (v_db_moon_pkg, v_db_db_mbt, v_db_db_test_mbt), role=Store, modules=[
+    "moonbitstack/moonsqlite", "moonbitstack/moondb",
+  ]),
+  capability(
+    "postgres",
+    (v_postgres_moon_pkg, v_postgres_postgres_mbt, v_postgres_postgres_test_mbt),
+    role=Store,
+    modules=["moonbit-community/postgres", "moonbitlang/async"],
+  ),
+  capability(
+    "serve",
+    (v_serve_moon_pkg, v_serve_serve_mbt, v_serve_serve_test_mbt),
+  ),
+  capability(
+    "stream",
+    (v_stream_moon_pkg, v_stream_stream_mbt, v_stream_stream_test_mbt),
+  ),
+  capability(
+    "jobs",
+    (v_jobs_moon_pkg, v_jobs_jobs_mbt, v_jobs_jobs_wbtest_mbt),
+    tests="_wbtest",
+    brings=["db", "stream"],
+  ),
+  capability(
+    "session",
+    (v_session_moon_pkg, v_session_session_mbt, v_session_session_test_mbt),
+    role=Authenticator,
+    modules=["moonbitlang/x"],
+    requires=["db", "serve"],
+  ),
+  capability(
+    "operators",
+    (
+      v_operators_moon_pkg, v_operators_operators_mbt, v_operators_operators_test_mbt,
+    ),
+    role=Authenticator,
+    modules=["moonbitlang/x"],
+    requires=["db", "serve"],
+  ),
+  capability(
+    "support",
+    (v_support_moon_pkg, v_support_support_mbt, v_support_support_test_mbt),
+    modules=["moonbitlang/x"],
+    requires=["db", "serve", "session", "operators"],
+  ),
 ]
+
+///|
+/// The capability `name`, its runtime the package `<name>/`: its
+/// `moon.pkg`, its `<name>.mbt` and its tests, `<name><tests>.mbt`, holding
+/// `runtime`'s three in that order.
+fn capability(
+  name : String,
+  runtime : (String, String, String),
+  role~ : Role = Other,
+  tests~ : String = "_test",
+  modules~ : Array[String] = [],
+  brings~ : Array[String] = [],
+  requires~ : Array[String] = [],
+) -> Capability {
+  let files = [
+    ("\{name}/moon.pkg", runtime.0),
+    ("\{name}/\{name}.mbt", runtime.1),
+    ("\{name}/\{name}\{tests}.mbt", runtime.2),
+  ]
+  { name, role, files, modules, brings, requires, }
+}
 
 ///|
 /// The stores: a tool chooses one.
@@ -142,6 +112,10 @@ let stores : Array[String] = named(capabilities, Store)
 /// The capabilities that authenticate a caller: a tool chooses either or
 /// both.
 let authenticators : Array[String] = named(capabilities, Authenticator)
+
+///|
+/// The stores, as a sentence names any of them.
+let any_store : String = quoted(stores).join(" or ")
 
 ///|
 /// The names of the capabilities of `catalogue` whose role is `role`.
@@ -219,7 +193,7 @@ pub fn catalogue_constants() -> Array[(String, String)] {
   }
   [
     ("CAPABILITIES", added()),
-    ("STORES", quoted(stores).join(" or ")),
+    ("STORES", any_store),
     ("BRINGS", ties(capabilities, one="brings", many="bring", c => c.brings)),
     ("REQUIRES", requirements(capabilities)),
     (
