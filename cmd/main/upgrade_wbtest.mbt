@@ -576,7 +576,12 @@ async test "tide-cli add marks the entry the tool took over as needing integrati
   // Without --strict: written as before, the entry left, exit 0.
   let answer = answered(["add", "jobs", "--dir", dir])
   assert_eq(Json::object(answer), Json::object(dry))
-  assert_eq(listed(answer, "written").length(), 19)
+  // Its runtime and db's, which it brings, with store/, which db brings.
+  let written = listed(answer, "written")
+  assert_eq(written.length(), 22)
+  for path in ["store/moon.pkg", "store/store.mbt", "store/contract.mbt"] {
+    assert_true(written.iter().any(w => w.0 == "\{dir}/\{path}"), msg=path)
+  }
   let _ = integration_fix(answer)
   assert_eq(
     @fs.read_text("\{dir}/cmd/main/main.mbt"),
