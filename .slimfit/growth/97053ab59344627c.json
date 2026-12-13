@@ -1,0 +1,10 @@
+{
+  "tree": "fbb21d94086f756df308e09c68738b5d91657616+d1fba762150c532c",
+  "lines": 533,
+  "serves": "tide-cli#90",
+  "considered": "a derive (tag fixed at $tag, None left out, unknown keys accepted: ADR 0024); generating from core's .mbti (build cycle, no key unlike its field); keeping the hand-written Request impls and parsers, which this deletes from the skeleton's core/json.mbt and cmd/main/main.mbt templates (templates are not source lines, so the net counts the generator alone)",
+  "reviewer": "codex:01a26f8c-2604-7303-95a3-ad93d016d26b:default",
+  "author": "claude-code:f1ac1850-3db5-50cb-bb59-b782d1cdff25:opus",
+  "cut": "In help/request.mbt, derive each command and verb case once and reuse its field lists for the enum and both codecs, use one renderer for all match arms, route argv JSON through tagged, and share the lookup that tracks consumed keys across Fields::need, Fields::or and Fields::optional. In skeleton/templates/core/json.mbt.tmpl, replace optional_json with @help.nullable and delete the duplicate encoder. Regenerate skeleton/templates/core/request.mbt.tmpl and rules/verbs/request.mbt with the shared renderer.",
+  "answer": "made every cut: one list of cases (Case::variant, tags, json) for the enum and both codecs, arm() the one renderer (tagged_arm deleted), Help::request builds through tagged, Fields::take the one consumed-key lookup, optional_json deleted for @help.nullable; both generated files written again. What remains is the generator, its runtime reader and the example's generated file and tests."
+}
