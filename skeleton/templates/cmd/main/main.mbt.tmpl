@@ -72,11 +72,13 @@ impl @help.Command for Command with fn help(self) {
             "since",
             help="A cursor `{{name}}` answered; opaque. Every change kept when not given.",
             value_name="CURSOR",
+            field=Optional(Text),
           ),
 {{#stream}}
           @help.Arg::flag(
             "follow",
             help="Print each change as its write commits, until the reader closes it.",
+            field=Switch,
           ),
 {{/stream}}
         ],
@@ -129,6 +131,7 @@ impl @help.Command for Command with fn help(self) {
             help="How many steps.",
             value_name="N",
             default="3",
+            field=Whole,
           ),
           @help.Arg::flag("wait", help="Wait for the job's answer."),
           @help.Arg::option(
@@ -156,16 +159,20 @@ impl @help.Command for Command with fn help(self) {
             ("cancel", "Cancel it."),
             ("resume", "Queue a lost job again."),
             ("run", "Run it, here: the runner."),
-          ]),
+          ], own=["run"]),
           @help.Arg::positional(
             "id",
             help="The job's id; `list` takes none, `run` takes the oldest queued without one.",
             required=false,
+            field=Text,
+            verbs=["show", "wait", "follow", "cancel", "resume"],
           ),
           @help.Arg::option(
             "timeout",
             help="For `wait`, how long to wait at most.",
             value_name="SECONDS",
+            field=Optional(Whole),
+            verbs=["wait"],
           ),
         ],
         stream=true,
@@ -201,15 +208,21 @@ impl @help.Command for Command with fn help(self) {
             "refresh",
             help="For `refresh` and `logout`, the refresh token.",
             value_name="TOKEN",
+            field=Text,
+            verbs=["refresh", "logout"],
           ),
           @help.Arg::option(
             "user",
             help="For `revoke`, the user's id.",
             value_name="ID",
+            field=Text,
+            verbs=["revoke"],
           ),
           @help.Arg::flag(
             "dry-run",
             help="For `logout` and `revoke`, answer what it would end, and end nothing.",
+            field=Switch,
+            verbs=["logout", "revoke"],
           ),
         ],
       )
@@ -236,6 +249,8 @@ impl @help.Command for Command with fn help(self) {
             "operator",
             help="For `issue` and `revoke`, the person's name.",
             value_name="NAME",
+            field=Text,
+            verbs=["issue", "revoke"],
           ),
           @help.Arg::option(
             "role",
@@ -244,29 +259,42 @@ impl @help.Command for Command with fn help(self) {
             values=@core.Role::all().map(role => {
               (@help.Table::code(role), @help.Table::help(role))
             }),
+            field=Code("Role"),
+            verbs=["issue"],
           ),
           @help.Arg::option(
             "contact",
             help="For `issue`, how to reach the person: personal, masked unless revealed.",
             value_name="TEXT",
+            default="",
+            field=Text,
+            verbs=["issue"],
           ),
           @help.Arg::option(
             "credential",
             help="For `revoke`, the one credential to end.",
             value_name="ID",
+            field=Optional(Text),
+            verbs=["revoke"],
           ),
           @help.Arg::option(
             "confirm",
             help="For `revoke`, the plan to run, as its plan answered it.",
             value_name="PLAN-ID",
+            field=Optional(Text),
+            verbs=["revoke"],
           ),
           @help.Arg::flag(
             "reveal",
             help="For `list`, each contact whole: an admin's, and audited.",
+            field=Switch,
+            verbs=["list"],
           ),
           @help.Arg::flag(
             "dry-run",
             help="For `issue`, answer what it would issue, and issue nothing.",
+            field=Switch,
+            verbs=["issue"],
           ),
         ],
       )
@@ -297,47 +325,65 @@ impl @help.Command for Command with fn help(self) {
             ("close", "Close a ticket."),
           ]),
           @help.Arg::option(
+            "ticket",
+            help="For `show`, `attachment`, `reply` and `close`, the ticket's id.",
+            value_name="ID",
+            field=Text,
+            verbs=["show", "attachment", "reply", "close"],
+          ),
+          @help.Arg::option(
             "text",
             help="For `feedback` and `reply`, what it says.",
             value_name="TEXT",
+            field=Text,
+            verbs=["feedback", "reply"],
           ),
           @help.Arg::option(
             "screenshot",
             help="For `feedback`, a screenshot to attach.",
             value_name="FILE",
+            field=Optional(Text),
+            verbs=["feedback"],
           ),
           @help.Arg::option(
             "diagnostics",
             help="For `feedback`, a diagnostics file to attach.",
             value_name="FILE",
+            field=Optional(Text),
+            verbs=["feedback"],
           ),
           @help.Arg::option(
             "message",
             help="For `read`, the message's id.",
             value_name="ID",
-          ),
-          @help.Arg::option(
-            "ticket",
-            help="For `show`, `attachment`, `reply` and `close`, the ticket's id.",
-            value_name="ID",
+            field=Text,
+            verbs=["read"],
           ),
           @help.Arg::option(
             "attachment",
             help="For `attachment`, which: `screenshot` or `diagnostics`.",
             value_name="NAME",
+            field=Text,
+            verbs=["attachment"],
           ),
           @help.Arg::option(
             "confirm",
             help="For `reply`, the plan to run, as its plan answered it.",
             value_name="PLAN-ID",
+            field=Optional(Text),
+            verbs=["reply"],
           ),
           @help.Arg::flag(
             "reveal",
             help="For `tickets`, `show` and `attachment`, what the user wrote whole: an admin's, and audited.",
+            field=Switch,
+            verbs=["tickets", "show", "attachment"],
           ),
           @help.Arg::flag(
             "dry-run",
             help="For `close`, answer what it would close, and close nothing.",
+            field=Switch,
+            verbs=["close"],
           ),
         ],
       )
@@ -365,6 +411,7 @@ impl @help.Command for Command with fn help(self) {
             default="127.0.0.1:7878",
           ),
         ],
+        request=false,
       )
 {{/serve}}
     Help =>
@@ -379,6 +426,7 @@ impl @help.Command for Command with fn help(self) {
             required=false,
           ),
         ],
+        request=false,
       )
   }
 }
