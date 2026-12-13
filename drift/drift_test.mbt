@@ -312,7 +312,7 @@ test "the release: no release script, no [cut], and no release dry in the gate" 
 ///|
 test "no doctor command names the tool's commands as its fix's files" {
   let files = fresh()
-  for path in ["cmd/main/main.mbt", "core/json.mbt"] {
+  for path in ["cmd/main/main.mbt", "core/request.mbt"] {
     own(files, path, text => {
       text.replace_all(old="\"doctor\"", new="\"status\"")
     })

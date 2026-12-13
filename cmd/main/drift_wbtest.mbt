@@ -234,7 +234,7 @@ async test "tide-cli doctor finds no doctor command" {
   let root = scratch()
   defer @async.protect_from_cancel(() => remove_scratch(root))
   let dir = fresh(root)
-  for path in ["cmd/main/main.mbt", "core/json.mbt"] {
+  for path in ["cmd/main/main.mbt", "core/request.mbt"] {
     own(dir, path, text => text.replace_all(old="\"doctor\"", new="\"status\""))
   }
   let answer = found(doctor(dir))
