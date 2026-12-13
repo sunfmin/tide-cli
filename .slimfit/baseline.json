@@ -60,6 +60,14 @@
       "commits_90d": 35,
       "commits_total": 35,
       "reason": "Deep enough, read again at f541911: manual, skill, topics and rust_named hide how each topic is assembled from agent-cli's text at the pinned rev and tide-cli's own, and every command's help; the file is mostly the manual's prose, so its churn is the text of commands and topics as they change (new, add, moon, doctor), not its shape, and a topic's text belongs here once"
+    },
+    {
+      "suite": "moonbit",
+      "file": "setup/setup.mbt",
+      "prod_lines": 196,
+      "commits_90d": 8,
+      "commits_total": 8,
+      "reason": "Deep enough, read after tide-cli#94 deepened it: new, upgrade, add, scan and moon, with Answer, are the whole of tide-cli's effects (reading the tool, writing beside then moving over, the programs new runs, git and slimfit doctor), each a thin shell over skeleton's and drift's pure plans, and cmd/main calls nothing else; setup_test.mbt asserts through them in-process"
     }
   ],
   "kept_spans": [
