@@ -31,14 +31,6 @@
     },
     {
       "suite": "moonbit",
-      "file": "rules/rules.mbt",
-      "prod_lines": 245,
-      "commits_90d": 15,
-      "commits_total": 15,
-      "reason": "Deep enough: manual, skill and topics hide how a topic is assembled from agent-cli's common part and its MoonBit form, links renamed. Most of the file is the commands' help, whose one home is beside Command; its churn is that text changing with each command and capability, as the rules ask (help changes in the commit of its command). Moving the text to files of its own would move lines, not deepen the module"
-    },
-    {
-      "suite": "moonbit",
       "file": "postgres/postgres.mbt",
       "prod_lines": 550,
       "commits_90d": 7,
@@ -47,19 +39,35 @@
     },
     {
       "suite": "moonbit",
-      "file": "drift/drift.mbt",
-      "prod_lines": 521,
-      "commits_90d": 7,
-      "commits_total": 7,
-      "reason": "Deep enough: four functions (findings over a tool's files and agent-cli's newest commit, doctor, next, is_tide_cli) and the Rule table hide reading the skeleton's headers, gate.sh's steps, the release, binaries, documents and the agent-cli pin; drift_test reaches it only through them. Its churn is each skeleton or capability landing adding the rule that reads it (release, scripts/moon-path, add db): the one home of what doctor reads. Splitting the rules into files would move lines, not deepen it."
-    },
-    {
-      "suite": "moonbit",
       "file": "skeleton/upgrade.mbt",
       "prod_lines": 246,
       "commits_90d": 11,
       "commits_total": 11,
       "reason": "Deep enough: upgrade and add, each a tool's files in and a Plan of writes and lefts or every Fault out, hide reading the record, the headers' hashes, which capabilities are chosen and what each needs, and one write per file with its why; skeleton_test and cmd/main's tests reach it only through them. Its churn is each capability's landing (serve, stream, jobs, session, operators, support, db, postgres) adding its refusals and modules: the one home of how a tool moves to this skeleton."
+    },
+    {
+      "suite": "moonbit",
+      "file": "drift/drift.mbt",
+      "prod_lines": 655,
+      "commits_90d": 21,
+      "commits_total": 21,
+      "reason": "Deep enough, read again at f541911: scan, findings, doctor, next and missing (with Rule, Finding, Scan, Slimfit) hide every rule's reading of a tool's files, the shell parsing of gate.sh and [idle] (shell.mbt) and slimfit's judgement (slimfit.mbt); drift_test.mbt asserts only through them (scan 15, next 17, findings 7). Its churn is rules added one at a time (#77's slimfit, the toolchain, the release), each a function of its own behind scan, which no split would make cheaper to change"
+    },
+    {
+      "suite": "moonbit",
+      "file": "rules/rules.mbt",
+      "prod_lines": 296,
+      "commits_90d": 35,
+      "commits_total": 35,
+      "reason": "Deep enough, read again at f541911: manual, skill, topics and rust_named hide how each topic is assembled from agent-cli's text at the pinned rev and tide-cli's own, and every command's help; the file is mostly the manual's prose, so its churn is the text of commands and topics as they change (new, add, moon, doctor), not its shape, and a topic's text belongs here once"
+    },
+    {
+      "suite": "moonbit",
+      "file": "setup/setup.mbt",
+      "prod_lines": 196,
+      "commits_90d": 8,
+      "commits_total": 8,
+      "reason": "Deep enough, read after tide-cli#94 deepened it: new, upgrade, add, scan and moon, with Answer, are the whole of tide-cli's effects (reading the tool, writing beside then moving over, the programs new runs, git and slimfit doctor), each a thin shell over skeleton's and drift's pure plans, and cmd/main calls nothing else; setup_test.mbt asserts through them in-process"
     }
   ],
   "kept_spans": [
@@ -110,14 +118,38 @@
       "end": 300,
       "hash": "4bd3e384d67f839c",
       "reason": "sim's main, a binary run by scripts/sim under truefit sim; simulate, which it prints, is asserted by sim_wbtest, so a fast test could only run main"
+    },
+    {
+      "suite": "moonbit",
+      "file": "setup/setup.mbt",
+      "start": 50,
+      "end": 126,
+      "hash": "783dc7c83336bb13",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt's \"tide-cli new sets a tool up, the fits' records made, its gate running slimfit check\" (dry run, written files, the programs new runs and their findings) and \"tide-cli new refuses each fault at once, writing nothing\" (bad_name, not_empty, not_a_directory and the refusal's JSON)"
+    },
+    {
+      "suite": "moonbit",
+      "file": "cmd/main/main.mbt",
+      "start": 5,
+      "end": 106,
+      "hash": "1f86bd4c3ad1cdbd",
+      "reason": "the binary's main and its command handlers run only in the built program: cmd/main/main_wbtest.mbt (help, --help, help all, help <topic>, new, its refusals), upgrade_wbtest.mbt (upgrade, add and their refusals), drift_wbtest.mbt (doctor, next, --strict) and toolchain_wbtest.mbt (moon) spawn it and assert each answer and exit code"
+    },
+    {
+      "suite": "moonbit",
+      "file": "setup/moon.mbt",
+      "start": 10,
+      "end": 31,
+      "hash": "6a93de40e823ee69",
+      "reason": "run through the built program by cmd/main/toolchain_wbtest.mbt's \"tide-cli moon resolves the toolchain as scripts/moon-path does, outside any repository, and answers it\": it runs the real scripts/moon-path in sh against a stand-in channel and asserts the answered pair, home, reuse and the refusal; in-process it would need the same sh and channel"
     }
   ],
   "kept_levels": [
     {
       "suite": "moonbit",
       "metric": "uncovered_lines",
-      "level": 346.0,
-      "reason": "The rise is the capabilities' runtimes, doctor, upgrade and add: 1416 to 6071 source lines, recorded in one step when the baseline was ratcheted at c316d5699d9c. The share uncovered fell meanwhile, 159 of 462 lines to 346 of 2184, and the count itself from 524. 164 of the 346 are kept spans that tests run through the built program; the rest are mostly single lines, the failure branches of hosts, sockets and Postgres"
+      "level": 381.0,
+      "reason": "the rise (309 to 383) came with tide-cli#77 (slimfit's setup read through slimfit doctor and git) and #79 (tide-cli moon, which runs scripts/moon-path in sh); #94 has since tested setup in-process, down to 342 at f541911. What stays is code that runs only in the built program or against real host programs (cmd/main/main.mbt, new's programs, tide-cli moon), each span kept with the binary test that asserts it (tide-cli#85 tasks 1, 2, 4)"
     }
   ],
   "measured": {

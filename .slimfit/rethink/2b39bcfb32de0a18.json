@@ -1,0 +1,46 @@
+{
+  "after": ".slimfit/rethink/01728303f6619d7b.json",
+  "reviewer": "fecfba28-7217-4696-ae73-25675bea9039",
+  "findings": [
+    {
+      "verdict": "keep",
+      "reference": "skeleton/skeleton.mbt:271 good_name, called from setup/setup.mbt:91 (`new`) and skeleton/upgrade.mbt:196 (`upgrade`, which reads the name back from the record)",
+      "cost": "Someone reading it has to understand a Bool predicate with an 18-line loop. Each of the two callers repeats the same step: if the name fails, push Fault::new(BadName, ...). Afterwards the name is passed on as a plain String, so `files`, `findings` and `filled` all trust that a check happened somewhere earlier.",
+      "value": "It's the only place the grammar lives. Both entry points use it: `new` checks the name the person typed, and `upgrade` checks the name in the record file, which may have been edited by hand. Both callers collect all faults before returning (the bad name together with not_empty, no_skeleton and so on), so a person sees every problem at once. That's the composition my blind design wanted.",
+      "alternative": "My blind design used a ToolName value type that can only be built by parse(). Here, a Bool plus a String does the same job with two callers, and those two callers are already the only ways in. A newtype would add one concept, conversions at each `name~` site, and .mbti churn, and it would protect against no caller that exists today.",
+      "impact": "None if kept.",
+      "verify": "Grep `good_name` and `files(` across the repo. If a new caller of `files`/`filled` appears that isn't preceded by good_name, revisit the newtype.",
+      "counterexample": "Searched for a third path that builds files without good_name. `filled`/`files(name)` are reached only after one of the two checks. A future command that calls @skeleton.files directly would skip the check, and only a newtype would prevent that. No such caller exists."
+    },
+    {
+      "verdict": "keep",
+      "reference": "skeleton/skeleton.mbt:137 and skeleton/upgrade.mbt:297: `name.to_upper().replace_all(old=\"-\", new=\"_\")`. help/request.mbt:32 does dash→underscore for fields",
+      "cost": "The tool name's environment-variable spelling (`{{NAME}}` → `MY_TOOL_REQUEST`) is derived in two places. If one of them changes, the fix hint `upgrade` prints would name a different variable from the one the generated tool reads.",
+      "value": "The duplication means each function reads on its own without a jump. That's small value.",
+      "alternative": "My blind design put each derived spelling on the name in one place. The existing code derives the directory, module and binary spellings by verbatim substitution of `{{name}}` in one place (`filled`). Only the env prefix is computed twice. A private `fn env_prefix(name)` in skeleton would give it one home without adding any public interface.",
+      "impact": "Internal only. No user-visible change and nothing in .mbti changes.",
+      "verify": "Grep `to_upper().replace_all` in skeleton/. After extracting the function, the upgrade test that asserts the `_REQUEST=write` fix text should still pass.",
+      "counterexample": "I looked for a third derivation, such as a package identifier with underscores. None exists. The name is used verbatim as the module path (`\"sunfmin/tide-cli/` → `\"\\{name}/`), so for paths my design's `package → log_tail2` derivation isn't needed in MoonBit."
+    },
+    {
+      "verdict": "ask-user",
+      "reference": "skeleton/skeleton.mbt:340 (explanation) and :396 (hint), plus the doc comment at :268",
+      "cost": "The grammar's prose appears three times next to the code that enforces it. Only MAX_NAME comes from one source (`{const:MAX_NAME}` via rules.mbt:246 max_name, and `\\{MAX_NAME}`). If the rule ever changes, say to forbid digit-led segments, the code and two sentences all have to change together. Nothing checks that they agree.",
+      "value": "The hint is written for the person who typed the name ('such as `plans`'). The explanation goes in the manual. They're meant for different readers, and the test pins the code against the same sentence (skeleton_test.mbt:4).",
+      "alternative": "My blind design generated the messages from a rule table. That costs more than the drift risk here: the rule has five clauses that change together and has stayed stable. My design's per-violation reasons ('uppercase at 1') aren't implemented. BadName says only that the name is wrong and restates the whole rule. That's a user-visible difference, but the full rule is short enough that a person can find their own mistake.",
+      "impact": "If a dashed or digit-segment name failed in moon's module or package rules, people would hit it after `new` had already written the files and run git init. The promise that a valid name is safe everywhere would then be broken. Tightening the rule would also change which names are accepted and could invalidate existing tools' records on `upgrade` (upgrade.mbt:196).",
+      "verify": "Run `./slow.sh` with an added case `made(root, name=\"my-tool-2x\")` followed by `tool_gate`. Separately, run `tide-cli new a-1 --dir <tmp>` then `./gate.sh` inside the generated tool.",
+      "counterexample": "The other direction: is anything accepted that a target rejects? `a-1`, `x-2y` and `my-tool` all pass good_name. The slow gate (cmd/main/slow_wbtest.mbt:68,76) only builds `plans` and the default `x`. No dashed name or digit-led segment is ever built end to end as a module path, package path or `{{NAME}}` env prefix (`A_1`)."
+    },
+    {
+      "verdict": "keep",
+      "reference": "skeleton/skeleton_test.mbt:5 'a tool's name is lowercase letters, digits and single dashes'",
+      "cost": "One table-driven test covering 13 cases.",
+      "value": "It covers every boundary of the rule: empty, 40 vs 41 characters, uppercase, leading digit, leading or trailing dash, double dash, underscore, non-ASCII. Deleting it would lose the only executable statement of the accepted grammar.",
+      "alternative": "Same as my blind design's grammar. Nothing to remove.",
+      "impact": "Adding `a-1` to the accepted list changes no behaviour.",
+      "verify": "Add \"a-1\" to the accepted list and run `./gate.sh`.",
+      "counterexample": "Missing case: a digit right after a dash (`a-1`) and a digit-only segment are accepted by the code, but the test doesn't pin either. A change to the code could silently forbid them."
+    }
+  ]
+}
