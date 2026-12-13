@@ -35,7 +35,7 @@ test "a refusal exits with its code, an answer 0" {
 
 ///|
 /// A variant with an optional field, its JSON written as `Request` and
-/// `Answer` write theirs: by `@core.optional_json` and
+/// `Answer` write theirs: by `@help.nullable` and
 /// `@core.optional_from`.
 #derive(Eq, Debug)
 enum Shape {
@@ -46,7 +46,7 @@ enum Shape {
 impl ToJson for Shape with fn to_json(self) {
   match self {
     Add(text~, id~) =>
-      { "text": ToJson::to_json(text), "id": @core.optional_json(id) }
+      { "text": ToJson::to_json(text), "id": @help.nullable(id) }
   }
 }
 

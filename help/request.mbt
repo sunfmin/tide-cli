@@ -175,7 +175,7 @@ fn applied(name : String, inner : String) -> String {
 
 ///|
 /// One `match` arm: `pattern => body`, the body on the next line when the
-/// whole does not fit in 80 columns, as `moon fmt` writes it.
+/// whole does not fit in 80 columns.
 fn arm(pattern : String, body : String) -> String {
   let line = "    \{pattern} => \{body}"
   if line.length() <= 80 {
@@ -183,6 +183,82 @@ fn arm(pattern : String, body : String) -> String {
   } else {
     "    \{pattern} =>\n      \{body}\n"
   }
+}
+
+///|
+/// One case of the `Request`: a command without verbs, or one verb of a
+/// command; its own fields (the verb's), those beside every verb (or the
+/// command's), and all it takes, in the order declared.
+priv struct Case {
+  command : String
+  verb : String?
+  own : Array[Arg]
+  common : Array[Arg]
+  all : Array[Arg]
+}
+
+///|
+/// Every case of `shapes`, in order.
+fn cases(shapes : Array[Shape]) -> Array[Case] {
+  let cases = []
+  for shape in shapes {
+    let common = shape.args.filter(arg => arg.verbs.is_empty())
+    if shape.verbs.is_empty() {
+      cases.push({
+        command: shape.name,
+        verb: None,
+        own: [],
+        common,
+        all: common,
+      })
+    }
+    for v in shape.verbs {
+      cases.push({
+        command: shape.name,
+        verb: Some(v.0),
+        own: shape.args.filter(arg => arg.verbs.contains(v.0)),
+        common,
+        all: fields_of(shape.args, Some(v.0)),
+      })
+    }
+  }
+  cases
+}
+
+///|
+/// The case's variant, `Command(Verb(<own>), <common>)`, each list of fields
+/// written by `each`: a pattern binding them, or a value reading them.
+fn Case::variant(self : Case, each : (Array[Arg]) -> String) -> String {
+  let common = each(self.common)
+  match self.verb {
+    None => applied(pascal(self.command), common)
+    Some(v) => {
+      let verb = applied(pascal(v), each(self.own))
+      let inner = if common == "" { verb } else { "\{verb}, \{common}" }
+      applied(pascal(self.command), inner)
+    }
+  }
+}
+
+///|
+/// The case's tags as a `match` scrutinee's pattern:
+/// `("note", Some("add"))`.
+fn Case::tags(self : Case) -> String {
+  let verb = match self.verb {
+    Some(v) => "Some(\{snake(v).escape()})"
+    None => "None"
+  }
+  "(\{snake(self.command).escape()}, \{verb})"
+}
+
+///|
+/// The case written as JSON, by [tagged].
+fn Case::json(self : Case) -> String {
+  let verb = match self.verb {
+    Some(v) => ", verb=\{snake(v).escape()}"
+    None => ""
+  }
+  "@help.tagged(\{snake(self.command).escape()}, [\{written(self.all).join(", ")}]\{verb})"
 }
 
 ///|
@@ -195,6 +271,7 @@ fn arm(pattern : String, body : String) -> String {
 /// line says it is generated, and that `rewrite` writes it again.
 pub fn[C] Help::request_source(self : Help[C], rewrite~ : String) -> String {
   let shapes = self.shapes()
+  let cases = cases(shapes)
   let out = StringBuilder()
   out.write_string(
     "// Generated from the manual by `\{rewrite}`: never edit it by hand.\n\n",
@@ -204,13 +281,11 @@ pub fn[C] Help::request_source(self : Help[C], rewrite~ : String) -> String {
   )
   for shape in shapes {
     out.write_string("  /// `\{shape.name}`, as `--help` says.\n")
-    let common = fields_of(shape.args, None).filter(arg => arg.verbs.is_empty())
-    let inner = if shape.verbs.is_empty() {
-      declared(shape.args)
-    } else if common.is_empty() {
-      "\{pascal(shape.name)}Verb"
-    } else {
-      "\{pascal(shape.name)}Verb, \{declared(common)}"
+    let common = declared(shape.args.filter(arg => arg.verbs.is_empty()))
+    let inner = match (shape.verbs.is_empty(), common) {
+      (true, _) => common
+      (false, "") => "\{pascal(shape.name)}Verb"
+      (false, _) => "\{pascal(shape.name)}Verb, \{common}"
     }
     out.write_string("  \{applied(pascal(shape.name), inner)}\n")
   }
@@ -222,121 +297,30 @@ pub fn[C] Help::request_source(self : Help[C], rewrite~ : String) -> String {
     out.write_string(
       "\n///|\n/// The verbs of `\{shape.name}`.\n#derive(Eq, Debug)\npub(all) enum \{pascal(shape.name)}Verb {\n",
     )
-    for v in shape.verbs {
-      out.write_string(doc("`\{shape.name} \{v.0}`: \{v.1}", "  "))
-      let own = shape.args.filter(arg => arg.verbs.contains(v.0))
-      out.write_string("  \{applied(pascal(v.0), declared(own))}\n")
+    for case in cases {
+      guard case.command == shape.name && case.verb is Some(v) else { continue }
+      let help = shape.verbs.iter().find_first(x => x.0 == v).map(x => x.1)
+      out.write_string(doc("`\{shape.name} \{v}`: \{help.unwrap_or("")}", "  "))
+      out.write_string("  \{applied(pascal(v), declared(case.own))}\n")
     }
     out.write_string("}\n")
   }
-  // ToJson
   out.write_string(
     "\n///|\n/// The request as JSON: its command under `command`, its verb under `verb`,\n/// its fields beside them, an optional field `null` when `None`.\npub impl ToJson for Request with fn to_json(self) {\n  match self {\n",
   )
-  for shape in shapes {
-    let variant = pascal(shape.name)
-    let command = shape.name.escape()
-    if shape.verbs.is_empty() {
-      out.write_string(
-        tagged_arm(
-          applied(variant, bound(shape.args)),
-          command,
-          None,
-          written(shape.args),
-        ),
-      )
-      continue
-    }
-    let common = shape.args.filter(arg => arg.verbs.is_empty())
-    for v in shape.verbs {
-      let own = shape.args.filter(arg => arg.verbs.contains(v.0))
-      let verb_pattern = applied(pascal(v.0), bound(own))
-      let pattern = if common.is_empty() {
-        applied(variant, verb_pattern)
-      } else {
-        applied(variant, "\{verb_pattern}, \{bound(common)}")
-      }
-      out.write_string(
-        tagged_arm(
-          pattern,
-          command,
-          Some(snake(v.0).escape()),
-          written(fields_of(shape.args, Some(v.0))),
-        ),
-      )
-    }
+  for case in cases {
+    out.write_string(arm(case.variant(bound), case.json()))
   }
-  out.write_string("  }\n}\n")
-  // FromJson
   out.write_string(
-    "\n///|\n/// The request `json` holds, every key known: what [ToJson] writes, an\n/// optional field or a flag also left out.\npub impl @json.FromJson for Request with fn from_json(json, path) {\n  let fields = @help.Fields::new(json, path)\n  let request : Request = match (fields.command(), fields.verb()) {\n",
+    "  }\n}\n\n///|\n/// The request `json` holds, every key known: what [ToJson] writes, an\n/// optional field or a flag also left out.\npub impl @json.FromJson for Request with fn from_json(json, path) {\n  let fields = @help.Fields::new(json, path)\n  let request : Request = match (fields.command(), fields.verb()) {\n",
   )
-  for shape in shapes {
-    let variant = pascal(shape.name)
-    let command = shape.name.escape()
-    if shape.verbs.is_empty() {
-      out.write_string(
-        arm("(\{command}, None)", applied(variant, read(shape.args))),
-      )
-      continue
-    }
-    let common = shape.args.filter(arg => arg.verbs.is_empty())
-    for v in shape.verbs {
-      let own = shape.args.filter(arg => arg.verbs.contains(v.0))
-      let verb_value = applied(pascal(v.0), read(own))
-      let body = if common.is_empty() {
-        applied(variant, verb_value)
-      } else {
-        applied(variant, "\{verb_value}, \{read(common)}")
-      }
-      out.write_string(arm("(\{command}, Some(\{snake(v.0).escape()}))", body))
-    }
+  for case in cases {
+    out.write_string(arm(case.tags(), case.variant(read)))
   }
   out.write_string(
     "    (command, verb) => raise fields.unknown(command, verb)\n  }\n  fields.end()\n  request\n}\n",
   )
   out.to_string()
-}
-
-///|
-/// The `ToJson` arm of `pattern`: [tagged] with its command, its verb, and
-/// each of `fields`, one per line when they do not fit on one.
-fn tagged_arm(
-  pattern : String,
-  command : String,
-  verb : String?,
-  fields : Array[String],
-) -> String {
-  let verb = match verb {
-    Some(verb) => ", verb=\{verb}"
-    None => ""
-  }
-  let flat = "@help.tagged(\{command}, [\{fields.join(", ")}]\{verb})"
-  if "    \{pattern} => \{flat}".length() <= 80 {
-    return "    \{pattern} => \{flat}\n"
-  }
-  if "      \{flat}".length() <= 80 {
-    return "    \{pattern} =>\n      \{flat}\n"
-  }
-  let call = StringBuilder()
-  call.write_string(
-    "    \{pattern} =>\n      @help.tagged(\n        \{command},\n",
-  )
-  let list = "        [\{fields.join(", ")}],"
-  if list.length() <= 80 {
-    call.write_string(list + "\n")
-  } else {
-    call.write_string("        [\n")
-    for field in fields {
-      call.write_string("          \{field},\n")
-    }
-    call.write_string("        ],\n")
-  }
-  if verb != "" {
-    call.write_string("        \{verb.trim_start(chars=", ")},\n")
-  }
-  call.write_string("      )\n")
-  call.to_string()
 }
 
 ///|
@@ -418,11 +402,20 @@ pub fn[T : @json.FromJson] Fields::need(
   self : Fields,
   key : String,
 ) -> T raise @json.JsonDecodeError {
-  guard self.object.get(key) is Some(json) else {
+  guard self.take(key) is Some(json) else {
     raise self.path.error("the request names no `\{key}`")
   }
-  self.read.push(key)
   @json.from_json(json, path=self.path)
+}
+
+///|
+/// The field `key`, marked read, or `None` when the request leaves it out.
+fn Fields::take(self : Fields, key : String) -> Json? {
+  let json = self.object.get(key)
+  if json is Some(_) {
+    self.read.push(key)
+  }
+  json
 }
 
 ///|
@@ -432,12 +425,9 @@ pub fn[T : @json.FromJson] Fields::or(
   key : String,
   default : T,
 ) -> T raise @json.JsonDecodeError {
-  match self.object.get(key) {
+  match self.take(key) {
     None => default
-    Some(json) => {
-      self.read.push(key)
-      @json.from_json(json, path=self.path)
-    }
+    Some(json) => @json.from_json(json, path=self.path)
   }
 }
 
@@ -447,16 +437,9 @@ pub fn[T : @json.FromJson] Fields::optional(
   self : Fields,
   key : String,
 ) -> T? raise @json.JsonDecodeError {
-  match self.object.get(key) {
-    None => None
-    Some(Null) => {
-      self.read.push(key)
-      None
-    }
-    Some(json) => {
-      self.read.push(key)
-      Some(@json.from_json(json, path=self.path))
-    }
+  match self.take(key) {
+    None | Some(Null) => None
+    Some(json) => Some(@json.from_json(json, path=self.path))
   }
 }
 
@@ -502,10 +485,7 @@ pub fn[C : Command] Help::request(
     Some(verb) => "\{self.name} \{help.name} \{verb}"
     None => "\{self.name} \{help.name}"
   }
-  let object : Map[String, Json] = { "command": Json::string(snake(help.name)) }
-  if verb is Some(verb) {
-    object["verb"] = Json::string(snake(verb))
-  }
+  let fields = []
   for arg in fields_of(help.args, verb) {
     guard arg.field is Some(field) else { continue }
     let given = args.values.get(arg.name).unwrap_or([]).filter(v => v != "")
@@ -531,11 +511,11 @@ pub fn[C : Command] Help::request(
       (field, [one, ..]) => parsed(field, one, arg)
     }
     match value {
-      Ok(json) => object[arg.key] = json
+      Ok(json) => fields.push((arg.key, json))
       Err(why) => return Err(why)
     }
   }
-  Ok(Json::object(object))
+  Ok(tagged(snake(help.name), fields, verb?=verb.map(snake)))
 }
 
 ///|

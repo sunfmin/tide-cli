@@ -30,7 +30,7 @@ The example below is a command with two verbs and a flag beside them: its help, 
 
 `derive(ToJson)` writes an enum as `["Add",{"text":"hi","dry_run":false}]`, and its tagging options are deprecated, so the `Request`'s JSON is generated as above and the `Answer`'s written by hand, in the shape above, and a round-trip test holds each variant to it.
 
-- An optional field is its value or `null`, never MoonBit's array: `ToJson::to_json` on an `Option` writes `Some(4)` as `[4]` and `None` as `[]`. The generated `Request` writes one with `@help.nullable`; an `Answer`, in `core/json.mbt`, with `optional_json`, and reads it back with `optional_from`, which reads `null` or no field as `None`.
+- An optional field is its value or `null`, never MoonBit's array: `ToJson::to_json` on an `Option` writes `Some(4)` as `[4]` and `None` as `[]`. The generated `Request` and an `Answer`, in `core/json.mbt`, write one with `@help.nullable`; an `Answer` reads it back with `optional_from`, which reads `null` or no field as `None`.
 - A refusal is the `Answer`'s variant `Refused`.
 
 ### A tool whose `Request` is written by hand

@@ -25,20 +25,9 @@ pub(all) enum NoteVerb {
 pub impl ToJson for Request with fn to_json(self) {
   match self {
     Note(Add(text~), dry_run~) =>
-      @help.tagged(
-        "note",
-        [
-          ("text", ToJson::to_json(text)),
-          ("dry_run", ToJson::to_json(dry_run)),
-        ],
-        verb="add",
-      )
+      @help.tagged("note", [("text", ToJson::to_json(text)), ("dry_run", ToJson::to_json(dry_run))], verb="add")
     Note(Remove(id~), dry_run~) =>
-      @help.tagged(
-        "note",
-        [("id", ToJson::to_json(id)), ("dry_run", ToJson::to_json(dry_run))],
-        verb="remove",
-      )
+      @help.tagged("note", [("id", ToJson::to_json(id)), ("dry_run", ToJson::to_json(dry_run))], verb="remove")
   }
 }
 

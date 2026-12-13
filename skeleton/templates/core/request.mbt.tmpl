@@ -140,10 +140,7 @@ pub impl ToJson for Request with fn to_json(self) {
 {{/stream}}
 {{#stream}}
     Changes(since~, follow~) =>
-      @help.tagged(
-        "changes",
-        [("since", @help.nullable(since)), ("follow", ToJson::to_json(follow))],
-      )
+      @help.tagged("changes", [("since", @help.nullable(since)), ("follow", ToJson::to_json(follow))])
 {{/stream}}
     Db(Export) => @help.tagged("db", [], verb="export")
 {{/store}}
@@ -156,11 +153,7 @@ pub impl ToJson for Request with fn to_json(self) {
     Job(Show(id~)) =>
       @help.tagged("job", [("id", ToJson::to_json(id))], verb="show")
     Job(Wait(id~, timeout~)) =>
-      @help.tagged(
-        "job",
-        [("id", ToJson::to_json(id)), ("timeout", @help.nullable(timeout))],
-        verb="wait",
-      )
+      @help.tagged("job", [("id", ToJson::to_json(id)), ("timeout", @help.nullable(timeout))], verb="wait")
     Job(Follow(id~)) =>
       @help.tagged("job", [("id", ToJson::to_json(id))], verb="follow")
     Job(Cancel(id~)) =>
@@ -171,121 +164,36 @@ pub impl ToJson for Request with fn to_json(self) {
 {{#session}}
     Login => @help.tagged("login", [])
     Session(Refresh(refresh~)) =>
-      @help.tagged(
-        "session",
-        [("refresh", ToJson::to_json(refresh))],
-        verb="refresh",
-      )
+      @help.tagged("session", [("refresh", ToJson::to_json(refresh))], verb="refresh")
     Session(Logout(refresh~, dry_run~)) =>
-      @help.tagged(
-        "session",
-        [
-          ("refresh", ToJson::to_json(refresh)),
-          ("dry_run", ToJson::to_json(dry_run)),
-        ],
-        verb="logout",
-      )
+      @help.tagged("session", [("refresh", ToJson::to_json(refresh)), ("dry_run", ToJson::to_json(dry_run))], verb="logout")
     Session(Revoke(user~, dry_run~)) =>
-      @help.tagged(
-        "session",
-        [
-          ("user", ToJson::to_json(user)),
-          ("dry_run", ToJson::to_json(dry_run)),
-        ],
-        verb="revoke",
-      )
+      @help.tagged("session", [("user", ToJson::to_json(user)), ("dry_run", ToJson::to_json(dry_run))], verb="revoke")
 {{/session}}
 {{#operators}}
     Operator(Issue(operator~, role~, contact~, dry_run~)) =>
-      @help.tagged(
-        "operator",
-        [
-          ("operator", ToJson::to_json(operator)),
-          ("role", ToJson::to_json(role)),
-          ("contact", ToJson::to_json(contact)),
-          ("dry_run", ToJson::to_json(dry_run)),
-        ],
-        verb="issue",
-      )
+      @help.tagged("operator", [("operator", ToJson::to_json(operator)), ("role", ToJson::to_json(role)), ("contact", ToJson::to_json(contact)), ("dry_run", ToJson::to_json(dry_run))], verb="issue")
     Operator(Revoke(operator~, credential~, confirm~)) =>
-      @help.tagged(
-        "operator",
-        [
-          ("operator", ToJson::to_json(operator)),
-          ("credential", @help.nullable(credential)),
-          ("confirm", @help.nullable(confirm)),
-        ],
-        verb="revoke",
-      )
+      @help.tagged("operator", [("operator", ToJson::to_json(operator)), ("credential", @help.nullable(credential)), ("confirm", @help.nullable(confirm))], verb="revoke")
     Operator(List(reveal~)) =>
-      @help.tagged(
-        "operator",
-        [("reveal", ToJson::to_json(reveal))],
-        verb="list",
-      )
+      @help.tagged("operator", [("reveal", ToJson::to_json(reveal))], verb="list")
 {{/operators}}
 {{#support}}
     Support(Feedback(text~, screenshot~, diagnostics~)) =>
-      @help.tagged(
-        "support",
-        [
-          ("text", ToJson::to_json(text)),
-          ("screenshot", @help.nullable(screenshot)),
-          ("diagnostics", @help.nullable(diagnostics)),
-        ],
-        verb="feedback",
-      )
+      @help.tagged("support", [("text", ToJson::to_json(text)), ("screenshot", @help.nullable(screenshot)), ("diagnostics", @help.nullable(diagnostics))], verb="feedback")
     Support(Inbox) => @help.tagged("support", [], verb="inbox")
     Support(Read(message~)) =>
-      @help.tagged(
-        "support",
-        [("message", ToJson::to_json(message))],
-        verb="read",
-      )
+      @help.tagged("support", [("message", ToJson::to_json(message))], verb="read")
     Support(Tickets(reveal~)) =>
-      @help.tagged(
-        "support",
-        [("reveal", ToJson::to_json(reveal))],
-        verb="tickets",
-      )
+      @help.tagged("support", [("reveal", ToJson::to_json(reveal))], verb="tickets")
     Support(Show(ticket~, reveal~)) =>
-      @help.tagged(
-        "support",
-        [
-          ("ticket", ToJson::to_json(ticket)),
-          ("reveal", ToJson::to_json(reveal)),
-        ],
-        verb="show",
-      )
+      @help.tagged("support", [("ticket", ToJson::to_json(ticket)), ("reveal", ToJson::to_json(reveal))], verb="show")
     Support(Attachment(ticket~, attachment~, reveal~)) =>
-      @help.tagged(
-        "support",
-        [
-          ("ticket", ToJson::to_json(ticket)),
-          ("attachment", ToJson::to_json(attachment)),
-          ("reveal", ToJson::to_json(reveal)),
-        ],
-        verb="attachment",
-      )
+      @help.tagged("support", [("ticket", ToJson::to_json(ticket)), ("attachment", ToJson::to_json(attachment)), ("reveal", ToJson::to_json(reveal))], verb="attachment")
     Support(Reply(ticket~, text~, confirm~)) =>
-      @help.tagged(
-        "support",
-        [
-          ("ticket", ToJson::to_json(ticket)),
-          ("text", ToJson::to_json(text)),
-          ("confirm", @help.nullable(confirm)),
-        ],
-        verb="reply",
-      )
+      @help.tagged("support", [("ticket", ToJson::to_json(ticket)), ("text", ToJson::to_json(text)), ("confirm", @help.nullable(confirm))], verb="reply")
     Support(Close(ticket~, dry_run~)) =>
-      @help.tagged(
-        "support",
-        [
-          ("ticket", ToJson::to_json(ticket)),
-          ("dry_run", ToJson::to_json(dry_run)),
-        ],
-        verb="close",
-      )
+      @help.tagged("support", [("ticket", ToJson::to_json(ticket)), ("dry_run", ToJson::to_json(dry_run))], verb="close")
 {{/support}}
   }
 }

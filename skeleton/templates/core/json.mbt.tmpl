@@ -73,8 +73,8 @@ pub impl ToJson for Ticket with fn to_json(self) {
     "status": Json::string(self.status),
     "text": ToJson::to_json(self.text),
     "opened": Json::number(self.opened.to_double()),
-    "screenshot": optional_json(self.screenshot.map(n => n.to_double())),
-    "diagnostics": optional_json(self.diagnostics.map(n => n.to_double())),
+    "screenshot": @help.nullable(self.screenshot.map(n => n.to_double())),
+    "diagnostics": @help.nullable(self.diagnostics.map(n => n.to_double())),
   }
 }
 
@@ -132,7 +132,7 @@ pub impl ToJson for Message with fn to_json(self) {
   {
     "message": Json::string(self.message),
     "kind": Json::string(self.kind),
-    "ticket": optional_json(self.ticket),
+    "ticket": @help.nullable(self.ticket),
     "text": Json::string(self.text),
     "at": Json::number(self.at.to_double()),
     "read": Json::boolean(self.read),
@@ -272,7 +272,7 @@ pub impl ToJson for Answer with fn to_json(self) {
         "operator": Json::string(operator),
         "role": ToJson::to_json(role),
         "credential": Json::string(credential),
-        "token": optional_json(token),
+        "token": @help.nullable(token),
         "changed": Json::boolean(true),
         "undo": [
           Json::string(
@@ -475,17 +475,7 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
 }
 
 ///|
-/// An optional field, as JSON: its value, or `null`. `ToJson::to_json` on
-/// the option itself writes MoonBit's own form, an array: `[4]`, `[]`.
-pub fn[T : ToJson] optional_json(value : T?) -> Json {
-  match value {
-    Some(value) => ToJson::to_json(value)
-    None => Json::null()
-  }
-}
-
-///|
-/// An optional field read back from `optional_json`: its value, or `None`
+/// An optional field read back from `@help.nullable`: its value, or `None`
 /// for `null` or no field at all. `json` is the object's field, as `get`
 /// answers it.
 pub fn[T : @json.FromJson] optional_from(
