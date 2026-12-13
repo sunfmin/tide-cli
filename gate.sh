@@ -16,8 +16,11 @@ moon check --deny-warn --target native
 # measures them (`tide-cli help gate`).
 moon prove
 # The tests, run by slimfit, which holds them to .slimfit/baseline.json
-# (`slimfit help factorium`).
-slimfit check
+# (`slimfit help factorium`). Bounded: moon bounds no test, and a run that
+# takes 15-140 s at the host's usual load (its build included) is ended at
+# 300 s, red, naming the tests still running and what they wait on, never
+# left silent until the landing's limit (scripts/bound.sh).
+scripts/bound.sh 300 slimfit check
 # What the cut releases, built into a temporary directory (ADR 0006). First,
 # as it renews a stale version stamp: the build after it then reuses
 # cmd/main's, one release build per gate.
