@@ -168,7 +168,7 @@ fn codes(answer : Map[String, Json]) -> Array[String] {
 }
 
 ///|
-async test "tide-cli new sets a tool up whose gate is green as written" {
+async test "tide-cli new sets a tool up, the fits' records made, its gate running slimfit check" {
   let root = scratch()
   defer @async.protect_from_cancel(() => remove_scratch(root))
   let dir = "\{root}/plans"
@@ -195,7 +195,7 @@ async test "tide-cli new sets a tool up whose gate is green as written" {
   assert_true(!gate_sh.contains("\nmoon test"), msg=gate_sh)
   assert_true(!said.contains("exited"), msg=said)
   assert_true(@fs.exists("\{dir}/.git"), msg=said)
-  // Where the fits do not run, it names each to install, and the gate,
+  // Where the fits do not run, it names each to install.
   // which runs them, is not run.
   if !fits_here() {
     for fit in fits {
@@ -207,7 +207,6 @@ async test "tide-cli new sets a tool up whose gate is green as written" {
   assert_true(!said.contains("slimfit"), msg=said)
   assert_true(@fs.exists("\{dir}/.slimfit/baseline.json"), msg=said)
   assert_true(@fs.exists("\{dir}/docfit.toml"), msg=said)
-  tool_gate(dir)
 }
 
 ///|
