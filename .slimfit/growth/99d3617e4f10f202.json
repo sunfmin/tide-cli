@@ -1,0 +1,10 @@
+{
+  "tree": "72fbee9b655d1938cc427e045a9983e47e214e53+0ab676b200970e8b",
+  "lines": 127,
+  "serves": "tide-cli#98",
+  "considered": "db_test.mbt and postgres_test.mbt's restated behaviours (now one suite in store/contract.mbt, test lines down); cursor_of, change JSON and RETENTION written twice in db.mbt and postgres.mbt (now once in store/store.mbt); keeping StoreError per store rather than moving it, as the templates match @db.<variant>",
+  "reviewer": "codex:01a26fd8-886a-7aa3-9b73-f4dfc53870a7:default",
+  "author": "claude-code:b425aa9e-f5df-5d0a-81d7-25875fcdcccc:opus",
+  "cut": "In store/store.mbt, parse optional `since` values in one place, returning the start sentinel when absent and the original input when invalid, then simplify both `changes` callers in db/db.mbt and postgres/postgres.mbt to map invalid input to `NotACursor`. In store/contract.mbt, share export table extraction between the migration assertion and the row lookup, then reuse that lookup in postgres/postgres_test.mbt and delete its local `rows` helper.",
+  "answer": "Both cuts made: store.after(since) -> Result replaces cursor_of and both callers' None/-1 matches; contract's rows is public, used by migrates_once_and_exports and by postgres_test, whose own rows helper is deleted. What remains is the contract suite itself, now non-test code in store/ so both stores' tests can run it (it left the two test files)."
+}

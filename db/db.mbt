@@ -14,11 +14,6 @@ pub(all) suberror StoreError {
 }
 
 ///|
-/// How long the changes are kept, by default: 30 days, in seconds. The
-/// store's config holds the value it prunes by.
-pub const RETENTION : Int32 = 2592000
-
-///|
 /// The tables the runtime keeps beside the tool's own: the changes, and the
 /// store's config.
 let runtime_tables : String =
@@ -100,7 +95,7 @@ pub async fn open(
           }
           conn.execute(
             "INSERT OR IGNORE INTO store_config VALUES ('retention_seconds', ?), ('pruned_through', 0)",
-            [Int(RETENTION)],
+            [Int(@store.RETENTION)],
           )
           |> ignore
           if at == known {
@@ -273,16 +268,16 @@ pub fn Store::changes(
   self : Store,
   since : String?,
 ) -> (Array[Json], String) raise StoreError {
-  let after = match since {
-    None => -1L
-    Some(since) => cursor_of(since)
+  let after = match @store.after(since) {
+    Ok(after) => after
+    Err(since) => raise NotACursor(since)
   }
   let read = self.read(tx => {
     let pruned = tx.query(
       "SELECT value FROM store_config WHERE key = 'pruned_through'",
       [],
     )[0].int64(0)
-    if after >= 0L && after < pruned {
+    if !@store.kept(after, pruned~) {
       return None
     }
     let rows = tx.query(
@@ -301,37 +296,23 @@ pub fn Store::changes(
 }
 
 ///|
-/// `since` read as a cursor the store handed out.
-fn cursor_of(since : String) -> Int64 raise StoreError {
-  if since.length() == 0 || since.length() > 18 {
-    raise NotACursor(since)
-  }
-  let mut n = 0L
-  for c in since {
-    guard c is ('0'..<='9') else { raise NotACursor(since) }
-    n = n * 10L + (c.to_int() - '0'.to_int()).to_int64()
-  }
-  n
-}
-
-///|
-/// A row of `changes`, as JSON: `from` and `to` the JSON they hold.
+/// A row of `changes`, as JSON.
 fn change(row : @moondb.Row) -> Json raise {
-  let json = (i : Int32) => {
+  let text = (i : Int32) => {
     if row.is_null(i) {
-      Json::null()
+      None
     } else {
-      @json.parse(row.text(i))
+      Some(row.text(i))
     }
   }
-  {
-    "cursor": Json::string(row.int64(0).to_string()),
-    "at": Json::string(row.text(1)),
-    "kind": Json::string(row.text(2)),
-    "id": Json::string(row.text(3)),
-    "from": json(4),
-    "to": json(5),
-  }
+  @store.change(
+    cursor=row.int64(0),
+    at=row.text(1),
+    kind=row.text(2),
+    id=row.text(3),
+    from=text(4),
+    to=text(5),
+  )
 }
 
 ///|

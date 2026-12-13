@@ -8,6 +8,7 @@ supported_targets = "+native"
 
 import {
   "moonbit-community/postgres/client",
+  "sunfmin/tide-cli/store",
   "moonbitlang/core/async",
   "moonbitlang/core/async/fs",
   "moonbitlang/core/async/process",

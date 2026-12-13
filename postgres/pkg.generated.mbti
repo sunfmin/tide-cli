@@ -8,11 +8,9 @@ import {
 }
 
 // Values
-pub const RETENTION : Int32 = 2592000
-
 pub async fn[S : Migrating] migrate(S, Array[String]) -> Int32
 
-pub async fn open(String, migrations~ : Array[String]) -> Store raise StoreError
+pub async fn open(String, migrations~ : Array[String], tables? : String) -> Store raise StoreError
 
 pub fn redacted(String) -> String
 

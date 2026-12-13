@@ -186,6 +186,21 @@ options(
       "command": ":embed -i $input -o $output --name t_core_migrations_mbt",
     },
     {
+      "input": "../store/store.mbt",
+      "output": "embedded_v_store_store_mbt.mbt",
+      "command": ":embed -i $input -o $output --name v_store_store_mbt",
+    },
+    {
+      "input": "../store/contract.mbt",
+      "output": "embedded_v_store_contract_mbt.mbt",
+      "command": ":embed -i $input -o $output --name v_store_contract_mbt",
+    },
+    {
+      "input": "../store/moon.pkg",
+      "output": "embedded_v_store_moon_pkg.mbt",
+      "command": ":embed -i $input -o $output --name v_store_moon_pkg",
+    },
+    {
       "input": "../db/db.mbt",
       "output": "embedded_v_db_db_mbt.mbt",
       "command": ":embed -i $input -o $output --name v_db_db_mbt",

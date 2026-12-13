@@ -10,6 +10,8 @@ Opening takes `pg_advisory_xact_lock` for each step and reads `store_version` ag
 
 A tool has one store: `add` refuses `one_store` when it would give a tool with one the other, `jobs` on `postgres` among them, since `jobs/` runs on `db/`'s synchronous transactions. The skeleton is 7.
 
+`open` takes another runtime's `tables` as `db/`'s does. What the two keep alike is written once, in the package `store/` that `add` copies with either: the retention, a `--since` read as a cursor, a change as JSON, and the store contract, the behaviours (a dry run, a change once, `--since` complete, `store_newer`, `cursor_expired`, the export, another runtime's tables) that `db/`'s tests and `postgres/`'s both run from that one source.
+
 ## Considered Options
 
 - **A store that keeps its connection open**: `open` would have to take the task group its executor runs in, a shape `db` does not have, so the templates would differ beyond the store's sections.

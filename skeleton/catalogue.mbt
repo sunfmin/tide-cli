@@ -124,11 +124,24 @@ fn named(catalogue : Array[Capability], role : Role) -> Array[String] {
 }
 
 ///|
-/// Each runtime file of the capabilities, as a row of `files_table`.
+/// The runtime the stores share, the package `store/` (ADR 0014): copied
+/// with whichever store a tool has, its files marked `store`.
+let store_files : Array[(String, String)] = [
+  ("store/moon.pkg", v_store_moon_pkg),
+  ("store/store.mbt", v_store_store_mbt),
+  ("store/contract.mbt", v_store_contract_mbt),
+]
+
+///|
+/// Each runtime file of the capabilities, and of the runtime the stores
+/// share, as a row of `files_table`.
 fn capability_files() -> Array[(String, String, Kind, String)] {
-  capabilities
-  .map(c => c.files.map(f => (f.0, f.1, Skeleton, c.name)))
-  .flatten()
+  [
+    ..store_files.map(f => (f.0, f.1, Skeleton, "store")),
+    ..capabilities
+    .map(c => c.files.map(f => (f.0, f.1, Skeleton, c.name)))
+    .flatten(),
+  ]
 }
 
 ///|
