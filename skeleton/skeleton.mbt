@@ -55,7 +55,9 @@ let t_record : String =
 ///|
 /// Every file `new` writes, by its path in the new tool: its template, with
 /// `{{name}}` the tool's name, who writes it, and the capability that needs
-/// it, empty for every tool, `store` for either store. A capability's files are written by `add`. tide-cli's own help and
+/// it, empty for every tool, `store` for any store; each capability's
+/// runtime files, as the catalogue of capabilities holds them, written by
+/// `add`. tide-cli's own help and
 /// output packages, its `scripts/version.sh`, its `packaging/release.sh`,
 /// its `.github/workflows/release.yml`, its `scripts/moon-path` and its
 /// `scripts/test-names.sh` are copied as they are: the new tool's binary is
@@ -97,40 +99,7 @@ let files_table : Array[(String, String, Kind, String)] = [
   ("README.md", t_README_md, Seed, ""),
   ("skills/{{name}}/SKILL.md", t_SKILL_md, Seed, ""),
   ("core/migrations.mbt", t_core_migrations_mbt, Seed, "store"),
-  ("db/moon.pkg", v_db_moon_pkg, Skeleton, "db"),
-  ("db/db.mbt", v_db_db_mbt, Skeleton, "db"),
-  ("db/db_test.mbt", v_db_db_test_mbt, Skeleton, "db"),
-  ("postgres/moon.pkg", v_postgres_moon_pkg, Skeleton, "postgres"),
-  ("postgres/postgres.mbt", v_postgres_postgres_mbt, Skeleton, "postgres"),
-  (
-    "postgres/postgres_test.mbt",
-    v_postgres_postgres_test_mbt,
-    Skeleton,
-    "postgres",
-  ),
-  ("serve/moon.pkg", v_serve_moon_pkg, Skeleton, "serve"),
-  ("serve/serve.mbt", v_serve_serve_mbt, Skeleton, "serve"),
-  ("serve/serve_test.mbt", v_serve_serve_test_mbt, Skeleton, "serve"),
-  ("stream/moon.pkg", v_stream_moon_pkg, Skeleton, "stream"),
-  ("stream/stream.mbt", v_stream_stream_mbt, Skeleton, "stream"),
-  ("stream/stream_test.mbt", v_stream_stream_test_mbt, Skeleton, "stream"),
-  ("jobs/moon.pkg", v_jobs_moon_pkg, Skeleton, "jobs"),
-  ("jobs/jobs.mbt", v_jobs_jobs_mbt, Skeleton, "jobs"),
-  ("jobs/jobs_wbtest.mbt", v_jobs_jobs_wbtest_mbt, Skeleton, "jobs"),
-  ("session/moon.pkg", v_session_moon_pkg, Skeleton, "session"),
-  ("session/session.mbt", v_session_session_mbt, Skeleton, "session"),
-  ("session/session_test.mbt", v_session_session_test_mbt, Skeleton, "session"),
-  ("operators/moon.pkg", v_operators_moon_pkg, Skeleton, "operators"),
-  ("operators/operators.mbt", v_operators_operators_mbt, Skeleton, "operators"),
-  (
-    "operators/operators_test.mbt",
-    v_operators_operators_test_mbt,
-    Skeleton,
-    "operators",
-  ),
-  ("support/moon.pkg", v_support_moon_pkg, Skeleton, "support"),
-  ("support/support.mbt", v_support_support_mbt, Skeleton, "support"),
-  ("support/support_test.mbt", v_support_support_test_mbt, Skeleton, "support"),
+  ..capability_files(),
   (record_path, t_record, Record, ""),
 ]
 
@@ -181,16 +150,6 @@ fn filled(
     Some((path, text, file.2))
   })
 }
-
-///|
-/// The stores: a tool chooses one, and the templates' `store` sections
-/// hold what either keeps.
-let stores : Array[String] = ["db", "postgres"]
-
-///|
-/// The capabilities that authenticate a caller: a tool chooses either or
-/// both, and the templates' `auth` sections hold what each does.
-let authenticators : Array[String] = ["session", "operators"]
 
 ///|
 /// `chosen` with `store` among them when one of them is a store, and `auth`
@@ -387,9 +346,8 @@ pub impl @help.Table for Refusal with fn help(self) {
     UnknownCapability =>
       "`add` names a capability tide-cli does not add yet: it adds {const:CAPABILITIES}; the others come each with its own layer (ADR 0001)."
     OneStore =>
-      "A tool has one store, `db` or `postgres`: `add` refuses what would give it the other, `jobs` (which brings `db`) among them, and what needs the other, `session`, `operators` and `support` (which need `db`) on `postgres`; its fix names what to add, in order, in a new tool, never the other store beside the one the tool has."
-    NeedsCapability =>
-      "`session` and `operators` need `db` and `serve`, and `support` all four, added first."
+      "A tool has one store, {const:STORES}: `add` refuses what would give it the other ({const:STORE_BRINGS}) and what needs the other ({const:STORE_REQUIRES}); its fix names what to add, in order, in a new tool, never the other store beside the one the tool has."
+    NeedsCapability => "{const:REQUIRES}, added first."
     NeedsIntegration =>
       "With `--strict`: a file of the skeleton's that the tool keeps as its own (its header deleted, or edited under it) is written otherwise with the capability, and does not hold that change: integrate it by hand as the fault's fix says, or run `add` without `--strict`, which leaves the file and names it under `left` with `\"integrate\": true`."
   }
@@ -598,13 +556,13 @@ fn hexadecimal(text : String) -> UInt64? {
 /// The capabilities `add` adds, as the manual's `{const:CAPABILITIES}` and
 /// a refusal name them.
 pub fn added() -> String {
-  adds().map(c => "`\{c}`").join(", ")
+  quoted(adds()).join(", ")
 }
 
 ///|
 /// The capabilities `add` adds, in the order the manual names them.
 pub fn adds() -> Array[String] {
-  capabilities.map(c => c.0)
+  capabilities.map(c => c.name)
 }
 
 ///|

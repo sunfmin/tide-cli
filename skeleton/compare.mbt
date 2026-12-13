@@ -1,8 +1,8 @@
 ///|
 /// `chosen` in the order `add` takes them: each after those it requires,
-/// as the table of capabilities lists them.
+/// as the catalogue of capabilities lists them.
 fn in_order(chosen : Array[String]) -> Array[String] {
-  capabilities.filter(c => chosen.contains(c.0)).map(c => c.0)
+  capabilities.filter(c => chosen.contains(c.name)).map(c => c.name)
 }
 
 ///|
@@ -65,15 +65,15 @@ pub fn where_written(
 
 ///|
 /// The capability whose file of the tool `name` is at `path`, as a
-/// sentence names it, where a template writes it only with one: `db` or
-/// `postgres` for a store's.
+/// sentence names it, where a template writes it only with one: any of
+/// the stores for a store's.
 fn capability_of(name : String, path : String) -> String? {
   let template = files_table
     .iter()
     .find_first(f => f.0.replace_all(old="{{name}}", new=name) == path)
   match template {
     Some((_, _, _, "")) | None => None
-    Some((_, _, _, "store")) => Some("`db` or `postgres`")
+    Some((_, _, _, "store")) => Some(any_store)
     Some((_, _, _, mark)) => Some("`\{mark}`")
   }
 }

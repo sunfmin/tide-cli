@@ -1,0 +1,10 @@
+{
+  "tree": "5bb7e09d93f66574f48ad9ae2822b24c10bf4688+865e8e5bbca51829",
+  "lines": 97,
+  "serves": "tide-cli#93",
+  "considered": "the old tuple tables (capabilities in upgrade.mbt, the capability rows of files_table, the stores and authenticators lists), all deleted; the hand-written manual text, replaced by placeholders",
+  "reviewer": "codex:01a26f98-f5aa-7d73-a34c-f3c7a1feb63f:default",
+  "author": "claude-code:6d77e1ce-8af8-5754-af72-75d260e67510:opus",
+  "cut": "In skeleton/catalogue.mbt, use a capability constructor that defaults the role to Other and modules, brings and requires to empty arrays, and derives the three runtime paths from the capability name with a test filename override for jobs. Share the rendered store list with skeleton/compare.mbt. In skeleton/catalogue_wbtest.mbt, take the expected paths from capability_files() instead of rebuilding its projection.",
+  "answer": "Made all three cuts: 131 -> 97 lines net. The rest is the catalogue's 8 entries and what derives the manual's text from it (ties, pin, catalogue_constants), which the issue asks for in place of hand-written prose."
+}
