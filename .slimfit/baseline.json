@@ -140,8 +140,8 @@
     {
       "suite": "moonbit",
       "metric": "uncovered_lines",
-      "level": 346.0,
-      "reason": "The rise is the capabilities' runtimes, doctor, upgrade and add: 1416 to 6071 source lines, recorded in one step when the baseline was ratcheted at c316d5699d9c. The share uncovered fell meanwhile, 159 of 462 lines to 346 of 2184, and the count itself from 524. 164 of the 346 are kept spans that tests run through the built program; the rest are mostly single lines, the failure branches of hosts, sockets and Postgres"
+      "level": 381.0,
+      "reason": "the rise (309 to 383) came with tide-cli#77 (slimfit's setup read through slimfit doctor and git) and #79 (tide-cli moon, which runs scripts/moon-path in sh); #94 has since tested setup in-process, down to 342 at f541911. What stays is code that runs only in the built program or against real host programs (cmd/main/main.mbt, new's programs, tide-cli moon), each span kept with the binary test that asserts it (tide-cli#85 tasks 1, 2, 4)"
     }
   ],
   "measured": {
