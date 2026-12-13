@@ -478,10 +478,14 @@ async fn exchange(conn : @socket.Tcp, text : String) -> String {
 }
 
 ///|
-async test "cancelled, serve answers readyz not_ready on a connection open and the request in flight, takes no new connection, then returns" {
+async test "cancelled, serve answers readyz not_ready on a connection open and the request in flight, takes no new connection, then ends" {
   @async.with_task_group(group => {
     let url = Ref("")
+    let ended = Ref(false)
     let served = group.spawn(() => {
+      defer {
+        ended.val = true
+      }
       @serve.serve(
         "127.0.0.1:0",
         paths=["/echo"],
@@ -529,7 +533,10 @@ async test "cancelled, serve answers readyz not_ready on a connection open and t
     let answered = exchange(flight, body[5:].to_owned())
     assert_true(answered.has_prefix("HTTP/1.1 200"), msg=answered)
     assert_true(answered.contains(body), msg=answered)
-    // Then it returns, nothing more sent to it.
-    served.wait()
+    // Then it ends, nothing more sent to it.
+    for i = 0; i < 500 && !ended.val; i = i + 1 {
+      @async.sleep(10)
+    }
+    assert_true(ended.val, msg="it did not end")
   })
 }

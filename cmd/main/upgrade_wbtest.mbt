@@ -778,10 +778,10 @@ async test "a tool given each set of capabilities the tests give one compiles as
     let dir = fresh(root, name="t\{i}")
     for capability in set {
       let (code, out, _) = tide_cli(["add", capability, "--dir", dir])
-      assert_eq(code, 0, msg="\{set}: add \{capability}: \{out}")
+      assert_eq(code, 0, msg="\{set.join(",")}: add \{capability}: \{out}")
     }
     let (code, said) = checked(dir)
-    assert_eq(code, 0, msg="\{set}: \{said}")
+    assert_eq(code, 0, msg="\{set.join(",")}: \{said}")
   }
 }
 

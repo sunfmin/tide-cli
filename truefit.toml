@@ -134,7 +134,7 @@ check = ["test paths: one per command a server answers and one per verb each wit
 name = "a-draining-server-answers-what-is-in-flight"
 says = "a request in flight is answered, and a connection already open answers `/readyz` `not_ready`"
 source = "docs/adr/0011-serve-s-runtime-derives-its-paths-from-the-manual-and-drains-on-cancellation.md:13"
-check = ["test cancelled, serve answers readyz not_ready on a connection open and the request in flight, takes no new connection, then returns"]
+check = ["test cancelled, serve answers readyz not_ready on a connection open and the request in flight, takes no new connection, then ends"]
 
 [[promise]]
 name = "a-job-past-its-lease-reads-lost"
@@ -152,7 +152,7 @@ check = ["test tide-cli add jobs to a tool without a store adds db and stream wi
 name = "a-fresh-store-is-migrated-once"
 says = "Opening takes `pg_advisory_xact_lock` for each step and reads `store_version` again under it, so processes that open a fresh store at once migrate it once."
 source = "docs/adr/0014-postgres-is-db-s-interface-on-a-connection-per-transaction.md:7"
-check = ["test sessions that open one fresh database at once migrate it once", "test tide-cli add postgres gives a new tool its store on Postgres; each test on a cluster of its own removed after", "sim", "model migrate"]
+check = ["test sessions that open one fresh database at once migrate it once", "test tide-cli add postgres gives a new tool its store on Postgres", "sim", "model migrate"]
 
 [[promise]]
 name = "changes-cursors-commit-in-order"
