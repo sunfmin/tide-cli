@@ -4,18 +4,20 @@
 pub const RETENTION : Int32 = 2592000
 
 ///|
-/// `since` read as a cursor a store handed out: `None` when it is not one,
-/// which the store refuses `NotACursor`.
-pub fn cursor_of(since : String) -> Int64? {
+/// The cursor `changes --since` reads after: `since` read as a cursor a
+/// store handed out, -1 with no `since` (every change kept), and `since`
+/// itself when it is not one, which the store refuses `NotACursor`.
+pub fn after(since : String?) -> Result[Int64, String] {
+  guard since is Some(since) else { return Ok(-1L) }
   if since.length() == 0 || since.length() > 18 {
-    return None
+    return Err(since)
   }
   let mut n = 0L
   for c in since {
-    guard c is ('0'..<='9') else { return None }
+    guard c is ('0'..<='9') else { return Err(since) }
     n = n * 10L + (c.to_int() - '0'.to_int()).to_int64()
   }
-  Some(n)
+  Ok(n)
 }
 
 ///|

@@ -111,17 +111,14 @@ pub async fn[S : Contract] migrates_once_and_exports(store : S) -> Unit {
     [..notes, "ALTER TABLE notes ADD COLUMN n INTEGER"],
     "",
   )
-  guard store.dump() is Object(dumped) &&
-    dumped.get("tables") is Some(Object(tables)) else {
-    fail("not an export")
-  }
+  guard store.dump() is Object(dumped) else { fail("not an export") }
   assert_eq(dumped.get("version"), Some(Json::number(2)))
   assert_eq(
-    tables.get("notes"),
+    rows(store, "notes"),
     Some(Json::array([{ "id": "a", "text": "x", "n": Json::null() }])),
   )
-  assert_true(tables.contains("changes"))
-  assert_true(tables.contains("store_config"))
+  assert_true(rows(store, "changes") is Some(_))
+  assert_true(rows(store, "store_config") is Some(_))
 }
 
 ///|
@@ -139,7 +136,7 @@ pub async fn[S : Contract] makes_other_tables(store : S) -> Unit {
 
 ///|
 /// The rows of `table` in the store's export.
-async fn[S : Contract] rows(store : S, table : String) -> Json? {
+pub async fn[S : Contract] rows(store : S, table : String) -> Json? {
   guard store.dump() is Object(dumped) &&
     dumped.get("tables") is Some(Object(tables)) else {
     fail("not an export")

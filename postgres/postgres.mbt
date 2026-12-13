@@ -363,13 +363,9 @@ pub async fn Store::changes(
   self : Store,
   since : String?,
 ) -> (Array[Json], String) raise StoreError {
-  let after = match since {
-    None => -1L
-    Some(since) =>
-      match @store.cursor_of(since) {
-        Some(after) => after
-        None => raise NotACursor(since)
-      }
+  let after = match @store.after(since) {
+    Ok(after) => after
+    Err(since) => raise NotACursor(since)
   }
   let read = self.read(tx => {
     let pruned : Int64 = tx.query(

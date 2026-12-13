@@ -81,16 +81,6 @@ impl @store.Contract for Notes with fn refusal(_, error) {
 }
 
 ///|
-/// The rows of `table` in the store's export.
-async fn rows(store : @postgres.Store, table : String) -> Json? {
-  guard store.dump() is Object(dumped) &&
-    dumped.get("tables") is Some(Object(tables)) else {
-    fail("not an export")
-  }
-  tables.get(table)
-}
-
-///|
 async test "a dry run answers as the write would and writes nothing" {
   with_store(@store.dry_run_writes_nothing)
 }
@@ -143,11 +133,11 @@ async test "the URL's user, database and application_name are read percent-decod
     let name : String = named[0].get(0)
     assert_eq(name, "notes tool")
     assert_eq(
-      rows(store, "notes"),
+      @store.rows({ url: encoded, store, }, "notes"),
       Some(Json::array([{ "id": "a", "text": "x" }])),
     )
     assert_eq(
-      rows(store, "store_version"),
+      @store.rows({ url: encoded, store, }, "store_version"),
       Some(Json::array([{ "one": true, "version": 1 }])),
     )
   })
@@ -166,7 +156,7 @@ async test "sessions that open one fresh database at once migrate it once" {
     )
     assert_eq(opened.length(), 8)
     assert_eq(
-      rows(opened[0], "runs"),
+      @store.rows({ url, store: opened[0], }, "runs"),
       Some(Json::array([{ "step": 2 }, { "step": 3 }])),
     )
     guard opened[7].dump() is Object(dumped) else { fail("not an export") }
@@ -199,7 +189,7 @@ async test "a write that locks before it reads decides from what the other commi
       }),
     )
     |> ignore
-    assert_eq(rows(store, "notes"), Some([{ "id": "n", "text": "6" }]))
+    assert_eq(@store.rows(notes, "notes"), Some([{ "id": "n", "text": "6" }]))
   })
 }
 

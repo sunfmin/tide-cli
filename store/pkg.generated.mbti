@@ -8,9 +8,9 @@ import {
 // Values
 pub const RETENTION : Int32 = 2592000
 
-pub fn change(cursor~ : Int64, at~ : String, kind~ : String, id~ : String, from~ : String?, to~ : String?) -> @json.Json raise
+pub fn after(String?) -> Result[Int64, String]
 
-pub fn cursor_of(String) -> Int64?
+pub fn change(cursor~ : Int64, at~ : String, kind~ : String, id~ : String, from~ : String?, to~ : String?) -> @json.Json raise
 
 pub async fn[S : Contract] dry_run_writes_nothing(S) -> Unit
 
@@ -25,6 +25,8 @@ pub async fn[S : Contract] migrates_once_and_exports(S) -> Unit
 pub async fn[S : Contract] newer_refused_unwritten(S) -> Unit
 
 pub let notes : Array[String]
+
+pub async fn[S : Contract] rows(S, String) -> @json.Json?
 
 pub async fn[S : Contract] since_misses_none(S) -> Unit
 
