@@ -15,7 +15,7 @@ async test "moon-path follows the channel from one toolchain to the next, unedit
   assert_eq(code, 0, msg=said)
   assert_true(
     said.has_prefix(
-      "\{pair("a").0}\n\{pair("a").1}\nhome \{c.root}/moon/1.0.0-a+c0ffee\n",
+      "\{pair("a").0}\n\{pair("a").1}\nhome \{c.bench.root}/moon/1.0.0-a+c0ffee\n",
     ),
     msg=said,
   )
@@ -26,24 +26,26 @@ async test "moon-path follows the channel from one toolchain to the next, unedit
   assert_eq(code, 0, msg=said)
   assert_true(
     said.has_prefix(
-      "\{pair("b").0}\n\{pair("b").1}\nhome \{c.root}/moon/1.0.0-b+c0ffee\n",
+      "\{pair("b").0}\n\{pair("b").1}\nhome \{c.bench.root}/moon/1.0.0-b+c0ffee\n",
     ),
     msg=said,
   )
   let both = c.installed()
   assert_eq(both.length(), 2, msg=both.join("\n"))
   // b again, its archives gone from the channel: what is here is used.
-  @fs.remove("\{c.root}/channel/binaries/1.0.0-b+c0ffee", recursive=true)
+  @fs.remove("\{c.bench.root}/channel/binaries/1.0.0-b+c0ffee", recursive=true)
   let (code, said) = c.source(use_it)
   assert_eq(code, 0, msg=said)
   assert_true(said.has_prefix("\{pair("b").0}\n"), msg=said)
   assert_true(!said.contains("installing"), msg=said)
   assert_eq(c.installed(), both)
   // a still prints a: a newer install changes no older one.
-  let (_, said) = c.source("\{c.root}/moon/1.0.0-a+c0ffee/bin/moon version")
+  let (_, said) = c.source(
+    "\{c.bench.root}/moon/1.0.0-a+c0ffee/bin/moon version",
+  )
   assert_eq(said, "\{pair("a").0}\n")
   // Two installs, and $HOME, whose .moon other checkouts may pin, untouched.
-  assert_eq(@fs.readdir("\{c.root}/home", include_hidden=true), [])
+  assert_eq(@fs.readdir("\{c.bench.root}/home", include_hidden=true), [])
 }
 
 ///|
@@ -54,12 +56,12 @@ async test "moon-path uses $HOME/.moon where it prints the channel's pair, insta
   c.offer("a")
   // A toolchain printing a, at $HOME/.moon, made by hand.
   let (code, said) = c.source(
-    "mkdir -p \"$HOME/.moon/bin\" && cp \"\{c.root}/build/a/bin/moon\" \"\{c.root}/build/a/bin/moonc\" \"$HOME/.moon/bin/\" && chmod +x \"$HOME/.moon/bin/\"*",
+    "mkdir -p \"$HOME/.moon/bin\" && cp \"\{c.bench.root}/build/a/bin/moon\" \"\{c.bench.root}/build/a/bin/moonc\" \"$HOME/.moon/bin/\" && chmod +x \"$HOME/.moon/bin/\"*",
   )
   assert_eq(code, 0, msg=said)
   let (code, said) = c.source(use_it)
   assert_eq(code, 0, msg=said)
-  assert_true(said.contains("home \{c.root}/home/.moon\n"), msg=said)
+  assert_true(said.contains("home \{c.bench.root}/home/.moon\n"), msg=said)
   assert_eq(c.installed(), [])
 }
 
@@ -73,7 +75,7 @@ async test "moon-path fails, changing nothing, when the channel cannot be read o
   assert_eq(code, 0, msg=said)
   let before = c.installed()
   // No version.json: no older toolchain stands in for the one it would name.
-  @fs.remove("\{c.root}/channel/version.json")
+  @fs.remove("\{c.bench.root}/channel/version.json")
   let (code, said) = c.source(use_it)
   assert_eq(code, 1, msg=said)
   assert_true(said.contains("cannot read MoonBit's latest"), msg=said)
@@ -124,7 +126,7 @@ async test "two runs installing at once both use one whole toolchain" {
     .filter(line => line.has_prefix("ran "))
     .map(line => line.to_owned())
     .collect()
-  let want = "ran \{pair("a").1} \{c.root}/moon/1.0.0-a+c0ffee"
+  let want = "ran \{pair("a").1} \{c.bench.root}/moon/1.0.0-a+c0ffee"
   assert_eq(ran, [want, want, want], msg=said)
   assert_eq(c.installed().length(), 1, msg=said)
   let (_, staged) = c.source("ls moon/.stage")
@@ -141,7 +143,7 @@ async test "moon-path installs Windows' zip with Windows' own tar, never calling
   defer @async.protect_from_cancel(() => c.remove())
   c.add("a")
   c.offer("a")
-  guard @fs.exists("\{c.root}/channel/cores/core-1.0.0-a+c0ffee.zip") else {
+  guard @fs.exists("\{c.bench.root}/channel/cores/core-1.0.0-a+c0ffee.zip") else {
     println("not run: this host's tar writes no zip")
     return
   }
@@ -161,20 +163,24 @@ async test "moon-path installs Windows' zip with Windows' own tar, never calling
     ] {
     c.bench.program(program.0, "#!/bin/sh\n\{program.1}\n")
   }
-  @fs.mkdir("\{c.root}/win/System32", recursive=true)
+  @fs.mkdir("\{c.bench.root}/win/System32", recursive=true)
   @fs.write_text(
-    "\{c.root}/win/System32/tar.exe",
+    "\{c.bench.root}/win/System32/tar.exe",
     "#!/bin/sh\nexec /usr/bin/tar \"$@\"\n",
     permission=0o755,
   )
-  let (code, said) = c.source(use_it, env={ "SYSTEMROOT": "\{c.root}/win" })
+  let (code, said) = c.source(use_it, env={
+    "SYSTEMROOT": "\{c.bench.root}/win",
+  })
   assert_eq(code, 0, msg=said)
   assert_true(
     said.has_prefix(
-      "\{pair("a").0}\n\{pair("a").1}\nhome \{c.root}/moon/1.0.0-a+c0ffee\n",
+      "\{pair("a").0}\n\{pair("a").1}\nhome \{c.bench.root}/moon/1.0.0-a+c0ffee\n",
     ),
     msg=said,
   )
-  assert_true(@fs.exists("\{c.root}/moon/1.0.0-a+c0ffee/lib/core/moon.mod"))
-  assert_true(!@fs.exists("\{c.root}/unzip-called"), msg=said)
+  assert_true(
+    @fs.exists("\{c.bench.root}/moon/1.0.0-a+c0ffee/lib/core/moon.mod"),
+  )
+  assert_true(!@fs.exists("\{c.bench.root}/unzip-called"), msg=said)
 }

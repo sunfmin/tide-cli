@@ -4,9 +4,9 @@
 /// exit code and stdout, stderr after it.
 async fn tide_cli_moon(c : @scripts.Channel) -> (Int32, String) {
   let (code, out, err) = tide_cli(["moon"], env={
-    "HOME": "\{c.root}/home",
-    "TIDE_CLI_MOONBIT_URL": "file://\{c.root}/channel",
-    "TIDE_CLI_MOON_ROOT": "\{c.root}/moon",
+    "HOME": "\{c.bench.root}/home",
+    "TIDE_CLI_MOONBIT_URL": "file://\{c.bench.root}/channel",
+    "TIDE_CLI_MOON_ROOT": "\{c.bench.root}/moon",
     "TIDE_CLI_MOON_HOME": "",
     "TIDE_CLI_MOON": "",
     "TIDE_CLI_MOONC": "",
@@ -22,7 +22,7 @@ async test "tide-cli moon resolves the toolchain as scripts/moon-path does, outs
   c.offer("a")
   let (code, said) = tide_cli_moon(c)
   assert_eq(code, 0, msg=said)
-  let home = "\{c.root}/moon/1.0.0-a+c0ffee"
+  let home = "\{c.bench.root}/moon/1.0.0-a+c0ffee"
   let want : Json = {
     "moon": Json::string(@scripts.pair("a").0),
     "moonc": Json::string(@scripts.pair("a").1),
@@ -36,7 +36,7 @@ async test "tide-cli moon resolves the toolchain as scripts/moon-path does, outs
   assert_eq(code, 0, msg=said)
   assert_true(!said.contains("installing"), msg=said)
   // No channel: refused with scripts/moon-path's reason, nothing changed.
-  @fs.remove("\{c.root}/channel/version.json")
+  @fs.remove("\{c.bench.root}/channel/version.json")
   let (code, said) = tide_cli_moon(c)
   assert_eq(code, 1, msg=said)
   assert_true(

@@ -4,8 +4,6 @@ package "sunfmin/tide-cli/scripts"
 // Values
 pub async fn git(String, Array[String]) -> String
 
-pub let held_moon : (String, String)
-
 pub fn pair(String) -> (String, String)
 
 pub let recorder : String
@@ -31,7 +29,6 @@ pub async fn Bench::run(Self, String, cwd~ : String, env? : Map[String, String])
 
 pub struct Channel {
   bench : Bench
-  root : String
 }
 pub async fn Channel::add(Self, String, broken? : Bool) -> Unit
 pub async fn Channel::installed(Self) -> Array[String]

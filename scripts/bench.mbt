@@ -42,7 +42,7 @@ pub async fn git(dir : String, args : Array[String]) -> String {
 /// What the stand-in `moon version` and `moonc -v` print: the toolchain a
 /// bench holds as the gate holds its own, so scripts/moon-path asks no
 /// channel.
-pub let held_moon : (String, String) = (
+let held_moon : (String, String) = (
   "moon 0.1.0 (stand-in)", "v0.0.0 (stand-in)",
 )
 

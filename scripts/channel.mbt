@@ -1,14 +1,13 @@
 ///|
-/// A stand-in of MoonBit's default channel in `root`/channel, read through
+/// A stand-in of MoonBit's default channel in its bench's root, under
+/// `channel`, read through
 /// `file://`: `version.json` and, for each version `offer` adds, the archive
 /// of each Unix target with its sha256, and its core; where tar writes zip
 /// (bsdtar), Windows' zip and its core's too. A stand-in toolchain's
 /// `moon` and `moonc` print their version; its `moon bundle` waits
-/// `$SLOW_BUNDLE` seconds, so an install can be killed midway. It is read
-/// on a bench, whose `root` is the channel's.
+/// `$SLOW_BUNDLE` seconds, so an install can be killed midway.
 pub struct Channel {
   bench : Bench
-  root : String
 }
 
 ///|
@@ -26,7 +25,7 @@ pub fn pair(version : String) -> (String, String) {
 pub async fn Channel::new() -> Channel? {
   guard Bench::new() is Some(bench) else { return None }
   @fs.mkdir("\{bench.root}/channel/cores", recursive=true)
-  Some({ bench, root: bench.root, })
+  Some({ bench, })
 }
 
 ///|
@@ -45,7 +44,7 @@ pub async fn Channel::add(
 ) -> Unit {
   let (moon, moonc) = pair(version)
   let name = "1.0.0-\{version}+c0ffee"
-  let build = "\{self.root}/build/\{version}"
+  let build = "\{self.bench.root}/build/\{version}"
   @fs.mkdir("\{build}/bin/internal", recursive=true)
   @fs.mkdir("\{build}/include", recursive=true)
   @fs.mkdir("\{build}/core/core", recursive=true)
@@ -56,16 +55,16 @@ pub async fn Channel::add(
   @fs.write_text("\{build}/bin/moonc", "#!/bin/sh\necho '\{moonc}'\n")
   @fs.write_text("\{build}/bin/internal/tcc", "")
   @fs.write_text("\{build}/core/core/moon.mod", "name = \"moonbitlang/core\"\n")
-  let binaries = "\{self.root}/channel/binaries/\{name}"
+  let binaries = "\{self.bench.root}/channel/binaries/\{name}"
   @fs.mkdir(binaries, recursive=true)
   let script =
     #|set -e
     #|tar czf "$2/archive.tar.gz" -C "$1" bin include
     #|tar czf "$3/core-$4.tar.gz" -C "$1/core" core
+    #|sum=$(shasum -a 256 "$2/archive.tar.gz" 2>/dev/null || sha256sum "$2/archive.tar.gz")
+    #|[ -z "$5" ] || sum=$(head -c 100 "$2/archive.tar.gz" | shasum -a 256 2>/dev/null || head -c 100 "$2/archive.tar.gz" | sha256sum)
     #|for target in darwin-aarch64 linux-x86_64 linux-aarch64; do
     #|    cp "$2/archive.tar.gz" "$2/moonbit-$target.tar.gz"
-    #|    sum=$(shasum -a 256 "$2/archive.tar.gz" 2>/dev/null || sha256sum "$2/archive.tar.gz")
-    #|    [ -z "$5" ] || sum=$(head -c 100 "$2/archive.tar.gz" | shasum -a 256 2>/dev/null || head -c 100 "$2/archive.tar.gz" | sha256sum)
     #|    echo "${sum%% *}  moonbit-$target.tar.gz" >"$2/moonbit-$target.tar.gz.sha256"
     #|done
     #|rm "$2/archive.tar.gz"
@@ -86,7 +85,7 @@ pub async fn Channel::add(
       "sh",
       build,
       binaries,
-      "\{self.root}/channel/cores",
+      "\{self.bench.root}/channel/cores",
       name,
       if broken {
         "broken"
@@ -106,14 +105,14 @@ pub async fn Channel::offer(self : Channel, version : String) -> Unit {
   let (moon, moonc) = pair(version)
   let moon = moon.strip_prefix("moon ").unwrap().to_owned()
   @fs.write_text(
-    "\{self.root}/channel/version.json",
+    "\{self.bench.root}/channel/version.json",
     "{\"items\":[{\"name\":\"moon\",\"version\":\"\{moon}\",\"path\":\"bin/moon\"},{\"name\":\"moonc\",\"version\":\"\{moonc}\",\"path\":\"bin/moonc\"}]}",
   )
 }
 
 ///|
 /// Runs `script` in `sh` after sourcing tide-cli's `scripts/moon-path`
-/// against the channel, toolchains kept in `root`/moon; its exit code and
+/// against the channel, toolchains kept in its root's `moon`; its exit code and
 /// what it printed, stderr after stdout.
 pub async fn Channel::source(
   self : Channel,
@@ -121,19 +120,19 @@ pub async fn Channel::source(
   env~ : Map[String, String] = Map([]),
 ) -> (Int32, String) {
   let all = {
-    "TIDE_CLI_MOONBIT_URL": "file://\{self.root}/channel",
-    "TIDE_CLI_MOON_ROOT": "\{self.root}/moon",
+    "TIDE_CLI_MOONBIT_URL": "file://\{self.bench.root}/channel",
+    "TIDE_CLI_MOON_ROOT": "\{self.bench.root}/moon",
     "MOON_PATH": @fs.realpath("scripts/moon-path"),
   }
   for key, value in env {
     all[key] = value
   }
-  let ran = self.bench.run(script, cwd=self.root, env=all)
+  let ran = self.bench.run(script, cwd=self.bench.root, env=all)
   (ran.code, ran.out + ran.err)
 }
 
 ///|
-/// What `root`/moon holds, each name with what its link names: the
+/// What its root's `moon` holds, each name with what its link names: the
 /// toolchains installed, by version.
 pub async fn Channel::installed(self : Channel) -> Array[String] {
   let (_, said) = self.source(
