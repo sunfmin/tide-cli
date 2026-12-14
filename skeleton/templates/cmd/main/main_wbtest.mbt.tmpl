@@ -107,9 +107,7 @@ test "the manual is whole" {
 /// A directory of its own for one test, which `body` uses and the test then
 /// removes, given the path of a store in it.
 async fn with_store(body : async (String) -> Unit) -> Unit {
-  @scratch.with_dir("db", async fn(root) {
-    body("\{root}/{{name}}.db")
-  })
+  @scratch.with_dir("db", async fn(root) { body("\{root}/{{name}}.db") })
 }
 {{/db}}
 {{#postgres}}
