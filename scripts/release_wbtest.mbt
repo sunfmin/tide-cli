@@ -134,7 +134,7 @@ async fn cut(
     path in ["packaging/release.sh", "scripts/version.sh", "scripts/moon-path"] {
     @fs.write_text("\{repo}/\{path}", @fs.read_text(path))
   }
-  @fs.write_text("\{repo}/moon.mod", "name = \"sunfmin/demo\"\n")
+  @fs.write_text("\{repo}/moon.mod", demo_mod)
   @fs.write_text("\{root}/gh/clock", "1000\n")
   @fs.write_text("\{root}/gh/plan", plan.join("\n") + "\n")
   ignore(git(root, ["init", "--quiet", "--bare", origin]))
@@ -293,7 +293,7 @@ async fn publish(release : String, tag~ : Bool = true) -> Published? {
     "\{repo}/packaging/release.sh",
     @fs.read_text("packaging/release.sh"),
   )
-  @fs.write_text("\{repo}/moon.mod", "name = \"sunfmin/demo\"\n")
+  @fs.write_text("\{repo}/moon.mod", demo_mod)
   for
     archive in [
       "demo-1.2.3-linux-x86_64.tar.gz", "demo-1.2.3-linux-arm64.tar.gz", "demo-1.2.3-windows-x86_64.zip",
@@ -354,4 +354,124 @@ async test "publish makes no tag: a draft whose tag origin lacks stays a draft, 
   guard publish("draft", tag=false) is Some(done) else { return }
   assert_true(done.code != 0, msg=done.said)
   assert_eq(done.release, "draft", msg=done.said)
+}
+
+///|
+/// The `moon.mod` of the tool `demo` the cut and publish run on: a
+/// description the formula can carry.
+let demo_mod : String =
+  #|name = "sunfmin/demo"
+  #|
+  #|description = "Keeps an agent's plans between its sessions"
+
+///|
+/// What one `release.sh dry out` left: its exit code, all it printed, the
+/// formula it wrote (empty when none), and whether it built.
+priv struct Dry {
+  code : Int32
+  said : String
+  formula : String
+  built : Bool
+}
+
+///|
+/// Runs `packaging/release.sh dry out` for a tool `demo` whose `moon.mod`
+/// says `description`, and whose `skills/demo/SKILL.md` holds `skill` (none
+/// when empty), on stand-ins: a `moon` whose binary says a development
+/// version, and `lipo` and `ruby`. `None` on Windows, where no formula is
+/// written.
+async fn dry(description : String, skill~ : String = "") -> Dry? {
+  guard Bench::new() is Some(bench) else { return None }
+  defer @async.protect_from_cancel(() => bench.remove())
+  let repo = "\{bench.root}/demo"
+  for dir in ["\{repo}/packaging", "\{repo}/scripts", "\{repo}/skills/demo"] {
+    @fs.mkdir(dir, recursive=true)
+  }
+  bench.hold_moon(beside=[
+    (
+      "moon",
+      recorder.replace(old="\"$RELEASE_VERSION\" >", new="\"0.1.0+0.dirty\" >"),
+    ),
+    ("lipo", "#!/bin/sh\necho arm64\n"),
+    ("ruby", "#!/bin/sh\n"),
+  ])
+  for
+    path in ["packaging/release.sh", "scripts/version.sh", "scripts/moon-path"] {
+    @fs.write_text("\{repo}/\{path}", @fs.read_text(path))
+  }
+  @fs.write_text(
+    "\{repo}/moon.mod",
+    "name = \"sunfmin/demo\"\n\nversion = \"0.1.0\"\n\ndescription = \"\{description}\"\n",
+  )
+  if skill != "" {
+    @fs.write_text("\{repo}/skills/demo/SKILL.md", skill)
+  }
+  bench.clear_log()
+  let ran = bench.run("exec sh packaging/release.sh dry out 2>&1", cwd=repo)
+  let formula = @fs.read_text("\{repo}/out/demo.rb") catch { _ => "" }
+  let built = bench.log().iter().any(line => line.has_prefix("moon build"))
+  Some({ code: ran.code, said: ran.out, formula, built, })
+}
+
+///|
+async test "the release refuses a desc the formula cannot carry, naming the rule, before it builds" {
+  for
+    bad in [
+      ("", "is empty"),
+      ("Keeps " + "an agent's plans ".repeat(5), "more than Homebrew's 80"),
+      ("Demo keeps an agent's plans", "starts with the tool's name"),
+      ("A binary that keeps an agent's plans", "says how the tool is made"),
+      ("Parses a command line of plans", "says how the tool is made"),
+      ("Keeps an agent's plans.", "ends with a period"),
+    ] {
+    guard dry(bad.0) is Some(dry) else { return }
+    assert_eq(dry.code, 1, msg=dry.said)
+    assert_true(dry.said.contains(bad.1), msg=dry.said)
+    assert_true(dry.said.contains("tide-cli help release"), msg=dry.said)
+    assert_true(!dry.built, msg=dry.said)
+  }
+}
+
+///|
+async test "the release marks the formula an agent's, with when to reach for it, exactly when the tool has a skill" {
+  let desc = "Rules and generator for MoonBit CLIs whose help is the manual agents read first"
+  guard dry(desc) is Some(plain) else { return }
+  assert_eq(plain.code, 0, msg=plain.said)
+  assert_true(
+    plain.formula.has_prefix("class Demo < Formula\n  desc \"\{desc}\"\n"),
+    msg=plain.formula,
+  )
+  assert_true(!plain.formula.contains("# audience"), msg=plain.formula)
+  // Its one home is the skill's front matter, folded over lines there.
+  let skill =
+    #|---
+    #|name: demo
+    #|description: >-
+    #|  Use when an agent must keep its plans
+    #|  between sessions.
+    #|---
+    #|
+    #|# demo
+  guard dry(desc, skill~) is Some(agent) else { return }
+  assert_eq(agent.code, 0, msg=agent.said)
+  assert_true(
+    agent.formula.has_prefix(
+      "class Demo < Formula\n  # audience: agent\n  # agent-when: Use when an agent must keep its plans between sessions.\n  desc \"\{desc}\"\n",
+    ),
+    msg=agent.formula,
+  )
+  // A skill that does not say when is refused, before the build.
+  guard dry(
+      desc,
+      skill="---\nname: demo\ndescription: Plans for an agent.\n---\n",
+    )
+    is Some(vague) else {
+    return
+  }
+  assert_eq(vague.code, 1, msg=vague.said)
+  assert_true(
+    vague.said.contains("does not begin with 'Use when'"),
+    msg=vague.said,
+  )
+  assert_true(!vague.built, msg=vague.said)
 }

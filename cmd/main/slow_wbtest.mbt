@@ -51,7 +51,9 @@ async fn made(
   capabilities~ : Array[String] = [],
 ) -> String {
   let dir = "\{root}/\{name}"
-  let (code, out, _) = tide_cli(["new", name, "--dir", dir])
+  let (code, out, _) = tide_cli([
+    "new", name, "--dir", dir, "--description", "Keeps an agent's plans between its sessions",
+  ])
   assert_eq(code, 0, msg=out)
   for capability in capabilities {
     let (code, out, _) = tide_cli(["add", capability, "--dir", dir])

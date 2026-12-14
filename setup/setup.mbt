@@ -86,7 +86,12 @@ async fn target(dir : String) -> @skeleton.Refusal? {
 /// every file; with `dry_run`, writes and runs nothing. It refuses, naming
 /// every fault at once and writing nothing, for a bad name or a target it
 /// may not write into.
-pub async fn new(name : String, dir~ : String, dry_run~ : Bool) -> Answer {
+pub async fn new(
+  name : String,
+  dir~ : String,
+  dry_run~ : Bool,
+  description~ : String = "",
+) -> Answer {
   let faults = []
   if !@skeleton.good_name(name) {
     faults.push(@skeleton.Fault::new(BadName, name~, dir~))
@@ -100,7 +105,7 @@ pub async fn new(name : String, dir~ : String, dry_run~ : Bool) -> Answer {
   // A plan from nothing: every file of the skeleton's, written as
   // `upgrade` writes its own.
   let plan : @skeleton.Plan = {
-    written: @skeleton.files(name).map(file => {
+    written: @skeleton.files(name, description~).map(file => {
       path: file.0,
       text: file.1,
       why: "missing: `new` writes it",
@@ -108,7 +113,7 @@ pub async fn new(name : String, dir~ : String, dry_run~ : Bool) -> Answer {
     left: [],
   }
   let written = write(plan, dir~, dry_run~).written.map(w => w.path)
-  let findings = @skeleton.findings(name)
+  let findings = @skeleton.findings(name, description~)
   if dry_run {
     return New(written~, findings~)
   }
