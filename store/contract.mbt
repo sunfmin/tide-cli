@@ -76,13 +76,10 @@ pub async fn[S : Contract] newer_refused_unwritten(store : S) -> Unit {
   let before = store.image()
   // Nor are another runtime's tables made in it.
   for tables in ["", "CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY)"] {
-    let refused = try {
-      store.reopen([], tables) |> ignore
-      None
-    } catch {
-      error => Some(store.refusal(error))
-    }
-    assert_eq(refused, Some("store_newer 1 0"))
+    assert_eq(
+      refused(store, () => store.reopen([], tables)),
+      Some("store_newer 1 0"),
+    )
     assert_eq(store.image(), before)
   }
 }
@@ -96,9 +93,12 @@ pub async fn[S : Contract] expired_refused(store : S) -> Unit {
   assert_true(!store.keep_none())
   // The next write prunes every change before it.
   ignore(store.set("b", "1", false))
-  assert_eq(refusal(store, Some("0")), Some("cursor_expired 0"))
+  assert_eq(
+    refused(store, () => store.changes(Some("0"))),
+    Some("cursor_expired 0"),
+  )
   assert_eq(ids(store.changes(Some(kept)).0), ["b"])
-  assert_eq(refusal(store, Some("x1")), Some("usage x1"))
+  assert_eq(refused(store, () => store.changes(Some("x1"))), Some("usage x1"))
 }
 
 ///|
@@ -145,10 +145,13 @@ pub async fn[S : Contract] rows(store : S, table : String) -> Json? {
 }
 
 ///|
-/// What `changes --since` was refused for; `None` when it answered.
-async fn[S : Contract] refusal(store : S, since : String?) -> String? {
+/// What `operation` was refused for; `None` when it answered.
+async fn[S : Contract, T] refused(
+  store : S,
+  operation : async () -> T,
+) -> String? {
   try {
-    store.changes(since) |> ignore
+    operation() |> ignore
     None
   } catch {
     error => Some(store.refusal(error))

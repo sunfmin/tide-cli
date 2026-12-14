@@ -364,22 +364,18 @@ pub fn Fields::new(
 ///|
 /// The request's `command`.
 pub fn Fields::command(self : Fields) -> String raise @json.JsonDecodeError {
-  guard self.object.get("command") is Some(String(command)) else {
+  guard self.take("command") is Some(String(command)) else {
     raise self.path.error("a request is an object naming its `command`")
   }
-  self.read.push("command")
   command
 }
 
 ///|
 /// The request's `verb`, if it names one.
 pub fn Fields::verb(self : Fields) -> String? raise @json.JsonDecodeError {
-  match self.object.get("verb") {
+  match self.take("verb") {
     None => None
-    Some(String(verb)) => {
-      self.read.push("verb")
-      Some(verb)
-    }
+    Some(String(verb)) => Some(verb)
     Some(_) => raise self.path.error("a request's `verb` is a string")
   }
 }
