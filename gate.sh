@@ -17,8 +17,15 @@ moon check --deny-warn --target native
 moon prove
 # Every scratch directory a test makes is gone after: one the tests leave
 # (its maker ended) fails here, named (scripts/scratch-left.sh).
+# Those an earlier run left, ended by its limit before its tests' defers
+# ran (3 of slow.sh's on 2026-12-15), are removed first, and this run's
+# as it ends, however it ends.
+scripts/scratch-left.sh sweep
 scratch_before=$(mktemp)
-trap 'rm -f "$scratch_before"' EXIT
+trap 'rm -f "$scratch_before"; scripts/scratch-left.sh sweep' EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 scripts/scratch-left.sh list >"$scratch_before"
 # The tests, run by slimfit, which holds them to .slimfit/baseline.json
 # (`slimfit help factorium`). Bounded: moon bounds no test, and a run that

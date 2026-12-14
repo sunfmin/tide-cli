@@ -69,6 +69,34 @@ async test "scratch-left.sh refuses a tree whose scratch.mbt names no prefix" {
 }
 
 ///|
+async test "scratch-left.sh sweep removes each directory whose maker ended, and no other" {
+  guard Bench::new() is Some(b) else { return }
+  defer @async.protect_from_cancel(() => b.remove())
+  let own = b.root.split(".").last().unwrap_or("").to_owned()
+  let prefix = "scratch-sweep-\{own}-"
+  let tree = scratch_tree(b, prefix)
+  let ended = b.run("echo $$", cwd=tree).out.trim().to_owned()
+  let running = b.run("echo $PPID", cwd=tree).out.trim().to_owned()
+  let left = "/tmp/\{prefix}left.\{ended}.a1"
+  let live = "/tmp/\{prefix}live.\{running}.b2"
+  let unnamed = "/tmp/\{prefix}unnamed"
+  defer @async.protect_from_cancel(() => {
+    for dir in [left, live, unnamed] {
+      @scratch.remove(dir)
+    }
+  })
+  for dir in [left, live, unnamed] {
+    @fs.mkdir(dir)
+  }
+  @fs.write_text("\{left}/held", "a run's")
+  let swept = b.run("scripts/scratch-left.sh sweep", cwd=tree)
+  assert_eq((swept.code, swept.out), (0, ""), msg=swept.err)
+  assert_true(swept.err.contains("\{left},"), msg=swept.err)
+  let listed = b.run("scripts/scratch-left.sh list", cwd=tree)
+  assert_eq(listed.out, "\{live}\n")
+}
+
+///|
 async test "scratch-left.sh does not count a directory its maker removed before ending, after the list saw it" {
   guard Bench::new() is Some(b) else { return }
   defer @async.protect_from_cancel(() => b.remove())
