@@ -10,7 +10,7 @@ import {
 // Values
 pub const TRUEFIT : String = "0.1.44"
 
-pub const VERSION : Int32 = 23
+pub const VERSION : Int32 = 24
 
 pub fn add(Map[String, String], String, dir~ : String, strict? : Bool) -> Result[Plan, Array[Fault]]
 
@@ -24,9 +24,9 @@ pub fn chosen(Map[String, String]) -> Array[String]
 
 pub fn executable(String) -> Bool
 
-pub fn files(String, chosen? : Array[String]) -> Array[(String, String, Bool)]
+pub fn files(String, chosen? : Array[String], description? : String) -> Array[(String, String, Bool)]
 
-pub fn findings(String) -> Array[(String, String)]
+pub fn findings(String, description? : String) -> Array[(String, String)]
 
 pub fn good_name(String) -> Bool
 

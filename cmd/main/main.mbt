@@ -34,7 +34,8 @@ async fn new(args : @argparse.Matches) -> Unit {
     dir => dir
   }
   let dry_run = args.flags.get("dry-run") is Some(true)
-  let answer = @setup.new(name, dir~, dry_run~)
+  let description = value(args, "description")
+  let answer = @setup.new(name, dir~, dry_run~, description~)
   @output.answer(ToJson::to_json(answer))
   if answer is Refused(_) {
     @env.exit(1)

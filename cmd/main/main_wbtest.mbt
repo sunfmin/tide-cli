@@ -172,13 +172,29 @@ async test "tide-cli new sets a tool up, the fits' records made, its gate runnin
   let root = scratch()
   defer @async.protect_from_cancel(() => remove_scratch(root))
   let dir = "\{root}/plans"
-  // --dry-run writes nothing, and answers the same `written`.
+  // --dry-run writes nothing, and answers the same `written`. Given no
+  // description, it writes no stock one: it names the empty one.
   let (code, out, err) = tide_cli(["new", "plans", "--dir", dir, "--dry-run"])
   assert_eq((code, err), (0, ""), msg=out)
   guard object(out).get("written") is Some(Array(dry)) else { fail(out) }
+  assert_true(out.contains("moon.mod's `description` is empty"), msg=out)
   assert_eq(@fs.readdir(root, include_hidden=true), [])
-  let (code, out, err) = tide_cli(["new", "plans", "--dir", dir])
+  let description = "Keeps an agent's \"plans\" between its sessions"
+  let (code, out, err) = tide_cli([
+    "new", "plans", "--dir", dir, "--description", description,
+  ])
   assert_eq((code, err), (0, ""), msg=out)
+  assert_true(!out.contains("`description` is empty"), msg=out)
+  // Its description is the one given, quoted as moon.mod quotes; its
+  // skill marks it an agent's at release.
+  let moon_mod = @fs.read_text("\{dir}/moon.mod")
+  assert_true(
+    moon_mod.contains(
+      "\ndescription = \"Keeps an agent's \\\"plans\\\" between its sessions\"\n",
+    ),
+    msg=moon_mod,
+  )
+  assert_true(@fs.exists("\{dir}/skills/plans/SKILL.md"), msg=out)
   let answer = object(out)
   guard answer.get("written") is Some(Array(written)) else { fail(out) }
   assert_eq(written, dry)
