@@ -50,16 +50,6 @@ fn pascal(name : String) -> String {
 }
 
 ///|
-/// What one command of the manual is, as its `Request`: its name, its
-/// fields beside every verb (or the command's), and its cases, each verb's,
-/// or the command's alone when it has none.
-priv struct Shape {
-  name : String
-  common : Array[Arg]
-  cases : Array[Case]
-}
-
-///|
 /// The verbs of `command` that are requests: its positional `verb`'s
 /// values, but those the binary answers itself.
 fn verbs_of(command : CommandHelp) -> Array[(String, String)] {
@@ -86,27 +76,23 @@ fn fields_of(args : Array[Arg], verb : String?) -> Array[Arg] {
 }
 
 ///|
-/// The commands that are requests, each as its `Request`.
-fn[C] Help::shapes(self : Help[C]) -> Array[Shape] {
-  self.commands
-  .filter(command => command.1.request)
-  .map(command => {
-    let name = command.1.name
-    let args = fields_of(command.1.args, None)
-    let common = args.filter(arg => arg.verbs.is_empty())
-    let verbs = verbs_of(command.1)
-    let cases = if verbs.is_empty() {
-      [{ command: name, verb: None, own: [], common, all: common, }]
-    } else {
-      verbs.map(v => {
-        command: name,
-        verb: Some(v),
-        own: args.filter(arg => arg.verbs.contains(v.0)),
-        common,
-        all: fields_of(args, Some(v.0)),
-      })
-    }
-    { name, common, cases, }
+/// The cases of `command`'s `Request`, built once: each verb's, or the
+/// command's alone when it has none.
+fn cases_of(command : CommandHelp) -> Array[Case] {
+  let args = fields_of(command.args, None)
+  let common = args.filter(arg => arg.verbs.is_empty())
+  let verbs = verbs_of(command)
+  if verbs.is_empty() {
+    return [
+      { command: command.name, verb: None, own: [], common, all: common, },
+    ]
+  }
+  verbs.map(v => {
+    command: command.name,
+    verb: Some(v),
+    own: args.filter(arg => arg.verbs.contains(v.0)),
+    common,
+    all: fields_of(args, Some(v.0)),
   })
 }
 
@@ -256,59 +242,43 @@ fn Case::json(self : Case) -> String {
 /// an optional field `null` when `None`, an unknown key refused. Its first
 /// line says it is generated, and that `rewrite` writes it again.
 pub fn[C] Help::request_source(self : Help[C], rewrite~ : String) -> String {
-  let shapes = self.shapes()
-  let out = StringBuilder()
-  out.write_string(
-    "// Generated from the manual by `\{rewrite}`: never edit it by hand.\n\n",
-  )
-  out.write_string(
-    "///|\n/// A command, as data: what the binary parsed, one variant per command of\n/// the manual, each field declared by an argument of the command.\n#derive(Eq, Debug)\npub(all) enum Request {\n",
-  )
-  for shape in shapes {
-    out.write_string("  /// `\{shape.name}`, as `--help` says.\n")
-    let common = declared(shape.common)
-    let inner = match (shape.cases[0].verb is None, common) {
-      (true, _) => common
-      (false, "") => "\{pascal(shape.name)}Verb"
-      (false, _) => "\{pascal(shape.name)}Verb, \{common}"
+  let variants = StringBuilder()
+  let verbs = StringBuilder()
+  let writes = StringBuilder()
+  let reads = StringBuilder()
+  for command in self.commands {
+    guard command.1.request else { continue }
+    let cases = cases_of(command.1)
+    let { command: name, common, .. } = cases[0]
+    let (verbed, common) = (cases[0].verb is Some(_), declared(common))
+    let inner = match (verbed, common) {
+      (false, _) => common
+      (true, "") => "\{pascal(name)}Verb"
+      (true, _) => "\{pascal(name)}Verb, \{common}"
     }
-    out.write_string("  \{applied(pascal(shape.name), inner)}\n")
-  }
-  out.write_string("}\n")
-  for shape in shapes {
-    if shape.cases[0].verb is None {
-      continue
-    }
-    out.write_string(
-      "\n///|\n/// The verbs of `\{shape.name}`.\n#derive(Eq, Debug)\npub(all) enum \{pascal(shape.name)}Verb {\n",
+    variants.write_string(
+      "  /// `\{name}`, as `--help` says.\n  \{applied(pascal(name), inner)}\n",
     )
-    for case in shape.cases {
-      guard case.verb is Some((v, help)) else { continue }
-      out.write_string(doc("`\{shape.name} \{v}`: \{help}", "  "))
-      out.write_string("  \{applied(pascal(v), declared(case.own))}\n")
+    if verbed {
+      verbs.write_string(
+        "\n///|\n/// The verbs of `\{name}`.\n#derive(Eq, Debug)\npub(all) enum \{pascal(name)}Verb {\n",
+      )
     }
-    out.write_string("}\n")
-  }
-  out.write_string(
-    "\n///|\n/// The request as JSON: its command under `command`, its verb under `verb`,\n/// its fields beside them, an optional field `null` when `None`.\npub impl ToJson for Request with fn to_json(self) {\n  match self {\n",
-  )
-  for shape in shapes {
-    for case in shape.cases {
-      out.write_string(arm(case.variant(bound), case.json()))
+    for case in cases {
+      if case.verb is Some((v, help)) {
+        verbs.write_string(doc("`\{name} \{v}`: \{help}", "  "))
+        verbs.write_string("  \{applied(pascal(v), declared(case.own))}\n")
+      }
+      writes.write_string(arm(case.variant(bound), case.json()))
+      reads.write_string(arm(case.tags(), case.variant(read)))
     }
-  }
-  out.write_string(
-    "  }\n}\n\n///|\n/// The request `json` holds, every key known: what [ToJson] writes, an\n/// optional field or a flag also left out.\npub impl @json.FromJson for Request with fn from_json(json, path) {\n  let fields = @help.Fields::new(json, path)\n  let request : Request = match (fields.command(), fields.verb()) {\n",
-  )
-  for shape in shapes {
-    for case in shape.cases {
-      out.write_string(arm(case.tags(), case.variant(read)))
+    if verbed {
+      verbs.write_string("}\n")
     }
   }
-  out.write_string(
-    "    (command, verb) => raise fields.unknown(command, verb)\n  }\n  fields.end()\n  request\n}\n",
-  )
-  out.to_string()
+  "// Generated from the manual by `\{rewrite}`: never edit it by hand.\n\n///|\n/// A command, as data: what the binary parsed, one variant per command of\n/// the manual, each field declared by an argument of the command.\n#derive(Eq, Debug)\npub(all) enum Request {\n\{variants}}\n\{verbs}" +
+  "\n///|\n/// The request as JSON: its command under `command`, its verb under `verb`,\n/// its fields beside them, an optional field `null` when `None`.\npub impl ToJson for Request with fn to_json(self) {\n  match self {\n\{writes}  }\n}\n" +
+  "\n///|\n/// The request `json` holds, every key known: what [ToJson] writes, an\n/// optional field or a flag also left out.\npub impl @json.FromJson for Request with fn from_json(json, path) {\n  let fields = @help.Fields::new(json, path)\n  let request : Request = match (fields.command(), fields.verb()) {\n\{reads}    (command, verb) => raise fields.unknown(command, verb)\n  }\n  fields.end()\n  request\n}\n"
 }
 
 ///|
