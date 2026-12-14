@@ -1,0 +1,16 @@
+{
+  "tree": "ee9bf9f2bb059b740a3800bdb758d4aadb96a63e+5ca5bc02b4f91329",
+  "picker": "codex:01a27571-006c-78c2-b337-331f11d11a95:default",
+  "author": "claude-code:c0580473-0dc0-54c0-b7be-40fe7cbc2c43:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "help/request.mbt:279:8: replace shape.cases[0].verb is None with false in Help::request_source [m-176801e14e9d6d52]",
+        "why": "This emits an unused empty verb enum for commands without verbs, which can escape JSON round-trip tests.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 36
+}
