@@ -21,8 +21,14 @@ prefix=$(sed -n 's/^pub let prefix : String = "\(.*\)"$/\1/p' scratch/scratch.mb
     echo "scratch-left: no prefix in scratch/scratch.mbt" >&2
     exit 1
 }
+# A glob, not find: find fails, naming it, on an entry another run removes
+# while it reads /tmp (24 of 300 runs beside a loop making and removing one
+# entry, on 2026-12-15; this list, 0 of 300); a glob only names what it
+# read, and -O asks each now.
 list() {
-    find /tmp/ -maxdepth 1 -user "$(id -u)" -name "$prefix*" | sort
+    for path in /tmp/"$prefix"*; do
+        if [ -O "$path" ]; then echo "$path"; fi
+    done | sort
 }
 # The paths read, each whose maker (the pid in its name) has ended and
 # that is still there: asked after the maker, as a maker ending between

@@ -1,0 +1,16 @@
+{
+  "tree": "3c81bb174982620af8eeb52ce5278a55d36e0d7f+d1fba762150c532c",
+  "picker": "codex:01a276c4-766e-7762-b995-545d2a73e321:default",
+  "author": "claude-code:03359355-46e8-5df7-aa61-aad5eb041da3:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "scratch/scratch.mbt:34:15: replace @fs.exists(\"/bin/rm\") with true in remove [m-0774bf00cdddd761]",
+        "why": "The empty-PATH test exercises cleanup where /bin/rm exists, leaving the PATH fallback untested on that host.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 2
+}
