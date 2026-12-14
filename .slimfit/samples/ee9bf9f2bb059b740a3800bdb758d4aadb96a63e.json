@@ -1,0 +1,21 @@
+{
+  "tip": "ee9bf9f2bb059b740a3800bdb758d4aadb96a63e",
+  "from": "51fe08757b89236a385f813813547377a4fa399f",
+  "pool": 3,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "help/request.mbt:98:20: replace verbs.is_empty() with false in Help::shapes [m-2644002c613c491d]",
+        "outcome": "killed"
+      },
+      {
+        "name": "help/request.mbt:279:8: replace shape.cases[0].verb is None with true in Help::request_source [m-6e9b7624f405c835]",
+        "outcome": "killed"
+      },
+      {
+        "name": "help/request.mbt:98:20: replace verbs.is_empty() with true in Help::shapes [m-38da74465600eef8]",
+        "outcome": "killed"
+      }
+    ]
+  }
+}

@@ -374,3 +374,46 @@ test "a table's help over several lines stays inside its item, blank lines bare"
 test "faults show one to a line" {
   assert_eq(Show::to_string(@help.Faults(["one", "two"])), "one\ntwo")
 }
+
+///|
+test "a command without verbs is its variant alone, with no verb enum" {
+  let source = tool("Does it.").request_source(rewrite="rewrite")
+  inspect(
+    source,
+    content=(
+      #|// Generated from the manual by `rewrite`: never edit it by hand.
+      #|
+      #|///|
+      #|/// A command, as data: what the binary parsed, one variant per command of
+      #|/// the manual, each field declared by an argument of the command.
+      #|#derive(Eq, Debug)
+      #|pub(all) enum Request {
+      #|  /// `run`, as `--help` says.
+      #|  Run
+      #|}
+      #|
+      #|///|
+      #|/// The request as JSON: its command under `command`, its verb under `verb`,
+      #|/// its fields beside them, an optional field `null` when `None`.
+      #|pub impl ToJson for Request with fn to_json(self) {
+      #|  match self {
+      #|    Run => @help.tagged("run", [])
+      #|  }
+      #|}
+      #|
+      #|///|
+      #|/// The request `json` holds, every key known: what [ToJson] writes, an
+      #|/// optional field or a flag also left out.
+      #|pub impl @json.FromJson for Request with fn from_json(json, path) {
+      #|  let fields = @help.Fields::new(json, path)
+      #|  let request : Request = match (fields.command(), fields.verb()) {
+      #|    ("run", None) => Run
+      #|    (command, verb) => raise fields.unknown(command, verb)
+      #|  }
+      #|  fields.end()
+      #|  request
+      #|}
+      #|
+    ),
+  )
+}
