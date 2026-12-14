@@ -50,12 +50,13 @@ fn pascal(name : String) -> String {
 }
 
 ///|
-/// What one command of the manual is, as its `Request`: its name, its verbs
-/// (none without them), and its fields, each the argument that declares it.
+/// What one command of the manual is, as its `Request`: its name, its
+/// fields beside every verb (or the command's), and its cases, each verb's,
+/// or the command's alone when it has none.
 priv struct Shape {
   name : String
-  verbs : Array[(String, String)]
-  args : Array[Arg]
+  common : Array[Arg]
+  cases : Array[Case]
 }
 
 ///|
@@ -90,9 +91,22 @@ fn[C] Help::shapes(self : Help[C]) -> Array[Shape] {
   self.commands
   .filter(command => command.1.request)
   .map(command => {
-    name: command.1.name,
-    verbs: verbs_of(command.1),
-    args: command.1.args.filter(arg => arg.field is Some(_)),
+    let name = command.1.name
+    let args = fields_of(command.1.args, None)
+    let common = args.filter(arg => arg.verbs.is_empty())
+    let verbs = verbs_of(command.1)
+    let cases = if verbs.is_empty() {
+      [{ command: name, verb: None, own: [], common, all: common, }]
+    } else {
+      verbs.map(v => {
+        command: name,
+        verb: Some(v),
+        own: args.filter(arg => arg.verbs.contains(v.0)),
+        common,
+        all: fields_of(args, Some(v.0)),
+      })
+    }
+    { name, common, cases, }
   })
 }
 
@@ -187,42 +201,14 @@ fn arm(pattern : String, body : String) -> String {
 
 ///|
 /// One case of the `Request`: a command without verbs, or one verb of a
-/// command; its own fields (the verb's), those beside every verb (or the
-/// command's), and all it takes, in the order declared.
+/// command, with its help; its own fields (the verb's), those beside every
+/// verb (or the command's), and all it takes, in the order declared.
 priv struct Case {
   command : String
-  verb : String?
+  verb : (String, String)?
   own : Array[Arg]
   common : Array[Arg]
   all : Array[Arg]
-}
-
-///|
-/// Every case of `shapes`, in order.
-fn cases(shapes : Array[Shape]) -> Array[Case] {
-  let cases = []
-  for shape in shapes {
-    let common = shape.args.filter(arg => arg.verbs.is_empty())
-    if shape.verbs.is_empty() {
-      cases.push({
-        command: shape.name,
-        verb: None,
-        own: [],
-        common,
-        all: common,
-      })
-    }
-    for v in shape.verbs {
-      cases.push({
-        command: shape.name,
-        verb: Some(v.0),
-        own: shape.args.filter(arg => arg.verbs.contains(v.0)),
-        common,
-        all: fields_of(shape.args, Some(v.0)),
-      })
-    }
-  }
-  cases
 }
 
 ///|
@@ -232,7 +218,7 @@ fn Case::variant(self : Case, each : (Array[Arg]) -> String) -> String {
   let common = each(self.common)
   match self.verb {
     None => applied(pascal(self.command), common)
-    Some(v) => {
+    Some((v, _)) => {
       let verb = applied(pascal(v), each(self.own))
       let inner = if common == "" { verb } else { "\{verb}, \{common}" }
       applied(pascal(self.command), inner)
@@ -245,7 +231,7 @@ fn Case::variant(self : Case, each : (Array[Arg]) -> String) -> String {
 /// `("note", Some("add"))`.
 fn Case::tags(self : Case) -> String {
   let verb = match self.verb {
-    Some(v) => "Some(\{snake(v).escape()})"
+    Some((v, _)) => "Some(\{snake(v).escape()})"
     None => "None"
   }
   "(\{snake(self.command).escape()}, \{verb})"
@@ -255,7 +241,7 @@ fn Case::tags(self : Case) -> String {
 /// The case written as JSON, by [tagged].
 fn Case::json(self : Case) -> String {
   let verb = match self.verb {
-    Some(v) => ", verb=\{snake(v).escape()}"
+    Some((v, _)) => ", verb=\{snake(v).escape()}"
     None => ""
   }
   "@help.tagged(\{snake(self.command).escape()}, [\{written(self.all).join(", ")}]\{verb})"
@@ -271,7 +257,6 @@ fn Case::json(self : Case) -> String {
 /// line says it is generated, and that `rewrite` writes it again.
 pub fn[C] Help::request_source(self : Help[C], rewrite~ : String) -> String {
   let shapes = self.shapes()
-  let cases = cases(shapes)
   let out = StringBuilder()
   out.write_string(
     "// Generated from the manual by `\{rewrite}`: never edit it by hand.\n\n",
@@ -281,8 +266,8 @@ pub fn[C] Help::request_source(self : Help[C], rewrite~ : String) -> String {
   )
   for shape in shapes {
     out.write_string("  /// `\{shape.name}`, as `--help` says.\n")
-    let common = declared(shape.args.filter(arg => arg.verbs.is_empty()))
-    let inner = match (shape.verbs.is_empty(), common) {
+    let common = declared(shape.common)
+    let inner = match (shape.cases[0].verb is None, common) {
       (true, _) => common
       (false, "") => "\{pascal(shape.name)}Verb"
       (false, _) => "\{pascal(shape.name)}Verb, \{common}"
@@ -291,16 +276,15 @@ pub fn[C] Help::request_source(self : Help[C], rewrite~ : String) -> String {
   }
   out.write_string("}\n")
   for shape in shapes {
-    if shape.verbs.is_empty() {
+    if shape.cases[0].verb is None {
       continue
     }
     out.write_string(
       "\n///|\n/// The verbs of `\{shape.name}`.\n#derive(Eq, Debug)\npub(all) enum \{pascal(shape.name)}Verb {\n",
     )
-    for case in cases {
-      guard case.command == shape.name && case.verb is Some(v) else { continue }
-      let help = shape.verbs.iter().find_first(x => x.0 == v).map(x => x.1)
-      out.write_string(doc("`\{shape.name} \{v}`: \{help.unwrap_or("")}", "  "))
+    for case in shape.cases {
+      guard case.verb is Some((v, help)) else { continue }
+      out.write_string(doc("`\{shape.name} \{v}`: \{help}", "  "))
       out.write_string("  \{applied(pascal(v), declared(case.own))}\n")
     }
     out.write_string("}\n")
@@ -308,14 +292,18 @@ pub fn[C] Help::request_source(self : Help[C], rewrite~ : String) -> String {
   out.write_string(
     "\n///|\n/// The request as JSON: its command under `command`, its verb under `verb`,\n/// its fields beside them, an optional field `null` when `None`.\npub impl ToJson for Request with fn to_json(self) {\n  match self {\n",
   )
-  for case in cases {
-    out.write_string(arm(case.variant(bound), case.json()))
+  for shape in shapes {
+    for case in shape.cases {
+      out.write_string(arm(case.variant(bound), case.json()))
+    }
   }
   out.write_string(
     "  }\n}\n\n///|\n/// The request `json` holds, every key known: what [ToJson] writes, an\n/// optional field or a flag also left out.\npub impl @json.FromJson for Request with fn from_json(json, path) {\n  let fields = @help.Fields::new(json, path)\n  let request : Request = match (fields.command(), fields.verb()) {\n",
   )
-  for case in cases {
-    out.write_string(arm(case.tags(), case.variant(read)))
+  for shape in shapes {
+    for case in shape.cases {
+      out.write_string(arm(case.tags(), case.variant(read)))
+    }
   }
   out.write_string(
     "    (command, verb) => raise fields.unknown(command, verb)\n  }\n  fields.end()\n  request\n}\n",
