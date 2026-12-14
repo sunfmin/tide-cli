@@ -8,10 +8,6 @@ pub fn pair(String) -> (String, String)
 
 pub let recorder : String
 
-pub async fn remove_scratch(String) -> Unit
-
-pub async fn scratch() -> String
-
 // Errors
 
 // Types and methods

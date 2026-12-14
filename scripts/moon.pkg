@@ -4,6 +4,7 @@
 // finds them on, which cmd/main's tests of a tool's gate share.
 
 import {
+  "sunfmin/tide-cli/scratch",
   "moonbitlang/core/async/fs",
   "moonbitlang/core/async/process",
   "moonbitlang/core/env",

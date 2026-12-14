@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "So a package, `scratch`, is the one maker: `with_dir(name, body)` makes `/tmp/<prefix><name>.<pid>.<random>` and removes it, git's read-only objects with it (`rm -rf`, as Windows needs), when `body` returns, raises or is cancelled; `dir` and `remove` serve what outlives a block, the scripts' bench.",
+  "source": "docs/adr/0027-a-test-s-scratch-directory-is-the-scratch-package-s-and-the-gate-fails-on-one-left.md:5"
+}

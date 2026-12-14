@@ -2,12 +2,12 @@
 /// A store with the tables of operators, in a directory of its own, which
 /// `body` uses and the test then removes.
 async fn with_operators(body : async (@db.Store) -> Unit) -> Unit {
-  let root = @fs.tmpdir(prefix="tide-cli-operators-")
-  defer @fs.remove(root, recursive=true)
-  let path = "\{root}/operators.db"
-  let store = @db.open(path, migrations=[], tables=@operators.tables)
-  defer store.close()
-  body(store)
+  @scratch.with_dir("operators", async fn(root) {
+    let path = "\{root}/operators.db"
+    let store = @db.open(path, migrations=[], tables=@operators.tables)
+    defer store.close()
+    body(store)
+  })
 }
 
 ///|

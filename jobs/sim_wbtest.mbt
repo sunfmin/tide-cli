@@ -109,214 +109,215 @@ async fn simulate(
   delay~ : Int32 = 0,
 ) -> Array[Json] {
   let lines : Array[Json] = []
-  let root = @fs.tmpdir(prefix="tide-cli-sim-")
-  defer @fs.remove(root, recursive=true)
-  let store = @db.open("\{root}/jobs.db", migrations=[], tables~)
-  defer store.close()
-  store.write(dry_run=false, tx => {
-    tx.execute("UPDATE store_config SET value = ? WHERE key = 'job_lease_ms'", [
-      Int(sim_lease_ms),
-    ])
-    tx.execute("INSERT INTO store_config VALUES ('job_clock_ms', 0)", [])
-  })
-  |> ignore
-  let id = queue(store, {})
-  let rand = SimRand::{ state: seed, }
-  let runners = sim_runners.map(r => SimRunner::{
-    name: r.0,
-    pid: r.1,
-    pc: "idle",
-    at: 1,
-    proc: "live",
-  })
-  let job = Job::{ store, id, }
-  let mut beaten = false
-  // Time moved while the runner holding the job was not live.
-  let mut quiet = false
-  let rerun = Array::make(sim_steps, false)
-  for step in 1..<=limit {
-    let s = sim_read(store, id)
-    let holder = runners.filter(r => r.name == s.runner).get(0)
-    // The events that can happen now, each a name and what it does.
-    let events : Array[(String, () -> Unit raise)] = []
-    for r in runners {
-      if r.proc == "live" {
-        if r.pc == "idle" && (s.seen == "queued" || s.seen == "lost") {
-          events.push(
-            (
-              "claim \{r.name}",
-              () => {
-                guard claim(store, Some(id), r.pid, 1) is Some(_) else {
-                  fail("a \{s.seen} job is not taken on")
-                }
-                r.pc = "begin"
-                r.at = 1
-                beaten = true
-                quiet = false
-              },
-            ),
-          )
-        }
-        if r.pc == "begin" {
-          events.push(
-            (
-              "begin \{r.name}",
-              () => {
-                if r.at > sim_steps {
-                  r.pc = "finish"
-                } else if job.begin("\{r.at}", true) == "done" {
-                  r.at += 1
-                } else {
-                  rerun[r.at - 1] = rerun[r.at - 1] || s.done[r.at - 1]
-                  r.pc = "body"
-                }
-              },
-            ),
-          )
-        }
-        if r.pc == "body" {
-          events.push(
-            (
-              "checkpoint \{r.name}",
-              () => {
-                job.checkpoint("\{r.at}")
-                r.at += 1
-                r.pc = "begin"
-              },
-            ),
-          )
-        }
-        if r.pc == "finish" {
-          events.push(
-            (
-              "finish \{r.name}",
-              () => {
-                finish(store, id, r.pid, "done", Some({}), None)
-                r.pc = "idle"
-                r.at = 1
-              },
-            ),
-          )
-        }
-        if r.pc != "idle" {
-          events.push(
-            (
-              "beat \{r.name}",
-              () => {
-                beat(store, id, r.pid)
-                if s.runner == r.name && s.status == "running" {
+  @scratch.with_dir("sim", async fn(root) {
+    let store = @db.open("\{root}/jobs.db", migrations=[], tables~)
+    defer store.close()
+    store.write(dry_run=false, tx => {
+      tx.execute(
+        "UPDATE store_config SET value = ? WHERE key = 'job_lease_ms'",
+        [Int(sim_lease_ms)],
+      )
+      tx.execute("INSERT INTO store_config VALUES ('job_clock_ms', 0)", [])
+    })
+    |> ignore
+    let id = queue(store, {})
+    let rand = SimRand::{ state: seed, }
+    let runners = sim_runners.map(r => SimRunner::{
+      name: r.0,
+      pid: r.1,
+      pc: "idle",
+      at: 1,
+      proc: "live",
+    })
+    let job = Job::{ store, id, }
+    let mut beaten = false
+    // Time moved while the runner holding the job was not live.
+    let mut quiet = false
+    let rerun = Array::make(sim_steps, false)
+    for step in 1..<=limit {
+      let s = sim_read(store, id)
+      let holder = runners.filter(r => r.name == s.runner).get(0)
+      // The events that can happen now, each a name and what it does.
+      let events : Array[(String, () -> Unit raise)] = []
+      for r in runners {
+        if r.proc == "live" {
+          if r.pc == "idle" && (s.seen == "queued" || s.seen == "lost") {
+            events.push(
+              (
+                "claim \{r.name}",
+                () => {
+                  guard claim(store, Some(id), r.pid, 1) is Some(_) else {
+                    fail("a \{s.seen} job is not taken on")
+                  }
+                  r.pc = "begin"
+                  r.at = 1
                   beaten = true
                   quiet = false
-                }
-              },
-            ),
-          )
+                },
+              ),
+            )
+          }
+          if r.pc == "begin" {
+            events.push(
+              (
+                "begin \{r.name}",
+                () => {
+                  if r.at > sim_steps {
+                    r.pc = "finish"
+                  } else if job.begin("\{r.at}", true) == "done" {
+                    r.at += 1
+                  } else {
+                    rerun[r.at - 1] = rerun[r.at - 1] || s.done[r.at - 1]
+                    r.pc = "body"
+                  }
+                },
+              ),
+            )
+          }
+          if r.pc == "body" {
+            events.push(
+              (
+                "checkpoint \{r.name}",
+                () => {
+                  job.checkpoint("\{r.at}")
+                  r.at += 1
+                  r.pc = "begin"
+                },
+              ),
+            )
+          }
+          if r.pc == "finish" {
+            events.push(
+              (
+                "finish \{r.name}",
+                () => {
+                  finish(store, id, r.pid, "done", Some({}), None)
+                  r.pc = "idle"
+                  r.at = 1
+                },
+              ),
+            )
+          }
+          if r.pc != "idle" {
+            events.push(
+              (
+                "beat \{r.name}",
+                () => {
+                  beat(store, id, r.pid)
+                  if s.runner == r.name && s.status == "running" {
+                    beaten = true
+                    quiet = false
+                  }
+                },
+              ),
+            )
+          }
+          events.push(("stall \{r.name}", () => r.proc = "stalled"))
         }
-        events.push(("stall \{r.name}", () => r.proc = "stalled"))
+        if r.proc == "stalled" {
+          events.push(("resume \{r.name}", () => r.proc = "live"))
+        }
+        // At most one runner is killed, so one is left to take the job on.
+        if r.proc != "dead" && !runners.any(o => o.proc == "dead") {
+          events.push(("kill \{r.name}", () => r.proc = "dead"))
+        }
       }
-      if r.proc == "stalled" {
-        events.push(("resume \{r.name}", () => r.proc = "live"))
+      // Time moves only past a beat its live runner owes.
+      if s.status == "running" &&
+        s.lease > 0 &&
+        (holder.map(r => r.proc) != Some("live") || beaten) {
+        events.push(
+          (
+            "tick",
+            () => {
+              store.write(dry_run=false, tx => {
+                tx.execute(
+                  "UPDATE store_config SET value = value + ? WHERE key = 'job_clock_ms'",
+                  [Int(sim_tick_ms)],
+                )
+              })
+              |> ignore
+              beaten = false
+              quiet = quiet || holder.map(r => r.proc) != Some("live")
+            },
+          ),
+        )
       }
-      // At most one runner is killed, so one is left to take the job on.
-      if r.proc != "dead" && !runners.any(o => o.proc == "dead") {
-        events.push(("kill \{r.name}", () => r.proc = "dead"))
+      if s.seen == "lost" {
+        events.push(("job resume", () => requeue(store, id) |> ignore))
       }
-    }
-    // Time moves only past a beat its live runner owes.
-    if s.status == "running" &&
-      s.lease > 0 &&
-      (holder.map(r => r.proc) != Some("live") || beaten) {
-      events.push(
+      if events.is_empty() ||
         (
-          "tick",
-          () => {
-            store.write(dry_run=false, tx => {
-              tx.execute(
-                "UPDATE store_config SET value = value + ? WHERE key = 'job_clock_ms'",
-                [Int(sim_tick_ms)],
-              )
-            })
-            |> ignore
-            beaten = false
-            quiet = quiet || holder.map(r => r.proc) != Some("live")
-          },
-        ),
-      )
-    }
-    if s.seen == "lost" {
-      events.push(("job resume", () => requeue(store, id) |> ignore))
-    }
-    if events.is_empty() ||
-      (
-        s.status == "done" &&
-        runners.all(r => r.pc == "idle" || r.proc == "dead")
-      ) {
-      break
-    }
-    let (event, deliver) = events[rand.below(events.length())]
-    deliver() catch {
-      error => {
+          s.status == "done" &&
+          runners.all(r => r.pc == "idle" || r.proc == "dead")
+        ) {
+        break
+      }
+      let (event, deliver) = events[rand.below(events.length())]
+      deliver() catch {
+        error => {
+          lines.push({
+            "verdict": "fail",
+            "invariant": sim_invariant,
+            "step": ToJson::to_json(step),
+            "panic": error.to_string(),
+          })
+          return lines
+        }
+      }
+      if event == "tick" && delay > 0 {
+        @async.sleep(delay)
+      }
+      let after = sim_read(store, id)
+      let holds = (after.seen == "lost") ==
+        (after.status == "running" && after.lease == 0) &&
+        (after.seen != "lost" || quiet) &&
+        !rerun.contains(true) &&
+        (after.status != "done" || after.done.all(d => d))
+      let about = after.seen == "running" ||
+        after.seen == "lost" ||
+        event.has_prefix("begin")
+      let by_runner = (f : (SimRunner) -> Json) => {
+        let m : Map[String, Json] = Map([])
+        for r in runners {
+          m[r.name] = f(r)
+        }
+        Json::object(m)
+      }
+      lines.push({
+        "step": ToJson::to_json(step),
+        "event": ToJson::to_json(event),
+        "state": {
+          "status": ToJson::to_json(after.status),
+          "runner": ToJson::to_json(after.runner),
+          "lease": ToJson::to_json(after.lease),
+          "done": ToJson::to_json(after.done),
+          "seen": ToJson::to_json(after.seen),
+          "pc": by_runner(r => ToJson::to_json(r.pc)),
+          "at": by_runner(r => ToJson::to_json(r.at)),
+          "proc": by_runner(r => ToJson::to_json(r.proc)),
+          "beaten": ToJson::to_json(beaten),
+          "quiet": ToJson::to_json(quiet),
+          "rerun": ToJson::to_json(rerun),
+        },
+        "checked": if about {
+          [ToJson::to_json(sim_invariant)]
+        } else {
+          []
+        },
+      })
+      if !holds {
         lines.push({
           "verdict": "fail",
           "invariant": sim_invariant,
           "step": ToJson::to_json(step),
-          "panic": error.to_string(),
         })
         return lines
       }
     }
-    if event == "tick" && delay > 0 {
-      @async.sleep(delay)
-    }
-    let after = sim_read(store, id)
-    let holds = (after.seen == "lost") ==
-      (after.status == "running" && after.lease == 0) &&
-      (after.seen != "lost" || quiet) &&
-      !rerun.contains(true) &&
-      (after.status != "done" || after.done.all(d => d))
-    let about = after.seen == "running" ||
-      after.seen == "lost" ||
-      event.has_prefix("begin")
-    let by_runner = (f : (SimRunner) -> Json) => {
-      let m : Map[String, Json] = Map([])
-      for r in runners {
-        m[r.name] = f(r)
-      }
-      Json::object(m)
-    }
-    lines.push({
-      "step": ToJson::to_json(step),
-      "event": ToJson::to_json(event),
-      "state": {
-        "status": ToJson::to_json(after.status),
-        "runner": ToJson::to_json(after.runner),
-        "lease": ToJson::to_json(after.lease),
-        "done": ToJson::to_json(after.done),
-        "seen": ToJson::to_json(after.seen),
-        "pc": by_runner(r => ToJson::to_json(r.pc)),
-        "at": by_runner(r => ToJson::to_json(r.at)),
-        "proc": by_runner(r => ToJson::to_json(r.proc)),
-        "beaten": ToJson::to_json(beaten),
-        "quiet": ToJson::to_json(quiet),
-        "rerun": ToJson::to_json(rerun),
-      },
-      "checked": if about {
-        [ToJson::to_json(sim_invariant)]
-      } else {
-        []
-      },
-    })
-    if !holds {
-      lines.push({
-        "verdict": "fail",
-        "invariant": sim_invariant,
-        "step": ToJson::to_json(step),
-      })
-      return lines
-    }
-  }
-  lines.push({ "verdict": "pass" })
-  lines
+    lines.push({ "verdict": "pass" })
+    lines
+  })
 }
 
 ///|

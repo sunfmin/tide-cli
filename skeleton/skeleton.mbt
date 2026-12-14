@@ -1,7 +1,7 @@
 ///|
 /// The skeleton's version: what a file's header records, so `upgrade` can
 /// tell which skeleton wrote it.
-pub const VERSION : Int32 = 24
+pub const VERSION : Int32 = 25
 
 ///|
 /// The oldest truefit whose `truefit check` the skeleton's `gate.sh` runs:
@@ -59,10 +59,12 @@ let t_record : String =
 /// runtime files, as the catalogue of capabilities holds them, written by
 /// `add`. tide-cli's own help and
 /// output packages, its `scripts/version.sh`, its `packaging/release.sh`,
-/// its `.github/workflows/release.yml`, its `scripts/moon-path` and its
-/// `scripts/test-names.sh` are copied as they are: the new tool's binary is
+/// its `.github/workflows/release.yml`, its `scripts/moon-path`, its
+/// `scripts/test-names.sh`, its scratch package and its
+/// `scripts/scratch-left.sh` are copied as they are: the new tool's binary is
 /// built, stamped and released as tide-cli's is, on the toolchain tide-cli's
-/// is, and its tests listed for truefit as tide-cli's are.
+/// is, its tests listed for truefit as tide-cli's are, and each scratch
+/// directory its tests leave fails its gate as tide-cli's does.
 let files_table : Array[(String, String, Kind, String)] = [
   ("moon.mod", t_moon_mod, Seed, ""),
   (".gitignore", t_gitignore, Seed, ""),
@@ -70,6 +72,10 @@ let files_table : Array[(String, String, Kind, String)] = [
   ("scripts/moon-path", v_scripts_moon_path, Skeleton, ""),
   ("scripts/version.sh", v_scripts_version_sh, Skeleton, ""),
   ("scripts/test-names.sh", v_scripts_test_names_sh, Skeleton, ""),
+  ("scripts/scratch-left.sh", v_scripts_scratch_left_sh, Skeleton, ""),
+  ("scratch/moon.pkg", v_scratch_moon_pkg, Skeleton, ""),
+  ("scratch/scratch.mbt", v_scratch_scratch_mbt, Skeleton, ""),
+  ("scratch/scratch_test.mbt", v_scratch_scratch_test_mbt, Skeleton, ""),
   ("packaging/release.sh", v_packaging_release_sh, Skeleton, ""),
   (
     ".github/workflows/release.yml",
@@ -135,7 +141,8 @@ pub fn executable(path : String) -> Bool {
 /// moon.mod string, `{{name}}` the name, `{{NAME}}` it as an
 /// environment variable's prefix, and each template's sections kept or
 /// dropped as `sections` says. A runtime that imports another names it in
-/// tide-cli's module, renamed to the tool's.
+/// tide-cli's module, renamed to the tool's; the scratch package's prefix,
+/// `"tide-cli-"`, is the tool's name and a dash.
 fn filled(
   name : String,
   chosen : Array[String],
@@ -156,6 +163,7 @@ fn filled(
       .replace_all(old="{{truefit}}", new=TRUEFIT)
       .replace_all(old="{{description}}", new=description)
       .replace_all(old="\"sunfmin/tide-cli/", new="\"\{name}/")
+      .replace_all(old="\"tide-cli-\"", new="\"\{name}-\"")
     let text = match file.2 {
       Skeleton => headed(path, body)
       Seed | Record => body

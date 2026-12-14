@@ -1,0 +1,69 @@
+///|
+/// A tree holding `scripts/scratch-left.sh` and a `scratch/scratch.mbt`
+/// whose prefix is `prefix`, as a tool's: its path.
+async fn scratch_tree(b : Bench, prefix : String) -> String {
+  let tree = "\{b.root}/tool"
+  @fs.mkdir("\{tree}/scripts", recursive=true)
+  @fs.mkdir("\{tree}/scratch", recursive=true)
+  @fs.write_text(
+    "\{tree}/scripts/scratch-left.sh",
+    @fs.read_text("scripts/scratch-left.sh"),
+    permission=0o755,
+  )
+  @fs.write_text(
+    "\{tree}/scratch/scratch.mbt",
+    "///|\npub let prefix : String = \"\{prefix}\"\n",
+  )
+  tree
+}
+
+///|
+async test "scratch-left.sh fails naming each directory left since the list whose maker ended, and no other" {
+  guard Bench::new() is Some(b) else { return }
+  defer @async.protect_from_cancel(() => b.remove())
+  // A prefix of this run's own, so no other run's directory is counted.
+  let own = b.root.split(".").last().unwrap_or("").to_owned()
+  let prefix = "scratch-left-\{own}-"
+  let tree = scratch_tree(b, prefix)
+  let before = b.run("scripts/scratch-left.sh list", cwd=tree)
+  assert_eq((before.code, before.out), (0, ""), msg=before.err)
+  @fs.write_text("\{b.root}/before", before.out)
+  // A maker that ended, and this test's own process, which runs.
+  let ended = b.run("echo $$", cwd=tree).out.trim().to_owned()
+  let running = b.run("echo $PPID", cwd=tree).out.trim().to_owned()
+  let left = "/tmp/\{prefix}left.\{ended}.a1"
+  let live = "/tmp/\{prefix}live.\{running}.b2"
+  let unnamed = "/tmp/\{prefix}unnamed"
+  defer @async.protect_from_cancel(() => {
+    for dir in [left, live, unnamed] {
+      @scratch.remove(dir)
+    }
+  })
+  for dir in [left, live, unnamed] {
+    @fs.mkdir(dir)
+  }
+  let checked = b.run(
+    "scripts/scratch-left.sh check \{b.root}/before",
+    cwd=tree,
+  )
+  assert_eq(checked.code, 1, msg=checked.err)
+  assert_true(checked.err.contains("@scratch.with_dir"), msg=checked.err)
+  assert_true(checked.err.contains("\n\{left}\n"), msg=checked.err)
+  assert_true(checked.err.contains("\n\{unnamed}\n"), msg=checked.err)
+  assert_true(!checked.err.contains(live), msg=checked.err)
+  // Each listed before is another's, and not counted.
+  let listed = b.run("scripts/scratch-left.sh list", cwd=tree)
+  @fs.write_text("\{b.root}/before", listed.out, create_mode=CreateOrTruncate)
+  let again = b.run("scripts/scratch-left.sh check \{b.root}/before", cwd=tree)
+  assert_eq(again.code, 0, msg=again.err)
+}
+
+///|
+async test "scratch-left.sh refuses a tree whose scratch.mbt names no prefix" {
+  guard Bench::new() is Some(b) else { return }
+  defer @async.protect_from_cancel(() => b.remove())
+  let tree = scratch_tree(b, "")
+  let ran = b.run("scripts/scratch-left.sh list", cwd=tree)
+  assert_eq(ran.code, 1)
+  assert_true(ran.err.contains("no prefix in scratch/scratch.mbt"), msg=ran.err)
+}

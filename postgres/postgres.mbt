@@ -633,7 +633,7 @@ async fn[T] guarded(body : async () -> T) -> T raise StoreError {
 /// and no account, and shares none with another test. `initdb` and
 /// `pg_ctl` are found on `PATH`.
 pub async fn with_cluster(body : async (String) -> Unit) -> Unit {
-  let root = @fs.tmpdir(prefix="tide-cli-pg-")
+  let root = @scratch.dir("pg")
   defer @async.protect_from_cancel(() => removed(root))
   let data = "\{root}/data"
   ran("initdb", [

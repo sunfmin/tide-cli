@@ -414,3 +414,15 @@ name = "a-step-printed-or-only-asked-its-version-is-not-run"
 says = "Printed, or only asked `--version` or, after its subcommand, its help (`--help` or `-h`, before any `--`), is a finding that says so; the step run anywhere else in the script still counts."
 source = "docs/adr/0022-doctor-reads-what-the-gate-and-idle-run-and-slimfit-s-own-judgement.md:11"
 check = ["test a gate step printed, asked its version or commented out is not run", "test an [idle] tasks line that runs no next of a fit's or tide-cli's, or only asks its version", "test a gate step that only asks for its help is not run, and next answers it", "test a gate step run beside its help, either first, or with --help as an argument, is run", "test an [idle] tasks line that only asks a next for its help, and next answers it", "test a new tool's gate runs each step, slimfit check among them, as tide-cli doctor reads it", "test a new tool's idle line runs each fit's next and tide-cli's under the daemon's PATH, versions before the JSON"]
+
+[[promise]]
+name = "a-scratch-directory-is-removed-however-its-block-ends"
+says = "So a package, `scratch`, is the one maker: `with_dir(name, body)` makes `/tmp/<prefix><name>.<pid>.<random>` and removes it, git's read-only objects with it (`rm -rf`, as Windows needs), when `body` returns, raises or is cancelled; `dir` and `remove` serve what outlives a block, the scripts' bench."
+source = "docs/adr/0027-a-test-s-scratch-directory-is-the-scratch-package-s-and-the-gate-fails-on-one-left.md:5"
+check = ["test a scratch directory is new and empty, named by the prefix, and gone after", "test a test that fails still removes its scratch directory", "test a directory made apart is the prefix's, and remove takes it with what it holds"]
+
+[[promise]]
+name = "the-gate-fails-naming-a-scratch-directory-the-tests-left"
+says = "tide-cli's tests, the capabilities' runtimes copied into tools, and the skeleton's tests all make theirs through it; the package and the script are skeleton files, so `upgrade` brings both to a tool, and a tool that added only this step to its gate (tide-xcode) can take the skeleton's `gate.sh` back."
+source = "docs/adr/0027-a-test-s-scratch-directory-is-the-scratch-package-s-and-the-gate-fails-on-one-left.md:9"
+check = ["test scratch-left.sh fails naming each directory left since the list whose maker ended, and no other", "test a new tool's gate fails naming a scratch directory its tests left, and passes when they leave none", "test a new tool carries tide-cli's scratch package, its prefix the tool's name"]

@@ -1,26 +1,4 @@
 ///|
-/// A directory of its own for one test, which the test removes with
-/// `remove_scratch`.
-pub async fn scratch() -> String {
-  @fs.tmpdir(prefix="tide-cli-new-")
-}
-
-///|
-/// Removes `root`, a `scratch` directory, and the git repositories it may
-/// hold. git writes its objects read-only, and Windows deletes a read-only
-/// file only once it is made writable, which `@fs.remove` does not do and
-/// Git Bash's `rm -rf` does. Every test removes its root through this, so
-/// none can miss it when what it runs starts making a repository.
-pub async fn remove_scratch(root : String) -> Unit {
-  let ran = @process.run("rm", ["-rf", root], stderr=Collect, accepted_exit_code=_ => {
-    true
-  })
-  guard ran.exit_code == 0 else {
-    fail("`rm -rf \{root}` exited \{ran.exit_code}: \{ran.stderr_text()}")
-  }
-}
-
-///|
 /// Runs git in `dir`, kept from the user's config and any enclosing repo.
 pub async fn git(dir : String, args : Array[String]) -> String {
   let ran = @process.run(
@@ -90,7 +68,7 @@ pub async fn Bench::new() -> Bench? {
     println("not run: the stand-ins are shell scripts")
     return None
   }
-  let root = scratch()
+  let root = @scratch.dir("new")
   for dir in ["\{root}/bin", "\{root}/home"] {
     @fs.mkdir(dir, recursive=true)
   }
@@ -193,5 +171,5 @@ pub async fn Bench::clear_log(self : Bench) -> Unit {
 ///|
 /// Removes the bench and all it holds.
 pub async fn Bench::remove(self : Bench) -> Unit {
-  remove_scratch(self.root)
+  @scratch.remove(self.root)
 }

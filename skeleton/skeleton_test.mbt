@@ -853,26 +853,24 @@ fn model_block() -> String raise {
 /// Whether the block runs `truefit model` in a tree of `files`, with a
 /// stand-in truefit that leaves a mark.
 async fn runs_model(files : Array[(String, String)]) -> Bool {
-  let dir = @fs.tmpdir(prefix="tide-cli-gate-model-")
-  defer @async.protect_from_cancel(() => {
-    @process.run("rm", ["-rf", dir]) |> ignore
+  @scratch.with_dir("gate-model", async fn(dir) {
+    @fs.mkdir("\{dir}/bin")
+    for file in files {
+      @fs.write_text("\{dir}/\{file.0}", file.1, create_mode=CreateOrTruncate)
+    }
+    @fs.write_text(
+      "\{dir}/bin/truefit",
+      "#!/bin/sh\ntouch ran\n",
+      create_mode=CreateOrTruncate,
+      permission=0o755,
+    )
+    let script = "set -eu\nPATH=\"$PWD/bin:$PATH\"\n\{model_block()}\n"
+    let ran = @process.run("sh", ["-c", script], cwd=dir, stderr=Collect, accepted_exit_code=_ => {
+      true
+    })
+    assert_eq(ran.exit_code, 0, msg=ran.stderr_text())
+    @fs.exists("\{dir}/ran")
   })
-  @fs.mkdir("\{dir}/bin")
-  for file in files {
-    @fs.write_text("\{dir}/\{file.0}", file.1, create_mode=CreateOrTruncate)
-  }
-  @fs.write_text(
-    "\{dir}/bin/truefit",
-    "#!/bin/sh\ntouch ran\n",
-    create_mode=CreateOrTruncate,
-    permission=0o755,
-  )
-  let script = "set -eu\nPATH=\"$PWD/bin:$PATH\"\n\{model_block()}\n"
-  let ran = @process.run("sh", ["-c", script], cwd=dir, stderr=Collect, accepted_exit_code=_ => {
-    true
-  })
-  assert_eq(ran.exit_code, 0, msg=ran.stderr_text())
-  @fs.exists("\{dir}/ran")
 }
 
 ///|

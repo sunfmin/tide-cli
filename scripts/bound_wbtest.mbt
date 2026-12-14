@@ -10,7 +10,7 @@ let hung_test : String =
 ///|
 async test "bound.sh ends a command past its bound, red, naming the test executable still running and what it waits on, and leaves none of it running" {
   guard Bench::new() is Some(b) else { return }
-  defer @async.protect_from_cancel(() => remove_scratch(b.root))
+  defer @async.protect_from_cancel(() => b.remove())
   let dir = "\{b.root}/_build/native/debug/test/jobs"
   @fs.mkdir(dir, recursive=true)
   @fs.write_text("\{dir}/jobs.whitebox_test.exe", hung_test, permission=0o755)
@@ -41,7 +41,7 @@ async test "bound.sh ends a command past its bound, red, naming the test executa
 ///|
 async test "bound.sh passes on a command that ends within its bound: its exit code and output, its stdin /dev/null whatever the gate's" {
   guard Bench::new() is Some(b) else { return }
-  defer @async.protect_from_cancel(() => remove_scratch(b.root))
+  defer @async.protect_from_cancel(() => b.remove())
   // The gate's stdin a pipe nothing writes to and nothing closes, as a
   // terminal is: `cat` reading it would wait until the bound.
   let ran = b.run(

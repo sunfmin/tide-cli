@@ -33,6 +33,19 @@ import {
 {{#postgres}}
   "{{name}}/postgres" @db,
 {{/postgres}}
+{{#db}}
+  "{{name}}/scratch",
+{{/db}}
+{{^db}}
+{{#stream}}
+  "{{name}}/scratch",
+{{/stream}}
+{{^stream}}
+{{#serve}}
+  "{{name}}/scratch",
+{{/serve}}
+{{/stream}}
+{{/db}}
   "moonbitlang/core/async",
   "moonbitlang/core/async/fs",
 {{#serve}}
