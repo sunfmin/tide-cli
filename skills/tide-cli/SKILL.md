@@ -1,7 +1,7 @@
 ---
 # Generated from `tide-cli help all`; never edit it by hand: change the help, then run `TIDE_CLI_SKILL=write moon test --target native rules`.
 name: tide-cli
-description: How every command-line tool (CLI) written in MoonBit is built here — read first by an AI agent, with pure packages proved by `moon prove`, a thin effect package, help as the only manual, one JSON object on stdout, no state in the process. Use whenever the user wants to build or design a CLI or command-line tool in MoonBit, wants a new subcommand of one, or is deciding such a CLI's output, errors or help. Load it together with any general design skill, since it fixes the structure those leave open.
+description: Use when the user wants to build or design a CLI or command-line tool in MoonBit, wants a new subcommand of one, or is deciding such a CLI's output, errors or help. How every command-line tool (CLI) written in MoonBit is built here — read first by an AI agent, with pure packages proved by `moon prove`, a thin effect package, help as the only manual, one JSON object on stdout, no state in the process. Load it together with any general design skill, since it fixes the structure those leave open.
 ---
 
 # `tide-cli`
@@ -28,9 +28,9 @@ tide-cli <COMMAND>
 
 Writes a new tool's skeleton: a moon module whose `./gate.sh` is green as written.
 
-Run it once per tool, before any of its code. It reads whether `--dir` exists and what it holds, and writes there: `core`, a pure package `moon prove` checks, holding the `Request`, the `Answer`, an exit code bounded by its constructor and the refusal codes; `service`, holding `handle`; `cmd/main`, the binary, with one command, `doctor`, and a `--version` that a pre-build stamps from `moon.mod` and git, its help on tide-cli's help package, and a test of the real binary; `help`, `output`, `packaging/release.sh` and `.github/workflows/release.yml`, tide-cli's own, copied as they are; and `gate.sh`, as [gate](help:gate) says. Each of these is headed by one comment line, `tide-cli skeleton <version>, <hash>: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.`, in the file's comment (`//` or `#`): the skeleton's version and the hash of what it holds, for `upgrade` later; and tide-cli.toml, unheaded, records the tool's name and the skeleton, 24, that `upgrade` and `add` read.
+Run it once per tool, before any of its code. It reads whether `--dir` exists and what it holds, and writes there: `core`, a pure package `moon prove` checks, holding the `Request`, the `Answer`, an exit code bounded by its constructor and the refusal codes; `service`, holding `handle`; `cmd/main`, the binary, with one command, `doctor`, and a `--version` that a pre-build stamps from `moon.mod` and git, its help on tide-cli's help package, and a test of the real binary; `help`, `output`, `packaging/release.sh` and `.github/workflows/release.yml`, tide-cli's own, copied as they are; and `gate.sh`, as [gate](help:gate) says. Each of these is headed by one comment line, `tide-cli skeleton <version>, <hash>: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.`, in the file's comment (`//` or `#`): the skeleton's version and the hash of what it holds, for `upgrade` later; and tide-cli.toml, unheaded, records the tool's name and the skeleton, 25, that `upgrade` and `add` read.
 
-It also writes seeds, the tool's own from the start, never headed: `moon.mod`, `.gitignore`, `factorium.toml` (`[gate]` running `./gate.sh` with docfit's baseline `regenerated`, `[idle]` running the fits' and `tide-cli next --all`, and `[cut]` releasing `sunfmin/tap/<name>`), `slimfit.toml`, `truefit.toml`, `README.md` and `skills/<name>/SKILL.md`, which sends an agent to `<name> --help`.
+It also writes seeds, the tool's own from the start, never headed: `moon.mod`, its `description` the one `--description` gives (never a stock one: given none, it is left empty, which the release refuses, [release](help:release)), `.gitignore`, `factorium.toml` (`[gate]` running `./gate.sh` with docfit's baseline `regenerated`, `[idle]` running the fits' and `tide-cli next --all`, and `[cut]` releasing `sunfmin/tap/<name>`), `slimfit.toml`, `truefit.toml`, `README.md` and `skills/<name>/SKILL.md`, which sends an agent to `<name> --help`.
 
 Then, in `--dir`, it runs `git init` (branch `main`), `. scripts/moon-path` (which finds, or downloads and installs, the toolchain its gate builds on), `slimfit init`, `docfit init` and `truefit check`, and stages every file, committing none. It takes no step outside the machine but that toolchain's download: no push, no repository, no factorium checkout. Run the tool's `./gate.sh` next, then add its commands by the pattern of `doctor`.
 
@@ -42,7 +42,7 @@ It may refuse, naming every fault at once, writing nothing, and exiting 1 with `
 - `not_empty`: The target directory exists and holds something: `new` writes only into a directory that is missing or empty, so it never overwrites anything.
 - `not_a_directory`: The target is a file, not a directory.
 - `no_skeleton`: `upgrade` and `add` found no tide-cli.toml recording a `skeleton`: they rewrite only what `tide-cli new` wrote, and `tide-cli doctor` answers what a tool made by hand lacks.
-- `newer_skeleton`: tide-cli.toml records a skeleton newer than this tide-cli's, 24: upgrade tide-cli first.
+- `newer_skeleton`: tide-cli.toml records a skeleton newer than this tide-cli's, 25: upgrade tide-cli first.
 - `unknown_capability`: `add` names a capability tide-cli does not add yet: it adds `db`, `postgres`, `serve`, `stream`, `jobs`, `session`, `operators`, `support`; the others come each with its own layer (ADR 0001).
 - `one_store`: A tool has one store, `db` or `postgres`: `add` refuses what would give it the other (`jobs` brings `db`) and what needs the other (`session`, `operators` and `support` need `db`); its fix names what to add, in order, in a new tool, never the other store beside the one the tool has.
 - `needs_capability`: `session` and `operators` need `db` and `serve`; `support` needs `db`, `serve`, `session` and `operators`, added first.
@@ -58,11 +58,12 @@ tide-cli new [OPTIONS] <name>
 
 - `<name>`: The tool's name: its module's and its binary's, such as `plans`.
 - `--dir <PATH>`: Where to write it, a directory that is missing or empty; `./<name>` when not given.
+- `--description <TEXT>`: What the tool does for an agent, one English sentence: `moon.mod`'s `description`, the formula's `desc`, held by the release to the rules [release](help:release) gives. Not given, it is left empty, which the gate's release refuses.
 - `--dry-run`: Writes nothing and runs nothing: decides as the command would, and answers what it would write.
 
 #### `tide-cli upgrade`
 
-Brings a tool `tide-cli new` made to this tide-cli's skeleton, 24.
+Brings a tool `tide-cli new` made to this tide-cli's skeleton, 25.
 
 It reads the tool's repository at `--dir`, `.` when not given, and its tide-cli.toml, which names the tool and the skeleton that made it. Each file of the skeleton (each file `new` heads, `packaging/release.sh` among them) that is missing, or still headed as the skeleton's (`tide-cli skeleton <version>, <hash>: …`, or the older `generated by tide-cli, …: skeleton <version>, <hash>`, both read) with the hash of what it holds but not as this skeleton writes it, its header among it, it rewrites whole as `tide-cli new` writes it now; then it raises tide-cli.toml's `skeleton` to this one's. A file whose header line the tool deleted is the tool's own, and one edited under its header is neither the skeleton's nor the tool's: it never writes either, and names each under `left`, with why and its fix, which shows how to write the skeleton's outside the repository and compare, never to delete the tool's file. A file left is no fault: the command still exits 0. It never writes a seed (`moon.mod`, `factorium.toml`, `slimfit.toml`, `README.md`, …), nor slimfit's baseline: to see what a seed says now, such as `[idle]` or the comments of `slimfit.toml`, run `tide-cli new <name> --dir <scratch>`, a directory outside the repository, compare the tool's seeds with those there, and take over by hand what changed. Each file is written beside itself, then moved over it, tide-cli.toml last, so a kill midway leaves a tool the next run finishes. Run again, it writes nothing more.
 
@@ -1228,7 +1229,8 @@ What a tool's README tells its users, by platform. tide-cli writes no installer:
 - `packaging/release.sh`, which `tide-cli new` writes and `tide-cli upgrade` keeps. It is copied as it is: the tool's name is the last part of `name` in `moon.mod`. A tool with a release script of its own takes this one by deleting its own and running `tide-cli upgrade`.
 - `.github/workflows/release.yml`, which `tide-cli new` writes and `tide-cli upgrade` keeps, copied as it is too. On a tag `vX.Y.Z` it runs `release.sh binary vX.Y.Z` on `ubuntu-24.04`, `ubuntu-24.04-arm` and `windows-2025`, and publishes `<name>-X.Y.Z-linux-x86_64.tar.gz`, `…-linux-arm64.tar.gz`, `…-windows-x86_64.zip` and `SHA256SUMS` as the release `vX.Y.Z`, through `release.sh publish`. A pull request that changes it or the script builds each and publishes nothing; `workflow_dispatch` with a tag publishes that tag again. `sunfmin/homebrew-tap` mirrors the release to atomgit.com.
 - `[cut]` in `factorium.toml`, a seed, so a tool older than its release adds it by hand, as below.
-- `description = "…"` in `moon.mod`: the formula's `desc`, the tool's name when there is none.
+- `description = "…"` in `moon.mod`: the formula's `desc`, as `tide-cli new --description` wrote it. The release checks it (below, "The formula's desc and its agent lines").
+- `skills/<name>/SKILL.md`, which `tide-cli new` writes: a tool that has it is an agent's, and its formula says so (below).
 - Its repository at `github.com/sunfmin/<name>`: the cut pushes the tag there, and both the tap's workflow and its own build from it.
 
 ```toml
@@ -1239,6 +1241,20 @@ limit = 2700
 ```
 
 `tide-cli doctor` answers the script, the `[cut]` or the gate's `dry` missing, under its rule `release`.
+
+#### The formula's desc and its agent lines
+
+`build`, and so `dry` and `cut`, checks both before it builds anything, and refuses, exit 1, naming the rule broken.
+
+- The desc, `moon.mod`'s `description`, is one English sentence of what the tool does for an agent. It is refused when it is empty, longer than 80 characters (Homebrew's `MAX_DESC_LENGTH`), starts with the tool's name (in any case), contains `binary` or `parses a command` (how the tool is made, not what it does), or ends with a period. `tide-cli`'s own: `Rules and generator for MoonBit CLIs whose help is the manual agents read first`.
+- A tool whose repository holds `skills/<name>/SKILL.md` is an agent's. Its formula's first lines inside the class are `# audience: agent`, then `# agent-when: <text>`, the text being the skill's front-matter `description` on one line (folded lines joined, quotes taken off): the skill is its one home, the formula a copy each release writes. A skill whose description does not begin with `Use when` is refused: an agent chooses the tool by when to reach for it, and the desc's 80 characters cannot hold that. A tool with no skill gets neither line.
+
+A tool made before skeleton 24 adopts these checks in one change of its own:
+
+1. `tide-cli upgrade`, which rewrites `packaging/release.sh` while it is the skeleton's (a release script the tool owns: delete it, then `tide-cli upgrade`).
+2. Write `moon.mod`'s `description` to the rules above: in place of the skeleton's old `(the skeleton's stock description)`, or none, say what the tool does.
+3. Keep `skills/<name>/SKILL.md`, its description beginning `Use when`, for a tool an agent uses; a tool with none that is an agent's writes one as `tide-cli new` does.
+4. Run `packaging/release.sh dry <scratch>`, a directory outside the repository: `<scratch>/<name>.rb` carries the agent lines exactly when the skill is there. Then run the gate.
 
 #### The script's modes
 

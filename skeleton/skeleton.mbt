@@ -1,7 +1,7 @@
 ///|
 /// The skeleton's version: what a file's header records, so `upgrade` can
 /// tell which skeleton wrote it.
-pub const VERSION : Int32 = 24
+pub const VERSION : Int32 = 25
 
 ///|
 /// The oldest truefit whose `truefit check` the skeleton's `gate.sh` runs:
@@ -115,12 +115,17 @@ let files_table : Array[(String, String, Kind, String)] = [
 /// The files of the tool `name` with the capabilities `chosen`, as `new`
 /// and `add` write them: each path in the tool, what it holds, and whether
 /// it is executable. A skeleton file is headed by the line that marks it
-/// the skeleton's.
+/// the skeleton's. `description` is what the tool does, from whoever makes
+/// it: `moon.mod`'s, the formula's desc, which the release checks; empty
+/// leaves `description = ""` for them to fill in, never a stock one.
 pub fn files(
   name : String,
   chosen~ : Array[String] = [],
+  description~ : String = "",
 ) -> Array[(String, String, Bool)] {
-  filled(name, chosen).map(file => (file.0, file.1, executable(file.0)))
+  filled(name, chosen, description~).map(file => {
+    (file.0, file.1, executable(file.0))
+  })
 }
 
 ///|
@@ -132,7 +137,8 @@ pub fn executable(path : String) -> Bool {
 
 ///|
 /// Each file of the tool `name` with the capabilities `chosen`, by its
-/// path, and who writes it: `{{name}}` the name, `{{NAME}}` it as an
+/// path, and who writes it: `{{description}}` `description`, quoted as a
+/// moon.mod string, `{{name}}` the name, `{{NAME}}` it as an
 /// environment variable's prefix, and each template's sections kept or
 /// dropped as `sections` says. A runtime that imports another names it in
 /// tide-cli's module, renamed to the tool's; the scratch package's prefix,
@@ -140,7 +146,11 @@ pub fn executable(path : String) -> Bool {
 fn filled(
   name : String,
   chosen : Array[String],
+  description~ : String = "",
 ) -> Array[(String, String, Kind)] {
+  let description = description
+    .replace_all(old="\\", new="\\\\")
+    .replace_all(old="\"", new="\\\"")
   let upper = name.to_upper().replace_all(old="-", new="_")
   let chosen = marks(chosen)
   files_table.filter_map(file => {
@@ -151,6 +161,7 @@ fn filled(
       .replace_all(old="{{NAME}}", new=upper)
       .replace_all(old="{{skeleton}}", new=VERSION.to_string())
       .replace_all(old="{{truefit}}", new=TRUEFIT)
+      .replace_all(old="{{description}}", new=description)
       .replace_all(old="\"sunfmin/tide-cli/", new="\"\{name}/")
       .replace_all(old="\"tide-cli-\"", new="\"\{name}-\"")
     let text = match file.2 {
@@ -473,14 +484,27 @@ pub impl ToJson for Fault with fn to_json(self) {
 }
 
 ///|
-/// What a new tool lacks however it was set up, each with its fix.
-pub fn findings(name : String) -> Array[(String, String)] {
-  [
+/// What a new tool lacks however it was set up, each with its fix: given
+/// no `description`, `moon.mod`'s, which its release refuses empty.
+pub fn findings(
+  name : String,
+  description~ : String = "",
+) -> Array[(String, String)] {
+  let found = [
     (
       "README.md and skills/\{name}/SKILL.md do not say yet what `\{name}` does",
       "say it in a sentence or two in each, and in the manual's text in cmd/main/main.mbt",
     ),
   ]
+  if description == "" {
+    found.push(
+      (
+        "moon.mod's `description` is empty: the release, and so the gate's `release.sh dry`, refuses it",
+        "write there one English sentence of what `\{name}` does for an agent, as `tide-cli help release` says",
+      ),
+    )
+  }
+  found
 }
 
 ///|

@@ -1,0 +1,21 @@
+{
+  "tip": "66019f737de7f792b2ab5ce0e38aa4e56014af71",
+  "from": "a5f5c55ce69c5c84f0bcc1acdec9a7e49a402690",
+  "pool": 3,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "skeleton/skeleton.mbt:491:6: replace description == \"\" with false in findings [m-7473532e65b7ebfe]",
+        "outcome": "killed"
+      },
+      {
+        "name": "skeleton/skeleton.mbt:491:18: replace == with != in findings [m-36700157170d3a62]",
+        "outcome": "killed"
+      },
+      {
+        "name": "skeleton/skeleton.mbt:491:6: replace description == \"\" with true in findings [m-3bbc0174464e5ac9]",
+        "outcome": "killed"
+      }
+    ]
+  }
+}

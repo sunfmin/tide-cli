@@ -23,7 +23,8 @@ What a tool's README tells its users, by platform. tide-cli writes no installer:
 - `packaging/release.sh`, which `tide-cli new` writes and `tide-cli upgrade` keeps. It is copied as it is: the tool's name is the last part of `name` in `moon.mod`. A tool with a release script of its own takes this one by deleting its own and running `tide-cli upgrade`.
 - `.github/workflows/release.yml`, which `tide-cli new` writes and `tide-cli upgrade` keeps, copied as it is too. On a tag `vX.Y.Z` it runs `release.sh binary vX.Y.Z` on `ubuntu-24.04`, `ubuntu-24.04-arm` and `windows-2025`, and publishes `<name>-X.Y.Z-linux-x86_64.tar.gz`, `…-linux-arm64.tar.gz`, `…-windows-x86_64.zip` and `SHA256SUMS` as the release `vX.Y.Z`, through `release.sh publish`. A pull request that changes it or the script builds each and publishes nothing; `workflow_dispatch` with a tag publishes that tag again. `sunfmin/homebrew-tap` mirrors the release to atomgit.com.
 - `[cut]` in `factorium.toml`, a seed, so a tool older than its release adds it by hand, as below.
-- `description = "…"` in `moon.mod`: the formula's `desc`, the tool's name when there is none.
+- `description = "…"` in `moon.mod`: the formula's `desc`, as `tide-cli new --description` wrote it. The release checks it (below, "The formula's desc and its agent lines").
+- `skills/<name>/SKILL.md`, which `tide-cli new` writes: a tool that has it is an agent's, and its formula says so (below).
 - Its repository at `github.com/sunfmin/<name>`: the cut pushes the tag there, and both the tap's workflow and its own build from it.
 
 ```toml
@@ -31,6 +32,20 @@ What a tool's README tells its users, by platform. tide-cli writes no installer:
 ```
 
 `tide-cli doctor` answers the script, the `[cut]` or the gate's `dry` missing, under its rule `release`.
+
+## The formula's desc and its agent lines
+
+`build`, and so `dry` and `cut`, checks both before it builds anything, and refuses, exit 1, naming the rule broken.
+
+- The desc, `moon.mod`'s `description`, is one English sentence of what the tool does for an agent. It is refused when it is empty, longer than 80 characters (Homebrew's `MAX_DESC_LENGTH`), starts with the tool's name (in any case), contains `binary` or `parses a command` (how the tool is made, not what it does), or ends with a period. `tide-cli`'s own: `Rules and generator for MoonBit CLIs whose help is the manual agents read first`.
+- A tool whose repository holds `skills/<name>/SKILL.md` is an agent's. Its formula's first lines inside the class are `# audience: agent`, then `# agent-when: <text>`, the text being the skill's front-matter `description` on one line (folded lines joined, quotes taken off): the skill is its one home, the formula a copy each release writes. A skill whose description does not begin with `Use when` is refused: an agent chooses the tool by when to reach for it, and the desc's 80 characters cannot hold that. A tool with no skill gets neither line.
+
+A tool made before skeleton 24 adopts these checks in one change of its own:
+
+1. `tide-cli upgrade`, which rewrites `packaging/release.sh` while it is the skeleton's (a release script the tool owns: delete it, then `tide-cli upgrade`).
+2. Write `moon.mod`'s `description` to the rules above: in place of the skeleton's old `(the skeleton's stock description)`, or none, say what the tool does.
+3. Keep `skills/<name>/SKILL.md`, its description beginning `Use when`, for a tool an agent uses; a tool with none that is an agent's writes one as `tide-cli new` does.
+4. Run `packaging/release.sh dry <scratch>`, a directory outside the repository: `<scratch>/<name>.rb` carries the agent lines exactly when the skill is there. Then run the gate.
 
 ## The script's modes
 
