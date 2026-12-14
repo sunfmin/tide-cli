@@ -1,12 +1,12 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 8100,
-      "test_lines": 7599,
-      "tests": 262,
+      "prod_lines": 8131,
+      "test_lines": 7713,
+      "tests": 264,
       "failures": 0,
       "test_seconds": 9.812,
-      "covered_lines": 2620,
+      "covered_lines": 2626,
       "uncovered_lines": 159
     }
   },
@@ -113,27 +113,27 @@
     },
     {
       "suite": "moonbit",
-      "file": "setup/setup.mbt",
-      "start": 50,
-      "end": 126,
-      "hash": "783dc7c83336bb13",
-      "reason": "run through the built program by cmd/main/main_wbtest.mbt's \"tide-cli new sets a tool up, the fits' records made, its gate running slimfit check\" (dry run, written files, the programs new runs and their findings) and \"tide-cli new refuses each fault at once, writing nothing\" (bad_name, not_empty, not_a_directory and the refusal's JSON)"
-    },
-    {
-      "suite": "moonbit",
-      "file": "cmd/main/main.mbt",
-      "start": 5,
-      "end": 106,
-      "hash": "1f86bd4c3ad1cdbd",
-      "reason": "the binary's main and its command handlers run only in the built program: cmd/main/main_wbtest.mbt (help, --help, help all, help <topic>, new, its refusals), upgrade_wbtest.mbt (upgrade, add and their refusals), drift_wbtest.mbt (doctor, next, --strict) and toolchain_wbtest.mbt (moon) spawn it and assert each answer and exit code"
-    },
-    {
-      "suite": "moonbit",
       "file": "setup/moon.mbt",
       "start": 10,
       "end": 31,
       "hash": "6a93de40e823ee69",
       "reason": "run through the built program by cmd/main/toolchain_wbtest.mbt's \"tide-cli moon resolves the toolchain as scripts/moon-path does, outside any repository, and answers it\": it runs the real scripts/moon-path in sh against a stand-in channel and asserts the answered pair, home, reuse and the refusal; in-process it would need the same sh and channel"
+    },
+    {
+      "suite": "moonbit",
+      "file": "setup/setup.mbt",
+      "start": 50,
+      "end": 131,
+      "hash": "22e85d74fc5938cf",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt's \"tide-cli new sets a tool up, the fits' records made, its gate running slimfit check\" (dry run, written files, the programs new runs and their findings, --description and its absence) and \"tide-cli new refuses each fault at once, writing nothing\" (bad_name, not_empty, not_a_directory and the refusal's JSON)"
+    },
+    {
+      "suite": "moonbit",
+      "file": "cmd/main/main.mbt",
+      "start": 5,
+      "end": 107,
+      "hash": "5d66dac2fd9cd6f2",
+      "reason": "the binary's main and its command handlers run only in the built program: cmd/main/main_wbtest.mbt (help, --help, help all, help <topic>, new and --description, its refusals), upgrade_wbtest.mbt (upgrade, add and their refusals), drift_wbtest.mbt (doctor, next, --strict) and toolchain_wbtest.mbt (moon) spawn it and assert each answer and exit code"
     }
   ],
   "kept_levels": [
@@ -146,8 +146,8 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 343,
-      "test_seconds": 83.55
+      "uncovered_lines": 345,
+      "test_seconds": 80.679
     }
   }
 }
