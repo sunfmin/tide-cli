@@ -95,3 +95,40 @@ async test "scratch-left.sh sweep removes each directory whose maker ended, and 
   let listed = b.run("scripts/scratch-left.sh list", cwd=tree)
   assert_eq(listed.out, "\{live}\n")
 }
+
+///|
+async test "scratch-left.sh does not count a directory its maker removed before ending, after the list saw it" {
+  guard Bench::new() is Some(b) else { return }
+  defer @async.protect_from_cancel(() => b.remove())
+  let own = b.root.split(".").last().unwrap_or("").to_owned()
+  let prefix = "scratch-left-\{own}-"
+  let tree = scratch_tree(b, prefix)
+  @fs.write_text("\{b.root}/before", "")
+  // Another gate's test, running when the list is taken.
+  let maker = b.run("sleep 60 >/dev/null 2>&1 & echo $!", cwd=tree).out
+    .trim()
+    .to_owned()
+  let dir = "/tmp/\{prefix}race.\{maker}.c3"
+  defer @async.protect_from_cancel(() => {
+    b.run("kill \{maker} 2>/dev/null", cwd=tree) |> ignore
+    @scratch.remove(dir)
+  })
+  @fs.mkdir(dir)
+  // It removes its directory and ends right after the list sees it.
+  b.program(
+    "find",
+    (
+      $|#!/bin/sh
+      $|/usr/bin/find "$@"
+      $|rm -rf "\{dir}"
+      $|kill \{maker}
+      $|while kill -0 \{maker} 2>/dev/null; do sleep 0.05; done
+      $|
+    ),
+  )
+  let checked = b.run(
+    "scripts/scratch-left.sh check \{b.root}/before",
+    cwd=tree,
+  )
+  assert_eq(checked.code, 0, msg=checked.err)
+}

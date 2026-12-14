@@ -24,11 +24,17 @@ prefix=$(sed -n 's/^pub let prefix : String = "\(.*\)"$/\1/p' scratch/scratch.mb
 list() {
     find /tmp/ -maxdepth 1 -user "$(id -u)" -name "$prefix*" | sort
 }
-# The paths read, each whose maker (the pid in its name) has ended.
+# The paths read, each whose maker (the pid in its name) has ended and
+# that is still there: asked after the maker, as a maker ending between
+# the list and this (another gate's test) has removed its own by then.
 ended() {
     while IFS= read -r path; do
         pid=${path%.*} && pid=${pid##*.}
-        [ -n "${pid##*[!0-9]*}" ] && kill -0 "$pid" 2>/dev/null || echo "$path"
+        if [ -n "${pid##*[!0-9]*}" ]; then
+            kill -0 "$pid" 2>/dev/null || [ ! -e "$path" ] || echo "$path"
+        else
+            echo "$path"
+        fi
     done
 }
 case "${1:-}" in

@@ -26,9 +26,13 @@ pub async fn dir(name : StringView) -> String {
 /// Removes `dir`, a scratch directory, with all it holds, the git
 /// repositories among it: git writes its objects read-only, and Windows
 /// deletes a read-only file only once it is made writable, which
-/// `@fs.remove` does not do and Git Bash's `rm -rf` does.
+/// `@fs.remove` does not do and Git Bash's `rm -rf` does. It runs
+/// `/bin/rm` where there is one (macOS, Linux), so a test that points
+/// `PATH` elsewhere, in the process every test of the package shares, does
+/// not stop it; Git Bash's is found through `PATH`.
 pub async fn remove(dir : String) -> Unit {
-  let ran = @process.run("rm", ["-rf", dir], stderr=Collect, accepted_exit_code=_ => {
+  let rm = if @fs.exists("/bin/rm") { "/bin/rm" } else { "rm" }
+  let ran = @process.run(rm, ["-rf", dir], stderr=Collect, accepted_exit_code=_ => {
     true
   })
   guard ran.exit_code == 0 else {
