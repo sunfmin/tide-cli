@@ -12,12 +12,12 @@ pub fn after(since : String?) -> Result[Int64, String] {
   if since.length() == 0 || since.length() > 18 {
     return Err(since)
   }
-  let mut n = 0L
   for c in since {
     guard c is ('0'..<='9') else { return Err(since) }
-    n = n * 10L + (c.to_int() - '0'.to_int()).to_int64()
   }
-  Ok(n)
+  Ok(@string.parse_int64(since)) catch {
+    _ => Err(since)
+  }
 }
 
 ///|

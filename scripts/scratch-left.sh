@@ -25,11 +25,12 @@ list() {
 # the list and this (another gate's test) has removed its own by then.
 ended() {
     while IFS= read -r path; do
-        pid=$(basename "$path" | awk -F. 'NF >= 3 { print $(NF - 1) }')
-        case "$pid" in
-        '' | *[!0-9]*) echo "$path" ;;
-        *) kill -0 "$pid" 2>/dev/null || [ ! -e "$path" ] || echo "$path" ;;
-        esac
+        pid=${path%.*} && pid=${pid##*.}
+        if [ -n "${pid##*[!0-9]*}" ]; then
+            kill -0 "$pid" 2>/dev/null || [ ! -e "$path" ] || echo "$path"
+        else
+            echo "$path"
+        fi
     done
 }
 case "${1:-}" in
