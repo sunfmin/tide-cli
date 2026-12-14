@@ -27,11 +27,8 @@ list() {
 # The paths read, each whose maker (the pid in its name) has ended.
 ended() {
     while IFS= read -r path; do
-        pid=$(basename "$path" | awk -F. 'NF >= 3 { print $(NF - 1) }')
-        case "$pid" in
-        '' | *[!0-9]*) echo "$path" ;;
-        *) kill -0 "$pid" 2>/dev/null || echo "$path" ;;
-        esac
+        pid=${path%.*} && pid=${pid##*.}
+        [ -n "${pid##*[!0-9]*}" ] && kill -0 "$pid" 2>/dev/null || echo "$path"
     done
 }
 case "${1:-}" in
