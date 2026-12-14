@@ -1,0 +1,13 @@
+{
+  "tip": "14d178ca1d6994c8b7c8b13060585b7269bad7f6",
+  "from": "6efb87508f7b13c4061ab51d93bc4ce12c29c301",
+  "pool": 1,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "scratch/scratch.mbt:34:23: replace == with != in remove [m-8fad75833148ca7e]",
+        "outcome": "killed"
+      }
+    ]
+  }
+}
