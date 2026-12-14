@@ -6,6 +6,10 @@
 #                                   with scratch.mbt's prefix, one a line
 #   scratch-left.sh check <before>  fails naming each entry not in <before>
 #                                   whose maker has ended
+#   scratch-left.sh sweep           removes each entry whose maker has ended,
+#                                   naming it on stderr: what a run ended by
+#                                   a signal (its limit) left, as no defer
+#                                   of its tests ran
 #
 # An entry's name is <prefix><name>.<pid>.<random>, the pid its maker's: one
 # whose maker still runs is another run's, in progress (a gate beside this
@@ -40,8 +44,14 @@ check)
         exit 1
     }
     ;;
+sweep)
+    list | ended | while IFS= read -r path; do
+        echo "scratch-left: removing $path, its maker ended" >&2
+        rm -rf "$path"
+    done
+    ;;
 *)
-    echo "usage: scratch-left.sh list | check <before>" >&2
+    echo "usage: scratch-left.sh list | check <before> | sweep" >&2
     exit 2
     ;;
 esac
