@@ -853,26 +853,24 @@ fn model_block() -> String raise {
 /// Whether the block runs `truefit model` in a tree of `files`, with a
 /// stand-in truefit that leaves a mark.
 async fn runs_model(files : Array[(String, String)]) -> Bool {
-  let dir = @fs.tmpdir(prefix="tide-cli-gate-model-")
-  defer @async.protect_from_cancel(() => {
-    @process.run("rm", ["-rf", dir]) |> ignore
+  @scratch.with_dir("gate-model", async fn(dir) {
+    @fs.mkdir("\{dir}/bin")
+    for file in files {
+      @fs.write_text("\{dir}/\{file.0}", file.1, create_mode=CreateOrTruncate)
+    }
+    @fs.write_text(
+      "\{dir}/bin/truefit",
+      "#!/bin/sh\ntouch ran\n",
+      create_mode=CreateOrTruncate,
+      permission=0o755,
+    )
+    let script = "set -eu\nPATH=\"$PWD/bin:$PATH\"\n\{model_block()}\n"
+    let ran = @process.run("sh", ["-c", script], cwd=dir, stderr=Collect, accepted_exit_code=_ => {
+      true
+    })
+    assert_eq(ran.exit_code, 0, msg=ran.stderr_text())
+    @fs.exists("\{dir}/ran")
   })
-  @fs.mkdir("\{dir}/bin")
-  for file in files {
-    @fs.write_text("\{dir}/\{file.0}", file.1, create_mode=CreateOrTruncate)
-  }
-  @fs.write_text(
-    "\{dir}/bin/truefit",
-    "#!/bin/sh\ntouch ran\n",
-    create_mode=CreateOrTruncate,
-    permission=0o755,
-  )
-  let script = "set -eu\nPATH=\"$PWD/bin:$PATH\"\n\{model_block()}\n"
-  let ran = @process.run("sh", ["-c", script], cwd=dir, stderr=Collect, accepted_exit_code=_ => {
-    true
-  })
-  assert_eq(ran.exit_code, 0, msg=ran.stderr_text())
-  @fs.exists("\{dir}/ran")
 }
 
 ///|
@@ -898,110 +896,4 @@ test "new lists truefit model's record as regenerated" {
     factorium.contains("\".truefit/models/*.json\"]"),
     msg=factorium,
   )
-}
-
-///|
-/// The block of the gate.sh of the tool `name` that runs the tests and
-/// judges what they leave in the temporary directory, from its `scratch()`
-/// to the `fi` after it.
-fn scratch_block(name : String) -> String raise {
-  let gate = @skeleton.files(name)
-    .iter()
-    .find_first(f => f.0 == "gate.sh")
-    .map(f => f.1)
-    .unwrap_or("")
-  let lines = gate.split("\n").map(line => line.to_owned()).collect()
-  guard lines.search_by(line => line.has_prefix("scratch()")) is Some(start) &&
-    lines[start:].search_by(line => line == "fi") is Some(length) else {
-    fail("no scratch() ... fi in gate.sh:\n\{gate}")
-  }
-  lines[start:start + length + 1].join("\n")
-}
-
-///|
-/// What the block answers when a stand-in slimfit runs `tests`, in a tree
-/// of its own: its exit code and its stderr.
-async fn judged(name : String, tests : String) -> (Int32, String) {
-  let dir = @fs.tmpdir(prefix="tide-cli-gate-scratch")
-  defer @async.protect_from_cancel(() => {
-    @process.run("rm", ["-rf", dir]) |> ignore
-  })
-  @fs.mkdir("\{dir}/bin")
-  @fs.write_text(
-    "\{dir}/bin/slimfit",
-    "#!/bin/sh\n\{tests}\n",
-    create_mode=CreateOrTruncate,
-    permission=0o755,
-  )
-  let script = "set -eu\nPATH=\"$PWD/bin:$PATH\"\n\{scratch_block(name)}\n"
-  let ran = @process.run("sh", ["-c", script], cwd=dir, stderr=Collect, accepted_exit_code=_ => {
-    true
-  })
-  (ran.exit_code, ran.stderr_text())
-}
-
-///|
-/// The entries of /tmp the tests of the tool `name` made, sorted.
-async fn made(name : String) -> Array[String] {
-  @fs.readdir("/tmp", sort=true).filter(e => e.has_prefix("\{name}-test."))
-}
-
-///|
-async test "a tool's gate fails naming what its tests leave in /tmp, and removes it" {
-  let name = "tide-cli-leak"
-  let before = "\{name}-test.1.before"
-  defer @async.protect_from_cancel(() => {
-    for entry in made(name) {
-      @process.run("rm", ["-rf", "/tmp/\{entry}"]) |> ignore
-    }
-  })
-  @fs.mkdir("/tmp/\{before}")
-  // Tests that leave nothing new: green, and what was there is kept.
-  assert_eq(judged(name, "true"), (0, ""))
-  assert_eq(made(name), [before])
-  // A test that leaves a directory: red, naming it, and it is removed. One
-  // a process still running made (here the gate's own shell), another
-  // gate's, is left to that gate.
-  let (code, err) = judged(
-    name,
-    "mkdir /tmp/\{name}-test.$$.1a2b /tmp/\{name}-test.$PPID.3c",
-  )
-  assert_eq(code, 1, msg=err)
-  let left = made(name)
-  assert_eq(left.length(), 2, msg=left.join(" "))
-  assert_eq(left[0], before)
-  assert_true(left[1].has_suffix(".3c"), msg=left[1])
-  assert_true(
-    err.contains("left these in /tmp") &&
-    err.contains(".1a2b\n") &&
-    !err.contains(".3c"),
-    msg=err,
-  )
-}
-
-///|
-test "a tool's tests make every scratch directory with scratch(), which removes it" {
-  let all = @skeleton.adds().filter(c => c != "postgres")
-  for chosen in [[], ["postgres", "stream", "serve"], all, ..all.map(c => [c])] {
-    let test_file = @skeleton.files("plans", chosen~)
-      .iter()
-      .find_first(f => f.0 == "cmd/main/main_wbtest.mbt")
-      .map(f => f.1)
-      .unwrap_or("")
-    let made = test_file.split("@fs.tmpdir(").collect()
-    assert_eq(
-      made.length(),
-      2,
-      msg="[\{chosen.join(",")}]: \{made.length() - 1} tmpdir",
-    )
-    assert_true(
-      made[0].has_suffix(
-        "pub async fn[T] scratch(body : async (String) -> T) -> T {\n  let dir = ",
-      ) &&
-      made[1].has_prefix(
-        "prefix=\"plans-test\")\n  defer @async.protect_from_cancel(() => @fs.remove(dir, recursive=true))\n",
-      ),
-      msg=chosen.join(","),
-    )
-  }
 }

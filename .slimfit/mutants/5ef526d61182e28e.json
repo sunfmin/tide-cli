@@ -1,0 +1,7 @@
+{
+  "tree": "66019f737de7f792b2ab5ce0e38aa4e56014af71+d1fba762150c532c",
+  "picker": "codex:01a2741e-d223-7680-a6e4-e6a6643ea8d2:default",
+  "author": "claude-code:b71a6899-dba8-5282-bd77-6a4d0b9d68d0:opus",
+  "none": "The CLI test checks that the empty-description warning appears when the option is omitted and disappears when it is supplied, covering all three mutations.",
+  "added_lines": 41
+}

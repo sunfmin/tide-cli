@@ -1,7 +1,7 @@
 ///|
 /// The skeleton's version: what a file's header records, so `upgrade` can
 /// tell which skeleton wrote it.
-pub const VERSION : Int32 = 24
+pub const VERSION : Int32 = 25
 
 ///|
 /// The oldest truefit whose `truefit check` the skeleton's `gate.sh` runs:
@@ -59,10 +59,12 @@ let t_record : String =
 /// runtime files, as the catalogue of capabilities holds them, written by
 /// `add`. tide-cli's own help and
 /// output packages, its `scripts/version.sh`, its `packaging/release.sh`,
-/// its `.github/workflows/release.yml`, its `scripts/moon-path` and its
-/// `scripts/test-names.sh` are copied as they are: the new tool's binary is
+/// its `.github/workflows/release.yml`, its `scripts/moon-path`, its
+/// `scripts/test-names.sh`, its scratch package and its
+/// `scripts/scratch-left.sh` are copied as they are: the new tool's binary is
 /// built, stamped and released as tide-cli's is, on the toolchain tide-cli's
-/// is, and its tests listed for truefit as tide-cli's are.
+/// is, its tests listed for truefit as tide-cli's are, and each scratch
+/// directory its tests leave fails its gate as tide-cli's does.
 let files_table : Array[(String, String, Kind, String)] = [
   ("moon.mod", t_moon_mod, Seed, ""),
   (".gitignore", t_gitignore, Seed, ""),
@@ -70,6 +72,10 @@ let files_table : Array[(String, String, Kind, String)] = [
   ("scripts/moon-path", v_scripts_moon_path, Skeleton, ""),
   ("scripts/version.sh", v_scripts_version_sh, Skeleton, ""),
   ("scripts/test-names.sh", v_scripts_test_names_sh, Skeleton, ""),
+  ("scripts/scratch-left.sh", v_scripts_scratch_left_sh, Skeleton, ""),
+  ("scratch/moon.pkg", v_scratch_moon_pkg, Skeleton, ""),
+  ("scratch/scratch.mbt", v_scratch_scratch_mbt, Skeleton, ""),
+  ("scratch/scratch_test.mbt", v_scratch_scratch_test_mbt, Skeleton, ""),
   ("packaging/release.sh", v_packaging_release_sh, Skeleton, ""),
   (
     ".github/workflows/release.yml",
@@ -109,12 +115,17 @@ let files_table : Array[(String, String, Kind, String)] = [
 /// The files of the tool `name` with the capabilities `chosen`, as `new`
 /// and `add` write them: each path in the tool, what it holds, and whether
 /// it is executable. A skeleton file is headed by the line that marks it
-/// the skeleton's.
+/// the skeleton's. `description` is what the tool does, from whoever makes
+/// it: `moon.mod`'s, the formula's desc, which the release checks; empty
+/// leaves `description = ""` for them to fill in, never a stock one.
 pub fn files(
   name : String,
   chosen~ : Array[String] = [],
+  description~ : String = "",
 ) -> Array[(String, String, Bool)] {
-  filled(name, chosen).map(file => (file.0, file.1, executable(file.0)))
+  filled(name, chosen, description~).map(file => {
+    (file.0, file.1, executable(file.0))
+  })
 }
 
 ///|
@@ -126,14 +137,20 @@ pub fn executable(path : String) -> Bool {
 
 ///|
 /// Each file of the tool `name` with the capabilities `chosen`, by its
-/// path, and who writes it: `{{name}}` the name, `{{NAME}}` it as an
+/// path, and who writes it: `{{description}}` `description`, quoted as a
+/// moon.mod string, `{{name}}` the name, `{{NAME}}` it as an
 /// environment variable's prefix, and each template's sections kept or
 /// dropped as `sections` says. A runtime that imports another names it in
-/// tide-cli's module, renamed to the tool's.
+/// tide-cli's module, renamed to the tool's; the scratch package's prefix,
+/// `"tide-cli-"`, is the tool's name and a dash.
 fn filled(
   name : String,
   chosen : Array[String],
+  description~ : String = "",
 ) -> Array[(String, String, Kind)] {
+  let description = description
+    .replace_all(old="\\", new="\\\\")
+    .replace_all(old="\"", new="\\\"")
   let upper = name.to_upper().replace_all(old="-", new="_")
   let chosen = marks(chosen)
   files_table.filter_map(file => {
@@ -144,7 +161,9 @@ fn filled(
       .replace_all(old="{{NAME}}", new=upper)
       .replace_all(old="{{skeleton}}", new=VERSION.to_string())
       .replace_all(old="{{truefit}}", new=TRUEFIT)
+      .replace_all(old="{{description}}", new=description)
       .replace_all(old="\"sunfmin/tide-cli/", new="\"\{name}/")
+      .replace_all(old="\"tide-cli-\"", new="\"\{name}-\"")
     let text = match file.2 {
       Skeleton => headed(path, body)
       Seed | Record => body
@@ -465,14 +484,27 @@ pub impl ToJson for Fault with fn to_json(self) {
 }
 
 ///|
-/// What a new tool lacks however it was set up, each with its fix.
-pub fn findings(name : String) -> Array[(String, String)] {
-  [
+/// What a new tool lacks however it was set up, each with its fix: given
+/// no `description`, `moon.mod`'s, which its release refuses empty.
+pub fn findings(
+  name : String,
+  description~ : String = "",
+) -> Array[(String, String)] {
+  let found = [
     (
       "README.md and skills/\{name}/SKILL.md do not say yet what `\{name}` does",
       "say it in a sentence or two in each, and in the manual's text in cmd/main/main.mbt",
     ),
   ]
+  if description == "" {
+    found.push(
+      (
+        "moon.mod's `description` is empty: the release, and so the gate's `release.sh dry`, refuses it",
+        "write there one English sentence of what `\{name}` does for an agent, as `tide-cli help release` says",
+      ),
+    )
+  }
+  found
 }
 
 ///|

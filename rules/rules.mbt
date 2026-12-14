@@ -150,6 +150,11 @@ impl @help.Command for Command with fn help(self) {
           help="Where to write it, a directory that is missing or empty; `./<name>` when not given.",
           value_name="PATH",
         ),
+        @help.Arg::option(
+          "description",
+          help="What the tool does for an agent, one English sentence: `moon.mod`'s `description`, the formula's `desc`, held by the release to the rules [release](help:release) gives. Not given, it is left empty, which the gate's release refuses.",
+          value_name="TEXT",
+        ),
         @help.Arg::flag(
           "dry-run",
           help="Writes nothing and runs nothing: decides as the command would, and answers what it would write.",
@@ -296,7 +301,7 @@ let front_matter : String =
   #|---
   #|# Generated from `tide-cli help all`; never edit it by hand: change the help, then run `TIDE_CLI_SKILL=write moon test --target native rules`.
   #|name: tide-cli
-  #|description: How every command-line tool (CLI) written in MoonBit is built here — read first by an AI agent, with pure packages proved by `moon prove`, a thin effect package, help as the only manual, one JSON object on stdout, no state in the process. Use whenever the user wants to build or design a CLI or command-line tool in MoonBit, wants a new subcommand of one, or is deciding such a CLI's output, errors or help. Load it together with any general design skill, since it fixes the structure those leave open.
+  #|description: Use when the user wants to build or design a CLI or command-line tool in MoonBit, wants a new subcommand of one, or is deciding such a CLI's output, errors or help. How every command-line tool (CLI) written in MoonBit is built here — read first by an AI agent, with pure packages proved by `moon prove`, a thin effect package, help as the only manual, one JSON object on stdout, no state in the process. Load it together with any general design skill, since it fixes the structure those leave open.
   #|---
   #|
 
@@ -313,7 +318,7 @@ let new_text : String =
   #|
   #|Run it once per tool, before any of its code. It reads whether `--dir` exists and what it holds, and writes there: `core`, a pure package `moon prove` checks, holding the `Request`, the `Answer`, an exit code bounded by its constructor and the refusal codes; `service`, holding `handle`; `cmd/main`, the binary, with one command, `doctor`, and a `--version` that a pre-build stamps from `moon.mod` and git, its help on tide-cli's help package, and a test of the real binary; `help`, `output`, `packaging/release.sh` and `.github/workflows/release.yml`, tide-cli's own, copied as they are; and `gate.sh`, as [gate](help:gate) says. Each of these is headed by one comment line, `tide-cli skeleton <version>, <hash>: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.`, in the file's comment (`//` or `#`): the skeleton's version and the hash of what it holds, for `upgrade` later; and tide-cli.toml, unheaded, records the tool's name and the skeleton, {const:SKELETON}, that `upgrade` and `add` read.
   #|
-  #|It also writes seeds, the tool's own from the start, never headed: `moon.mod`, `.gitignore`, `factorium.toml` (`[gate]` running `./gate.sh` with docfit's baseline `regenerated`, `[idle]` running the fits' and `tide-cli next --all`, and `[cut]` releasing `sunfmin/tap/<name>`), `slimfit.toml`, `truefit.toml`, `README.md` and `skills/<name>/SKILL.md`, which sends an agent to `<name> --help`.
+  #|It also writes seeds, the tool's own from the start, never headed: `moon.mod`, its `description` the one `--description` gives (never a stock one: given none, it is left empty, which the release refuses, [release](help:release)), `.gitignore`, `factorium.toml` (`[gate]` running `./gate.sh` with docfit's baseline `regenerated`, `[idle]` running the fits' and `tide-cli next --all`, and `[cut]` releasing `sunfmin/tap/<name>`), `slimfit.toml`, `truefit.toml`, `README.md` and `skills/<name>/SKILL.md`, which sends an agent to `<name> --help`.
   #|
   #|Then, in `--dir`, it runs `git init` (branch `main`), `. scripts/moon-path` (which finds, or downloads and installs, the toolchain its gate builds on), `slimfit init`, `docfit init` and `truefit check`, and stages every file, committing none. It takes no step outside the machine but that toolchain's download: no push, no repository, no factorium checkout. Run the tool's `./gate.sh` next, then add its commands by the pattern of `doctor`.
   #|

@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "tide-cli's tests, the capabilities' runtimes copied into tools, and the skeleton's tests all make theirs through it; the package and the script are skeleton files, so `upgrade` brings both to a tool, and a tool that added only this step to its gate (tide-xcode) can take the skeleton's `gate.sh` back.",
+  "source": "docs/adr/0027-a-test-s-scratch-directory-is-the-scratch-package-s-and-the-gate-fails-on-one-left.md:5"
+}

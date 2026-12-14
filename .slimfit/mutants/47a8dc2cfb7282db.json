@@ -1,0 +1,16 @@
+{
+  "tree": "14d178ca1d6994c8b7c8b13060585b7269bad7f6+d1fba762150c532c",
+  "picker": "codex:01a27450-688c-7cd1-bf92-24d86f37530d:default",
+  "author": "claude-code:c549b82e-9ac9-5e20-8da6-a8305bdc3d8b:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "scratch/scratch.mbt:32:5: replace true with false in remove [m-675071850e5ed39b]",
+        "why": "The tests exercise successful cleanup, so they may miss a failed rm raising before remove can report its exit code and stderr.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 26
+}

@@ -51,7 +51,9 @@ async fn made(
   capabilities~ : Array[String] = [],
 ) -> String {
   let dir = "\{root}/\{name}"
-  let (code, out, _) = tide_cli(["new", name, "--dir", dir])
+  let (code, out, _) = tide_cli([
+    "new", name, "--dir", dir, "--description", "Keeps an agent's plans between its sessions",
+  ])
   assert_eq(code, 0, msg=out)
   for capability in capabilities {
     let (code, out, _) = tide_cli(["add", capability, "--dir", dir])
@@ -63,73 +65,72 @@ async fn made(
 ///|
 #skip("slow.sh runs it")
 async test "a tool tide-cli new sets up has its gate green as written" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  tool_gate(made(root, name="plans"))
+  @scratch.with_dir("new", async fn(root) {
+    tool_gate(made(root, name="plans"))
+  })
 }
 
 ///|
 #skip("slow.sh runs it")
 async test "a tool of an older skeleton upgraded has its gate green" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = made(root, name="plans")
-  older(dir)
-  let (code, out, _) = tide_cli(["upgrade", "--dir", dir])
-  assert_eq(code, 0, msg=out)
-  tool_gate(dir)
+  @scratch.with_dir("new", async fn(root) {
+    let dir = made(root, name="plans")
+    older(dir)
+    let (code, out, _) = tide_cli(["upgrade", "--dir", dir])
+    assert_eq(code, 0, msg=out)
+    tool_gate(dir)
+  })
 }
 
 ///|
 #skip("slow.sh runs it")
 async test "a new tool given db has its gate green: the store's tests, and the binary's" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  tool_gate(made(root, capabilities=["db"]))
+  @scratch.with_dir("new", async fn(root) {
+    tool_gate(made(root, capabilities=["db"]))
+  })
 }
 
 ///|
 #skip("slow.sh runs it")
 async test "a new tool given serve has its gate green: the runtime's tests, and the binary's, which start its server and stop it" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  tool_gate(made(root, capabilities=["serve"]))
+  @scratch.with_dir("new", async fn(root) {
+    tool_gate(made(root, capabilities=["serve"]))
+  })
 }
 
 ///|
 #skip("slow.sh runs it")
 async test "a new tool given stream has its gate green, and with db and serve too: each stream run through --server as it runs here" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  // The runtime's tests, and the binary's: `count` streams its lines.
-  let dir = made(root, capabilities=["stream"])
-  tool_gate(dir)
-  // With a store and a server, `changes --follow` streams too.
-  for capability in ["db", "serve"] {
-    let (code, out, _) = tide_cli(["add", capability, "--dir", dir])
-    assert_eq(code, 0, msg=out)
-  }
-  tool_gate(dir)
+  @scratch.with_dir("new", async fn(root) {
+    // The runtime's tests, and the binary's: `count` streams its lines.
+    let dir = made(root, capabilities=["stream"])
+    tool_gate(dir)
+    // With a store and a server, `changes --follow` streams too.
+    for capability in ["db", "serve"] {
+      let (code, out, _) = tide_cli(["add", capability, "--dir", dir])
+      assert_eq(code, 0, msg=out)
+    }
+    tool_gate(dir)
+  })
 }
 
 ///|
 #skip("slow.sh runs it")
 async test "a new tool given db and jobs has its gate green: a runner killed mid-job finished by the next from what the store holds" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  // The runtime's tests, and the binary's: a job answered at once, its
-  // runner finishing it, followed to its answer, and a runner killed
-  // mid-job finished by the next from what the store holds.
-  tool_gate(made(root, capabilities=["db", "jobs"]))
+  @scratch.with_dir("new", async fn(root) {
+    // The runtime's tests, and the binary's: a job answered at once, its
+    // runner finishing it, followed to its answer, and a runner killed
+    // mid-job finished by the next from what the store holds.
+    tool_gate(made(root, capabilities=["db", "jobs"]))
+  })
 }
 
 ///|
 /// The clusters' directories under the temp directory, each
-/// `tide-cli-pg-.<pid>.<n>`, by name.
+/// `x-pg.<pid>.<n>`, the scratch directory of a test of the tool `x`, by
+/// name.
 async fn clusters(base : String) -> Array[String] {
-  @fs.readdir(base, include_hidden=true).filter(name => {
-    name.has_prefix("tide-cli-pg-.")
-  })
+  @fs.readdir(base, include_hidden=true).filter(name => name.has_prefix("x-pg."))
 }
 
 ///|
@@ -142,101 +143,99 @@ async fn alive(pid : String) -> Bool {
 ///|
 #skip("slow.sh runs it")
 async test "a new tool given postgres has its gate green; each test on a cluster of its own removed after" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = made(root, capabilities=["postgres"])
-  // The runtime's tests and the binary's each start a cluster of their own:
-  // none is left once its process ends.
-  let probe = @fs.tmpdir(prefix="tide-cli-base-")
-  @fs.remove(probe, recursive=true)
-  // Windows names the temp directory with `\`.
-  let slash = probe.rev_find("/").unwrap_or(-1)
-  let backslash = probe.rev_find("\\").unwrap_or(-1)
-  let cut = if slash > backslash { slash } else { backslash }
-  let base = probe[:cut + 1].to_owned()
-  let before = clusters(base)
-  tool_gate(dir)
-  for name in clusters(base) {
-    let pid = name
-      .split(".")
-      .drop(1)
-      .next()
-      .map(p => p.to_owned())
-      .unwrap_or("")
-    assert_true(
-      before.contains(name) || alive(pid),
-      msg="\{base}\{name} left by \{pid}",
-    )
-  }
+  @scratch.with_dir("new", async fn(root) {
+    let dir = made(root, capabilities=["postgres"])
+    // The runtime's tests and the binary's each start a cluster of their own:
+    // none is left once its process ends.
+    // The temp directory, root's own; Windows names it with `\`.
+    let slash = root.rev_find("/").unwrap_or(-1)
+    let backslash = root.rev_find("\\").unwrap_or(-1)
+    let cut = if slash > backslash { slash } else { backslash }
+    let base = root[:cut + 1].to_owned()
+    let before = clusters(base)
+    tool_gate(dir)
+    for name in clusters(base) {
+      let pid = name
+        .split(".")
+        .drop(1)
+        .next()
+        .map(p => p.to_owned())
+        .unwrap_or("")
+      assert_true(
+        before.contains(name) || alive(pid),
+        msg="\{base}\{name} left by \{pid}",
+      )
+    }
+  })
 }
 
 ///|
 #skip("slow.sh runs it")
 async test "a new tool given db, serve and session has its gate green: a refresh token used twice refused, a revoke refused on a second server" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  // The runtime's tests, and the binary's: a refresh token used twice
-  // refused and its pair after; a revoke refusing a token in its time on a
-  // second server sharing the store; a rotated key; no token in plaintext.
-  tool_gate(made(root, capabilities=["db", "serve", "session"]))
+  @scratch.with_dir("new", async fn(root) {
+    // The runtime's tests, and the binary's: a refresh token used twice
+    // refused and its pair after; a revoke refusing a token in its time on a
+    // second server sharing the store; a rotated key; no token in plaintext.
+    tool_gate(made(root, capabilities=["db", "serve", "session"]))
+  })
 }
 
 ///|
 #skip("slow.sh runs it")
 async test "a new tool given db, serve and operators has its gate green: a caller below a command's role refused and audited" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  // The runtime's tests, and the binary's: a caller below a command's role
-  // refused role_needed and audited; an update or delete of the audit
-  // refused by the store; an irreversible command answering its plan and
-  // changing nothing, refused with a plan used or changed, run once with
-  // its plan; a contact masked unless an admin reveals it.
-  tool_gate(made(root, capabilities=["db", "serve", "operators"]))
+  @scratch.with_dir("new", async fn(root) {
+    // The runtime's tests, and the binary's: a caller below a command's role
+    // refused role_needed and audited; an update or delete of the audit
+    // refused by the store; an irreversible command answering its plan and
+    // changing nothing, refused with a plan used or changed, run once with
+    // its plan; a contact masked unless an admin reveals it.
+    tool_gate(made(root, capabilities=["db", "serve", "operators"]))
+  })
 }
 
 ///|
 #skip("slow.sh runs it")
 async test "a new tool given db, serve, session, operators and support has its gate green: a reply lands in the user's inbox and queues its push once" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  // The runtime's tests, and the binary's: feedback opening a ticket; a
-  // reply confirmed landing in the user's inbox, read the same from two
-  // sessions, its push queued once; a reply rolled back queuing none; a
-  // ticket closed refusing a new reply; a screenshot over the core's limit
-  // refused before it is read.
-  tool_gate(
-    made(root, capabilities=["db", "serve", "session", "operators", "support"]),
-  )
+  @scratch.with_dir("new", async fn(root) {
+    // The runtime's tests, and the binary's: feedback opening a ticket; a
+    // reply confirmed landing in the user's inbox, read the same from two
+    // sessions, its push queued once; a reply rolled back queuing none; a
+    // ticket closed refusing a new reply; a screenshot over the core's limit
+    // refused before it is read.
+    tool_gate(
+      made(root, capabilities=["db", "serve", "session", "operators", "support"]),
+    )
+  })
 }
 
 ///|
 #skip("slow.sh runs it")
 async test "the fix of an entry add left to integrate, followed, compiles, and add --strict then needs nothing more" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = taken_over(root)
-  let fix = integration_fix(answered(["add", "jobs", "--dir", dir]))
-  // The fix followed: both skeletons written, their change made by patch.
-  let dirs = [("<before>", "\{root}/before"), ("<after>", "\{root}/after")]
-  for command in commands_of(fix, dirs) {
-    let (code, out, _) = tide_cli(command)
-    assert_eq(code, 0, msg=out)
-  }
-  let path = "cmd/main/main.mbt"
-  @fs.write_text("\{root}/was", body_at("\{root}/before/\{path}"))
-  @fs.write_text("\{root}/will", body_at("\{root}/after/\{path}"))
-  let diff = @process.run(
-    "diff",
-    ["-u", "\{root}/was", "\{root}/will"],
-    stdout=Collect,
-    accepted_exit_code=_ => true,
-  )
-  @fs.write_text("\{root}/change.diff", diff.stdout_text())
-  @process.run("patch", ["-s", "\{dir}/\{path}", "\{root}/change.diff"])
-  |> ignore
-  let (code, said) = checked(dir)
-  assert_eq(code, 0, msg=said)
-  // Integrated: --strict goes on, leaving it as needing nothing more.
-  let again = answered(["add", "jobs", "--dir", dir, "--strict"])
-  assert_eq(listed(again, "written"), [])
+  @scratch.with_dir("new", async fn(root) {
+    let dir = taken_over(root)
+    let fix = integration_fix(answered(["add", "jobs", "--dir", dir]))
+    // The fix followed: both skeletons written, their change made by patch.
+    let dirs = [("<before>", "\{root}/before"), ("<after>", "\{root}/after")]
+    for command in commands_of(fix, dirs) {
+      let (code, out, _) = tide_cli(command)
+      assert_eq(code, 0, msg=out)
+    }
+    let path = "cmd/main/main.mbt"
+    @fs.write_text("\{root}/was", body_at("\{root}/before/\{path}"))
+    @fs.write_text("\{root}/will", body_at("\{root}/after/\{path}"))
+    let diff = @process.run(
+      "diff",
+      ["-u", "\{root}/was", "\{root}/will"],
+      stdout=Collect,
+      accepted_exit_code=_ => true,
+    )
+    @fs.write_text("\{root}/change.diff", diff.stdout_text())
+    @process.run("patch", ["-s", "\{dir}/\{path}", "\{root}/change.diff"])
+    |> ignore
+    let (code, said) = checked(dir)
+    assert_eq(code, 0, msg=said)
+    // Integrated: --strict goes on, leaving it as needing nothing more.
+    let again = answered(["add", "jobs", "--dir", dir, "--strict"])
+    assert_eq(listed(again, "written"), [])
+  })
 }

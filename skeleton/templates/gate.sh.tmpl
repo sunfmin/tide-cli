@@ -16,31 +16,16 @@ moon fmt --check
 moon check --deny-warn --target native
 # The pure packages' contracts, alone, before the tests.
 moon prove
+# Every scratch directory a test makes is gone after: one the tests leave
+# (its maker ended) fails here, named (scripts/scratch-left.sh).
+scratch_before=$(mktemp)
+trap 'rm -f "$scratch_before"' EXIT
+scripts/scratch-left.sh list >"$scratch_before"
 # The tests, the real binary's among them, run by slimfit in place of
 # `moon test`: it holds the change to its baseline (`slimfit help
-# factorium`). They leave nothing in the temporary directory (`tide-cli help
-# tests`): an entry there under the tool's name that was not there before
-# them, and whose process (the number `@fs.tmpdir` puts after the prefix)
-# has ended, fails the gate, named, and is removed. One a process still
-# running made, another gate's, is that gate's to judge.
-scratch() { ls -1 /tmp/ | grep '^{{name}}[-.]' || true; }
-scratch_before=$(scratch)
+# factorium`).
 slimfit check
-scratch_left=$(printf '%s\n%s\n%s\n' "$scratch_before" "$scratch_before" "$(scratch)" |
-    sort | uniq -u | while IFS= read -r entry; do
-        pid=${entry%.*}
-        pid=${pid##*.}
-        if kill -0 "$pid" 2>/dev/null; then continue; fi
-        [ -z "$entry" ] || printf '%s\n' "$entry"
-    done)
-if [ -n "$scratch_left" ]; then
-    echo "gate: the tests left these in /tmp, now removed; a test makes its scratch directory with scratch() of cmd/main/main_wbtest.mbt, which removes it (\`tide-cli help tests\`):" >&2
-    printf '%s\n' "$scratch_left" | while IFS= read -r entry; do
-        echo "  /tmp/$entry" >&2
-        rm -rf "/tmp/$entry"
-    done
-    exit 1
-fi
+scripts/scratch-left.sh check "$scratch_before"
 # What a cut releases, built into a temporary directory, its formula checked
 # (packaging/release.sh). First, as it renews a stale version stamp: the
 # build after it then reuses cmd/main's, one release build per gate.

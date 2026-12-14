@@ -27,11 +27,11 @@ async fn Notes::open(
 /// test then removes. Its directory is made: the path is one level below
 /// the temp directory.
 async fn with_store(body : async (Notes) -> Unit) -> Unit {
-  let root = @fs.tmpdir(prefix="tide-cli-db-")
-  defer @fs.remove(root, recursive=true)
-  let opened : Array[@db.Store] = []
-  defer opened.each(store => store.close())
-  body(Notes::open("\{root}/data/notes.db", @store.notes, "", opened))
+  @scratch.with_dir("db", async fn(root) {
+    let opened : Array[@db.Store] = []
+    defer opened.each(store => store.close())
+    body(Notes::open("\{root}/data/notes.db", @store.notes, "", opened))
+  })
 }
 
 ///|

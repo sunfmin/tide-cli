@@ -29,4 +29,4 @@ import {
   "moonbitlang/x@0.5.10",
 }
 
-description = "tide-cli: agent-cli for MoonBit, the rules and the generator of command-line tools read first by an AI agent"
+description = "Rules and generator for MoonBit CLIs whose help is the manual agents read first"

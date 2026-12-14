@@ -44,29 +44,15 @@ async fn run(args : Array[String], exe? : String) -> (Int32, String, String) {
 }
 
 ///|
-/// A directory of its own for `body`, made in the temporary directory under
-/// the tool's name and removed, with all it holds, when `body` ends: passed,
-/// failed or cancelled. A test makes each scratch directory here, never
-/// with `@fs.tmpdir` of its own: it leaves nothing in the temporary
-/// directory, and the gate fails naming what one leaves (`tide-cli help
-/// tests`). Public only so that a tool none of whose tests needs one yet
-/// still has it.
-pub async fn[T] scratch(body : async (String) -> T) -> T {
-  let dir = @fs.tmpdir(prefix="{{name}}-test")
-  defer @async.protect_from_cancel(() => @fs.remove(dir, recursive=true))
-  body(dir)
-}
-
-///|
 async test "doctor answers its findings, exit 0" {
 {{^store}}
   let (code, out, err) = run(["doctor"])
 {{/store}}
 {{#db}}
+  let root = @scratch.dir("db")
+  defer @async.protect_from_cancel(() => @scratch.remove(root))
   // The store's directory is made.
-  let (code, out, err) = scratch(root => {
-    run(["doctor", "--db", "\{root}/data/{{name}}.db"])
-  })
+  let (code, out, err) = run(["doctor", "--db", "\{root}/data/{{name}}.db"])
 {{/db}}
 {{^postgres}}
   assert_eq((code, err), (0, ""))
@@ -121,7 +107,9 @@ test "the manual is whole" {
 /// A directory of its own for one test, which `body` uses and the test then
 /// removes, given the path of a store in it.
 async fn with_store(body : async (String) -> Unit) -> Unit {
-  scratch(root => body("\{root}/{{name}}.db"))
+  @scratch.with_dir("db", async fn(root) {
+    body("\{root}/{{name}}.db")
+  })
 }
 {{/db}}
 {{#postgres}}
@@ -286,7 +274,7 @@ async fn streamed(
   args : Array[String],
   body : async (@process.WriteToProcess, @process.ReadFromProcess) -> Unit,
 ) -> (Int32, String) {
-  scratch(root => {
+  @scratch.with_dir("stream", async fn(root) {
     let exe = binary()
     let (input, feed) = @process.write_to_process()
     let (out, written) = @process.read_from_process()
@@ -614,7 +602,7 @@ async fn with_served(body : async (Served) -> Unit) -> Unit {
 /// `body` is given the token of the admin `op1`{{#session}}, and the user's{{/session}}.
 {{/operators}}
 async fn served(here : Array[String], body : async (Served) -> Unit) -> Unit {
-  scratch(root => {
+  @scratch.with_dir("serve", async fn(root) {
 {{^auth}}
     let (access, authorization) = ([], "")
 {{/auth}}
@@ -1384,7 +1372,7 @@ async test "a reply rolled back queues none; a ticket closed refuses a new reply
 ///|
 async test "a screenshot over the core's limit is refused too_large before it is read; one within it is kept, masked unless an admin reveals it" {
   with_served(served => {
-    scratch(root => {
+    @scratch.with_dir("support", async fn(root) {
       // Larger than the core's limit and unreadable: refused by its size,
       // never read.
       let big = "\{root}/big.png"

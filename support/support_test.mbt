@@ -2,15 +2,15 @@
 /// A store with the tables of support, in a directory of its own, which
 /// `body` uses and the test then removes.
 async fn with_support(body : async (@db.Store) -> Unit) -> Unit {
-  let root = @fs.tmpdir(prefix="tide-cli-support-")
-  defer @fs.remove(root, recursive=true)
-  let store = @db.open(
-    "\{root}/support.db",
-    migrations=[],
-    tables=@support.tables,
-  )
-  defer store.close()
-  body(store)
+  @scratch.with_dir("support", async fn(root) {
+    let store = @db.open(
+      "\{root}/support.db",
+      migrations=[],
+      tables=@support.tables,
+    )
+    defer store.close()
+    body(store)
+  })
 }
 
 ///|
@@ -265,68 +265,72 @@ async test "a text or file past its limit is refused before anything is written;
 
 ///|
 async test "a reply confirmed delivers its push only once committed; planned, or raised in its run, nothing is sent and what was queued stays" {
-  let root = @fs.tmpdir(prefix="tide-cli-support-")
-  defer @fs.remove(root, recursive=true)
-  let store = @db.open(
-    "\{root}/support.db",
-    migrations=[],
-    tables=@support.tables + @operators.tables,
-  )
-  defer store.close()
-  let ticket = @support.feedback(store, user="u1", text="hi")
-  let sent : Array[String] = []
-  let up = Ref(false)
-  let send : (@support.Push) -> Bool raise = push => {
-    if up.val {
-      sent.push(push.text)
-    }
-    up.val
-  }
-  let reply = (text : String, confirm : String?) => {
-    let request : Json = { "command": "support", "verb": "reply", "text": text }
-    @support.reply_then_deliver(
-      store,
-      run => {
-        @operators.irreversible(
-          store,
-          who="ana",
-          request~,
-          confirm~,
-          tx => @support.replying(tx, ticket.id),
-          run,
-        )
-      },
-      send,
-      ticket=ticket.id,
-      operator="ana",
-      text~,
-      limits=@support.limits.lowered(
-        text=5,
-        screenshot=@support.limits.screenshot,
-        diagnostics=@support.limits.diagnostics,
-      ),
+  @scratch.with_dir("support", async fn(root) {
+    let store = @db.open(
+      "\{root}/support.db",
+      migrations=[],
+      tables=@support.tables + @operators.tables,
     )
-  }
-  // Its sender down: the push stays queued.
-  guard reply("one", None) is Planned(plan) else { fail("not planned") }
-  assert_true(reply("one", Some(plan.id)) is Ran(_))
-  assert_eq(@support.queued(store).length(), 1)
-  // Planned: nothing runs, nothing is sent.
-  up.val = true
-  assert_true(reply("two", None) is Planned(_))
-  assert_eq(sent, [])
-  // Its run raises, past its limit: the write rolls back, nothing is sent.
-  guard reply("too long", None) is Planned(plan) else { fail("not planned") }
-  let raised = try {
-    reply("too long", Some(plan.id)) |> ignore
-    ""
-  } catch {
-    @db.Failed(why) => why
-    _ => "another error"
-  }
-  assert_true(raised.contains("TooLong"), msg=raised)
-  assert_eq(sent, [])
-  assert_eq(@support.queued(store).map(push => push.text), ["one"])
+    defer store.close()
+    let ticket = @support.feedback(store, user="u1", text="hi")
+    let sent : Array[String] = []
+    let up = Ref(false)
+    let send : (@support.Push) -> Bool raise = push => {
+      if up.val {
+        sent.push(push.text)
+      }
+      up.val
+    }
+    let reply = (text : String, confirm : String?) => {
+      let request : Json = {
+        "command": "support",
+        "verb": "reply",
+        "text": text,
+      }
+      @support.reply_then_deliver(
+        store,
+        run => {
+          @operators.irreversible(
+            store,
+            who="ana",
+            request~,
+            confirm~,
+            tx => @support.replying(tx, ticket.id),
+            run,
+          )
+        },
+        send,
+        ticket=ticket.id,
+        operator="ana",
+        text~,
+        limits=@support.limits.lowered(
+          text=5,
+          screenshot=@support.limits.screenshot,
+          diagnostics=@support.limits.diagnostics,
+        ),
+      )
+    }
+    // Its sender down: the push stays queued.
+    guard reply("one", None) is Planned(plan) else { fail("not planned") }
+    assert_true(reply("one", Some(plan.id)) is Ran(_))
+    assert_eq(@support.queued(store).length(), 1)
+    // Planned: nothing runs, nothing is sent.
+    up.val = true
+    assert_true(reply("two", None) is Planned(_))
+    assert_eq(sent, [])
+    // Its run raises, past its limit: the write rolls back, nothing is sent.
+    guard reply("too long", None) is Planned(plan) else { fail("not planned") }
+    let raised = try {
+      reply("too long", Some(plan.id)) |> ignore
+      ""
+    } catch {
+      @db.Failed(why) => why
+      _ => "another error"
+    }
+    assert_true(raised.contains("TooLong"), msg=raised)
+    assert_eq(sent, [])
+    assert_eq(@support.queued(store).map(push => push.text), ["one"])
+  })
 }
 
 ///|
@@ -358,41 +362,41 @@ async test "a reply committed hands every push queued to the sender, after its w
 
 ///|
 async test "bearer answers the operator of an op_ credential and the user of an access token, and refuses an ended session and a revoked credential" {
-  let root = @fs.tmpdir(prefix="tide-cli-support-")
-  defer @fs.remove(root, recursive=true)
-  let store = @db.open(
-    "\{root}/support.db",
-    migrations=[],
-    tables=@support.tables + @session.tables + @operators.tables,
-  )
-  defer store.close()
-  let keys = @session.Keys::parse(
-    "first-key-0123456789abcdef0123456789,second-key-0123456789abcdef012345678",
-  )
-  let (credential, token) = store.write(dry_run=false, tx => {
-      @operators.issue(tx, operator="ana", role="admin", contact="a@x")
-    }).0
-  assert_eq(@support.bearer(store, token, keys), Operator(credential))
-  let pair = store.write(dry_run=false, tx => @session.issue(tx, "u1", keys)).0
-  assert_eq(@support.bearer(store, pair.access, keys), User("u1"))
-  // Ended: the session logged out, the credential revoked.
-  assert_true(@session.logout(store, pair.refresh, dry_run=false))
-  let ended = try {
-    @support.bearer(store, pair.access, keys) |> ignore
-    ""
-  } catch {
-    @session.Bad(why) => why
-    error => fail("refused for another reason: \{error}")
-  }
-  assert_true(ended.contains("ended"), msg=ended)
-  store.write(dry_run=false, tx => @operators.revoke(tx, [credential]))
-  |> ignore
-  let revoked = try {
-    @support.bearer(store, token, keys) |> ignore
-    ""
-  } catch {
-    @operators.Bad(why) => why
-    error => fail("refused for another reason: \{error}")
-  }
-  assert_eq(revoked, "it was revoked")
+  @scratch.with_dir("support", async fn(root) {
+    let store = @db.open(
+      "\{root}/support.db",
+      migrations=[],
+      tables=@support.tables + @session.tables + @operators.tables,
+    )
+    defer store.close()
+    let keys = @session.Keys::parse(
+      "first-key-0123456789abcdef0123456789,second-key-0123456789abcdef012345678",
+    )
+    let (credential, token) = store.write(dry_run=false, tx => {
+        @operators.issue(tx, operator="ana", role="admin", contact="a@x")
+      }).0
+    assert_eq(@support.bearer(store, token, keys), Operator(credential))
+    let pair = store.write(dry_run=false, tx => @session.issue(tx, "u1", keys)).0
+    assert_eq(@support.bearer(store, pair.access, keys), User("u1"))
+    // Ended: the session logged out, the credential revoked.
+    assert_true(@session.logout(store, pair.refresh, dry_run=false))
+    let ended = try {
+      @support.bearer(store, pair.access, keys) |> ignore
+      ""
+    } catch {
+      @session.Bad(why) => why
+      error => fail("refused for another reason: \{error}")
+    }
+    assert_true(ended.contains("ended"), msg=ended)
+    store.write(dry_run=false, tx => @operators.revoke(tx, [credential]))
+    |> ignore
+    let revoked = try {
+      @support.bearer(store, token, keys) |> ignore
+      ""
+    } catch {
+      @operators.Bad(why) => why
+      error => fail("refused for another reason: \{error}")
+    }
+    assert_eq(revoked, "it was revoked")
+  })
 }
