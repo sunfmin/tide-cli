@@ -169,44 +169,44 @@ fn codes(answer : Map[String, Json]) -> Array[String] {
 
 ///|
 async test "tide-cli new sets a tool up, the fits' records made, its gate running slimfit check" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = "\{root}/plans"
-  // --dry-run writes nothing, and answers the same `written`.
-  let (code, out, err) = tide_cli(["new", "plans", "--dir", dir, "--dry-run"])
-  assert_eq((code, err), (0, ""), msg=out)
-  guard object(out).get("written") is Some(Array(dry)) else { fail(out) }
-  assert_eq(@fs.readdir(root, include_hidden=true), [])
-  let (code, out, err) = tide_cli(["new", "plans", "--dir", dir])
-  assert_eq((code, err), (0, ""), msg=out)
-  let answer = object(out)
-  guard answer.get("written") is Some(Array(written)) else { fail(out) }
-  assert_eq(written, dry)
-  assert_true(written.contains(Json::string("\{dir}/gate.sh")), msg=out)
-  for path in written {
-    guard path is String(path) else { fail(out) }
-    assert_true(@fs.exists(path), msg=path)
-  }
-  // Nothing it ran failed, and its gate runs `slimfit check`.
-  guard answer.get("findings") is Some(Array(findings)) else { fail(out) }
-  let said = findings.map(finding => finding.stringify()).join("\n")
-  let gate_sh = @fs.read_text("\{dir}/gate.sh")
-  assert_true(gate_sh.contains("\nslimfit check\n"), msg=gate_sh)
-  assert_true(!gate_sh.contains("\nmoon test"), msg=gate_sh)
-  assert_true(!said.contains("exited"), msg=said)
-  assert_true(@fs.exists("\{dir}/.git"), msg=said)
-  // Where the fits do not run, it names each to install.
-  // which runs them, is not run.
-  if !fits_here() {
-    for fit in fits {
-      assert_true(said.contains("`\{fit}` could not be run"), msg=said)
+  @scratch.with_dir("new", async fn(root) {
+    let dir = "\{root}/plans"
+    // --dry-run writes nothing, and answers the same `written`.
+    let (code, out, err) = tide_cli(["new", "plans", "--dir", dir, "--dry-run"])
+    assert_eq((code, err), (0, ""), msg=out)
+    guard object(out).get("written") is Some(Array(dry)) else { fail(out) }
+    assert_eq(@fs.readdir(root, include_hidden=true), [])
+    let (code, out, err) = tide_cli(["new", "plans", "--dir", dir])
+    assert_eq((code, err), (0, ""), msg=out)
+    let answer = object(out)
+    guard answer.get("written") is Some(Array(written)) else { fail(out) }
+    assert_eq(written, dry)
+    assert_true(written.contains(Json::string("\{dir}/gate.sh")), msg=out)
+    for path in written {
+      guard path is String(path) else { fail(out) }
+      assert_true(@fs.exists(path), msg=path)
     }
-    return
-  }
-  // slimfit and docfit are set up.
-  assert_true(!said.contains("slimfit"), msg=said)
-  assert_true(@fs.exists("\{dir}/.slimfit/baseline.json"), msg=said)
-  assert_true(@fs.exists("\{dir}/docfit.toml"), msg=said)
+    // Nothing it ran failed, and its gate runs `slimfit check`.
+    guard answer.get("findings") is Some(Array(findings)) else { fail(out) }
+    let said = findings.map(finding => finding.stringify()).join("\n")
+    let gate_sh = @fs.read_text("\{dir}/gate.sh")
+    assert_true(gate_sh.contains("\nslimfit check\n"), msg=gate_sh)
+    assert_true(!gate_sh.contains("\nmoon test"), msg=gate_sh)
+    assert_true(!said.contains("exited"), msg=said)
+    assert_true(@fs.exists("\{dir}/.git"), msg=said)
+    // Where the fits do not run, it names each to install.
+    // which runs them, is not run.
+    if !fits_here() {
+      for fit in fits {
+        assert_true(said.contains("`\{fit}` could not be run"), msg=said)
+      }
+      return
+    }
+    // slimfit and docfit are set up.
+    assert_true(!said.contains("slimfit"), msg=said)
+    assert_true(@fs.exists("\{dir}/.slimfit/baseline.json"), msg=said)
+    assert_true(@fs.exists("\{dir}/docfit.toml"), msg=said)
+  })
 }
 
 ///|
@@ -247,43 +247,43 @@ async test "a new tool's idle line finds moon under the daemon's PATH, which has
 
 ///|
 async test "tide-cli new refuses each fault at once, writing nothing" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  // bad_name
-  let (code, out, _) = tide_cli(["new", "Plans", "--dir", "\{root}/a"])
-  assert_eq(code, 1)
-  let answer = object(out)
-  assert_eq(codes(answer), ["bad_name"])
-  assert_true(
-    answer
-    .get("faults")
-    .unwrap()
-    .stringify()
-    .contains("\"fix\":\"give a name of lowercase ASCII letters"),
-    msg=out,
-  )
-  assert_true(!@fs.exists("\{root}/a"))
-  // not_empty, and bad_name with it
-  @fs.mkdir("\{root}/full")
-  @fs.write_text("\{root}/full/.keep", "")
-  let (code, out, _) = tide_cli(["new", "my--tool", "--dir", "\{root}/full"])
-  assert_eq(code, 1)
-  assert_eq(codes(object(out)), ["bad_name", "not_empty"])
-  assert_eq(@fs.readdir("\{root}/full", include_hidden=true), [".keep"])
-  // not_a_directory
-  @fs.write_text("\{root}/file", "x")
-  let (code, out, _) = tide_cli(["new", "plans", "--dir", "\{root}/file"])
-  assert_eq(code, 1)
-  let answer = object(out)
-  assert_eq(codes(answer), ["not_a_directory"])
-  // Compared as JSON, not as text: the answer escapes Windows' `\`.
-  let fault : Json = {
-    "code": "not_a_directory",
-    "message": "`\{root}/file` is a file",
-    "fix": "give `--dir` a directory that is missing or empty",
-  }
-  assert_eq(answer.get("faults"), Some([fault]))
-  assert_eq(@fs.read_text("\{root}/file"), "x")
+  @scratch.with_dir("new", async fn(root) {
+    // bad_name
+    let (code, out, _) = tide_cli(["new", "Plans", "--dir", "\{root}/a"])
+    assert_eq(code, 1)
+    let answer = object(out)
+    assert_eq(codes(answer), ["bad_name"])
+    assert_true(
+      answer
+      .get("faults")
+      .unwrap()
+      .stringify()
+      .contains("\"fix\":\"give a name of lowercase ASCII letters"),
+      msg=out,
+    )
+    assert_true(!@fs.exists("\{root}/a"))
+    // not_empty, and bad_name with it
+    @fs.mkdir("\{root}/full")
+    @fs.write_text("\{root}/full/.keep", "")
+    let (code, out, _) = tide_cli(["new", "my--tool", "--dir", "\{root}/full"])
+    assert_eq(code, 1)
+    assert_eq(codes(object(out)), ["bad_name", "not_empty"])
+    assert_eq(@fs.readdir("\{root}/full", include_hidden=true), [".keep"])
+    // not_a_directory
+    @fs.write_text("\{root}/file", "x")
+    let (code, out, _) = tide_cli(["new", "plans", "--dir", "\{root}/file"])
+    assert_eq(code, 1)
+    let answer = object(out)
+    assert_eq(codes(answer), ["not_a_directory"])
+    // Compared as JSON, not as text: the answer escapes Windows' `\`.
+    let fault : Json = {
+      "code": "not_a_directory",
+      "message": "`\{root}/file` is a file",
+      "fix": "give `--dir` a directory that is missing or empty",
+    }
+    assert_eq(answer.get("faults"), Some([fault]))
+    assert_eq(@fs.read_text("\{root}/file"), "x")
+  })
 }
 
 ///|
@@ -296,21 +296,21 @@ async test "tide-cli --version names the binary and its stamped version" {
 ///|
 async test "a release's binary says its tag's version" {
   // Written to a file, as moon's pre-build has it: /dev/stdout is POSIX's.
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  let ran = @process.run(
-    "sh",
-    ["scripts/version.sh", "moon.mod", "\{root}/version.mbt"],
-    extra_env={ "RELEASE_VERSION": "2.3.4" },
-    stdout=Collect,
-    stderr=Collect,
-    accepted_exit_code=_ => true,
-  )
-  assert_eq(ran.exit_code, 0, msg=ran.stderr_text())
-  assert_eq(
-    @fs.read_text("\{root}/version.mbt"),
-    "///|\n/// The version, stamped when the binary was built.\nlet version : String = \"2.3.4\"\n",
-  )
+  @scratch.with_dir("new", async fn(root) {
+    let ran = @process.run(
+      "sh",
+      ["scripts/version.sh", "moon.mod", "\{root}/version.mbt"],
+      extra_env={ "RELEASE_VERSION": "2.3.4" },
+      stdout=Collect,
+      stderr=Collect,
+      accepted_exit_code=_ => true,
+    )
+    assert_eq(ran.exit_code, 0, msg=ran.stderr_text())
+    assert_eq(
+      @fs.read_text("\{root}/version.mbt"),
+      "///|\n/// The version, stamped when the binary was built.\nlet version : String = \"2.3.4\"\n",
+    )
+  })
 }
 
 ///|
@@ -326,4 +326,4 @@ async test "the binary moon builds on this Mac is arm64 only" {
 }
 
 ///|
-using @scripts {scratch, remove_scratch, git}
+using @scripts {git}

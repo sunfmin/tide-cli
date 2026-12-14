@@ -49,8 +49,8 @@ async test "doctor answers its findings, exit 0" {
   let (code, out, err) = run(["doctor"])
 {{/store}}
 {{#db}}
-  let root = @fs.tmpdir(prefix="{{name}}-db-")
-  defer @fs.remove(root, recursive=true)
+  let root = @scratch.dir("db")
+  defer @async.protect_from_cancel(() => @scratch.remove(root))
   // The store's directory is made.
   let (code, out, err) = run(["doctor", "--db", "\{root}/data/{{name}}.db"])
 {{/db}}
@@ -107,9 +107,9 @@ test "the manual is whole" {
 /// A directory of its own for one test, which `body` uses and the test then
 /// removes, given the path of a store in it.
 async fn with_store(body : async (String) -> Unit) -> Unit {
-  let root = @fs.tmpdir(prefix="{{name}}-db-")
-  defer @fs.remove(root, recursive=true)
-  body("\{root}/{{name}}.db")
+  @scratch.with_dir("db", async fn(root) {
+    body("\{root}/{{name}}.db")
+  })
 }
 {{/db}}
 {{#postgres}}
@@ -274,28 +274,28 @@ async fn streamed(
   args : Array[String],
   body : async (@process.WriteToProcess, @process.ReadFromProcess) -> Unit,
 ) -> (Int32, String) {
-  let root = @fs.tmpdir(prefix="{{name}}-stream-")
-  defer @fs.remove(root, recursive=true)
-  let exe = binary()
-  let (input, feed) = @process.write_to_process()
-  let (out, written) = @process.read_from_process()
-  let ended = Ref(0)
-  @async.with_task_group(group => {
-    let process = @process.spawn(
-      group,
-      exe,
-      args,
-      stdin=Shared(input),
-      stdout=Shared(written),
-      stderr=ToFile("\{root}/err.log"),
-      accepted_exit_code=_ => true,
-    )
-    input.close()
-    written.close()
-    body(feed, out)
-    ended.val = process.wait()
+  @scratch.with_dir("stream", async fn(root) {
+    let exe = binary()
+    let (input, feed) = @process.write_to_process()
+    let (out, written) = @process.read_from_process()
+    let ended = Ref(0)
+    @async.with_task_group(group => {
+      let process = @process.spawn(
+        group,
+        exe,
+        args,
+        stdin=Shared(input),
+        stdout=Shared(written),
+        stderr=ToFile("\{root}/err.log"),
+        accepted_exit_code=_ => true,
+      )
+      input.close()
+      written.close()
+      body(feed, out)
+      ended.val = process.wait()
+    })
+    (ended.val, @fs.read_text("\{root}/err.log"))
   })
-  (ended.val, @fs.read_text("\{root}/err.log"))
 }
 
 ///|
@@ -602,60 +602,60 @@ async fn with_served(body : async (Served) -> Unit) -> Unit {
 /// `body` is given the token of the admin `op1`{{#session}}, and the user's{{/session}}.
 {{/operators}}
 async fn served(here : Array[String], body : async (Served) -> Unit) -> Unit {
-  let root = @fs.tmpdir(prefix="{{name}}-serve-")
-  defer @fs.remove(root, recursive=true)
+  @scratch.with_dir("serve", async fn(root) {
 {{^auth}}
-  let (access, authorization) = ([], "")
+    let (access, authorization) = ([], "")
 {{/auth}}
 {{#operators}}
-  let token = credential(here[1], "op1", "admin")
-  let access = ["--token", token]
-  let authorization = "Authorization: Bearer \{token}\r\n"
+    let token = credential(here[1], "op1", "admin")
+    let access = ["--token", token]
+    let authorization = "Authorization: Bearer \{token}\r\n"
 {{/operators}}
 {{#session}}
-  @env.set_env_var("{{NAME}}_SESSION_KEYS", test_keys)
+    @env.set_env_var("{{NAME}}_SESSION_KEYS", test_keys)
 {{^operators}}
-  let token = issued(here[1], "u1").access
-  let access = ["--access", token]
-  let authorization = "Authorization: Bearer \{token}\r\n"
-  let user = access
+    let token = issued(here[1], "u1").access
+    let access = ["--access", token]
+    let authorization = "Authorization: Bearer \{token}\r\n"
+    let user = access
 {{/operators}}
 {{#operators}}
-  let user = ["--access", issued(here[1], "u1").access]
+    let user = ["--access", issued(here[1], "u1").access]
 {{/operators}}
 {{/session}}
-  let exe = binary()
-  let (out, written) = @process.read_from_process()
-  @async.with_task_group(group => {
-    let process = @process.spawn(
-      group,
-      exe,
-      ["serve", "--listen", "127.0.0.1:0", ..here],
-      stdout=Shared(written),
-      stderr=ToFile("\{root}/err.log"),
-      accepted_exit_code=_ => true,
-    )
-    written.close()
-    guard out.read_until(b"\n") is Some(line) else {
-      fail("serve printed no line")
-    }
-    guard @json.parse(@utf8.decode(line)) is Object(serving) &&
-      serving.get("serving") is Some(String(url)) else {
-      fail("not its serving line: \{@utf8.decode(line)}")
-    }
-    body({
-      url,
-      pid: process.pid,
-      err: "\{root}/err.log",
-      here,
-      access,
-      authorization,
+    let exe = binary()
+    let (out, written) = @process.read_from_process()
+    @async.with_task_group(group => {
+      let process = @process.spawn(
+        group,
+        exe,
+        ["serve", "--listen", "127.0.0.1:0", ..here],
+        stdout=Shared(written),
+        stderr=ToFile("\{root}/err.log"),
+        accepted_exit_code=_ => true,
+      )
+      written.close()
+      guard out.read_until(b"\n") is Some(line) else {
+        fail("serve printed no line")
+      }
+      guard @json.parse(@utf8.decode(line)) is Object(serving) &&
+        serving.get("serving") is Some(String(url)) else {
+        fail("not its serving line: \{@utf8.decode(line)}")
+      }
+      body({
+        url,
+        pid: process.pid,
+        err: "\{root}/err.log",
+        here,
+        access,
+        authorization,
 {{#session}}
-      user,
+        user,
 {{/session}}
+      })
+      terminate(process.pid)
+      process.wait() |> ignore
     })
-    terminate(process.pid)
-    process.wait() |> ignore
   })
 }
 
@@ -1372,60 +1372,60 @@ async test "a reply rolled back queues none; a ticket closed refuses a new reply
 ///|
 async test "a screenshot over the core's limit is refused too_large before it is read; one within it is kept, masked unless an admin reveals it" {
   with_served(served => {
-    let root = @fs.tmpdir(prefix="{{name}}-support-")
-    defer @fs.remove(root, recursive=true)
-    // Larger than the core's limit and unreadable: refused by its size,
-    // never read.
-    let big = "\{root}/big.png"
-    let file = @fs.create(big, permission=0o200)
-    file.write(Bytes::make((@core.MAX_SCREENSHOT + 1L).to_int(), b'x'))
-    file.close()
-    let user = ["--server", served.url, ..served.user]
-    let feedback = ["support", "feedback", "--text", "look"]
-    let (code, answer) = ran([..user, ..feedback, "--screenshot", big])
-    assert_eq((code, fault_code(answer)), (12, "too_large"))
-    assert_true(
-      answer.stringify().contains("\{@core.MAX_SCREENSHOT} bytes"),
-      msg=answer.stringify(),
-    )
-    let admin = ["--server", served.url, ..served.access]
-    assert_eq(ran([..admin, "support", "tickets"]).1, { "tickets": [] })
-    // A text past its limit: too_long.
-    let long = "x".repeat(@core.MAX_SUPPORT_TEXT + 1)
-    let (code, answer) = ran([..user, "support", "feedback", "--text", long])
-    assert_eq((code, fault_code(answer)), (36, "too_long"))
-    // Within it, kept and read back, masked unless revealed.
-    @fs.write_text("\{root}/small.png", "png!")
-    let (code, answer) = ran(
-      [..user, ..feedback, "--screenshot", "\{root}/small.png"],
-    )
-    assert_eq(code, 0, msg=answer.stringify())
-    let ticket = field(answer, "ticket")
-    let attachment = [
-      "support", "attachment", "--ticket", ticket, "--attachment", "screenshot",
-    ]
-    let (code, masked) = ran([..admin, ..attachment])
-    assert_eq(code, 0, msg=masked.stringify())
-    assert_eq(field(masked, "content"), "c***")
-    let (_, revealed) = ran([..admin, ..attachment, "--reveal"])
-    assert_eq(field(revealed, "content"), "cG5nIQ==")
-    let viewer = [
-      "--server",
-      served.url,
-      "--token",
-      credential(served.here[1], "vi", "viewer"),
-    ]
-    let (code, answer) = ran([..viewer, ..attachment, "--reveal"])
-    assert_eq((code, fault_code(answer)), (28, "role_needed"))
-    // A user reads no ticket; an operator sends no feedback.
-    let (code, answer) = ran([..user, "support", "tickets"])
-    assert_eq((code, fault_code(answer)), (25, "forbidden"))
-    let (code, answer) = ran([..admin, ..feedback])
-    assert_eq((code, fault_code(answer)), (25, "forbidden"))
-    let reveals = audit_of(served.here[1]).filter(row => {
-      row.1 == "support attachment"
+    @scratch.with_dir("support", async fn(root) {
+      // Larger than the core's limit and unreadable: refused by its size,
+      // never read.
+      let big = "\{root}/big.png"
+      let file = @fs.create(big, permission=0o200)
+      file.write(Bytes::make((@core.MAX_SCREENSHOT + 1L).to_int(), b'x'))
+      file.close()
+      let user = ["--server", served.url, ..served.user]
+      let feedback = ["support", "feedback", "--text", "look"]
+      let (code, answer) = ran([..user, ..feedback, "--screenshot", big])
+      assert_eq((code, fault_code(answer)), (12, "too_large"))
+      assert_true(
+        answer.stringify().contains("\{@core.MAX_SCREENSHOT} bytes"),
+        msg=answer.stringify(),
+      )
+      let admin = ["--server", served.url, ..served.access]
+      assert_eq(ran([..admin, "support", "tickets"]).1, { "tickets": [] })
+      // A text past its limit: too_long.
+      let long = "x".repeat(@core.MAX_SUPPORT_TEXT + 1)
+      let (code, answer) = ran([..user, "support", "feedback", "--text", long])
+      assert_eq((code, fault_code(answer)), (36, "too_long"))
+      // Within it, kept and read back, masked unless revealed.
+      @fs.write_text("\{root}/small.png", "png!")
+      let (code, answer) = ran(
+        [..user, ..feedback, "--screenshot", "\{root}/small.png"],
+      )
+      assert_eq(code, 0, msg=answer.stringify())
+      let ticket = field(answer, "ticket")
+      let attachment = [
+        "support", "attachment", "--ticket", ticket, "--attachment", "screenshot",
+      ]
+      let (code, masked) = ran([..admin, ..attachment])
+      assert_eq(code, 0, msg=masked.stringify())
+      assert_eq(field(masked, "content"), "c***")
+      let (_, revealed) = ran([..admin, ..attachment, "--reveal"])
+      assert_eq(field(revealed, "content"), "cG5nIQ==")
+      let viewer = [
+        "--server",
+        served.url,
+        "--token",
+        credential(served.here[1], "vi", "viewer"),
+      ]
+      let (code, answer) = ran([..viewer, ..attachment, "--reveal"])
+      assert_eq((code, fault_code(answer)), (28, "role_needed"))
+      // A user reads no ticket; an operator sends no feedback.
+      let (code, answer) = ran([..user, "support", "tickets"])
+      assert_eq((code, fault_code(answer)), (25, "forbidden"))
+      let (code, answer) = ran([..admin, ..feedback])
+      assert_eq((code, fault_code(answer)), (25, "forbidden"))
+      let reveals = audit_of(served.here[1]).filter(row => {
+        row.1 == "support attachment"
+      })
+      assert_eq(reveals.map(row => row.2), ["answered", "role_needed"])
     })
-    assert_eq(reveals.map(row => row.2), ["answered", "role_needed"])
   })
 }
 {{/support}}

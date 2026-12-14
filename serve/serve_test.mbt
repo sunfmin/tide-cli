@@ -126,45 +126,45 @@ async test "healthz and readyz answer while it serves; the request id is echoed 
 
 ///|
 async test "a file is sent as a part its field names, and read on the server" {
-  let root = @fs.tmpdir(prefix="serve-test-")
-  defer @fs.remove(root, recursive=true)
-  @fs.write_text("\{root}/photo", "small")
-  with_server(url => {
-    let answer = @serve.call(
-      url,
-      { "command": "echo", "photo": Json::string("\{root}/photo"), "n": 1 },
-      files=["photo"],
-      max_file~,
-    )
-    assert_eq(answer, { "command": "echo", "photo": "small", "n": 1 })
+  @scratch.with_dir("serve-test", async fn(root) {
+    @fs.write_text("\{root}/photo", "small")
+    with_server(url => {
+      let answer = @serve.call(
+        url,
+        { "command": "echo", "photo": Json::string("\{root}/photo"), "n": 1 },
+        files=["photo"],
+        max_file~,
+      )
+      assert_eq(answer, { "command": "echo", "photo": "small", "n": 1 })
+    })
   })
 }
 
 ///|
 async test "a file past the limit is refused too_large: by the client before it is read, by the server once read past" {
-  let root = @fs.tmpdir(prefix="serve-test-")
-  defer @fs.remove(root, recursive=true)
-  @fs.write_text("\{root}/photo", "seventeen bytes!!")
-  with_server(url => {
-    let request : Json = {
-      "command": "echo",
-      "photo": Json::string("\{root}/photo"),
-    }
-    let refused = refusal(() => {
-      @serve.call(url, request, files=["photo"], max_file~) |> ignore
+  @scratch.with_dir("serve-test", async fn(root) {
+    @fs.write_text("\{root}/photo", "seventeen bytes!!")
+    with_server(url => {
+      let request : Json = {
+        "command": "echo",
+        "photo": Json::string("\{root}/photo"),
+      }
+      let refused = refusal(() => {
+        @serve.call(url, request, files=["photo"], max_file~) |> ignore
+      })
+      assert_eq(refused, Some(TooLarge(file="\{root}/photo", limit=max_file)))
+      // Sent anyway, the server refuses it.
+      let form = "--b\r\nContent-Disposition: form-data; name=\"request\"\r\n\r\n{\"command\":\"echo\",\"photo\":\"photo\"}\r\n--b\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"photo\"\r\n\r\nseventeen bytes!!\r\n--b--\r\n"
+      let (head, body) = @http.post_binary(url + "/echo", @utf8.encode(form), headers={
+        "Content-Type": "multipart/form-data; boundary=b",
+      })
+      assert_eq((head.code, body.json()), (413, { "code": "too_large" }))
+      // A body past the file's limit and the room beside it is refused as it
+      // is read.
+      let big = "x".repeat((max_file + @serve.ROOM).to_int() + 1)
+      let (head, _) = @http.post_text(url + "/echo", big)
+      assert_eq(head.code, 413)
     })
-    assert_eq(refused, Some(TooLarge(file="\{root}/photo", limit=max_file)))
-    // Sent anyway, the server refuses it.
-    let form = "--b\r\nContent-Disposition: form-data; name=\"request\"\r\n\r\n{\"command\":\"echo\",\"photo\":\"photo\"}\r\n--b\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"photo\"\r\n\r\nseventeen bytes!!\r\n--b--\r\n"
-    let (head, body) = @http.post_binary(url + "/echo", @utf8.encode(form), headers={
-      "Content-Type": "multipart/form-data; boundary=b",
-    })
-    assert_eq((head.code, body.json()), (413, { "code": "too_large" }))
-    // A body past the file's limit and the room beside it is refused as it
-    // is read.
-    let big = "x".repeat((max_file + @serve.ROOM).to_int() + 1)
-    let (head, _) = @http.post_text(url + "/echo", big)
-    assert_eq(head.code, 413)
   })
 }
 

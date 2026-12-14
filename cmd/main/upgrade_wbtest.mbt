@@ -100,429 +100,436 @@ async fn snapshot(dir : String) -> Map[String, String] {
 
 ///|
 async test "tide-cli upgrade brings a tool of an older skeleton to this one" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = fresh(root)
-  older(dir)
-  let answer = answered(["upgrade", "--dir", dir])
-  assert_eq(listed(answer, "written").map(w => w.0), [
-    "\{dir}/gate.sh",
-    "\{dir}/scripts/moon-path",
-    "\{dir}/scripts/test-names.sh",
-    "\{dir}/packaging/release.sh",
-    "\{dir}/.github/workflows/release.yml",
-    "\{dir}/service/service.mbt",
-  ])
-  assert_eq(listed(answer, "left"), [])
-  for file in @skeleton.files("plans") {
-    assert_eq(@fs.read_text("\{dir}/\{file.0}"), file.1, msg=file.0)
-  }
-  // Run again, it writes nothing more, and doctor finds no drift.
-  let again = answered(["upgrade", "--dir", dir])
-  assert_eq(listed(again, "written"), [])
-  assert_eq(rules(doctor(dir)), [])
+  @scratch.with_dir("new", async fn(root) {
+    let dir = fresh(root)
+    older(dir)
+    let answer = answered(["upgrade", "--dir", dir])
+    assert_eq(listed(answer, "written").map(w => w.0), [
+      "\{dir}/gate.sh",
+      "\{dir}/scripts/moon-path",
+      "\{dir}/scripts/test-names.sh",
+      "\{dir}/packaging/release.sh",
+      "\{dir}/.github/workflows/release.yml",
+      "\{dir}/service/service.mbt",
+    ])
+    assert_eq(listed(answer, "left"), [])
+    for file in @skeleton.files("plans") {
+      assert_eq(@fs.read_text("\{dir}/\{file.0}"), file.1, msg=file.0)
+    }
+    // Run again, it writes nothing more, and doctor finds no drift.
+    let again = answered(["upgrade", "--dir", dir])
+    assert_eq(listed(again, "written"), [])
+    assert_eq(rules(doctor(dir)), [])
+  })
 }
 
 ///|
 async test "tide-cli upgrade leaves a file whose header was deleted and one edited under it" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = fresh(root)
-  older(dir)
-  own(dir, "core/core.mbt", body => body + "\n///|\nlet own : Int = 1\n")
-  let edited = @fs.read_text("\{dir}/cmd/main/main.mbt") + "// edited\n"
-  @fs.write_text(
-    "\{dir}/cmd/main/main.mbt",
-    edited,
-    create_mode=CreateOrTruncate,
-  )
-  let before = snapshot(dir)
-  // --dry-run writes nothing, and answers what upgrade would.
-  let dry = answered(["upgrade", "--dir", dir, "--dry-run"])
-  assert_eq(snapshot(dir), before)
-  let answer = answered(["upgrade", "--dir", dir])
-  assert_eq(Json::object(answer), Json::object(dry))
-  assert_eq(listed(answer, "left"), [
-    (
-      "\{dir}/core/core.mbt",
-      "its header line was deleted: it is the tool's own, never written",
-    ),
-    (
+  @scratch.with_dir("new", async fn(root) {
+    let dir = fresh(root)
+    older(dir)
+    own(dir, "core/core.mbt", body => body + "\n///|\nlet own : Int = 1\n")
+    let edited = @fs.read_text("\{dir}/cmd/main/main.mbt") + "// edited\n"
+    @fs.write_text(
       "\{dir}/cmd/main/main.mbt",
-      "edited under its header: the hash it records no longer holds",
-    ),
-  ])
-  assert_eq(@fs.read_text("\{dir}/core/core.mbt"), before["core/core.mbt"])
-  assert_eq(@fs.read_text("\{dir}/cmd/main/main.mbt"), edited)
-  // No seed is written, however it differs from what new writes.
-  @fs.write_text("\{dir}/README.md", "# plans\n", create_mode=CreateOrTruncate)
-  assert_eq(listed(answered(["upgrade", "--dir", dir]), "written"), [])
-  assert_eq(@fs.read_text("\{dir}/README.md"), "# plans\n")
+      edited,
+      create_mode=CreateOrTruncate,
+    )
+    let before = snapshot(dir)
+    // --dry-run writes nothing, and answers what upgrade would.
+    let dry = answered(["upgrade", "--dir", dir, "--dry-run"])
+    assert_eq(snapshot(dir), before)
+    let answer = answered(["upgrade", "--dir", dir])
+    assert_eq(Json::object(answer), Json::object(dry))
+    assert_eq(listed(answer, "left"), [
+      (
+        "\{dir}/core/core.mbt",
+        "its header line was deleted: it is the tool's own, never written",
+      ),
+      (
+        "\{dir}/cmd/main/main.mbt",
+        "edited under its header: the hash it records no longer holds",
+      ),
+    ])
+    assert_eq(@fs.read_text("\{dir}/core/core.mbt"), before["core/core.mbt"])
+    assert_eq(@fs.read_text("\{dir}/cmd/main/main.mbt"), edited)
+    // No seed is written, however it differs from what new writes.
+    @fs.write_text(
+      "\{dir}/README.md",
+      "# plans\n",
+      create_mode=CreateOrTruncate,
+    )
+    assert_eq(listed(answered(["upgrade", "--dir", dir]), "written"), [])
+    assert_eq(@fs.read_text("\{dir}/README.md"), "# plans\n")
+  })
 }
 
 ///|
 async test "tide-cli add db gives a new tool its store" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = fresh(root, name="x")
-  let written = listed(answered(["add", "db", "--dir", dir]), "written")
-  assert_true(
-    written.contains(
-      ("\{dir}/db/db.mbt", "missing: this skeleton writes it with `db`"),
-    ),
-  )
-  assert_eq(written.last().map(w => w.0), Some("\{dir}/tide-cli.toml"))
-  // Every file as the skeleton writes it with `db`; moon.mod importing its
-  // modules, and the record holding it.
-  for file in @skeleton.files("x", chosen=["db"]) {
-    if file.0 != "moon.mod" && file.0 != @skeleton.record_path {
-      assert_eq(@fs.read_text("\{dir}/\{file.0}"), file.1, msg=file.0)
+  @scratch.with_dir("new", async fn(root) {
+    let dir = fresh(root, name="x")
+    let written = listed(answered(["add", "db", "--dir", dir]), "written")
+    assert_true(
+      written.contains(
+        ("\{dir}/db/db.mbt", "missing: this skeleton writes it with `db`"),
+      ),
+    )
+    assert_eq(written.last().map(w => w.0), Some("\{dir}/tide-cli.toml"))
+    // Every file as the skeleton writes it with `db`; moon.mod importing its
+    // modules, and the record holding it.
+    for file in @skeleton.files("x", chosen=["db"]) {
+      if file.0 != "moon.mod" && file.0 != @skeleton.record_path {
+        assert_eq(@fs.read_text("\{dir}/\{file.0}"), file.1, msg=file.0)
+      }
     }
-  }
-  assert_true(
-    @fs.read_text("\{dir}/moon.mod").contains("\"moonbitstack/moonsqlite@"),
-  )
-  assert_true(
-    @fs.read_text("\{dir}/tide-cli.toml").contains(
-      "\ncapabilities = [\"db\"]\n",
-    ),
-  )
-  // Added once: again, it writes nothing, and doctor finds no drift.
-  assert_eq(listed(answered(["add", "db", "--dir", dir]), "written"), [])
-  assert_eq(rules(doctor(dir)), [])
+    assert_true(
+      @fs.read_text("\{dir}/moon.mod").contains("\"moonbitstack/moonsqlite@"),
+    )
+    assert_true(
+      @fs.read_text("\{dir}/tide-cli.toml").contains(
+        "\ncapabilities = [\"db\"]\n",
+      ),
+    )
+    // Added once: again, it writes nothing, and doctor finds no drift.
+    assert_eq(listed(answered(["add", "db", "--dir", dir]), "written"), [])
+    assert_eq(rules(doctor(dir)), [])
+  })
 }
 
 ///|
 async test "tide-cli add serve gives a new tool its server and client" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = fresh(root, name="x")
-  let written = listed(answered(["add", "serve", "--dir", dir]), "written")
-  assert_true(
-    written.contains(
-      (
-        "\{dir}/serve/serve.mbt",
-        "missing: this skeleton writes it with `serve`",
+  @scratch.with_dir("new", async fn(root) {
+    let dir = fresh(root, name="x")
+    let written = listed(answered(["add", "serve", "--dir", dir]), "written")
+    assert_true(
+      written.contains(
+        (
+          "\{dir}/serve/serve.mbt",
+          "missing: this skeleton writes it with `serve`",
+        ),
       ),
-    ),
-  )
-  assert_eq(written.last().map(w => w.0), Some("\{dir}/tide-cli.toml"))
-  // Every file as the skeleton writes it with `serve`, which imports no
-  // module: the async runtime is moonbitlang/core's.
-  for file in @skeleton.files("x", chosen=["serve"]) {
-    if file.0 != @skeleton.record_path {
-      assert_eq(@fs.read_text("\{dir}/\{file.0}"), file.1, msg=file.0)
+    )
+    assert_eq(written.last().map(w => w.0), Some("\{dir}/tide-cli.toml"))
+    // Every file as the skeleton writes it with `serve`, which imports no
+    // module: the async runtime is moonbitlang/core's.
+    for file in @skeleton.files("x", chosen=["serve"]) {
+      if file.0 != @skeleton.record_path {
+        assert_eq(@fs.read_text("\{dir}/\{file.0}"), file.1, msg=file.0)
+      }
     }
-  }
-  assert_true(
-    @fs.read_text("\{dir}/tide-cli.toml").contains(
-      "\ncapabilities = [\"serve\"]\n",
-    ),
-  )
-  // Added once: again, it writes nothing, and doctor finds no drift.
-  assert_eq(listed(answered(["add", "serve", "--dir", dir]), "written"), [])
-  assert_eq(rules(doctor(dir)), [])
+    assert_true(
+      @fs.read_text("\{dir}/tide-cli.toml").contains(
+        "\ncapabilities = [\"serve\"]\n",
+      ),
+    )
+    // Added once: again, it writes nothing, and doctor finds no drift.
+    assert_eq(listed(answered(["add", "serve", "--dir", dir]), "written"), [])
+    assert_eq(rules(doctor(dir)), [])
+  })
 }
 
 ///|
 async test "tide-cli add stream gives a new tool its streams, with db and serve too" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = fresh(root, name="x")
-  let written = listed(answered(["add", "stream", "--dir", dir]), "written")
-  assert_true(
-    written.contains(
-      (
-        "\{dir}/stream/stream.mbt",
-        "missing: this skeleton writes it with `stream`",
+  @scratch.with_dir("new", async fn(root) {
+    let dir = fresh(root, name="x")
+    let written = listed(answered(["add", "stream", "--dir", dir]), "written")
+    assert_true(
+      written.contains(
+        (
+          "\{dir}/stream/stream.mbt",
+          "missing: this skeleton writes it with `stream`",
+        ),
       ),
-    ),
-  )
-  for file in @skeleton.files("x", chosen=["stream"]) {
-    if file.0 != @skeleton.record_path {
-      assert_eq(@fs.read_text("\{dir}/\{file.0}"), file.1, msg=file.0)
+    )
+    for file in @skeleton.files("x", chosen=["stream"]) {
+      if file.0 != @skeleton.record_path {
+        assert_eq(@fs.read_text("\{dir}/\{file.0}"), file.1, msg=file.0)
+      }
     }
-  }
-  assert_eq(listed(answered(["add", "stream", "--dir", dir]), "written"), [])
-  assert_eq(rules(doctor(dir)), [])
-  // With a store and a server too, recorded in the order added.
-  for capability in ["db", "serve"] {
-    let (code, out, _) = tide_cli(["add", capability, "--dir", dir])
-    assert_eq(code, 0, msg=out)
-  }
-  assert_true(
-    @fs.read_text("\{dir}/tide-cli.toml").contains(
-      "\ncapabilities = [\"stream\", \"db\", \"serve\"]\n",
-    ),
-  )
-  assert_eq(rules(doctor(dir)), [])
+    assert_eq(listed(answered(["add", "stream", "--dir", dir]), "written"), [])
+    assert_eq(rules(doctor(dir)), [])
+    // With a store and a server too, recorded in the order added.
+    for capability in ["db", "serve"] {
+      let (code, out, _) = tide_cli(["add", capability, "--dir", dir])
+      assert_eq(code, 0, msg=out)
+    }
+    assert_true(
+      @fs.read_text("\{dir}/tide-cli.toml").contains(
+        "\ncapabilities = [\"stream\", \"db\", \"serve\"]\n",
+      ),
+    )
+    assert_eq(rules(doctor(dir)), [])
+  })
 }
 
 ///|
 async test "tide-cli add jobs gives a tool with a store its jobs" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = fresh(root, name="x")
-  let (code, out, _) = tide_cli(["add", "db", "--dir", dir])
-  assert_eq(code, 0, msg=out)
-  let written = listed(answered(["add", "jobs", "--dir", dir]), "written")
-  assert_true(
-    written.contains(
-      (
-        "\{dir}/jobs/jobs.mbt",
-        "missing: this skeleton writes it with `db`, `stream`, `jobs`",
+  @scratch.with_dir("new", async fn(root) {
+    let dir = fresh(root, name="x")
+    let (code, out, _) = tide_cli(["add", "db", "--dir", dir])
+    assert_eq(code, 0, msg=out)
+    let written = listed(answered(["add", "jobs", "--dir", dir]), "written")
+    assert_true(
+      written.contains(
+        (
+          "\{dir}/jobs/jobs.mbt",
+          "missing: this skeleton writes it with `db`, `stream`, `jobs`",
+        ),
       ),
-    ),
-  )
-  // `job follow` is a stream: `stream` comes with `jobs`.
-  assert_true(
-    @fs.read_text("\{dir}/tide-cli.toml").contains(
-      "\ncapabilities = [\"db\", \"stream\", \"jobs\"]\n",
-    ),
-  )
-  for file in @skeleton.files("x", chosen=["db", "stream", "jobs"]) {
-    if file.0 != "moon.mod" && file.0 != @skeleton.record_path {
-      assert_eq(@fs.read_text("\{dir}/\{file.0}"), file.1, msg=file.0)
+    )
+    // `job follow` is a stream: `stream` comes with `jobs`.
+    assert_true(
+      @fs.read_text("\{dir}/tide-cli.toml").contains(
+        "\ncapabilities = [\"db\", \"stream\", \"jobs\"]\n",
+      ),
+    )
+    for file in @skeleton.files("x", chosen=["db", "stream", "jobs"]) {
+      if file.0 != "moon.mod" && file.0 != @skeleton.record_path {
+        assert_eq(@fs.read_text("\{dir}/\{file.0}"), file.1, msg=file.0)
+      }
     }
-  }
-  // The runtime imports the tool's own `db`, not tide-cli's.
-  assert_true(@fs.read_text("\{dir}/jobs/moon.pkg").contains("\"x/db\""))
-  assert_eq(listed(answered(["add", "jobs", "--dir", dir]), "written"), [])
-  assert_eq(rules(doctor(dir)), [])
+    // The runtime imports the tool's own `db`, not tide-cli's.
+    assert_true(@fs.read_text("\{dir}/jobs/moon.pkg").contains("\"x/db\""))
+    assert_eq(listed(answered(["add", "jobs", "--dir", dir]), "written"), [])
+    assert_eq(rules(doctor(dir)), [])
+  })
 }
 
 ///|
 async test "tide-cli add jobs to a tool without a store adds db and stream with it and their seed and modules" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = fresh(root, name="x")
-  let written = listed(answered(["add", "jobs", "--dir", dir]), "written")
-  assert_true(
-    written.contains(
-      (
-        "\{dir}/core/migrations.mbt",
-        "missing: the tool's own from here, which `db` starts",
+  @scratch.with_dir("new", async fn(root) {
+    let dir = fresh(root, name="x")
+    let written = listed(answered(["add", "jobs", "--dir", dir]), "written")
+    assert_true(
+      written.contains(
+        (
+          "\{dir}/core/migrations.mbt",
+          "missing: the tool's own from here, which `db` starts",
+        ),
       ),
-    ),
-  )
-  assert_true(
-    @fs.read_text("\{dir}/moon.mod").contains("\"moonbitstack/moonsqlite@"),
-  )
-  assert_true(
-    @fs.read_text("\{dir}/tide-cli.toml").contains(
-      "\ncapabilities = [\"db\", \"stream\", \"jobs\"]\n",
-    ),
-  )
-  assert_eq(rules(doctor(dir)), [])
+    )
+    assert_true(
+      @fs.read_text("\{dir}/moon.mod").contains("\"moonbitstack/moonsqlite@"),
+    )
+    assert_true(
+      @fs.read_text("\{dir}/tide-cli.toml").contains(
+        "\ncapabilities = [\"db\", \"stream\", \"jobs\"]\n",
+      ),
+    )
+    assert_eq(rules(doctor(dir)), [])
+  })
 }
 
 ///|
 async test "tide-cli add postgres gives a new tool its store on Postgres" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = fresh(root, name="x")
-  let written = listed(answered(["add", "postgres", "--dir", dir]), "written")
-  assert_true(
-    written.contains(
-      (
-        "\{dir}/postgres/postgres.mbt",
-        "missing: this skeleton writes it with `postgres`",
+  @scratch.with_dir("new", async fn(root) {
+    let dir = fresh(root, name="x")
+    let written = listed(answered(["add", "postgres", "--dir", dir]), "written")
+    assert_true(
+      written.contains(
+        (
+          "\{dir}/postgres/postgres.mbt",
+          "missing: this skeleton writes it with `postgres`",
+        ),
       ),
-    ),
-  )
-  assert_true(
-    written.contains(
-      (
-        "\{dir}/core/migrations.mbt",
-        "missing: the tool's own from here, which `postgres` starts",
+    )
+    assert_true(
+      written.contains(
+        (
+          "\{dir}/core/migrations.mbt",
+          "missing: the tool's own from here, which `postgres` starts",
+        ),
       ),
-    ),
-  )
-  assert_eq(written.last().map(w => w.0), Some("\{dir}/tide-cli.toml"))
-  for file in @skeleton.files("x", chosen=["postgres"]) {
-    if file.0 != "moon.mod" && file.0 != @skeleton.record_path {
-      assert_eq(@fs.read_text("\{dir}/\{file.0}"), file.1, msg=file.0)
+    )
+    assert_eq(written.last().map(w => w.0), Some("\{dir}/tide-cli.toml"))
+    for file in @skeleton.files("x", chosen=["postgres"]) {
+      if file.0 != "moon.mod" && file.0 != @skeleton.record_path {
+        assert_eq(@fs.read_text("\{dir}/\{file.0}"), file.1, msg=file.0)
+      }
     }
-  }
-  let moon_mod = @fs.read_text("\{dir}/moon.mod")
-  assert_true(moon_mod.contains("\"moonbit-community/postgres@0.1.4\""))
-  assert_true(moon_mod.contains("\"moonbitlang/async@0.22.11\""))
-  assert_true(
-    @fs.read_text("\{dir}/tide-cli.toml").contains(
-      "\ncapabilities = [\"postgres\"]\n",
-    ),
-  )
-  assert_eq(listed(answered(["add", "postgres", "--dir", dir]), "written"), [])
-  assert_eq(rules(doctor(dir)), [])
+    let moon_mod = @fs.read_text("\{dir}/moon.mod")
+    assert_true(moon_mod.contains("\"moonbit-community/postgres@0.1.4\""))
+    assert_true(moon_mod.contains("\"moonbitlang/async@0.22.11\""))
+    assert_true(
+      @fs.read_text("\{dir}/tide-cli.toml").contains(
+        "\ncapabilities = [\"postgres\"]\n",
+      ),
+    )
+    assert_eq(listed(answered(["add", "postgres", "--dir", dir]), "written"), [])
+    assert_eq(rules(doctor(dir)), [])
+  })
 }
 
 ///|
 async test "tide-cli add session gives a tool with db and serve its sessions" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = fresh(root, name="x")
-  for capability in ["db", "serve"] {
-    let (code, out, _) = tide_cli(["add", capability, "--dir", dir])
-    assert_eq(code, 0, msg=out)
-  }
-  let written = listed(answered(["add", "session", "--dir", dir]), "written")
-  assert_true(
-    written.contains(
-      (
-        "\{dir}/session/session.mbt",
-        "missing: this skeleton writes it with `db`, `serve`, `session`",
-      ),
-    ),
-  )
-  assert_eq(written.last().map(w => w.0), Some("\{dir}/tide-cli.toml"))
-  for file in @skeleton.files("x", chosen=["db", "serve", "session"]) {
-    if file.0 != "moon.mod" && file.0 != @skeleton.record_path {
-      assert_eq(@fs.read_text("\{dir}/\{file.0}"), file.1, msg=file.0)
+  @scratch.with_dir("new", async fn(root) {
+    let dir = fresh(root, name="x")
+    for capability in ["db", "serve"] {
+      let (code, out, _) = tide_cli(["add", capability, "--dir", dir])
+      assert_eq(code, 0, msg=out)
     }
-  }
-  // The runtime imports the tool's own `db`, and `moonbitlang/x` as
-  // tide-cli pins it.
-  assert_true(@fs.read_text("\{dir}/session/moon.pkg").contains("\"x/db\""))
-  assert_true(
-    @fs.read_text("\{dir}/moon.mod").contains("\"moonbitlang/x@0.5.10\""),
-  )
-  assert_true(
-    @fs.read_text("\{dir}/tide-cli.toml").contains(
-      "\ncapabilities = [\"db\", \"serve\", \"session\"]\n",
-    ),
-  )
-  assert_eq(listed(answered(["add", "session", "--dir", dir]), "written"), [])
-  assert_eq(rules(doctor(dir)), [])
+    let written = listed(answered(["add", "session", "--dir", dir]), "written")
+    assert_true(
+      written.contains(
+        (
+          "\{dir}/session/session.mbt",
+          "missing: this skeleton writes it with `db`, `serve`, `session`",
+        ),
+      ),
+    )
+    assert_eq(written.last().map(w => w.0), Some("\{dir}/tide-cli.toml"))
+    for file in @skeleton.files("x", chosen=["db", "serve", "session"]) {
+      if file.0 != "moon.mod" && file.0 != @skeleton.record_path {
+        assert_eq(@fs.read_text("\{dir}/\{file.0}"), file.1, msg=file.0)
+      }
+    }
+    // The runtime imports the tool's own `db`, and `moonbitlang/x` as
+    // tide-cli pins it.
+    assert_true(@fs.read_text("\{dir}/session/moon.pkg").contains("\"x/db\""))
+    assert_true(
+      @fs.read_text("\{dir}/moon.mod").contains("\"moonbitlang/x@0.5.10\""),
+    )
+    assert_true(
+      @fs.read_text("\{dir}/tide-cli.toml").contains(
+        "\ncapabilities = [\"db\", \"serve\", \"session\"]\n",
+      ),
+    )
+    assert_eq(listed(answered(["add", "session", "--dir", dir]), "written"), [])
+    assert_eq(rules(doctor(dir)), [])
+  })
 }
 
 ///|
 async test "tide-cli add operators gives a tool with db and serve its operators; a command added to Request without its role does not compile" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = fresh(root, name="x")
-  for capability in ["db", "serve"] {
-    let (code, out, _) = tide_cli(["add", capability, "--dir", dir])
-    assert_eq(code, 0, msg=out)
-  }
-  let written = listed(answered(["add", "operators", "--dir", dir]), "written")
-  assert_true(
-    written.contains(
-      (
-        "\{dir}/operators/operators.mbt",
-        "missing: this skeleton writes it with `db`, `serve`, `operators`",
-      ),
-    ),
-  )
-  assert_eq(written.last().map(w => w.0), Some("\{dir}/tide-cli.toml"))
-  for file in @skeleton.files("x", chosen=["db", "serve", "operators"]) {
-    if file.0 != "moon.mod" && file.0 != @skeleton.record_path {
-      assert_eq(@fs.read_text("\{dir}/\{file.0}"), file.1, msg=file.0)
+  @scratch.with_dir("new", async fn(root) {
+    let dir = fresh(root, name="x")
+    for capability in ["db", "serve"] {
+      let (code, out, _) = tide_cli(["add", capability, "--dir", dir])
+      assert_eq(code, 0, msg=out)
     }
-  }
-  // The runtime imports the tool's own `db`, and `moonbitlang/x` as
-  // tide-cli pins it.
-  assert_true(@fs.read_text("\{dir}/operators/moon.pkg").contains("\"x/db\""))
-  assert_true(
-    @fs.read_text("\{dir}/moon.mod").contains("\"moonbitlang/x@0.5.10\""),
-  )
-  assert_true(
-    @fs.read_text("\{dir}/tide-cli.toml").contains(
-      "\ncapabilities = [\"db\", \"serve\", \"operators\"]\n",
-    ),
-  )
-  assert_eq(listed(answered(["add", "operators", "--dir", dir]), "written"), [])
-  assert_eq(rules(doctor(dir)), [])
-  // It compiles as written, so the refusal below is the added command.s.
-  let (code, said) = checked(dir)
-  assert_eq(code, 0, msg=said)
-  // A command added to `Request` with no role is a partial match in
-  // `Request::rule`, which the gate's `moon check --deny-warn` refuses.
-  ping(dir, "  Operator(OperatorVerb)\n}")
-  let core = @fs.read_text("\{dir}/core/core.mbt")
-  let lines = core.split("\n").map(line => line.to_owned()).collect()
-  guard lines.search("pub fn Request::rule(self : Request) -> (Role, Bool) {")
-    is Some(role) else {
-    fail("core/core.mbt has no Request::rule")
-  }
-  @fs.write_text("\{dir}/core/core.mbt", core, create_mode=CreateOrTruncate)
-  let (code, said) = checked(dir)
-  assert_true(code != 0, msg=said)
-  // Its `match self {`, the line after its signature, counted from 1.
-  assert_true(said.contains("core.mbt:\{role + 2}:3 ]"), msg=said)
-  assert_true(said.contains("partial_match"), msg=said)
+    let written = listed(
+      answered(["add", "operators", "--dir", dir]),
+      "written",
+    )
+    assert_true(
+      written.contains(
+        (
+          "\{dir}/operators/operators.mbt",
+          "missing: this skeleton writes it with `db`, `serve`, `operators`",
+        ),
+      ),
+    )
+    assert_eq(written.last().map(w => w.0), Some("\{dir}/tide-cli.toml"))
+    for file in @skeleton.files("x", chosen=["db", "serve", "operators"]) {
+      if file.0 != "moon.mod" && file.0 != @skeleton.record_path {
+        assert_eq(@fs.read_text("\{dir}/\{file.0}"), file.1, msg=file.0)
+      }
+    }
+    // The runtime imports the tool's own `db`, and `moonbitlang/x` as
+    // tide-cli pins it.
+    assert_true(@fs.read_text("\{dir}/operators/moon.pkg").contains("\"x/db\""))
+    assert_true(
+      @fs.read_text("\{dir}/moon.mod").contains("\"moonbitlang/x@0.5.10\""),
+    )
+    assert_true(
+      @fs.read_text("\{dir}/tide-cli.toml").contains(
+        "\ncapabilities = [\"db\", \"serve\", \"operators\"]\n",
+      ),
+    )
+    assert_eq(listed(answered(["add", "operators", "--dir", dir]), "written"), [])
+    assert_eq(rules(doctor(dir)), [])
+    // It compiles as written, so the refusal below is the added command.s.
+    let (code, said) = checked(dir)
+    assert_eq(code, 0, msg=said)
+    // A command added to `Request` with no role is a partial match in
+    // `Request::rule`, which the gate's `moon check --deny-warn` refuses.
+    ping(dir, "  Operator(OperatorVerb)\n}")
+    let core = @fs.read_text("\{dir}/core/core.mbt")
+    let lines = core.split("\n").map(line => line.to_owned()).collect()
+    guard lines.search("pub fn Request::rule(self : Request) -> (Role, Bool) {")
+      is Some(role) else {
+      fail("core/core.mbt has no Request::rule")
+    }
+    @fs.write_text("\{dir}/core/core.mbt", core, create_mode=CreateOrTruncate)
+    let (code, said) = checked(dir)
+    assert_true(code != 0, msg=said)
+    // Its `match self {`, the line after its signature, counted from 1.
+    assert_true(said.contains("core.mbt:\{role + 2}:3 ]"), msg=said)
+    assert_true(said.contains("partial_match"), msg=said)
+  })
 }
 
 ///|
 async test "tide-cli add support gives a tool with db and serve and session and operators its support; a command added to Request without saying whether users run it does not compile" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = fresh(root, name="x")
-  // Refused until it has all four: each time naming what it lacks.
-  let lacking = [
-    ("db", "`db`, `serve`, `session` and `operators`"),
-    ("serve", "`serve`, `session` and `operators`"),
-    ("session", "`session` and `operators`"),
-    ("operators", "`operators`"),
-  ]
-  for step in lacking {
-    let before = snapshot(dir)
-    let (code, out, _) = tide_cli(["add", "support", "--dir", dir])
-    assert_eq(code, 1)
-    let answer = object(out)
-    assert_eq(codes(answer), ["needs_capability"])
-    assert_eq(
-      answer.get("error"),
-      Some(
-        Json::string(
-          "`add support` needs \{step.1}, which `\{dir}` has not chosen",
+  @scratch.with_dir("new", async fn(root) {
+    let dir = fresh(root, name="x")
+    // Refused until it has all four: each time naming what it lacks.
+    let lacking = [
+      ("db", "`db`, `serve`, `session` and `operators`"),
+      ("serve", "`serve`, `session` and `operators`"),
+      ("session", "`session` and `operators`"),
+      ("operators", "`operators`"),
+    ]
+    for step in lacking {
+      let before = snapshot(dir)
+      let (code, out, _) = tide_cli(["add", "support", "--dir", dir])
+      assert_eq(code, 1)
+      let answer = object(out)
+      assert_eq(codes(answer), ["needs_capability"])
+      assert_eq(
+        answer.get("error"),
+        Some(
+          Json::string(
+            "`add support` needs \{step.1}, which `\{dir}` has not chosen",
+          ),
+        ),
+      )
+      assert_eq(snapshot(dir), before)
+      let (code, out, _) = tide_cli(["add", step.0, "--dir", dir])
+      assert_eq(code, 0, msg=out)
+    }
+    let written = listed(answered(["add", "support", "--dir", dir]), "written")
+    let chosen = ["db", "serve", "session", "operators", "support"]
+    assert_true(
+      written.contains(
+        (
+          "\{dir}/support/support.mbt",
+          "missing: this skeleton writes it with `db`, `serve`, `session`, `operators`, `support`",
         ),
       ),
     )
-    assert_eq(snapshot(dir), before)
-    let (code, out, _) = tide_cli(["add", step.0, "--dir", dir])
-    assert_eq(code, 0, msg=out)
-  }
-  let written = listed(answered(["add", "support", "--dir", dir]), "written")
-  let chosen = ["db", "serve", "session", "operators", "support"]
-  assert_true(
-    written.contains(
-      (
-        "\{dir}/support/support.mbt",
-        "missing: this skeleton writes it with `db`, `serve`, `session`, `operators`, `support`",
-      ),
-    ),
-  )
-  assert_eq(written.last().map(w => w.0), Some("\{dir}/tide-cli.toml"))
-  for file in @skeleton.files("x", chosen~) {
-    if file.0 != "moon.mod" && file.0 != @skeleton.record_path {
-      assert_eq(@fs.read_text("\{dir}/\{file.0}"), file.1, msg=file.0)
+    assert_eq(written.last().map(w => w.0), Some("\{dir}/tide-cli.toml"))
+    for file in @skeleton.files("x", chosen~) {
+      if file.0 != "moon.mod" && file.0 != @skeleton.record_path {
+        assert_eq(@fs.read_text("\{dir}/\{file.0}"), file.1, msg=file.0)
+      }
     }
-  }
-  assert_true(@fs.read_text("\{dir}/support/moon.pkg").contains("\"x/db\""))
-  assert_true(
-    @fs.read_text("\{dir}/tide-cli.toml").contains(
-      "\ncapabilities = [\"db\", \"serve\", \"session\", \"operators\", \"support\"]\n",
-    ),
-  )
-  assert_eq(listed(answered(["add", "support", "--dir", dir]), "written"), [])
-  assert_eq(rules(doctor(dir)), [])
-  // It compiles as written, so the refusal below is the added command.s.
-  let (code, said) = checked(dir)
-  assert_eq(code, 0, msg=said)
-  // A command added to `Request` without saying whether a user runs it is
-  // a partial match in `Request::users`, which `--deny-warn` refuses.
-  ping(dir, "  Support(SupportVerb)\n}")
-  let core = @fs.read_text("\{dir}/core/core.mbt")
-  let lines = core.split("\n").map(line => line.to_owned()).collect()
-  guard lines.search("pub fn Request::users(self : Request) -> Bool {")
-    is Some(users) else {
-    fail("core/core.mbt has no Request::users")
-  }
-  @fs.write_text("\{dir}/core/core.mbt", core, create_mode=CreateOrTruncate)
-  let (code, said) = checked(dir)
-  assert_true(code != 0, msg=said)
-  assert_true(said.contains("core.mbt:\{users + 2}:3 ]"), msg=said)
-  assert_true(said.contains("partial_match"), msg=said)
+    assert_true(@fs.read_text("\{dir}/support/moon.pkg").contains("\"x/db\""))
+    assert_true(
+      @fs.read_text("\{dir}/tide-cli.toml").contains(
+        "\ncapabilities = [\"db\", \"serve\", \"session\", \"operators\", \"support\"]\n",
+      ),
+    )
+    assert_eq(listed(answered(["add", "support", "--dir", dir]), "written"), [])
+    assert_eq(rules(doctor(dir)), [])
+    // It compiles as written, so the refusal below is the added command.s.
+    let (code, said) = checked(dir)
+    assert_eq(code, 0, msg=said)
+    // A command added to `Request` without saying whether a user runs it is
+    // a partial match in `Request::users`, which `--deny-warn` refuses.
+    ping(dir, "  Support(SupportVerb)\n}")
+    let core = @fs.read_text("\{dir}/core/core.mbt")
+    let lines = core.split("\n").map(line => line.to_owned()).collect()
+    guard lines.search("pub fn Request::users(self : Request) -> Bool {")
+      is Some(users) else {
+      fail("core/core.mbt has no Request::users")
+    }
+    @fs.write_text("\{dir}/core/core.mbt", core, create_mode=CreateOrTruncate)
+    let (code, said) = checked(dir)
+    assert_true(code != 0, msg=said)
+    assert_true(said.contains("core.mbt:\{users + 2}:3 ]"), msg=said)
+    assert_true(said.contains("partial_match"), msg=said)
+  })
 }
 
 ///|
@@ -558,33 +565,33 @@ async fn body_at(path : String) -> String {
 
 ///|
 async test "tide-cli add marks the entry the tool took over as needing integration, --strict refuses writing nothing" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = taken_over(root)
-  let before = snapshot(dir)
-  // --dry-run and --strict write nothing, the record neither.
-  let dry = answered(["add", "jobs", "--dir", dir, "--dry-run"])
-  assert_eq(snapshot(dir), before)
-  let (code, out, _) = tide_cli(["add", "jobs", "--dir", dir, "--strict"])
-  assert_eq(code, 1, msg=out)
-  assert_eq(codes(object(out)), ["needs_integration"])
-  assert_eq(snapshot(dir), before)
-  // Without --strict: written as before, the entry left, exit 0.
-  let answer = answered(["add", "jobs", "--dir", dir])
-  assert_eq(Json::object(answer), Json::object(dry))
-  // Its runtime and db's, which it brings, with store/, which db brings;
-  // and core/request.mbt, the skeleton's as the tool's was, beside the core.
-  let written = listed(answer, "written")
-  assert_eq(written.length(), 23)
-  assert_true(written.iter().any(w => w.0 == "\{dir}/core/request.mbt"))
-  for path in ["store/moon.pkg", "store/store.mbt", "store/contract.mbt"] {
-    assert_true(written.iter().any(w => w.0 == "\{dir}/\{path}"), msg=path)
-  }
-  let _ = integration_fix(answer)
-  assert_eq(
-    @fs.read_text("\{dir}/cmd/main/main.mbt"),
-    before["cmd/main/main.mbt"],
-  )
+  @scratch.with_dir("new", async fn(root) {
+    let dir = taken_over(root)
+    let before = snapshot(dir)
+    // --dry-run and --strict write nothing, the record neither.
+    let dry = answered(["add", "jobs", "--dir", dir, "--dry-run"])
+    assert_eq(snapshot(dir), before)
+    let (code, out, _) = tide_cli(["add", "jobs", "--dir", dir, "--strict"])
+    assert_eq(code, 1, msg=out)
+    assert_eq(codes(object(out)), ["needs_integration"])
+    assert_eq(snapshot(dir), before)
+    // Without --strict: written as before, the entry left, exit 0.
+    let answer = answered(["add", "jobs", "--dir", dir])
+    assert_eq(Json::object(answer), Json::object(dry))
+    // Its runtime and db's, which it brings, with store/, which db brings;
+    // and core/request.mbt, the skeleton's as the tool's was, beside the core.
+    let written = listed(answer, "written")
+    assert_eq(written.length(), 23)
+    assert_true(written.iter().any(w => w.0 == "\{dir}/core/request.mbt"))
+    for path in ["store/moon.pkg", "store/store.mbt", "store/contract.mbt"] {
+      assert_true(written.iter().any(w => w.0 == "\{dir}/\{path}"), msg=path)
+    }
+    let _ = integration_fix(answer)
+    assert_eq(
+      @fs.read_text("\{dir}/cmd/main/main.mbt"),
+      before["cmd/main/main.mbt"],
+    )
+  })
 }
 
 ///|
@@ -648,55 +655,55 @@ let capability_sets : Array[Array[String]] = [
 
 ///|
 async test "a tool given each set of capabilities the tests give one compiles as written, warnings denied" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  for i, set in capability_sets {
-    let dir = fresh(root, name="t\{i}")
-    for capability in set {
-      let (code, out, _) = tide_cli(["add", capability, "--dir", dir])
-      assert_eq(code, 0, msg="\{set.join(",")}: add \{capability}: \{out}")
+  @scratch.with_dir("new", async fn(root) {
+    for i, set in capability_sets {
+      let dir = fresh(root, name="t\{i}")
+      for capability in set {
+        let (code, out, _) = tide_cli(["add", capability, "--dir", dir])
+        assert_eq(code, 0, msg="\{set.join(",")}: add \{capability}: \{out}")
+      }
+      let (code, said) = checked(dir)
+      assert_eq(code, 0, msg="\{set.join(",")}: \{said}")
     }
-    let (code, said) = checked(dir)
-    assert_eq(code, 0, msg="\{set.join(",")}: \{said}")
-  }
+  })
 }
 
 ///|
 async test "tide-cli add session on postgres is refused one_store, writing nothing, and its fix run as written makes a new tool with it, the first untouched" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = fresh(root, name="x")
-  for c in ["postgres", "serve"] {
-    let (code, out, _) = tide_cli(["add", c, "--dir", dir])
-    assert_eq(code, 0, msg=out)
-  }
-  let before = snapshot(dir)
-  let (code, out, _) = tide_cli(["add", "session", "--dir", dir, "--dry-run"])
-  assert_eq(code, 1)
-  let answer = object(out)
-  assert_eq(codes(answer), ["one_store"])
-  guard answer.get("faults") is Some(Array([Object(fault)])) &&
-    fault.get("fix") is Some(String(fix)) else {
-    fail(out)
-  }
-  assert_true(!fix.contains("`tide-cli add db`"), msg=fix)
-  // Each command, its placeholders filled, runs in the new directory.
-  let other = "\{root}/y"
-  let commands = commands_of(fix, [("<name>", "y"), ("<dir>", other)])
-  assert_eq(commands[0], ["new", "y", "--dir", other])
-  // `new` as its files alone (`fresh`): its programs are not what this
-  // test reads.
-  fresh(root, name="y") |> ignore
-  for command in commands[1:] {
-    let (code, out, _) = tide_cli(command)
-    assert_eq(code, 0, msg="\{command.join(" ")}: \{out}")
-  }
-  assert_true(
-    @fs.read_text("\{other}/tide-cli.toml").contains(
-      "capabilities = [\"db\", \"serve\", \"session\"]",
-    ),
-  )
-  assert_eq(snapshot(dir), before)
+  @scratch.with_dir("new", async fn(root) {
+    let dir = fresh(root, name="x")
+    for c in ["postgres", "serve"] {
+      let (code, out, _) = tide_cli(["add", c, "--dir", dir])
+      assert_eq(code, 0, msg=out)
+    }
+    let before = snapshot(dir)
+    let (code, out, _) = tide_cli(["add", "session", "--dir", dir, "--dry-run"])
+    assert_eq(code, 1)
+    let answer = object(out)
+    assert_eq(codes(answer), ["one_store"])
+    guard answer.get("faults") is Some(Array([Object(fault)])) &&
+      fault.get("fix") is Some(String(fix)) else {
+      fail(out)
+    }
+    assert_true(!fix.contains("`tide-cli add db`"), msg=fix)
+    // Each command, its placeholders filled, runs in the new directory.
+    let other = "\{root}/y"
+    let commands = commands_of(fix, [("<name>", "y"), ("<dir>", other)])
+    assert_eq(commands[0], ["new", "y", "--dir", other])
+    // `new` as its files alone (`fresh`): its programs are not what this
+    // test reads.
+    fresh(root, name="y") |> ignore
+    for command in commands[1:] {
+      let (code, out, _) = tide_cli(command)
+      assert_eq(code, 0, msg="\{command.join(" ")}: \{out}")
+    }
+    assert_true(
+      @fs.read_text("\{other}/tide-cli.toml").contains(
+        "capabilities = [\"db\", \"serve\", \"session\"]",
+      ),
+    )
+    assert_eq(snapshot(dir), before)
+  })
 }
 
 ///|

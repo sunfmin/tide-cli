@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "Each test made its directory with `@fs.tmpdir(prefix=…)`, which MoonBit's runtime puts in `/tmp/` on macOS whatever `$TMPDIR` says and nothing removes, and the suite never removed it.",
+  "source": "docs/adr/0027-a-test-s-scratch-directory-is-the-scratch-package-s-and-the-gate-fails-on-one-left.md:3"
+}

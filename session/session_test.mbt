@@ -6,12 +6,12 @@ let keys_text : String = "first-key-0123456789abcdef0123456789,second-key-012345
 /// A store with the tables of sessions, in a directory of its own, which
 /// `body` uses and the test then removes, with the store's path.
 async fn with_sessions(body : async (@db.Store, String) -> Unit) -> Unit {
-  let root = @fs.tmpdir(prefix="tide-cli-session-")
-  defer @fs.remove(root, recursive=true)
-  let path = "\{root}/sessions.db"
-  let store = @db.open(path, migrations=[], tables=@session.tables)
-  defer store.close()
-  body(store, path)
+  @scratch.with_dir("session", async fn(root) {
+    let path = "\{root}/sessions.db"
+    let store = @db.open(path, migrations=[], tables=@session.tables)
+    defer store.close()
+    body(store, path)
+  })
 }
 
 ///|

@@ -1,6 +1,7 @@
 ///|
-/// A tool `name` as `tide-cli new` writes it, its files alone (no program
-/// run there), in a directory of its own under `root`.
+/// A tool `name` as `tide-cli new` writes it, its files alone, each script
+/// executable (no program run there), in a directory of its own under
+/// `root`.
 async fn fresh(root : String, name~ : String = "plans") -> String {
   let dir = "\{root}/\{name}"
   for file in @skeleton.files(name) {
@@ -8,7 +9,12 @@ async fn fresh(root : String, name~ : String = "plans") -> String {
     if path.rev_find("/") is Some(i) {
       @fs.mkdir(path[:i], recursive=true, allow_existing=true)
     }
-    @fs.write_text(path, file.1, create_mode=CreateOrTruncate)
+    @fs.write_text(
+      path,
+      file.1,
+      create_mode=CreateOrTruncate,
+      permission=if file.2 { 0o755 } else { 0o644 },
+    )
   }
   dir
 }
@@ -87,135 +93,142 @@ fn idle_answer(said : String) -> Json raise {
 
 ///|
 async test "tide-cli next --all answers in the form of agent-cli's, which factorium's idle reads" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  let dir = fresh(root)
-  @fs.remove("\{dir}/README.md")
-  @fs.write_text("\{dir}/core/core.mbt", "\n///|\nlet x = 1\n", append=true)
-  @fs.write_text("\{dir}/help/help.mbt", "\n///|\nlet x = 1\n", append=true)
-  let (_, version, _) = tide_cli(["--version"])
-  let (code, out, err) = tide_cli(["next", "--all", "--dir", dir])
-  assert_eq((code, err), (0, ""))
-  let ours = idle_answer(version + out)
-  let theirs = @json.parse(agent_cli_next)
-  assert_eq(keys(ours), keys(theirs))
-  guard ours is Object(answer) &&
-    answer.get("tasks") is Some(Array(tasks)) &&
-    theirs is Object(their) &&
-    their.get("tasks") is Some(Array(their_tasks)) else {
-    fail(out)
-  }
-  assert_eq(answer.get("by"), Some(Json::string(version.trim().to_owned())))
-  for task in tasks {
-    assert_eq(keys(task), keys(their_tasks[0]))
-    guard task is Object(task) &&
-      task.get("kind") is Some(String(kind)) &&
-      task.get("files") is Some(Array(files)) else {
+  @scratch.with_dir("new", async fn(root) {
+    let dir = fresh(root)
+    @fs.remove("\{dir}/README.md")
+    @fs.write_text("\{dir}/core/core.mbt", "\n///|\nlet x = 1\n", append=true)
+    @fs.write_text("\{dir}/help/help.mbt", "\n///|\nlet x = 1\n", append=true)
+    let (_, version, _) = tide_cli(["--version"])
+    let (code, out, err) = tide_cli(["next", "--all", "--dir", dir])
+    assert_eq((code, err), (0, ""))
+    let ours = idle_answer(version + out)
+    let theirs = @json.parse(agent_cli_next)
+    assert_eq(keys(ours), keys(theirs))
+    guard ours is Object(answer) &&
+      answer.get("tasks") is Some(Array(tasks)) &&
+      theirs is Object(their) &&
+      their.get("tasks") is Some(Array(their_tasks)) else {
       fail(out)
     }
-    assert_true(kind.has_prefix("drift-"), msg=kind)
-    assert_true(files.iter().all(f => f is String(_)), msg=out)
-  }
-  // One task per rule: both edited files are one.
-  let field = (task : Json, key : String) => {
-    guard task is Object(task) else { None }
-    task.get(key)
-  }
-  assert_eq(tasks.map(t => field(t, "kind")), [
-    Some(Json::string("drift-edited")),
-    Some(Json::string("drift-readme")),
-  ])
-  assert_eq(
-    field(tasks[0], "files"),
-    Some(
-      Json::array([Json::string("core/core.mbt"), Json::string("help/help.mbt")]),
-    ),
-  )
-  assert_eq(
-    answer.get("counts"),
-    Some({ "drift-edited": Json::number(2), "drift-readme": Json::number(1) }),
-  )
-  // Without --all, the first task alone.
-  let (_, out, _) = tide_cli(["next", "--dir", dir])
-  assert_eq(object(out).get("task"), Some(tasks[0]))
+    assert_eq(answer.get("by"), Some(Json::string(version.trim().to_owned())))
+    for task in tasks {
+      assert_eq(keys(task), keys(their_tasks[0]))
+      guard task is Object(task) &&
+        task.get("kind") is Some(String(kind)) &&
+        task.get("files") is Some(Array(files)) else {
+        fail(out)
+      }
+      assert_true(kind.has_prefix("drift-"), msg=kind)
+      assert_true(files.iter().all(f => f is String(_)), msg=out)
+    }
+    // One task per rule: both edited files are one.
+    let field = (task : Json, key : String) => {
+      guard task is Object(task) else { None }
+      task.get(key)
+    }
+    assert_eq(tasks.map(t => field(t, "kind")), [
+      Some(Json::string("drift-edited")),
+      Some(Json::string("drift-readme")),
+    ])
+    assert_eq(
+      field(tasks[0], "files"),
+      Some(
+        Json::array([
+          Json::string("core/core.mbt"),
+          Json::string("help/help.mbt"),
+        ]),
+      ),
+    )
+    assert_eq(
+      answer.get("counts"),
+      Some({ "drift-edited": Json::number(2), "drift-readme": Json::number(1) }),
+    )
+    // Without --all, the first task alone.
+    let (_, out, _) = tide_cli(["next", "--dir", dir])
+    assert_eq(object(out).get("task"), Some(tasks[0]))
+  })
 }
 
 ///|
 async test "tide-cli doctor's fix of an edited capability file, followed, writes the skeleton's as the tool's capabilities have it" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  for
-    case in [
-      ("jobs", ["jobs/jobs.mbt", "core/core.mbt"]),
-      ("postgres", ["postgres/postgres.mbt", "core/core.mbt"]),
-    ] {
-    let (capability, paths) = case
-    let dir = fresh(root, name=capability)
-    let (code, out, _) = tide_cli(["add", capability, "--dir", dir])
-    assert_eq(code, 0, msg=out)
-    let theirs = snapshot(dir)
-    for path in paths {
-      @fs.write_text("\{dir}/\{path}", "// mine\n", append=true)
-    }
-    let findings = found(doctor(dir))
-    assert_eq(findings.map(f => f.0), ["edited", "edited"])
-    // Each fix's commands, run as written in a directory of their own.
-    let other = "\{root}/\{capability}-scratch"
-    let commands = commands_of(findings[0].2, [("<scratch>", other)])
-    assert_eq(commands, commands_of(findings[1].2, [("<scratch>", other)]))
-    assert_eq(commands[0], ["new", capability, "--dir", other])
-    // `new` as its files alone (`fresh`): its programs are not what this
-    // test reads.
-    @fs.mkdir(other)
-    for file in @skeleton.files(capability) {
-      let path = "\{other}/\{file.0}"
-      if path.rev_find("/") is Some(i) {
-        @fs.mkdir(path[:i], recursive=true, allow_existing=true)
+  @scratch.with_dir("new", async fn(root) {
+    for
+      case in [
+        ("jobs", ["jobs/jobs.mbt", "core/core.mbt"]),
+        ("postgres", ["postgres/postgres.mbt", "core/core.mbt"]),
+      ] {
+      let (capability, paths) = case
+      let dir = fresh(root, name=capability)
+      let (code, out, _) = tide_cli(["add", capability, "--dir", dir])
+      assert_eq(code, 0, msg=out)
+      let theirs = snapshot(dir)
+      for path in paths {
+        @fs.write_text("\{dir}/\{path}", "// mine\n", append=true)
       }
-      @fs.write_text(path, file.1, create_mode=CreateOrTruncate)
+      let findings = found(doctor(dir))
+      assert_eq(findings.map(f => f.0), ["edited", "edited"])
+      // Each fix's commands, run as written in a directory of their own.
+      let other = "\{root}/\{capability}-scratch"
+      let commands = commands_of(findings[0].2, [("<scratch>", other)])
+      assert_eq(commands, commands_of(findings[1].2, [("<scratch>", other)]))
+      assert_eq(commands[0], ["new", capability, "--dir", other])
+      // `new` as its files alone (`fresh`): its programs are not what this
+      // test reads.
+      @fs.mkdir(other)
+      for file in @skeleton.files(capability) {
+        let path = "\{other}/\{file.0}"
+        if path.rev_find("/") is Some(i) {
+          @fs.mkdir(path[:i], recursive=true, allow_existing=true)
+        }
+        @fs.write_text(path, file.1, create_mode=CreateOrTruncate)
+      }
+      for command in commands[1:] {
+        let (code, out, _) = tide_cli(command)
+        assert_eq(code, 0, msg="\{command.join(" ")}: \{out}")
+      }
+      for path in paths {
+        assert_eq(@fs.read_text("\{other}/\{path}"), theirs[path], msg=path)
+      }
     }
-    for command in commands[1:] {
-      let (code, out, _) = tide_cli(command)
-      assert_eq(code, 0, msg="\{command.join(" ")}: \{out}")
-    }
-    for path in paths {
-      assert_eq(@fs.read_text("\{other}/\{path}"), theirs[path], msg=path)
-    }
-  }
+  })
 }
 
 ///|
 async test "tide-cli next answers what doctor left unchecked offline, exit 0, and --strict exits apart" {
-  let root = scratch()
-  defer @async.protect_from_cancel(() => remove_scratch(root))
-  // tide-cli's own repository, agent-cli unreadable: offline.
-  let dir = "\{root}/tide-cli"
-  @fs.mkdir(dir)
-  git(dir, ["init", "--quiet"]) |> ignore
-  @fs.write_text("\{dir}/moon.mod", "name = \"sunfmin/tide-cli\"\n")
-  @fs.write_text("\{dir}/.agent-cli-rev", "0".repeat(40) + "\n")
-  let offline = { "TIDE_CLI_AGENT_CLI": "\{root}/none" }
-  guard doctor(dir, env=offline).get("unchecked") is Some(Array([String(why)])) else {
-    fail("nothing unchecked")
-  }
-  let (code, out, err) = tide_cli(["next", "--all", "--dir", dir], env=offline)
-  assert_eq((code, err), (0, ""), msg=out)
-  let answer = object(out)
-  // The keys of every `next --all`, offline or not, drift or none.
-  assert_eq(keys(Json::object(answer)), ["by", "next", "tasks", "counts"])
-  guard answer.get("next") is Some(String(next)) else { fail(out) }
-  assert_true(!next.contains("nothing to do"), msg=next)
-  assert_true(next.contains(why), msg=next)
-  assert_true(answer.get("tasks") is Some(Array(_)), msg=out)
-  let (code, out, _) = tide_cli(
-    ["next", "--all", "--strict", "--dir", dir],
-    env=offline,
-  )
-  assert_eq(code, @drift.UNCHECKED, msg=out)
-  assert_true(object(out).get("error") is Some(String(_)), msg=out)
-  assert_eq(object(out).get("unchecked"), Some([Json::string(why)]))
-  // Without --all, the keys of every `next`.
-  let (code, out, _) = tide_cli(["next", "--dir", dir], env=offline)
-  assert_eq(code, 0)
-  assert_eq(keys(Json::object(object(out))), ["by", "next", "task", "counts"])
+  @scratch.with_dir("new", async fn(root) {
+    // tide-cli's own repository, agent-cli unreadable: offline.
+    let dir = "\{root}/tide-cli"
+    @fs.mkdir(dir)
+    git(dir, ["init", "--quiet"]) |> ignore
+    @fs.write_text("\{dir}/moon.mod", "name = \"sunfmin/tide-cli\"\n")
+    @fs.write_text("\{dir}/.agent-cli-rev", "0".repeat(40) + "\n")
+    let offline = { "TIDE_CLI_AGENT_CLI": "\{root}/none" }
+    guard doctor(dir, env=offline).get("unchecked")
+      is Some(Array([String(why)])) else {
+      fail("nothing unchecked")
+    }
+    let (code, out, err) = tide_cli(
+      ["next", "--all", "--dir", dir],
+      env=offline,
+    )
+    assert_eq((code, err), (0, ""), msg=out)
+    let answer = object(out)
+    // The keys of every `next --all`, offline or not, drift or none.
+    assert_eq(keys(Json::object(answer)), ["by", "next", "tasks", "counts"])
+    guard answer.get("next") is Some(String(next)) else { fail(out) }
+    assert_true(!next.contains("nothing to do"), msg=next)
+    assert_true(next.contains(why), msg=next)
+    assert_true(answer.get("tasks") is Some(Array(_)), msg=out)
+    let (code, out, _) = tide_cli(
+      ["next", "--all", "--strict", "--dir", dir],
+      env=offline,
+    )
+    assert_eq(code, @drift.UNCHECKED, msg=out)
+    assert_true(object(out).get("error") is Some(String(_)), msg=out)
+    assert_eq(object(out).get("unchecked"), Some([Json::string(why)]))
+    // Without --all, the keys of every `next`.
+    let (code, out, _) = tide_cli(["next", "--dir", dir], env=offline)
+    assert_eq(code, 0)
+    assert_eq(keys(Json::object(object(out))), ["by", "next", "task", "counts"])
+  })
 }
