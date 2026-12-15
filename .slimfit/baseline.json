@@ -149,6 +149,14 @@
       "end": 107,
       "hash": "5d66dac2fd9cd6f2",
       "reason": "the binary's main and its command handlers run only in the built program: cmd/main/main_wbtest.mbt (help, --help, help all, help <topic>, new and --description, its refusals), upgrade_wbtest.mbt (upgrade, add and their refusals), drift_wbtest.mbt (doctor, next, --strict) and toolchain_wbtest.mbt (moon) spawn it and assert each answer and exit code"
+    },
+    {
+      "suite": "moonbit",
+      "file": "setup/setup.mbt",
+      "start": 17,
+      "end": 22,
+      "hash": "82185a4a3a48b064",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt, 'tide-cli new sets a tool up, the fits' records made, its gate running slimfit check', which reads written and findings from its JSON"
     }
   ],
   "kept_levels": [
