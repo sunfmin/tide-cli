@@ -219,7 +219,7 @@ pub async fn serve(
       @async.with_task_group(connections => {
         for ;; {
           let conn = accepted.get() catch { _ => break }
-          connections.spawn_bg(allow_failure=true, () => {
+          connections.spawn_bg(() => {
             defer conn.close()
             connection(conn, state, respond)
           })
@@ -257,7 +257,7 @@ async fn connection(
   conn : @http.ServerConnection,
   state : State,
   respond : Respond,
-) -> Unit {
+) -> Unit noraise {
   for ;; {
     let request = conn.read_request() catch { _ => return }
     state.live += 1
@@ -309,7 +309,7 @@ async fn send(
   status : Int32,
   body : Json,
   id : String,
-) -> Bool {
+) -> Bool noraise {
   try {
     conn.send_response(status, reason(status), extra_headers={
       "Content-Type": "application/json",
@@ -335,7 +335,7 @@ async fn stream(
   asked : Asked,
   streamed : async (Json, Asked, &@io.BinaryReader, &@io.BinaryWriter) -> Unit,
   refused : (Refused) -> (Int32, Json),
-) -> Int32 {
+) -> Int32 noraise {
   // A body of one line, with no newline, is the request alone.
   let line = try {
     match conn.peek_until(b"\n") {
