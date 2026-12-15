@@ -492,3 +492,17 @@ test "an optional field reads as None when null or left out, else as its value" 
   assert_eq(user("{\"user\":null}"), None)
   assert_eq(user("{\"user\":\"u1\"}"), Some("u1"))
 }
+
+///|
+test "a Whole field is the number given, anything else refused naming its option" {
+  assert_eq(
+    watch(["--limit", "5"]),
+    Ok("{\"command\":\"watch\",\"port\":[],\"user\":null,\"limit\":5}"),
+  )
+  for text in ["five", "5.5", "99999999999"] {
+    assert_eq(
+      watch(["--limit", text]),
+      Err("`--limit` is a whole number, not `\{text}`"),
+    )
+  }
+}
