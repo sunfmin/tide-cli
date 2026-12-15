@@ -1,0 +1,29 @@
+{
+  "tree": "ab315f999077dcb7c5fa93aaf53c99e33a3c3656+66cd239a0b0ba25a",
+  "picker": "grok:01a27acc-1bc7-75f2-9b98-1a9385a1c9ba:grok-4.7-build",
+  "author": "claude-code:052ef5dd-1734-5990-95bc-c9a1e2905150:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "skeleton/skeleton.mbt:188:6: replace chosen.contains(\"stream\") || chosen.contains(\"serve\") with false in marks [m-44fa4b491ca57e8b]",
+        "why": "Marks checks use capability sets that already lack child, so skipping the push keeps every asserted list.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "skeleton/skeleton.mbt:188:32: replace || with && in marks [m-db2e7123c472f75c]",
+        "why": "Checked sets have both serve and stream or neither, so && still pushes child on each asserted call.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "serve/serve.mbt:222:46: replace true with false in serve [m-eb10bdece6689a89]",
+        "why": "Connection tasks in the suite return success, so the drain wait and the cut stay on the same path.",
+        "outcome": null,
+        "first_outcome": "survived",
+        "gone": true
+      }
+    ]
+  },
+  "added_lines": 32
+}
