@@ -137,6 +137,12 @@ source = "docs/adr/0011-serve-s-runtime-derives-its-paths-from-the-manual-and-dr
 check = ["test cancelled, serve answers readyz not_ready on a connection open and the request in flight, takes no new connection, then ends"]
 
 [[promise]]
+name = "a-drained-server-ends-whatever-is-still-open"
+says = "then cancels that group, which cuts each connection left, idle or being answered"
+source = "docs/adr/0011-serve-s-runtime-derives-its-paths-from-the-manual-and-drains-on-cancellation.md:15"
+check = ["test past its drain, serve cuts the request still being answered and ends"]
+
+[[promise]]
 name = "a-job-past-its-lease-reads-lost"
 says = "a job past it reads `lost` with nothing running; each step checkpointed once done, so the runner that takes a lost job on skips what is done"
 source = "docs/adr/0013-a-job-is-a-row-its-runner-a-process-and-jobs-brings-db-and-stream.md:3"

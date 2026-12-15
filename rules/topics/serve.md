@@ -38,5 +38,5 @@ A tool with `serve` answers its `handle` over HTTP too, so a client on another m
 - HTTPS ends at the load balancer: `serve` speaks plain HTTP. Its data is in the Postgres store ([database](help:database)), each process stateless.
 - The client's address is read from `X-Forwarded-For` only for a request from a proxy the tool names as trusted; otherwise it is the peer.
 - `GET /healthz` answers 200 `{"live": true}` while the process serves; `GET /readyz` answers 200 `{"ready": true}` while it is not draining, else `not_ready` (503). Neither is authenticated.
-- Sent SIGTERM, the server takes no new connection, answers `/readyz` `not_ready`, and ends once every request it is answering is answered, within a bound under what its container is given to stop.
+- Sent SIGTERM, the server takes no new connection, answers `/readyz` `not_ready`, and ends once every request it is answering is answered, within a bound under what its container is given to stop: past it, it cuts what is left. A connection a client keeps open, idle, never holds it.
 - Each request has an id, its `X-Request-Id` or one made up, which the answer carries back; every request is one JSON line on stderr, `{"request_id", "client", "method", "path", "status", "ms"}`.

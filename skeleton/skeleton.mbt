@@ -1,7 +1,7 @@
 ///|
 /// The skeleton's version: what a file's header records, so `upgrade` can
 /// tell which skeleton wrote it.
-pub const VERSION : Int32 = 27
+pub const VERSION : Int32 = 28
 
 ///|
 /// The oldest truefit whose `truefit check` the skeleton's `gate.sh` runs:
@@ -173,8 +173,9 @@ fn filled(
 }
 
 ///|
-/// `chosen` with `store` among them when one of them is a store, and `auth`
-/// when one authenticates: what the templates' sections and the files'
+/// `chosen` with `store` among them when one of them is a store, `auth`
+/// when one authenticates, and `child` when the tool's tests wait for a
+/// process they started, a stream or a server: what the templates' sections and the files'
 /// capabilities are read against.
 fn marks(chosen : Array[String]) -> Array[String] {
   let marks = chosen.copy()
@@ -183,6 +184,9 @@ fn marks(chosen : Array[String]) -> Array[String] {
   }
   if chosen.iter().any(c => authenticators.contains(c)) {
     marks.push("auth")
+  }
+  if chosen.contains("stream") || chosen.contains("serve") {
+    marks.push("child")
   }
   marks
 }
