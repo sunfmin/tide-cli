@@ -2,10 +2,13 @@
 [gate]
 fast = "./gate.sh"
 fast_limit = 600
-# The tools cmd/main's tests write, each gated whole: 94% of its CPU, too
-# slow for every landing (measured 2026-12-07: 612s of 652s).
+# The tools cmd/main's tests write, each gated whole, and the models: too
+# slow for every landing (green in 643, 707 and 867 s at promotions on
+# 2026-12-15, and past 900 s on one whose host's load reached 189).
 slow = "./slow.sh"
-slow_limit = 900
+# For both, fast (45 s) and slow: well over the slowest green, and within the
+# 1800 s at which factorium ends a gate others wait for (`hold_bound`).
+slow_limit = 1500
 regenerated = [".slimfit/baseline.json", ".docfit/baseline.json", ".truefit/models/*.json", ".truefit/sim.reached.json"]
 
 # The fits' tasks and tide-cli's drift from its own rules, filed as issues
