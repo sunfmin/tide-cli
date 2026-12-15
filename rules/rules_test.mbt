@@ -162,9 +162,23 @@ test "words says how a tool registers its glossary and decisions, and ties a dec
   for
     fact in [
       "\"GLOSSARY.md\" = \"glossary\"", "\"docs/adr/*.md\" = \"adr\"", "truefit promise --mark",
-      "[[promise]]", "check = [\"test ",
+      "[[promise]]", "check = [\"test ", "## Considered Options",
     ] {
     assert_true(words.contains(fact), msg=fact)
+  }
+}
+
+///|
+test "the index and gate say whose an entry of /tmp is, and tests what kills a mutant in a copied package" {
+  let manual = @rules.manual()
+  assert_true(manual.index().contains("`tide-cli-new.…`"))
+  for
+    pair in [
+      ("gate", "`tide-cli-new.…`"),
+      ("gate", "`x-db.…`"),
+      ("tests", "`help/request_test.mbt`"),
+    ] {
+    assert_true(manual.topic_help(pair.0).contains(pair.1), msg=pair.1)
   }
 }
 

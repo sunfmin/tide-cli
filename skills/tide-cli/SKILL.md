@@ -12,7 +12,7 @@ An agent knows a tool by three things: its `--help`, its stdout, its exit code. 
 
 `tide-cli` answers its help in Markdown on stdout rather than as a JSON object: the one exception it makes to [the output contract](help:output). A refusal is one JSON object, `{"error": "…"}`, and exit 1. Its skill is this whole manual, not a few lines sending the agent here, so an agent without the tool installed still has every rule.
 
-The rules are agent-cli's, the same rules for a tool written in Rust: a topic is agent-cli's rules in words that name no language, then their form in MoonBit, under `In MoonBit`; where agent-cli's words hold what a MoonBit tool does otherwise, the topic is its MoonBit form alone. A tool is released by tide-cli's own `packaging/release.sh`, which its `[cut]` runs ([release](help:release)).
+The rules are agent-cli's, the same rules for a tool written in Rust: a topic is agent-cli's rules in words that name no language, then their form in MoonBit, under `In MoonBit`; where agent-cli's words hold what a MoonBit tool does otherwise, the topic is its MoonBit form alone. A tool is released by tide-cli's own `packaging/release.sh`, which its `[cut]` runs ([release](help:release)). Which tool left an entry in `/tmp` (`tide-cli-new.…`, `x-db.…`) its name says: [gate](help:gate).
 
 ## Usage
 
@@ -1142,6 +1142,7 @@ Test on every change, and before anything else when something is reported broken
 - The real binary is the one `moon build --target native cmd/main` builds: its path ends the line of stdout that ends in `main.exe`. An `async test` runs it with `@process.run(exe, args, stdout=Collect, stderr=Collect)`, which does not raise on a non-zero exit, and reads `exit_code`, `stdout_text()` and `stderr_text()`. `cmd/main/main_wbtest.mbt`, which `tide-cli new` writes, has both as `binary()` and `run(args)`. The binary itself exits non-zero with `@env.exit(code)`.
 - Prefer `assert_eq` for a stable result; an `inspect` snapshot is refreshed by `moon test --update`, so read its diff as you would code. A property test is a `@quickcheck` property.
 - A stand-in may be a package of the module built as an executable. A test's scratch directory is `@scratch.with_dir`'s, never a bare `@fs.tmpdir`, which nothing removes ([gate](help:gate)).
+- `help/` and `output/` are tide-cli's own packages, copied without tests: tide-cli's gate tests them, in its `help/help_test.mbt`, `rules/` and the tests of its binary. The tool's `slimfit` mutates the copies too, the parts the tool does not use yet among them (`help/request.mbt`, until a command declares a field). A mutant that survives there is killed by a test file of the tool's own in that package, such as `help/request_test.mbt`, through the package's public functions (`help/pkg.generated.mbti`, which `moon info` writes): `upgrade` and `doctor` leave a file the skeleton does not write alone. Never edit the headed file, which ends its upgrades, nor loosen `survived_mutants` because the code is the skeleton's.
 - What runs at once (two processes on one store, a lease) is simulated and modelled under truefit: `truefit sim --help` and `truefit model --help` hold the form of each, its `truefit.toml` and its trace. In MoonBit the simulation is an executable package that takes the seed as its argument, `moon run --target native sim -- <seed>`, and runs the tool's own code against a stand-in store.
 - In a pure package the red may be a contract `moon prove` refuses ([prove](help:prove)).
 
@@ -1177,6 +1178,11 @@ In a private repository, that is only the machine the change is made on. It runs
 `gate.sh` first sources `scripts/moon-path`, which names the toolchain: MoonBit's default channel's newest, found or installed beside any other, and the gate fails unless it prints exactly the pair the channel names ([release](help:release) under the toolchain). The gate prints that pair, and every step runs on it. Then, all for the native target: `moon fmt --check`, `moon check --deny-warn`, `moon prove`, `slimfit check` in place of `moon test`, between a list of the scratch directories in `/tmp` and a check that the tests left none (`scripts/scratch-left.sh`), `packaging/release.sh dry`, the build the tool's `[cut]` releases ([release](help:release)), then `moon build --release`, reusing its binary; then `docfit check`, and `truefit check` after a check that `truefit --version` is 0.1.44 or newer, which refuses an older one naming the upgrade.
 
 - A test's scratch directory is made by `@scratch.with_dir(name, body)`, which removes it with all it holds when `body` returns, raises or is cancelled; one that outlives a block (a bench its tests share) by `@scratch.dir(name)`, removed by `@scratch.remove`. Each is `/tmp/<tool>-<name>.<pid>.<random>`: the prefix is the one line `pub let prefix` of `scratch/scratch.mbt`, tide-cli's own package copied with the tool's name. A directory made with `@fs.tmpdir` is never removed by the system (macOS puts it in `/tmp/` whatever `$TMPDIR` says), and a suite that leaves one a run fills the disk. After `slimfit check` the gate fails naming each new `/tmp/<prefix>*` whose maker, the pid in its name, has ended; one whose maker runs is another run's, beside this one. A test that is killed runs no `defer`, so the gate also removes each whose maker has ended (`scripts/scratch-left.sh sweep`, naming it on stderr): before its list, what earlier runs left, and as it ends, green, red or by SIGHUP, SIGINT or SIGTERM, what this one did. The sweep renames them all out of `/tmp` into `_build/scratch-left` before it removes any, as a limit's SIGKILL comes 2 s after its SIGTERM; what one cut short left there, the next removes.
+- Whose an entry of `/tmp` is, its name says: `<tool>-<name>.<pid>.<random>` was made by a test of `<tool>` (its gate, a landing's, `slimfit`'s mutants, `moon test` by hand), never by the repository whose gate ran beside it.
+  - `tide-cli-<name>.…` is tide-cli's own tests': `tide-cli-new.…` those of its binary, each writing a tool there, `tide-cli-scratch-….…` those of the `scratch` package, most others named for their package.
+  - `x-<name>.…` (`x-db.…`, `x-serve.…`, `x-stream.…`) and `plans-<name>.…` are made by the gates of the tools `x` and `plans`, which tide-cli's slow gate (`./slow.sh`, at its promotion) writes and runs, unless a tool of that name is on the host.
+  - `<tool>-<name>-.…`, a dash before the dot, is from a tool older than skeleton 24, which has no `scratch` package: `tide-cli upgrade` brings it.
+  - Where `ps -p <pid>` lists none, the maker has ended and the entry is left over: `scripts/scratch-left.sh sweep` in that tool's checkout removes it, as does its next gate, from skeleton 26. One a gate of that tool keeps leaving is a defect of that tool: file it there.
 - `truefit.toml`'s `[promises] tests`, as the seed writes it, is `scripts/test-names.sh`, tide-cli's own copied as it is: MoonBit lists no test without running the suite, so it reads each `test "<name>"` from the sources git knows, `#skip` ones aside, builds and runs nothing, and fails when it cannot read them. `slimfit check` has run the tests by then. A `tests` that runs `moon test` to list them runs the suite twice a gate, and piped into `sed` turns a suite that fails into a shorter list.
 - A stand-in of a program the tool drives goes in `tests/standins/`; one kept elsewhere is found once `[contract] standins` names its directory, as the seed's comment shows.
 - `factorium.toml` names what runs when: `[gate] fast` is `./gate.sh`; `[idle] tasks` is each fit's `next --all` and `tide-cli next --all`, after their `--version` lines. factorium's daemon has no moon on its `PATH`, so `tasks` sources `scripts/moon-path` before them, as `gate.sh` does. It starts by setting a trap that sweeps as the line ends, red or by SIGTERM too: `slimfit next --sample` runs mutants, whose killed tests leave their scratch directories. Both files' current text: `tide-cli new`, into a scratch directory (`tide-cli upgrade --help`).
@@ -1324,7 +1330,22 @@ Module and interface comments: see the skill `comments-first`.
 "docs/adr/*.md" = "adr"
 ```
 
-A decision is `docs/adr/<NNNN>-<title>.md`, numbered from `0001`. Each sentence of one that a run could break ("never", "only", "at most", "every") is a promise, and the seed `truefit.toml` already reads `docs/adr/*.md` for them (`truefit --help`, "truefit promise"):
+A decision is `docs/adr/<NNNN>-<title>.md`, numbered from `0001`: its title the decision itself, then why, what was seen that forced it, and what else was considered, one decision a file, within the size and the paragraph length `docfit --help` gives for `adr`. A tool's first, whole:
+
+```markdown
+# A plan is kept in one file beside the work
+
+An agent's session ends and the next one starts with no memory of its plan. `plans` keeps it in one JSON file at the repository's top, so the next session, or a person, reads it where the work is.
+
+`plans` never writes outside the repository: a plan of one checkout is no other's.
+
+## Considered Options
+
+- **A database in the home directory**: survives the checkout, but a plan then outlives the work it is for.
+- **The issue tracker**: needs a network, and an agent offline has no plan.
+```
+
+Each sentence of one that a run could break ("never", "only", "at most", "every") is a promise, and the seed `truefit.toml` already reads `docs/adr/*.md` for them (`truefit --help`, "truefit promise"):
 
 1. `truefit promise` lists the candidates, each with its `hash`.
 2. `truefit promise --mark <hash> promise`, or `--mark <hash> not --why "<why it promises nothing a run could break>"`, for each; commit `.truefit/marks/`.
@@ -1332,13 +1353,13 @@ A decision is `docs/adr/<NNNN>-<title>.md`, numbered from `0001`. Each sentence 
 
 ```toml
 [[promise]]
-name = "the-binary-names-itself-tide-cli"
-says = "the binary names itself `tide-cli`"
-source = "docs/adr/0001-tide-cli-is-agent-cli-s-moonbit-version-built-in-layers.md:5"
-check = ["test the binary names itself tide-cli"]
+name = "plans-writes-only-in-the-repository"
+says = "`plans` never writes outside the repository"
+source = "docs/adr/0001-a-plan-is-kept-in-one-file-beside-the-work.md:5"
+check = ["test plans writes only in the repository"]
 ```
 
-That one is tide-cli's own: its `GLOSSARY.md`, `docs/adr/` and `truefit.toml` are an example of each. `truefit promise` exits 0 when every candidate is marked and every promise checked.
+`truefit promise` exits 0 when every candidate is marked and every promise checked.
 
 ### `tide-cli help checklist`
 

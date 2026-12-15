@@ -10,7 +10,22 @@
 "docs/adr/*.md" = "adr"
 ```
 
-A decision is `docs/adr/<NNNN>-<title>.md`, numbered from `0001`. Each sentence of one that a run could break ("never", "only", "at most", "every") is a promise, and the seed `truefit.toml` already reads `docs/adr/*.md` for them (`truefit --help`, "truefit promise"):
+A decision is `docs/adr/<NNNN>-<title>.md`, numbered from `0001`: its title the decision itself, then why, what was seen that forced it, and what else was considered, one decision a file, within the size and the paragraph length `docfit --help` gives for `adr`. A tool's first, whole:
+
+```markdown
+# A plan is kept in one file beside the work
+
+An agent's session ends and the next one starts with no memory of its plan. `plans` keeps it in one JSON file at the repository's top, so the next session, or a person, reads it where the work is.
+
+`plans` never writes outside the repository: a plan of one checkout is no other's.
+
+## Considered Options
+
+- **A database in the home directory**: survives the checkout, but a plan then outlives the work it is for.
+- **The issue tracker**: needs a network, and an agent offline has no plan.
+```
+
+Each sentence of one that a run could break ("never", "only", "at most", "every") is a promise, and the seed `truefit.toml` already reads `docs/adr/*.md` for them (`truefit --help`, "truefit promise"):
 
 1. `truefit promise` lists the candidates, each with its `hash`.
 2. `truefit promise --mark <hash> promise`, or `--mark <hash> not --why "<why it promises nothing a run could break>"`, for each; commit `.truefit/marks/`.
@@ -18,10 +33,10 @@ A decision is `docs/adr/<NNNN>-<title>.md`, numbered from `0001`. Each sentence 
 
 ```toml
 [[promise]]
-name = "the-binary-names-itself-tide-cli"
-says = "the binary names itself `tide-cli`"
-source = "docs/adr/0001-tide-cli-is-agent-cli-s-moonbit-version-built-in-layers.md:5"
-check = ["test the binary names itself tide-cli"]
+name = "plans-writes-only-in-the-repository"
+says = "`plans` never writes outside the repository"
+source = "docs/adr/0001-a-plan-is-kept-in-one-file-beside-the-work.md:5"
+check = ["test plans writes only in the repository"]
 ```
 
-That one is tide-cli's own: its `GLOSSARY.md`, `docs/adr/` and `truefit.toml` are an example of each. `truefit promise` exits 0 when every candidate is marked and every promise checked.
+`truefit promise` exits 0 when every candidate is marked and every promise checked.
