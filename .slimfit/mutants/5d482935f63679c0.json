@@ -1,0 +1,16 @@
+{
+  "tree": "a3301567ad38643be4a449034420f0e02cd622c0+d1fba762150c532c",
+  "picker": "codex:01a276a9-592c-7453-aa99-233336f2c4cc:default",
+  "author": "claude-code:774ea547-e2fc-5c83-9113-cf02b1c1f30b:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "scratch/scratch.mbt:34:15: replace @fs.exists(\"/bin/rm\") with true in remove [m-0774bf00cdddd761]",
+        "why": "The empty-PATH test exercises cleanup with /bin/rm present, leaving the Git Bash fallback through PATH untested when /bin/rm is absent.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 2
+}
