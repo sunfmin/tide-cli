@@ -6,6 +6,8 @@ So a package, `scratch`, is the one maker: `with_dir(name, body)` makes `/tmp/<p
 
 Its `prefix` is one line of `scratch/scratch.mbt`, `"tide-cli-"`, which `new` writes as the tool's name and a dash. `scripts/scratch-left.sh` reads that line, and the gate lists `/tmp/<prefix>*` before `slimfit check` and fails after it naming each new one whose maker (the pid in its name) has ended; one whose maker still runs is a run beside this one.
 
+A test that is killed runs no `defer`: tide-xcode had 1521 directories whose maker had ended, 34 GiB, on 2026-12-15. So the gate, tide-cli's and a tool's, sweeps each whose maker has ended before its list and as it ends, green, red or by a signal, and `[idle] tasks` as it ends, since `slimfit next --sample` runs mutants.
+
 tide-cli's tests, the capabilities' runtimes copied into tools, and the skeleton's tests all make theirs through it; the package and the script are skeleton files, so `upgrade` brings both to a tool, and a tool that added only this step to its gate (tide-xcode) can take the skeleton's `gate.sh` back.
 
 ## Considered Options

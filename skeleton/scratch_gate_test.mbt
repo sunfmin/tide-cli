@@ -54,27 +54,28 @@ async test "a new tool's gate fails naming a scratch directory its tests left, a
   }
   with_tool_tree(async fn(dir) {
     @fs.mkdir("\{dir}/bin")
+    // A prefix of this run's own, none another's begins: a gate beside this
+    // one, sweeping `demo-*`, removes nothing of it.
+    let prefix = "leak-\{dir.split(".").last().unwrap_or("")}-"
+    let scratch = @fs.read_text("\{dir}/scratch/scratch.mbt")
+    write(
+      dir,
+      "scratch/scratch.mbt",
+      scratch.replace(old="\"demo-\"", new="\"\{prefix}\""),
+    )
     // A stand-in slimfit, its tests run: with LEAK set, one leaves its
     // directory, named as the tool's scratch package names one.
     write(
       dir,
       "bin/slimfit",
-      "#!/bin/sh\n[ -z \"$LEAK\" ] || mkdir \"/tmp/demo-$LEAK.$$.x\"\n",
+      "#!/bin/sh\n[ -z \"$LEAK\" ] || mkdir \"/tmp/\{prefix}$LEAK.$$.x\"\n",
       executable=true,
     )
-    let leak = "leak-\{dir.split(".").last().unwrap_or("").to_owned()}"
     let script = "set -eu\nPATH=\"$PWD/bin:/usr/bin:/bin\"\n\{scratch_block()}"
     let (code, _, err) = sh(dir, "export LEAK=\n\{script}")
     assert_eq((code, err), (0, ""))
-    let (code, _, err) = sh(dir, "export LEAK=\{leak}\n\{script}")
-    let left = @fs.readdir("/tmp").filter(name => {
-      name.has_prefix("demo-\{leak}.")
-    })
-    for name in left {
-      @scratch.remove("/tmp/\{name}")
-    }
-    assert_eq(left.length(), 1)
+    let (code, _, err) = sh(dir, "export LEAK=leak\n\{script}")
     assert_eq(code, 1, msg=err)
-    assert_true(err.contains("/tmp/\{left[0]}\n"), msg=err)
+    assert_true(err.contains("\n/tmp/\{prefix}leak."), msg=err)
   })
 }
