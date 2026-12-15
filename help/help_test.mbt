@@ -466,3 +466,29 @@ test "a List field is every value in the order given, or the refusal of a bad on
     Err("`--port` is a whole number, not `x`"),
   )
 }
+
+///|
+/// A request read as the generated `FromJson` reads one, its only field
+/// optional.
+struct Owned {
+  user : String?
+}
+
+///|
+impl @json.FromJson for Owned with fn from_json(json, path) {
+  let fields = @help.Fields::new(json, path)
+  let owned : Owned = { user: fields.optional("user"), }
+  fields.end()
+  owned
+}
+
+///|
+test "an optional field reads as None when null or left out, else as its value" {
+  let user = (text : String) => {
+    let owned : Owned = @json.from_json(@json.parse(text))
+    owned.user
+  }
+  assert_eq(user("{}"), None)
+  assert_eq(user("{\"user\":null}"), None)
+  assert_eq(user("{\"user\":\"u1\"}"), Some("u1"))
+}
