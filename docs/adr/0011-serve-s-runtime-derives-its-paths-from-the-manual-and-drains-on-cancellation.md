@@ -10,7 +10,9 @@ The paths are the manual's, derived each time it is built: the help library's `H
 
 ## Drain
 
-SIGTERM and SIGINT cancel the program (`set_global_cancellation_signals`). The accept loop catches its own cancellation, closes the listener and marks the server draining. Each connection runs shielded from cancellation (`protect_from_cancel`): a request in flight is answered, and a connection already open answers `/readyz` `not_ready`. The server waits for the requests in flight for at most 20 s, then closes every connection; the process ends by the signal, which the runtime raises again.
+SIGTERM and SIGINT cancel the program (`set_global_cancellation_signals`). This reaches the accept loop alone, which closes the listener and marks the server draining. The connections are a task group of their own, shielded (`protect_from_cancel`): a request in flight is answered, and a connection already open answers `/readyz` `not_ready`.
+
+The server waits for the requests in flight for at most 20 s, then cancels that group, which cuts each connection left, idle or being answered: closing one does not wake the task that reads it. The process ends by the signal, which the runtime raises again.
 
 ## Refusals and files
 
