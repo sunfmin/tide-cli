@@ -157,6 +157,14 @@
       "end": 22,
       "hash": "82185a4a3a48b064",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt, 'tide-cli new sets a tool up, the fits' records made, its gate running slimfit check', which reads written and findings from its JSON"
+    },
+    {
+      "suite": "moonbit",
+      "file": "setup/setup.mbt",
+      "start": 150,
+      "end": 171,
+      "hash": "d26f82c292552a81",
+      "reason": "run through the built program by cmd/main/slimfit_wbtest.mbt, 'a new tool whose slimfit init failed is named so, and so is its scan after', which asserts the finding of a program that exits 127, and by main_wbtest.mbt, 'tide-cli new sets a tool up, the fits' records made, its gate running slimfit check', which asserts the one for a program a host lacks"
     }
   ],
   "kept_levels": [
