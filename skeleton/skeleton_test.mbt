@@ -774,7 +774,7 @@ async test "one file names the toolchain, tide-cli's own, and the gate, release.
   )
   assert_true(
     text("factorium.toml").contains(
-      "\n[idle]\ntasks = \". scripts/moon-path && ",
+      "; . scripts/moon-path && tide-cli --version && ",
     ),
   )
 }
