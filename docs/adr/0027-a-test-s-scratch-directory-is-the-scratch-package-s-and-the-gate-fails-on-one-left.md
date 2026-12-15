@@ -8,6 +8,8 @@ Its `prefix` is one line of `scratch/scratch.mbt`, `"tide-cli-"`, which `new` wr
 
 A test that is killed runs no `defer`: tide-xcode had 1521 directories whose maker had ended, 34 GiB, on 2026-12-15. So the gate, tide-cli's and a tool's, sweeps each whose maker has ended before its list and as it ends, green, red or by a signal, and `[idle] tasks` as it ends, since `slimfit next --sample` runs mutants.
 
+A limit's SIGKILL comes 2 s after its SIGTERM. On 2026-12-15 the slow gate, ended at its limit on a host at load 189, left two directories, 234 MiB, though its sweep runs at SIGTERM: removing them one by one outlasted the 2 s. So the sweep first renames them all out of `/tmp`, into the checkout's `_build/scratch-left`, and only then removes them; what one cut short leaves there, the next removes. Where `/tmp` is another file system a rename is a copy, so there it removes them in place.
+
 tide-cli's tests, the capabilities' runtimes copied into tools, and the skeleton's tests all make theirs through it; the package and the script are skeleton files, so `upgrade` brings both to a tool, and a tool that added only this step to its gate (tide-xcode) can take the skeleton's `gate.sh` back.
 
 ## Considered Options

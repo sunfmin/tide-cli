@@ -97,6 +97,39 @@ async test "scratch-left.sh sweep removes each directory whose maker ended, and 
 }
 
 ///|
+async test "scratch-left.sh sweep takes every directory out of /tmp before it removes any, and the next sweep removes what one cut short left" {
+  guard Bench::new() is Some(b) else { return }
+  defer @async.protect_from_cancel(() => b.remove())
+  let own = b.root.split(".").last().unwrap_or("").to_owned()
+  let prefix = "scratch-aside-\{own}-"
+  let tree = scratch_tree(b, prefix)
+  let ended = b.run("echo $$", cwd=tree).out.trim().to_owned()
+  let dirs = ["/tmp/\{prefix}a.\{ended}.a1", "/tmp/\{prefix}b.\{ended}.b2"]
+  defer @async.protect_from_cancel(() => {
+    for dir in dirs {
+      @scratch.remove(dir)
+    }
+  })
+  for dir in dirs {
+    @fs.mkdir(dir)
+    @fs.write_text("\{dir}/held", "a run's")
+  }
+  // Ended by its limit's SIGKILL at its first removal, as a slow one is.
+  b.program("rm", "#!/bin/sh\nkill -KILL $PPID\n")
+  let cut = b.run("scripts/scratch-left.sh sweep", cwd=tree)
+  assert_true(cut.code != 0, msg=cut.err)
+  for dir in dirs {
+    assert_true(!@fs.exists(dir), msg="\{dir} is still in /tmp\n\{cut.err}")
+  }
+  let aside = "\{tree}/_build/scratch-left"
+  assert_true(@fs.exists(aside))
+  b.program("rm", "#!/bin/sh\nexec /bin/rm \"$@\"\n")
+  let next = b.run("scripts/scratch-left.sh sweep", cwd=tree)
+  assert_eq(next.code, 0, msg=next.err)
+  assert_true(!@fs.exists(aside))
+}
+
+///|
 async test "scratch-left.sh does not count a directory its maker removed before ending, after the list saw it" {
   guard Bench::new() is Some(b) else { return }
   defer @async.protect_from_cancel(() => b.remove())

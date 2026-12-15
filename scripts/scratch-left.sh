@@ -9,7 +9,13 @@
 #   scratch-left.sh sweep           removes each entry whose maker has ended,
 #                                   naming it on stderr: what a run ended by
 #                                   a signal (its limit) left, as no defer
-#                                   of its tests ran
+#                                   of its tests ran. All leave /tmp at
+#                                   once, renamed into _build/scratch-left,
+#                                   then are removed: a limit's SIGKILL
+#                                   follows its SIGTERM by 2 s, which
+#                                   removing them one by one outlasts on a
+#                                   loaded host. What one cut short left
+#                                   there, the next removes
 #
 # An entry's name is <prefix><name>.<pid>.<random>, the pid its maker's: one
 # whose maker still runs is another run's, in progress (a gate beside this
@@ -43,6 +49,8 @@ ended() {
         fi
     done
 }
+aside=_build/scratch-left
+mount_of() { df -P "$1" | awk 'END { print $NF }'; }
 case "${1:-}" in
 list) list ;;
 check)
@@ -54,10 +62,21 @@ check)
     }
     ;;
 sweep)
-    list | ended | while IFS= read -r path; do
+    set --
+    while IFS= read -r path; do
+        [ -n "$path" ] || continue
         echo "scratch-left: removing $path, its maker ended" >&2
-        rm -rf "$path"
-    done
+        set -- "$@" "$path"
+    done <<LEFT
+$(list | ended)
+LEFT
+    # On another file system a move is a copy, slower than removing.
+    if [ $# -gt 0 ] && [ "$(mount_of /tmp)" = "$(mount_of .)" ]; then
+        mkdir -p "$aside"
+        # One another sweep took first is gone: no failure of this one.
+        mv "$@" "$aside/" 2>/dev/null || :
+    fi
+    rm -rf "$@" "$aside"
     ;;
 *)
     echo "usage: scratch-left.sh list | check <before> | sweep" >&2
