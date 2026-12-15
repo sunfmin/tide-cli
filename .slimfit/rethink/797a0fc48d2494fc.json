@@ -1,0 +1,66 @@
+{
+  "after": ".slimfit/rethink/8686499e3123d7a9.json",
+  "reviewer": "9f75191b-1b22-4095-adb4-588721694186",
+  "findings": [
+    {
+      "verdict": "keep",
+      "reference": "skeleton/skeleton.mbt:294 good_name; its two production callers, setup/setup.mbt:96 (new, reached from cmd/main/main.mbt:38) and skeleton/upgrade.mbt:196 (tool, shared by upgrade and add); contract test at skeleton/skeleton_test.mbt:5",
+      "cost": "One pure 18-line function with a hand-written scan, where last starts as '-' and i > 0 guards the first character. A reader has to work through that loop once. Callers only see String -> Bool.",
+      "value": "One rule guards both the name a person types and the name read back from tide-cli.toml. The name fills paths (skills/{{name}}/SKILL.md), the module and import names, the Homebrew formula and the environment prefix. Deleting the check would let a slash, quote or capital reach all of them, and would lose a refusal that comes before any write.",
+      "alternative": "The blind design has the same rule, the same purity and no silent normalising. Its pattern [a-z][a-z0-9]*(-[a-z0-9]+)* with length <= 40 accepts the same names as the loop. A pattern may read faster but changes no behaviour, so rewriting the loop gains little.",
+      "impact": "No change for users, no compatibility effect and no migration.",
+      "verify": "Read skeleton/skeleton.mbt:294-311 against skeleton/skeleton_test.mbt:5-23, and search for good_name to confirm the two production callers. The tests were not run in this review.",
+      "counterexample": "I traced cases in both directions. Empty, 1plans, -plans, plans-, my--tool, my_tool, Plans, plän, 41 characters and a trailing newline are all refused; a, a1, log-2 and 40 characters are accepted. I found no disagreement with the stated rule. The trailing newline, a--1 and a one-letter name are not in the contract test; I read them from the code."
+    },
+    {
+      "verdict": "ask-user",
+      "reference": "Scenario: tide-cli.toml holds a valid skeleton but a missing or invalid name, then tide-cli upgrade or add runs. Path: skeleton/upgrade.mbt:187 and 196-197 to the BadName fault at skeleton/skeleton.mbt:416-420",
+      "cost": "The fault says `Plans` is not a tool's name, or shows empty backquotes when the name is missing, and its fix says to give a name. Neither upgrade nor add takes a name argument, and the fault never mentions tide-cli.toml. The person has to work out which file to edit.",
+      "value": "Keep the refusal, the bad_name code and the shared rule. They stop a damaged record from filling templates. The present wording suits new, where the name really is an argument.",
+      "alternative": "The blind design says a refusal should let the person fix the name in one retry, which the record path does not. It missed this case because it assumed names only arrive as arguments. Proposal: when the name came from the record, have the message name <dir>/tide-cli.toml and the fix say to correct its name line, as NoSkeleton already does for skeleton.",
+      "impact": "USER-VISIBLE CHANGE for the user's decision: the message and fix text of bad_name would differ for upgrade and add. The code, JSON shape and exit status can stay the same. Callers matching the exact text would notice. No files need migrating.",
+      "verify": "In a scratch tool, set name = \"Plans\" in tide-cli.toml, run tide-cli upgrade --dry-run and read faults[0]; repeat with the name line removed. The existing tests at skeleton/skeleton_test.mbt:247, 315 and 362 check only the code, so add a check that the fix names the record.",
+      "counterexample": "This should be rare, because new only writes valid names, so it takes a hand edit. The manual also says tide-cli.toml names the tool, so an informed reader could recover. NoSkeleton's fix does ask people to write this file by hand, though, so a mistaken name there is plausible."
+    },
+    {
+      "verdict": "ask-user",
+      "reference": "skeleton/status.mbt:50-69 reading and name, used by doctor through statuses and drift/drift.mbt:215, compared with skeleton/upgrade.mbt:182-203 tool, used by upgrade and add",
+      "cost": "Two readers resolve the tool's name differently. With no name in the record, doctor falls back to the last part of moon.mod's module, while upgrade treats the name as empty and refuses. Doctor does not apply good_name either, and I found no finding of its own for a bad recorded name. If a skeleton file is outdated, doctor can therefore advise tide-cli upgrade, which then refuses.",
+      "value": "Keep the fallback: doctor is documented to read tools made by hand, which have no record. Keep upgrade strict too, because it writes files and should not guess an identity.",
+      "alternative": "The blind design made the directory name the only source. The existing record is better, since a clone may sit in any directory and --dir can differ from the name. The smallest proposal keeps both readers and has doctor report a record whose name is missing or fails good_name, with a fix naming tide-cli.toml.",
+      "impact": "USER-VISIBLE CHANGE for the user's decision: doctor would report a new finding, and next could file it as a task, for tools with a damaged record. Healthy tools and handmade tools without a record would see nothing new. No migration.",
+      "verify": "Take a tool whose record has skeleton but no name, with one skeleton file validly headed by an older version. Run doctor, then the upgrade it advises, and confirm the bad_name refusal. Also confirm that a tool with no tide-cli.toml gets no new finding.",
+      "counterexample": "Giving both readers one strict rule would break doctor for handmade tools, so full unification is wrong. With no record at all, the difference is intended. The proposal covers only a record that exists with an unusable name; if such records never occur in practice, the extra finding is not worth adding."
+    },
+    {
+      "verdict": "keep",
+      "reference": "Interface choice: good_name returns Bool and @skeleton.files takes a String (skeleton/skeleton.mbt:121), compared with the blind design's parse(text) -> Name | Refusal",
+      "cost": "The compiler does not force a check before files is called, so a future writing command could forget it. Today that obligation sits in two places, setup.new and upgrade's tool.",
+      "value": "Plain strings keep the interface small and let the manual render templates with placeholders. Returning Bool also lets new collect bad_name and not_empty together, which cmd/main/main_wbtest.mbt:281-286 checks.",
+      "alternative": "The blind design's checked Name type gives a stronger guarantee but adds a type, conversions and a second route for placeholders. With only two entry points, both checked before any write, the existing form costs less to understand and change. This part of the blind design should not be adopted.",
+      "impact": "Keeping it changes nothing for users. Adopting Name would change the package's public interface and many test calls, with no benefit a user would see.",
+      "verify": "Search for @skeleton.files and follow each production caller: setup.new checks first, while rules and drift only render text. Confirm that upgrade and add both go through tool in skeleton/upgrade.mbt.",
+      "counterexample": "rules/rules.mbt:272 and 279 call seed with <tool> and <name>, which reach files and would fail good_name, so a mandatory Name would break the manual's rendering as written. In the other direction, a third writing command that skipped the check would be a reason to reconsider."
+    },
+    {
+      "verdict": "keep",
+      "reference": "Statements of the rule: good_name at skeleton/skeleton.mbt:294, the manual text at :363, the fix text at :419, and MAX_NAME at :29 shared through max_name at :383 and rules/rules.mbt:251",
+      "cost": "The character rule is written once as code and again in prose in the doc comment, the manual text and the fix. Changing it means editing each by hand, and max_name exists only to pass the limit to the manual.",
+      "value": "The number 40 has one home. The manual text explains the rule to someone reading help, and the fix gives an example, `plans`, to someone just refused. The generated skill takes its text from the manual.",
+      "alternative": "The blind design wanted the refusal text beside the rule, and it is in the same file. Sharing one phrase between the manual and the fix would remove a copy but add another indirection for a rule that should rarely change. I would not do it now.",
+      "impact": "No change for users. Any later change to accepted names would be a compatibility decision, because upgrade and add recheck recorded names: tightening the rule would lock out existing tools.",
+      "verify": "Search for MAX_NAME and max_name, and compare the wording at skeleton/skeleton.mbt:291-293, 363 and 419.",
+      "counterexample": "If the rule were loosened to allow underscores, the code could change while the prose stayed stale, and the contract test would not catch the prose. That would be the time to share the phrase. Such a change would also let my-tool and my_tool produce the same environment prefix, because skeleton/skeleton.mbt:154 turns dashes into underscores."
+    },
+    {
+      "verdict": "keep",
+      "reference": "cmd/main/main.mbt:31-35 (the name, with ./<name> as the default directory), setup/setup.mbt:66-135 (target, then new) and the record template at skeleton/skeleton.mbt:48",
+      "cost": "The person can give both a name and --dir, so the directory need not match the name. The target is checked and then written in separate steps, so two simultaneous runs could both pass the check.",
+      "value": "One name is enough in the common case. --dir supports an existing empty directory and the scratch comparisons that upgrade and doctor recommend. Recording the name lets a tool survive being cloned or moved to another directory.",
+      "alternative": "The blind design had no --dir, used the directory as the source of the name, claimed it with a create that fails if it exists, and removed it on failure. The existing design solves the wider problem better on the first two points. The exclusive claim would be safer against a race but would refuse the empty directories that new deliberately accepts.",
+      "impact": "Keeping it preserves current commands, scripts and scratch instructions. Removing --dir or refusing empty directories would be a compatibility break, and I do not propose it.",
+      "verify": "Read the cited paths, then run new with --dir pointing at an empty directory whose name differs, and confirm that tide-cli.toml records the given name. cmd/main/main_wbtest.mbt:265-302 covers the refusals and that nothing is written.",
+      "counterexample": "Two runs of new aimed at the same missing directory could interleave. A run killed midway leaves a non-empty directory that the next new refuses. Both follow from reading the code; I found no evidence that either has troubled anyone, so neither justifies more machinery here."
+    }
+  ]
+}

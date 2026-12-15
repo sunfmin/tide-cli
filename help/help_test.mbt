@@ -417,3 +417,92 @@ test "a command without verbs is its variant alone, with no verb enum" {
     ),
   )
 }
+
+///|
+/// A command whose fields are a repeatable option's, an option's that may be
+/// left out, and two whole numbers, one with a default.
+enum Fielded {
+  Watch
+}
+
+///|
+impl @help.Command for Fielded with fn help(_) {
+  @help.CommandHelp::new("watch", group="Run by the agent", text="Watches.", args=[
+    @help.Arg::option(
+      "port",
+      help="A port to watch.",
+      repeatable=true,
+      field=List(Whole),
+    ),
+    @help.Arg::option("user", help="Whose.", field=Optional(Text)),
+    @help.Arg::option("limit", help="At most.", default="20", field=Whole),
+  ])
+}
+
+///|
+/// The `Request`'s JSON `watch <argv>` asks, or why it is refused.
+fn watch(argv : Array[String]) -> Result[String, String] {
+  let help = @help.Help::new("tool", text="Does it.", commands=[Watch])
+  match help.parse(["watch"] + argv) {
+    Run(command, args) =>
+      help.request(command, args).map(json => json.stringify())
+    Refused(why) => Err(why)
+    Answer(page) => Err(page)
+  }
+}
+
+///|
+test "a List field is every value in the order given, or the refusal of a bad one" {
+  assert_eq(
+    watch(["--port", "9", "--port", "8"]),
+    Ok("{\"command\":\"watch\",\"port\":[9,8],\"user\":null,\"limit\":20}"),
+  )
+  assert_eq(
+    watch([]),
+    Ok("{\"command\":\"watch\",\"port\":[],\"user\":null,\"limit\":20}"),
+  )
+  assert_eq(
+    watch(["--port", "9", "--port", "x"]),
+    Err("`--port` is a whole number, not `x`"),
+  )
+}
+
+///|
+/// A request read as the generated `FromJson` reads one, its only field
+/// optional.
+struct Owned {
+  user : String?
+}
+
+///|
+impl @json.FromJson for Owned with fn from_json(json, path) {
+  let fields = @help.Fields::new(json, path)
+  let owned : Owned = { user: fields.optional("user"), }
+  fields.end()
+  owned
+}
+
+///|
+test "an optional field reads as None when null or left out, else as its value" {
+  let user = (text : String) => {
+    let owned : Owned = @json.from_json(@json.parse(text))
+    owned.user
+  }
+  assert_eq(user("{}"), None)
+  assert_eq(user("{\"user\":null}"), None)
+  assert_eq(user("{\"user\":\"u1\"}"), Some("u1"))
+}
+
+///|
+test "a Whole field is the number given, anything else refused naming its option" {
+  assert_eq(
+    watch(["--limit", "5"]),
+    Ok("{\"command\":\"watch\",\"port\":[],\"user\":null,\"limit\":5}"),
+  )
+  for text in ["five", "5.5", "99999999999"] {
+    assert_eq(
+      watch(["--limit", text]),
+      Err("`--limit` is a whole number, not `\{text}`"),
+    )
+  }
+}

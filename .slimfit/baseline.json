@@ -54,14 +54,6 @@
     },
     {
       "suite": "moonbit",
-      "file": "skeleton/upgrade.mbt",
-      "prod_lines": 246,
-      "commits_90d": 11,
-      "commits_total": 11,
-      "reason": "Deep enough: upgrade and add, each a tool's files in and a Plan of writes and lefts or every Fault out, hide reading the record, the headers' hashes, which capabilities are chosen and what each needs, and one write per file with its why; skeleton_test and cmd/main's tests reach it only through them. Its churn is each capability's landing (serve, stream, jobs, session, operators, support, db, postgres) adding its refusals and modules: the one home of how a tool moves to this skeleton."
-    },
-    {
-      "suite": "moonbit",
       "file": "drift/drift.mbt",
       "prod_lines": 655,
       "commits_90d": 21,
@@ -83,6 +75,30 @@
       "commits_90d": 8,
       "commits_total": 8,
       "reason": "Deep enough, read after tide-cli#94 deepened it: new, upgrade, add, scan and moon, with Answer, are the whole of tide-cli's effects (reading the tool, writing beside then moving over, the programs new runs, git and slimfit doctor), each a thin shell over skeleton's and drift's pure plans, and cmd/main calls nothing else; setup_test.mbt asserts through them in-process"
+    },
+    {
+      "suite": "moonbit",
+      "file": "skeleton/upgrade.mbt",
+      "prod_lines": 361,
+      "commits_90d": 22,
+      "commits_total": 22,
+      "reason": "Deep enough, read again at 361 lines: upgrade and add still take a tool's files and answer a Plan or every Fault, and chosen reads one fact of the record. What grew is behind them: the record's lines read and rewritten with their remarks kept (entry, rerecorded), and core/request.mbt beside a manual the tool keeps (plan). Where a file stands is status.mbt's and what it lacks compare.mbt's. A record module of its own would move entry, recorded and rerecorded and hide nothing more from a caller of the package"
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/help.mbt",
+      "prod_lines": 580,
+      "commits_90d": 6,
+      "commits_total": 6,
+      "reason": "Deep enough: a tool gives Help its commands, topics, tables and constants, and index, manual, command_help, topic_help, parse, paths and check hide expanding placeholders, checking links, nesting headings and naming every fault at once. Every page is built by one body and one arguments. Markdown is in markdown.mbt, argv in parse.mbt and the Request in request.mbt. Much of the file is declarations with their docs (Arg, CommandHelp, Topic); its churn is a kind of argument or command added (repeatable, stream, field)"
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/request.mbt",
+      "prod_lines": 410,
+      "commits_90d": 6,
+      "commits_total": 6,
+      "reason": "Deep enough: request_source and request hide the Request's shape, its source, its JSON and how argv fills it, so one declaration of an argument drives all three. Fields, tagged and nullable are public only because the generated core/request.mbt calls them: moving their text into the generated source would copy them into every tool's file. The writer and the reader of one shape stay in one file so they change together; its churn is that shape settling (ADR 0026) and growth reviews' cuts"
     }
   ],
   "kept_spans": [
@@ -149,6 +165,22 @@
       "end": 107,
       "hash": "5d66dac2fd9cd6f2",
       "reason": "the binary's main and its command handlers run only in the built program: cmd/main/main_wbtest.mbt (help, --help, help all, help <topic>, new and --description, its refusals), upgrade_wbtest.mbt (upgrade, add and their refusals), drift_wbtest.mbt (doctor, next, --strict) and toolchain_wbtest.mbt (moon) spawn it and assert each answer and exit code"
+    },
+    {
+      "suite": "moonbit",
+      "file": "setup/setup.mbt",
+      "start": 17,
+      "end": 22,
+      "hash": "82185a4a3a48b064",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt, 'tide-cli new sets a tool up, the fits' records made, its gate running slimfit check', which reads written and findings from its JSON"
+    },
+    {
+      "suite": "moonbit",
+      "file": "setup/setup.mbt",
+      "start": 150,
+      "end": 171,
+      "hash": "d26f82c292552a81",
+      "reason": "run through the built program by cmd/main/slimfit_wbtest.mbt, 'a new tool whose slimfit init failed is named so, and so is its scan after', which asserts the finding of a program that exits 127, and by main_wbtest.mbt, 'tide-cli new sets a tool up, the fits' records made, its gate running slimfit check', which asserts the one for a program a host lacks"
     }
   ],
   "kept_levels": [

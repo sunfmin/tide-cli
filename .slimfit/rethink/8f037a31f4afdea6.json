@@ -1,0 +1,66 @@
+{
+  "after": ".slimfit/rethink/4a7c8f033d730a73.json",
+  "reviewer": "2c15704f-51dd-4875-871b-dc998261130c",
+  "findings": [
+    {
+      "verdict": "keep",
+      "reference": "Call path cmd/main/main.mbt:57 upgrade -> setup/setup.mbt:181 upgrade -> skeleton/upgrade.mbt:221 upgrade -> plan -> setup/setup.mbt:231 write. Contract: skeleton/skeleton_test.mbt:187.",
+      "cost": "A maintainer must understand a pure planner that returns Plan{written, left} and a separate writer in setup. Plan, Write and Left are public types, and file order carries meaning: the record must stay last.",
+      "value": "The split gives --dry-run the same plan as a real run, lets tests check order without a disk, and lets new, add and upgrade share one writer. Deleting it would lose the preview, the fast contract tests and the per-file reasons shown to users. The plan/write split earns its cost through dry-run, shared writing, explained results and direct tests of the required order.",
+      "alternative": "The blind design proposed one command that checks, restores and raises, returning only restored paths and two versions. The existing design has the same order but is deeper: planning is separate from effects, and files left alone are reported with a fix. The existing interface is better.",
+      "impact": "No change for users, compatibility or migration.",
+      "verify": "Grep for `@skeleton.upgrade(` and read skeleton/upgrade.mbt:374-383 and setup/setup.mbt:231-256. Run the contract test at skeleton/skeleton_test.mbt:187. This review read the code and did not run tests.",
+      "counterexample": "I looked for a write after the record or a production caller that skips the shared writer. In plan the record is pushed after the skeleton files and moon.mod, and write iterates in array order. The only production call to @skeleton.upgrade is in setup/setup.mbt. No counterexample was found."
+    },
+    {
+      "verdict": "keep",
+      "reference": "skeleton/status.mbt:120 status and skeleton/upgrade.mbt:264-288, with headers defined at skeleton/skeleton.mbt:254 and read at skeleton/skeleton.mbt:528.",
+      "cost": "Users and maintainers must learn headers, hashes and the difference between outdated, edited and owned files. The header format must remain readable across releases.",
+      "value": "An unchanged old file can be updated safely, while an edited file or one whose header was deleted is preserved. Removing this would either strand old files or overwrite a person's work. The hash distinguishes generated content from personal edits, which a missing-files-only upgrade cannot do.",
+      "alternative": "The blind design restored only missing files and never replaced existing ones. It named stale existing files as its biggest risk. The implementation proves that risk is real and solves it without per-version migrations, so the blind design is insufficient here.",
+      "impact": "Keeping it preserves current behaviour for older tools, including those with the old header wording. Removing it would be a user-visible compatibility break.",
+      "verify": "Run the two tests at cmd/main/upgrade_wbtest.mbt:102 and :127, and skeleton/skeleton_test.mbt:336. Compare their cases with a restore-only algorithm.",
+      "counterexample": "A tool whose gate.sh is an untouched older version would be recorded as current under the blind design while still running the old gate. cmd/main/upgrade_wbtest.mbt:102 covers this case, and the test at line 127 covers owned and edited files."
+    },
+    {
+      "verdict": "ask-user",
+      "reference": "Scenario: tide-cli.toml contains `capabilities = [` followed by `\"db\",` and `]` on separate lines. Path: skeleton/upgrade.mbt:39 entry -> :110 listed -> :182 tool -> :236 plan.",
+      "cost": "The file is named as TOML, but the reader accepts only a one-line list. It reads the first line as an empty list instead of refusing it. Upgrade can then plan unchanged skeleton files without their db sections, and the written reasons do not say that the list was misread.",
+      "value": "The small line reader preserves comments and spelling without rewriting the document. That benefit is worth keeping, as is the simple one-line form written by the tool.",
+      "alternative": "The blind design required stopping before any write when the record is ambiguous. Apply that rule to capabilities: refuse an unclosed or otherwise unsupported list and show the accepted one-line form. This is smaller than adding a general TOML editor. Supporting multiline lists is the friendlier but larger option.",
+      "impact": "User-visible change: some upgrades that now proceed would be refused until the list is put on one line. Normal generated records need no migration. Tools already affected would need their capabilities record corrected and upgrade rerun. Question for the user: should upgrade and add refuse unsupported capability lists before writing, or should they support multiline lists? I recommend refusal as the smaller fix. Either choice changes user-visible behaviour.",
+      "verify": "Start with files generated with db, change only the record to the multiline form, and call upgrade. By static trace, files whose db sections disappear are planned as Outdated writes. Add this as a failing test first, then require a refusal and no writes.",
+      "counterexample": "No loss occurs with the one-line list that add writes, and edited or owned files are left alone. The failing case requires a person or formatter to split the list. It still matters because people are expected to edit this file and the split form is valid TOML."
+    },
+    {
+      "verdict": "ask-user",
+      "reference": "Scenario: after the main keys, tide-cli.toml has `[notes]` and `skeleton = \"my first version\"`. skeleton/upgrade.mbt:90 recorded reads the first match, but :123 rerecorded rewrites every matching line.",
+      "cost": "Reading and writing disagree about which line holds the version. The later value is a person's note, but upgrade replaces it with the current skeleton number. This can happen even when the real version is already current.",
+      "value": "The line-based rewrite keeps ordinary comments, spacing, quoted current versions and same-line remarks. Those protections are covered by tests and should remain.",
+      "alternative": "The blind design located one exact value and replaced only that value. Make the reader and writer share that choice: select the first top-level entry, then rewrite only it. This gives the fact one location and better meets the promise to preserve notes.",
+      "impact": "Notes in later tables would stop being overwritten. Records with duplicate top-level skeleton lines would also behave differently: only the first would change. Generated records need no migration, but notes already overwritten cannot be restored by this fix. Question for the user: approve changing record rewrites so only the selected top-level entry is updated? This is a user-visible fix that better honours the existing promise to keep personal notes.",
+      "verify": "Call upgrade with a valid old top-level skeleton and the later notes table. Assert that only the first value changes. Repeat with the top-level value already current and assert that the record is not written. Keep the existing remark and quoting tests green.",
+      "counterexample": "A commented line such as `# skeleton = 3` is safe because its key includes the comment mark. If the file format forbids tables and duplicate keys, this case is unsupported, but the code does not refuse it and ADR 0008 does not state that limit."
+    },
+    {
+      "verdict": "keep",
+      "reference": "setup/setup.mbt:181 upgrade reads the tool once; setup/setup.mbt:231 write writes each file beside its target and renames it, with the record last.",
+      "cost": "A failed run can leave some files updated, and a stopped write can leave a `.tide-cli-upgrade` file. An edit saved by a person between the initial read and a later rename can be overwritten.",
+      "value": "Atomic replacement of each file and raising the record last allow the next run to recompute and finish the work. There is no progress log to maintain. Deleting this order could mark an incomplete tool as current. Ordered atomic writes and recomputation provide recovery with little state. Reconsider the extra check if concurrent edits are a real use case.",
+      "alternative": "The blind design used the same temporary-file and last-write rules, plus a fresh read of the version file just before replacing it. That extra check would narrow the edit race but add a refusal path and still could not remove the race entirely. The existing approach is simpler.",
+      "impact": "No change is proposed. Users can rerun after an interruption, but should avoid editing the tool while upgrade is running.",
+      "verify": "Inject a stop after each rename, rerun, and compare the result with an uninterrupted run. Separately edit the record between planning and writing to demonstrate the remaining race. Neither experiment was run in this read-only review.",
+      "counterexample": "Stopping after gate.sh but before the record leaves the old version recorded; the next plan sees gate.sh as current and continues. A person saving a note during the run does challenge the design, but I found no evidence that this short window has caused a problem."
+    },
+    {
+      "verdict": "keep",
+      "reference": "skeleton/upgrade.mbt:236 plan, called by upgrade at :221 with adding=[] and by add at :408 with new capabilities. The special handling of core/request.mbt is at :301-358.",
+      "cost": "A reader of upgrade must also follow capability additions, seeds, module imports and integration advice. The request-file branch is the hardest part because it reconciles a generated file with a manual the tool may own.",
+      "value": "One plan keeps file status, write order, record updates and preservation rules consistent between upgrade and add. The request-file branch avoids replacing a tool's commands with the skeleton's. Deleting it would lose that protection. Sharing one planner has a lower change cost than maintaining two sets of preservation and ordering rules.",
+      "alternative": "The blind design also shared restoration between operations but did not foresee generated files that depend on an owned manual. Separate upgrade and add planners might make upgrade shorter to read, but would duplicate the rules. The current composition is preferable despite its longer body.",
+      "impact": "No change for users, compatibility or migration. Extracting the request-file branch into a named private helper could be considered during a later edit, but is not needed now.",
+      "verify": "Trace both calls to plan, then follow a plain upgrade with an owned cmd/main/main.mbt and a missing core/request.mbt through lines 301-358. Check the add and upgrade cases in skeleton/integrate_test.mbt before any refactor.",
+      "counterexample": "With adding=[], no seeds or modules are added, so part of plan is unused by upgrade. However, a tool can own cmd/main/main.mbt while core/request.mbt is missing or outdated during a plain upgrade, so the request-file handling is not solely an add concern."
+    }
+  ]
+}

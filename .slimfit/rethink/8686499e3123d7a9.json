@@ -1,0 +1,59 @@
+{
+  "evidence": {
+    "brief": {
+      "constraints": "a new tool's name becomes its directory, its binary and its package names",
+      "preserve": "only lowercase letters and digits joined by single dashes, starting with a letter and at most forty long, are accepted",
+      "problem": "a person chooses the name of a tool they are about to make"
+    },
+    "discovery": {
+      "basis": "Passing Given/When/Then test, a named call and per-test production lines",
+      "contract": "skeleton/skeleton_test.mbt",
+      "hits": {
+        "skeleton/catalogue.mbt": [
+          39,
+          42,
+          48,
+          52,
+          56,
+          62,
+          69,
+          78,
+          99,
+          109,
+          114,
+          118,
+          123,
+          139,
+          140,
+          142,
+          143,
+          150
+        ],
+        "skeleton/skeleton.mbt": [
+          110,
+          295,
+          296,
+          300,
+          301,
+          302,
+          303,
+          306
+        ]
+      },
+      "line": 5,
+      "production": [
+        "skeleton/catalogue.mbt",
+        "skeleton/skeleton.mbt"
+      ],
+      "suite": "moonbit",
+      "test": "skeleton/skeleton_test.mbt::a tool's name is lowercase letters, digits and single dashes"
+    },
+    "facts": "eb36721e3d262c8c",
+    "interface": "skeleton/skeleton.mbt:294 good_name",
+    "name": "moonbit::skeleton/skeleton_test.mbt::a tool's name is lowercase letters, digits and single dashes",
+    "scope": "feature"
+  },
+  "initiator": "564918f9-e45c-4073-91b7-d0c8fb2b0c89",
+  "reviewer": "9f75191b-1b22-4095-adb4-588721694186",
+  "design": "# Choosing a tool's name\n\n## The goal\nThe person wants to start making a tool. The name is the one fact they must supply, and what they need to know is whether it will work everywhere it's used, before anything is created.\n\n## A smaller problem\n**Choosing a name shouldn't be a feature.** The person does the choosing, and the software only accepts or refuses the result. So the name is just the argument to the command that creates the tool.\n\nThis removes the naming wizard, the separate \"check name\" command, saved drafts, a name registry, and separate prompts for directory, binary and package.\n\n## What is essential\n- One input gives one name, used for all three purposes.\n- The rule is checked in full before anything is written.\n- A refusal states the rule, so the person can fix the name in one retry.\n- Input is never silently changed. Turning `My_Tool` into `my-tool` would make the software the chooser, and the person would later look for a name that doesn't exist.\n\n## Interface\nFor the person:\n\n```\nnew <name>\n```\n\nFor the code:\n\n```\nparse(text) -> Name | Refusal\n```\n\n`Name` can only be obtained through `parse`, so any code holding one can trust it without checking again. `parse` is pure: it doesn't touch the disk, network or configuration.\n\nThe rule, matched against the **entire** input:\n\n```\n[a-z][a-z0-9]*(-[a-z0-9]+)*     and length <= 40\n```\n\nLetters and digits are ASCII only. Whitespace isn't trimmed, and a trailing newline is refused.\n\n## Example\n```\n$ new log-trim\ncreated log-trim/\n\n$ new Log--Trim\n\"Log--Trim\" can't be used as a name.\nUse lowercase letters and digits, joined by single dashes,\nstarting with a letter, 40 characters at most. Nothing was created.\n```\n\n| Accepted | Refused |\n|---|---|\n| `a`, `log2`, `log-2`, a 40-character name | empty, `2log`, `-log`, `log-`, `log--trim`, `log_trim`, `Log`, `lög`, a 41-character name |\n\n## What the interface hides\n- How the rule is matched.\n- How each use spells the name. The directory and binary use it exactly, and so do packages wherever the language allows.\n- If a package language forbids dashes, one function replaces `-` with `_`. Names can't contain underscores, so two names can never collide. This is my addition, because the brief doesn't name a language.\n\n## Where each fact lives\n\n| Fact | Its one home |\n|---|---|\n| What counts as a valid name | `parse`; the refusal text sits beside it |\n| This tool's name | its directory name |\n| Binary and package names | derived from the directory name |\n| Whether a name is taken | the filesystem |\n\nIf a package format requires the name inside a file, that copy is generated output, not a second source.\n\n## How operations compose\n`parse`, then claim the directory, then fill it in. Each step needs the previous one's result, so an unchecked name can't reach the disk. Any future command that takes a tool name, such as rename, reuses `parse`.\n\n\"Already exists\" belongs to the claim step, not to `parse`. Validity never changes for a given text, while availability can change at any moment. Creating the directory in a way that fails if it exists is both the check and the claim, so there is no gap between them.\n\n## What must last\n- **Across runs:** only the directory. There is no other state to drift.\n- **Across failures:** a refused name leaves nothing behind. If filling in fails, the run removes only the directory it created, never one that was already there.\n- **Across future changes:** accepted names must stay accepted. Loosening the rule is safe for existing tools, but tightening it could strand them. Allowing underscores would also break the collision guarantee above.\n\n## What could disprove this design\n1. **A valid name that fails in use.** A language keyword or an existing system command can satisfy the rule. I wouldn't add a reserved list without evidence, because it would narrow the stated rule. One real failure would justify a separate check at creation.\n2. **The three names need to differ.** If people regularly want a short binary name and a longer directory name, the single-name premise is wrong.\n3. **People get stuck on choosing, not on validity.** If they abandon creation or rename soon afterwards, they need help with ideas or cheap renaming, and this design offers neither.\n4. **One refusal message isn't enough.** If people need several retries, report the specific fault as well as the rule.\n5. **The directory name isn't stable.** If people clone or copy tools into differently named directories, the name must live in a file inside the tool, with the directory derived from it.\n\nThe fifth is the one I'd test first, because it would move the source of truth. The others only add to the design or change its premise about what people want."
+}
