@@ -46,9 +46,11 @@ Init ==
 Move(p, from, to) == pc[p] = from /\ pc' = [pc EXCEPT ![p] = to]
 
 \* `current`: the version without a lock; an opening that finds the store
-\* at its last step returns.
+\* at its last step returns, unless it was given other runtimes' tables to
+\* make: it then reads no version and begins, whatever the store's.
 Current(p) ==
-    /\ Move(p, "current", IF made /\ version >= Steps THEN "done" ELSE "begin")
+    /\ \/ made /\ version >= Steps /\ Move(p, "current", "done")
+       \/ Move(p, "current", "begin")
     /\ UNCHANGED <<made, version, applied, holder, tx, crashes>>
 
 \* `transaction`: begins one.
@@ -63,7 +65,8 @@ Lock(p) ==
     /\ holder' = p
     /\ UNCHANGED <<made, version, applied, tx, crashes>>
 
-\* `prepare`: makes the runtime's tables where they are not.
+\* `prepare`: makes the runtime's tables, and those the opening was given,
+\* where they are not.
 Prepare(p) ==
     /\ Move(p, "prepare", "version")
     /\ txmade' = [txmade EXCEPT ![p] = TRUE]
