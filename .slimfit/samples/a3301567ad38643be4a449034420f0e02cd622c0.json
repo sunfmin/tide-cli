@@ -1,0 +1,13 @@
+{
+  "tip": "a3301567ad38643be4a449034420f0e02cd622c0",
+  "from": "acd5658ef668b93e4cf21c01ec808baffe0d82c1",
+  "pool": 1,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "scratch/scratch.mbt:34:15: replace @fs.exists(\"/bin/rm\") with false in remove [m-370b786a1e176896]",
+        "outcome": "killed"
+      }
+    ]
+  }
+}
