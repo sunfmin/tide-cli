@@ -1,0 +1,40 @@
+{
+  "tree": "ab315f999077dcb7c5fa93aaf53c99e33a3c3656+d1fba762150c532c",
+  "picker": "claude-code:32bda30a-a090-4698-b1a5-675fa70033b6:claude-opus-5-5",
+  "author": "claude-code:46ca0dd3-caac-5b6b-809f-a810841fbc38:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "serve/serve.mbt:222:46: replace true with false in serve [m-eb10bdece6689a89]",
+        "why": "No test seems to make a connection task fail or get cut while the group still counts it, so dropping allow_failure on the drain's cancellation may go unnoticed.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "skeleton/skeleton.mbt:188:32: replace || with && in marks [m-db2e7123c472f75c]",
+        "why": "The `child` mark appears only when stream or serve is chosen. Unless a test generates and builds a tool with exactly one of them, the missing exit_of goes unseen.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "skeleton/skeleton.mbt:188:6: replace chosen.contains(\"stream\") || chosen.contains(\"serve\") with true in marks [m-2875a3c510b8fc9e]",
+        "why": "Adding an unused exit_of/END to a tool with neither capability likely still builds and passes, unless a template's output is compared exactly.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "skeleton/skeleton.mbt:188:6: replace chosen.contains(\"stream\") || chosen.contains(\"serve\") with false in marks [m-44fa4b491ca57e8b]",
+        "why": "Without the mark, generated stream/serve tests call a missing exit_of. Only a test that compiles the generated tool, not just writes it, would catch that.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "serve/serve.mbt:228:26: replace > with < in serve [m-b8209fa8b1c25581]",
+        "why": "Skipping the drain wait cuts the request in flight at once. This survives unless the in-flight test asserts the response actually arrived rather than only that serve ended.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 29
+}
