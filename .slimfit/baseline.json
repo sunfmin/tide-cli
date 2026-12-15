@@ -83,6 +83,14 @@
       "commits_90d": 22,
       "commits_total": 22,
       "reason": "Deep enough, read again at 361 lines: upgrade and add still take a tool's files and answer a Plan or every Fault, and chosen reads one fact of the record. What grew is behind them: the record's lines read and rewritten with their remarks kept (entry, rerecorded), and core/request.mbt beside a manual the tool keeps (plan). Where a file stands is status.mbt's and what it lacks compare.mbt's. A record module of its own would move entry, recorded and rerecorded and hide nothing more from a caller of the package"
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/help.mbt",
+      "prod_lines": 580,
+      "commits_90d": 6,
+      "commits_total": 6,
+      "reason": "Deep enough: a tool gives Help its commands, topics, tables and constants, and index, manual, command_help, topic_help, parse, paths and check hide expanding placeholders, checking links, nesting headings and naming every fault at once. Every page is built by one body and one arguments. Markdown is in markdown.mbt, argv in parse.mbt and the Request in request.mbt. Much of the file is declarations with their docs (Arg, CommandHelp, Topic); its churn is a kind of argument or command added (repeatable, stream, field)"
     }
   ],
   "kept_spans": [
