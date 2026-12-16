@@ -619,11 +619,18 @@ fn integration_fix(answer : Map[String, Json]) -> String raise {
 
 ///|
 /// What `moon check --deny-warn` answers on the tool at `dir`: its exit code
-/// and all it printed.
+/// and all it printed. In a mutants run (`slimfit help mutants-scope`) no
+/// warning is denied: the tool holds the mutated source of the packages it
+/// copies, and a warning on it would count the mutant killed, its behaviour
+/// untested. moon refuses a partial match either way.
 async fn checked(dir : String) -> (Int32, String) {
+  let args = ["check", "--target", "native"]
+  if @env.get_env_var("SLIMFIT_MUTANT") is None {
+    args.push("--deny-warn")
+  }
   let check = @process.run(
     "moon",
-    ["check", "--deny-warn", "--target", "native"],
+    args,
     cwd=dir,
     stdout=Collect,
     stderr=Collect,
