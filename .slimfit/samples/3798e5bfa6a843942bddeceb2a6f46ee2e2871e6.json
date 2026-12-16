@@ -1,0 +1,17 @@
+{
+  "tip": "3798e5bfa6a843942bddeceb2a6f46ee2e2871e6",
+  "from": "4fc8b01bfd17bd8f73bd8c6a07ce9e8fba4efdfe",
+  "pool": 2,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "scratch/scratch.mbt:46:23: replace == with != in dir [m-38bbd11e04632b7e]",
+        "outcome": "killed"
+      },
+      {
+        "name": "scratch/scratch.mbt:29:6: replace @env.get_env_var(\"OS\") is Some(\"Windows_NT\") with true in dir [m-033c653e799b1a2a]",
+        "outcome": "killed"
+      }
+    ]
+  }
+}
