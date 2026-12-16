@@ -1,0 +1,22 @@
+{
+  "tree": "7a8581b39142e78d8966d1846ed4236619ea0dce+d1fba762150c532c",
+  "picker": "codex:01a27d2d-c586-7bb3-ad67-7c2d058e5243:default",
+  "author": "claude-code:e05d6f15-ec96-53ca-b2b5-7c3bfe6a19e1:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "serve/serve.mbt:301:14: replace || with && in connection [m-4779ef102a9321c5]",
+        "why": "The drain tests may miss whether a failed send ends the connection when the request body was fully read.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "serve/serve.mbt:301:24: replace || with && in connection [m-54cbab1d064a7c59]",
+        "why": "The new test checks the 503 response during draining but never checks that the connection closes immediately afterward.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 4
+}
