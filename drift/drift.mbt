@@ -87,7 +87,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Toolchain =>
       "`gate.sh` or an `[idle]` not sourcing `scripts/moon-path`, which names the toolchain, or a `.moon-version` left pinning one nothing reads."
     Release =>
-      "No `packaging/release.sh`, no `[cut]` in `factorium.toml`, or `gate.sh` runs no `packaging/release.sh dry`."
+      "No `packaging/release.sh`, no `[cut]` in `factorium.toml` or one whose step waits for the tap (`release.sh cut`, no `wait`), or `gate.sh` runs no `packaging/release.sh dry`."
     Doctor => "No source of the tool names a command `\"doctor\"`."
     Version =>
       "The binary's `--version` is not stamped: its package has no pre-build writing the version, or no source answers `\"--version\"`."
@@ -453,13 +453,27 @@ fn release_findings(files : Map[String, String]) -> Array[Finding] {
     })
   }
   let factorium = files.get("factorium.toml").unwrap_or("")
-  if !factorium.split("\n").any(line => line.trim() == "[cut]") {
-    found.push({
-      rule: Release,
-      finding: "`factorium.toml` has no `[cut]`, so factorium never releases the tool",
-      fix: "add the `[cut]` that `tide-cli new` writes, running `\{release_script} cut $FACTORIUM_VERSION` for the formula `sunfmin/tap/\{name}` (\{fresh(files, "factorium.toml")})",
-      files: ["factorium.toml"],
-    })
+  let split = "`steps = [\"\{release_script} prepare $FACTORIUM_VERSION\"]` and `wait = \"\{release_script} wait $FACTORIUM_VERSION\"`"
+  match cut_table(factorium) {
+    None =>
+      found.push({
+        rule: Release,
+        finding: "`factorium.toml` has no `[cut]`, so factorium never releases the tool",
+        fix: "add the `[cut]` that `tide-cli new` writes, \{split}, for the formula `sunfmin/tap/\{name}` (\{fresh(files, "factorium.toml")})",
+        files: ["factorium.toml"],
+      })
+    Some(cut) =>
+      // A step that waits for the tap holds factorium's heavy queue, and
+      // everyone queued behind it, until GitHub gives the run a runner.
+      if cut.contains("\{release_script} cut") &&
+        !cut.split("\n").any(line => line.trim().has_prefix("wait")) {
+        found.push({
+          rule: Release,
+          finding: "`factorium.toml`'s `[cut]` runs `\{release_script} cut` as a step, so the cut waits for the tap's run inside factorium's heavy queue, holding up everything queued behind it",
+          fix: "in `[cut]`, run \{split} in place of the step `\{release_script} cut $FACTORIUM_VERSION`, after `tide-cli upgrade` has written the script with both modes; a step that must follow the release (one filing an issue on the version just published) goes into `wait` after it, joined by `&&`, as `wait` runs after every step, and it does no work of the host's there (`tide-cli help release`)",
+          files: ["factorium.toml"],
+        })
+      }
   }
   if files.get("gate.sh") is Some(gate) &&
     held(gate, "\{release_script} dry") is Lacks(_) {
@@ -471,6 +485,24 @@ fn release_findings(files : Map[String, String]) -> Array[Finding] {
     })
   }
   found
+}
+
+///|
+/// The `[cut]` table of `factorium`: its lines up to the next table, or
+/// `None` when it has none.
+fn cut_table(factorium : String) -> String? {
+  let lines = factorium.split("\n").collect()
+  guard lines.search_by(line => line.trim() == "[cut]") is Some(at) else {
+    return None
+  }
+  let table = []
+  for line in lines[at + 1:] {
+    if line.trim().has_prefix("[") {
+      break
+    }
+    table.push(line.to_owned())
+  }
+  Some(table.join("\n"))
 }
 
 ///|

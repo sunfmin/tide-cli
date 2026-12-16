@@ -310,6 +310,38 @@ test "the release: no release script, no [cut], and no release dry in the gate" 
 }
 
 ///|
+test "the release: a [cut] whose step waits for the tap, release.sh cut with no wait, says the two lines to write" {
+  let files = fresh()
+  let split = "steps = [\"packaging/release.sh prepare $FACTORIUM_VERSION\"]\nwait = \"packaging/release.sh wait $FACTORIUM_VERSION\"\n"
+  assert_true(files["factorium.toml"].contains(split))
+  // As a tool made before skeleton 33 has it, a step after it too.
+  files["factorium.toml"] = files["factorium.toml"].replace(
+    old=split,
+    new="steps = [\"packaging/release.sh cut $FACTORIUM_VERSION\", \"scripts/qa-trial-next.sh --cut $FACTORIUM_VERSION\"]\n",
+  )
+  let found = drift(files)
+  assert_eq(codes(found), ["release"])
+  assert_eq(found[0].files, ["factorium.toml"])
+  assert_true(
+    found[0].fix.contains(
+      "`steps = [\"packaging/release.sh prepare $FACTORIUM_VERSION\"]` and `wait = \"packaging/release.sh wait $FACTORIUM_VERSION\"`",
+    ),
+    msg=found[0].fix,
+  )
+  assert_true(
+    found[0].fix.contains("goes into `wait` after it"),
+    msg=found[0].fix,
+  )
+  // A tool whose own script's `cut` is the host's part, with a wait, is
+  // split already.
+  files["factorium.toml"] = files["factorium.toml"].replace(
+    old="--cut $FACTORIUM_VERSION\"]\n",
+    new="--cut $FACTORIUM_VERSION\"]\nwait = \"packaging/release.sh wait $FACTORIUM_VERSION\"\n",
+  )
+  assert_eq(drift(files), [])
+}
+
+///|
 test "no doctor command names the tool's commands as its fix's files" {
   let files = fresh()
   for path in ["cmd/main/main.mbt", "core/request.mbt"] {
