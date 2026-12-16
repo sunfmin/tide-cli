@@ -504,6 +504,19 @@ fn post(path : String, length : Int32) -> String {
 }
 
 ///|
+async test "a request refused with its body left unread is its connection's last" {
+  with_server(url => {
+    let address = @socket.Addr::parse(url.strip_prefix("http://").unwrap())
+    let conn = @socket.Tcp::connect(address)
+    defer conn.close()
+    let big = "x".repeat((max_file + @serve.ROOM).to_int() + 1)
+    exchange(conn, post("/echo", big.length()) + big) |> ignore
+    let next = exchange(conn, "GET /readyz HTTP/1.1\r\nHost: x\r\n\r\n")
+    assert_false(next.contains("HTTP/1.1"), msg=next)
+  })
+}
+
+///|
 async test "cancelled, serve answers readyz not_ready on a connection open and the request in flight, takes no new connection, then ends" {
   @async.with_task_group(group => {
     let url = Ref("")
@@ -571,6 +584,9 @@ async test "cancelled, serve answers readyz not_ready on a connection open and t
       assert_true(ready.contains("\"code\":\"not_ready\""), msg=ready)
     }
     not_ready(idle)
+    // A request read in the drain is its connection's last.
+    let last = exchange(idle, "GET /readyz HTTP/1.1\r\nHost: x\r\n\r\n")
+    assert_false(last.contains("HTTP/1.1"), msg=last)
     // Read before the drain and answered in it, a request leaves its
     // connection open.
     gate.release()
