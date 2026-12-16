@@ -10,8 +10,33 @@
 // 652s).
 
 ///|
-/// The gate of the tool at `dir`, run whole: green, or its output; not run
-/// on a host without the fits it runs (`fits_here`).
+/// What the tests that failed in the gate of the tool at `dir` said, its
+/// assertions among it: from what slimfit keeps of `moon test`, whose
+/// own answer only names them. Empty when none failed.
+async fn failures(dir : String) -> String {
+  let log = "\{dir}/.slimfit/out/moonbit/moon-test.txt"
+  guard @fs.exists(log) else { return "" }
+  let said = []
+  let mut failed = false
+  for line in @fs.read_text(log).split("\n") {
+    // A failure is a line naming its test, then the rest of its message, up
+    // to the next test's line or the count.
+    if line.has_prefix("[") && line.contains("] test ") {
+      failed = line.contains(" failed: ")
+    } else if line.has_prefix("Total tests: ") {
+      failed = false
+    }
+    if failed {
+      said.push(line.to_owned())
+    }
+  }
+  said.join("\n")
+}
+
+///|
+/// The gate of the tool at `dir`, run whole: green, or its output and what
+/// its failing tests said; not run on a host without the fits it runs
+/// (`fits_here`).
 async fn tool_gate(dir : String) -> Unit {
   if !fits_here() {
     println("not run: the gate of \{dir}, this host has no fits")
@@ -28,7 +53,7 @@ async fn tool_gate(dir : String) -> Unit {
   assert_eq(
     gate.exit_code,
     0,
-    msg="\{gate.stdout_text()}\n\{gate.stderr_text()}",
+    msg="\{gate.stdout_text()}\n\{gate.stderr_text()}\n\{failures(dir)}",
   )
   // Its time: the tool's gate from an empty _build.
   println(
