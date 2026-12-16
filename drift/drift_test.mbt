@@ -1175,3 +1175,17 @@ test "doctor and upgrade read the same files of the skeleton when moon.mod names
   assert_eq(of_rule(Edited), plan.left.map(l => l.path))
   assert_eq(of_rule(Edited), ["core/core.mbt"])
 }
+
+///|
+test "the release: a wait in a table after [cut] does not split the cut" {
+  let files = fresh()
+  let split = "steps = [\"packaging/release.sh prepare $FACTORIUM_VERSION\"]\nwait = \"packaging/release.sh wait $FACTORIUM_VERSION\"\n"
+  files["factorium.toml"] = files["factorium.toml"].replace(
+      old=split,
+      new="steps = [\"packaging/release.sh cut $FACTORIUM_VERSION\"]\n",
+    ) +
+    "\n[later]\nwait = \"packaging/release.sh wait $FACTORIUM_VERSION\"\n"
+  let found = drift(files)
+  assert_eq(codes(found), ["release"])
+  assert_eq(found[0].files, ["factorium.toml"])
+}
