@@ -172,7 +172,8 @@ async test "a new tool given postgres has its gate green; each test on a cluster
   @scratch.with_dir("new", async fn(root) {
     let dir = made(root, capabilities=["postgres"])
     // The runtime's tests and the binary's each start a cluster of their own:
-    // none is left once its process ends.
+    // none is left once its process ends, which x's gate checks in the
+    // directory it gives them, and this in what holds that.
     // Where `x` makes its own: beside tide-cli's, whose directory holds
     // root; on Windows the temp directory both are in, named with `\`.
     let slash = root.rev_find("/").unwrap_or(-1)

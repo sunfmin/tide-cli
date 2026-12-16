@@ -21,7 +21,9 @@ pub async fn[T] with_dir(name : StringView, body : async (String) -> T) -> T {
 /// `remove`. A block's own is `with_dir`'s.
 ///
 /// `<base>` is `${XDG_CACHE_HOME:-~/.cache}/<prefix>scratch`, which holds
-/// nothing else. Not `/tmp`, where `@fs.tmpdir` makes them on macOS and
+/// nothing else; under a gate `$TIDE_CLI_SCRATCH`, the directory it made
+/// there for its own tests (`scripts/scratch-left.sh run`), so it counts
+/// what they leave and no other run's. Not `/tmp`, where `@fs.tmpdir` makes them on macOS and
 /// Linux: every program shares it, and a run ended by SIGKILL leaves its
 /// own. Nor `$TMPDIR`: macOS's `dsymutil` reads each directory above what it
 /// links whole, 1.5 to 3.7 s a link with 850,000 entries there. On Windows
@@ -34,7 +36,7 @@ pub async fn dir(name : StringView) -> String {
   }
   let script =
     #|PATH=/usr/bin:/bin
-    #|base=${XDG_CACHE_HOME:-${HOME:?}/.cache}/$1scratch
+    #|base=${TIDE_CLI_SCRATCH:-${XDG_CACHE_HOME:-${HOME:?}/.cache}/$1scratch}
     #|mkdir -p "$base" && exec mktemp -d "$base/$1$2.$PPID.XXXXXXXX"
   // Cancelled between the making and the answer, it would be nobody's.
   let ran = @async.protect_from_cancel(() => {
