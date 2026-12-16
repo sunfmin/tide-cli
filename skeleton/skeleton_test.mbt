@@ -908,3 +908,80 @@ test "new lists truefit model's record as regenerated" {
     msg=factorium,
   )
 }
+
+///|
+/// Given a tool made at skeleton 32, whose slimfit.toml runs its moonbit suite on the first moon on PATH
+/// When it is upgraded
+/// Then its slimfit.toml sources scripts/moon-path before each of the suite's commands, as a new tool's does, and a second upgrade writes nothing more
+test "upgrade gives a skeleton-32 tool's slimfit.toml the setup that sources scripts/moon-path" {
+  let files = plans()
+  let fresh = files["slimfit.toml"]
+  assert_true(fresh.contains("\nsetup = \". scripts/moon-path\"\n"), msg=fresh)
+  // As the skeleton-32 template wrote it.
+  let old =
+    #|# The tests slimfit runs in place of moon's (`slimfit help factorium`), by
+    #|# its MoonBit preset; `slimfit init` measures them into .slimfit/baseline.json.
+    #|[[suite]]
+    #|name = "moonbit"
+    #|preset = "moonbit"
+    #|root = "."
+    #|
+    #|[check]
+    #|# The mutants of everything since the base run at promotion, picked by a
+    #|# second agent, none at a landing (`slimfit help factorium`).
+    #|mutants_target = "origin/main"
+    #|
+  files["slimfit.toml"] = old
+  files[@skeleton.record_path] = "name = \"plans\"\nskeleton = 32\n"
+  guard @skeleton.upgrade(files, dir="plans") is Ok(plan) else {
+    fail("refused")
+  }
+  assert_eq(plan.written.map(w => w.path), [
+    "slimfit.toml", @skeleton.record_path,
+  ])
+  assert_eq(written(plan, "slimfit.toml"), fresh)
+  guard @skeleton.upgrade(applied(files, plan), dir="plans") is Ok(again) else {
+    fail("refused")
+  }
+  assert_eq(again.written, [])
+}
+
+///|
+test "upgrade leaves a moonbit suite's own setup and a suite of another language, and gives the setup to a moonbit suite first in the file" {
+  let files = plans()
+  let own =
+    #|[[suite]]
+    #|name = "moonbit"
+    #|preset = "moonbit"
+    #|setup = ". tools/env"
+    #|
+    #|[[suite]]
+    #|name = "web"
+    #|preset = "typescript"
+    #|root = "web"
+    #|
+  files["slimfit.toml"] = own
+  guard @skeleton.upgrade(files, dir="plans") is Ok(plan) else {
+    fail("refused")
+  }
+  assert_eq(plan.written, [])
+  // Without its own, the MoonBit suite first in the file takes the setup
+  // after its last line, the other suite left.
+  files["slimfit.toml"] = own.replace(old="setup = \". tools/env\"\n", new="")
+  guard @skeleton.upgrade(files, dir="plans") is Ok(plan) else {
+    fail("refused")
+  }
+  let text = written(plan, "slimfit.toml")
+  assert_true(
+    text.has_prefix(
+      "[[suite]]\nname = \"moonbit\"\npreset = \"moonbit\"\n# Each command",
+    ),
+    msg=text,
+  )
+  assert_true(
+    text.has_suffix(
+      "setup = \". scripts/moon-path\"\n\n[[suite]]\nname = \"web\"\npreset = \"typescript\"\nroot = \"web\"\n",
+    ),
+    msg=text,
+  )
+}
