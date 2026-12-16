@@ -252,7 +252,9 @@ priv struct Respond {
 
 ///|
 /// Answers each request on `conn` in turn, until the caller closes it, a
-/// body is left unread, or the server drains.
+/// body is left unread, or a request read while the server drains is
+/// answered. One read before the drain is not its last, however late it is
+/// answered or its line written: the connection still answers `/readyz`.
 async fn connection(
   conn : @http.ServerConnection,
   state : State,
@@ -261,6 +263,7 @@ async fn connection(
   for ;; {
     let request = conn.read_request() catch { _ => return }
     state.live += 1
+    let draining = state.draining
     let started = @async.now()
     let id = match request.headers.get("X-Request-Id") {
       Some(id) if good_id(id) => id
@@ -274,7 +277,7 @@ async fn connection(
       respond.streams.contains(request.path) {
       (stream(conn, id, asked(request), streamed, respond.refused), true, false)
     } else {
-      let (status, body, whole) = respond.to(conn, request, state.draining) catch {
+      let (status, body, whole) = respond.to(conn, request, draining) catch {
         error => {
           let (status, body) = (respond.refused)(BadRequest("\{error}"))
           (status, body, false)
@@ -295,7 +298,7 @@ async fn connection(
     }
     // Once its line is written: the drain cuts what is not live.
     state.live -= 1
-    if !sent || !whole || state.draining {
+    if !sent || !whole || draining {
       return
     }
   }
