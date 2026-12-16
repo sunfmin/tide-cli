@@ -1,0 +1,22 @@
+{
+  "tree": "7a8581b39142e78d8966d1846ed4236619ea0dce+9a2521477a9dd803",
+  "picker": "codex:01a27d2e-7431-73e3-a806-c25f554baa38:default",
+  "author": "claude-code:eae9b4be-0437-5ecf-a60a-e700362b4702:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "serve/serve.mbt:301:24: replace || with && in connection [m-54cbab1d064a7c59]",
+        "why": "The drain test checks the 503 response but never verifies that a fully handled request read during drain is the connection’s last.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "serve/serve.mbt:301:14: replace || with && in connection [m-4779ef102a9321c5]",
+        "why": "A failed response write after the full request was read could send the connection back to read another request, a path the drain test does not exercise.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 4
+}
