@@ -1,0 +1,17 @@
+{
+  "tip": "7a8581b39142e78d8966d1846ed4236619ea0dce",
+  "from": "83e0f7e3c4149a864e9152f0a868c6dbef55da0c",
+  "pool": 2,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "serve/serve.mbt:301:8: replace !sent || !whole || draining with true in connection [m-75525172dd084bbe]",
+        "outcome": "killed"
+      },
+      {
+        "name": "serve/serve.mbt:301:8: replace !sent || !whole || draining with false in connection [m-ee417852de400c2b]",
+        "outcome": "killed"
+      }
+    ]
+  }
+}
