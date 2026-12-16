@@ -149,27 +149,19 @@ async test "a new tool's gate and idle line remove each scratch directory whose 
   guard @scripts.Bench::new() is Some(bench) else { return }
   defer @async.protect_from_cancel(() => bench.remove())
   let dir = fresh(bench.root)
-  // A prefix of this run's own, none another's begins: a gate beside this
-  // one, sweeping `plans-*`, removes nothing of it.
-  let prefix = "sweep-\{bench.root.split(".").last().unwrap_or("")}-"
-  own(dir, "scratch/scratch.mbt", text => {
-    text.replace(old="\"plans-\"", new="\"\{prefix}\"")
-  })
+  let named = "\{bench.root}/tmp/plans-"
   recorded(bench, dir, "sh gate.sh") |> ignore
   let ended = bench.run("echo $$", cwd=dir).out.trim().to_owned()
   let running = bench.run("echo $PPID", cwd=dir).out.trim().to_owned()
-  let left = "/tmp/\{prefix}left.\{ended}.a1"
-  let live = "/tmp/\{prefix}live.\{running}.b2"
-  defer @async.protect_from_cancel(() => {
-    bench.run("rm -rf /tmp/\{prefix}*", cwd=dir) |> ignore
-  })
+  let left = "\{named}left.\{ended}.a1"
+  let live = "\{named}live.\{running}.b2"
   @fs.mkdir(live)
   for script in ["sh gate.sh", idle_tasks(dir)] {
     for
       ending in [
         (0, ""),
-        (1, "mkdir /tmp/\{prefix}killed.$$.c3; exit 1"),
-        (143, "mkdir /tmp/\{prefix}killed.$$.c3; kill -TERM $PPID"),
+        (1, "mkdir \{named}killed.$$.c3; exit 1"),
+        (143, "mkdir \{named}killed.$$.c3; kill -TERM $PPID"),
       ] {
       let (code, tests) = ending
       // slimfit's tests, killed: their directory is left.
@@ -180,7 +172,7 @@ async test "a new tool's gate and idle line remove each scratch directory whose 
       @fs.mkdir(left)
       let ran = bench.run(script, cwd=dir)
       assert_eq(ran.code, code, msg="\{script}\n\{ran.err}")
-      let held = bench.run("ls -d /tmp/\{prefix}*", cwd=dir).out
+      let held = bench.run("ls -d \{named}*", cwd=dir).out
       assert_eq(held, "\{live}\n", msg="\{script}, exit \{code}\n\{ran.err}")
     }
   }
