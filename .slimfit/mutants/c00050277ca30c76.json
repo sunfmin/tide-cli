@@ -1,0 +1,7 @@
+{
+  "tree": "74fb22dad95d73c13d35105debffc83c24b0215b+d1fba762150c532c",
+  "picker": "codex:01a280c6-11b9-7a50-a535-88a36474ba4c:default",
+  "author": "claude-code:4fe09a83-80ac-5fb0-9c0a-691f1dc46f18:opus",
+  "none": "The tests assert the exact migrated seed, preservation of custom setup and TypeScript suites, and an empty second upgrade, covering every buildable mutation in the listing.",
+  "added_lines": 38
+}
