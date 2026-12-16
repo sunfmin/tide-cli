@@ -428,8 +428,14 @@ source = "docs/adr/0027-a-test-s-scratch-directory-is-the-scratch-package-s-and-
 check = ["test a scratch directory is new and empty, named by the prefix, and gone after", "test a test that fails still removes its scratch directory", "test a directory made apart is the prefix's, and remove takes it with what it holds"]
 
 [[promise]]
+name = "a-gate-counts-only-the-scratch-directories-its-own-tests-left"
+says = "After `slimfit check` it fails naming each entry in that directory whose maker (the pid in its name) has ended: what its own tests left, not what a run killed beside it did."
+source = "docs/adr/0027-a-test-s-scratch-directory-is-the-scratch-package-s-and-the-gate-fails-on-one-left.md:7"
+check = ["test scratch-left.sh check fails naming each directory left in the gate's own whose maker ended, and none another run left", "test a new tool's gate fails naming a scratch directory its tests left, and passes when they leave none, whatever a run killed beside it left"]
+
+[[promise]]
 name = "a-killed-run-s-scratch-directories-are-swept"
-says = "So the gate, tide-cli's and a tool's, sweeps each whose maker has ended before its list and as it ends, green, red or by a signal, and `[idle] tasks` as it ends, since `slimfit next --sample` runs mutants."
+says = "So the gate, tide-cli's and a tool's, sweeps each whose maker has ended before its tests and as it ends, green, red or by a signal, and `[idle] tasks` as it ends, since `slimfit next --sample` runs mutants."
 source = "docs/adr/0027-a-test-s-scratch-directory-is-the-scratch-package-s-and-the-gate-fails-on-one-left.md:9"
 check = ["test scratch-left.sh sweep removes each directory whose maker ended, and leaves a running one's and one whose name states none", "test a new tool's gate and idle line remove each scratch directory whose maker ended, green, red or ended by SIGTERM, and no other"]
 
@@ -443,7 +449,7 @@ check = ["test scratch-left.sh sweep takes every directory out of where they are
 name = "a-scratch-directory-is-made-in-the-tool-s-own-directory"
 says = "No sweep as a run ends can be relied on, so `dir` makes them in a directory of the tool's own that holds nothing else, `${XDG_CACHE_HOME:-~/.cache}/<prefix>scratch`"
 source = "docs/adr/0027-a-test-s-scratch-directory-is-the-scratch-package-s-and-the-gate-fails-on-one-left.md:13"
-check = ["test a scratch directory is in the tool's own cache directory, where scratch-left.sh lists it"]
+check = ["test a scratch directory is in the tool's own cache directory, in its gate's own there under a gate, where scratch-left.sh lists it"]
 
 [[promise]]
 name = "a-sweep-removes-only-a-name-that-states-its-maker"
@@ -452,7 +458,7 @@ source = "docs/adr/0027-a-test-s-scratch-directory-is-the-scratch-package-s-and-
 check = ["test scratch-left.sh sweep removes each directory whose maker ended, and leaves a running one's and one whose name states none"]
 
 [[promise]]
-name = "the-gate-fails-naming-a-scratch-directory-the-tests-left"
+name = "every-tool-carries-the-scratch-package-and-its-script"
 says = "tide-cli's tests, the capabilities' runtimes copied into tools, and the skeleton's tests all make theirs through it; the package and the script are skeleton files, so `upgrade` brings both to a tool, and a tool that added only this step to its gate (tide-xcode) can take the skeleton's `gate.sh` back."
 source = "docs/adr/0027-a-test-s-scratch-directory-is-the-scratch-package-s-and-the-gate-fails-on-one-left.md:19"
-check = ["test scratch-left.sh fails naming each directory left since the list whose maker ended, and no other", "test a new tool's gate fails naming a scratch directory its tests left, and passes when they leave none", "test a new tool carries tide-cli's scratch package, its prefix the tool's name"]
+check = ["test a new tool carries tide-cli's scratch package, its prefix the tool's name"]

@@ -16,24 +16,26 @@ moon check --deny-warn --target native
 # measures them (`tide-cli help gate`).
 moon prove
 # Every scratch directory a test makes is gone after: one the tests leave
-# (its maker ended) fails here, named (scripts/scratch-left.sh).
+# (its maker ended) fails here, named (scripts/scratch-left.sh). They make
+# them in a directory of this gate's own, so what a run beside it leaves,
+# killed, is not counted.
 # Those an earlier run left, ended by its limit before its tests' defers
 # ran (3 of slow.sh's on 2026-12-15), are removed first, and this run's
 # as it ends, however it ends.
 scripts/scratch-left.sh sweep
-scratch_before=$(mktemp)
-trap 'rm -f "$scratch_before"; scripts/scratch-left.sh sweep' EXIT
+TIDE_CLI_SCRATCH=$(scripts/scratch-left.sh run)
+export TIDE_CLI_SCRATCH
+trap 'scripts/scratch-left.sh sweep "$TIDE_CLI_SCRATCH"' EXIT
 trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
-scripts/scratch-left.sh list >"$scratch_before"
 # The tests, run by slimfit, which holds them to .slimfit/baseline.json
 # (`slimfit help factorium`). Bounded: moon bounds no test, and a run that
 # takes 15-140 s at the host's usual load (its build included) is ended at
 # 300 s, red, naming the tests still running and what they wait on, never
 # left silent until the landing's limit (scripts/bound.sh).
 scripts/bound.sh 300 slimfit check
-scripts/scratch-left.sh check "$scratch_before"
+scripts/scratch-left.sh check
 # What the cut releases, built into a temporary directory (ADR 0006). First,
 # as it renews a stale version stamp: the build after it then reuses
 # cmd/main's, one release build per gate.

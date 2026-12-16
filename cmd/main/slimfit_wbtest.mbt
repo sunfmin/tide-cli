@@ -158,12 +158,14 @@ async test "a new tool's gate and idle line remove each scratch directory whose 
   let left = "\{named}left.\{ended}.a1"
   let live = "\{named}live.\{running}.b2"
   @fs.mkdir(live)
+  // Where the tests of the run make theirs, as scratch.mbt does.
+  let killed = "mkdir \"${TIDE_CLI_SCRATCH:-\{base}}/plans-killed.$$.c3\""
   for script in ["sh gate.sh", idle_tasks(dir)] {
     for
       ending in [
         (0, ""),
-        (1, "mkdir \{named}killed.$$.c3; exit 1"),
-        (143, "mkdir \{named}killed.$$.c3; kill -TERM $PPID"),
+        (1, "\{killed}; exit 1"),
+        (143, "\{killed}; kill -TERM $PPID"),
       ] {
       let (code, tests) = ending
       // slimfit's tests, killed: their directory is left.

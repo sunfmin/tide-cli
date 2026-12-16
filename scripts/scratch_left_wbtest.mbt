@@ -37,39 +37,62 @@ fn unstated(base : String, prefix : String) -> Array[String] {
 }
 
 ///|
-async test "scratch-left.sh fails naming each directory left since the list whose maker ended, and no other" {
+/// The directory `scratch-left.sh run` makes for a gate's own tests in the
+/// bench's `tree`, the gate this process: as the gate holds it in its
+/// environment.
+async fn gate_run(b : Bench, tree : String) -> Map[String, String] {
+  let ran = b.run("exec scripts/scratch-left.sh run", cwd=tree)
+  assert_eq(ran.code, 0, msg=ran.err)
+  { "TIDE_CLI_SCRATCH": ran.out.trim().to_owned() }
+}
+
+///|
+async test "scratch-left.sh check fails naming each directory left in the gate's own whose maker ended, and none another run left" {
   guard Bench::new() is Some(b) else { return }
   defer @async.protect_from_cancel(() => b.remove())
   let prefix = "left-"
   let tree = scratch_tree(b, prefix)
   let base = scratch_base(b, prefix)
-  let before = b.run("scripts/scratch-left.sh list", cwd=tree)
-  assert_eq((before.code, before.out), (0, ""), msg=before.err)
-  @fs.write_text("\{b.root}/before", before.out)
+  let env = gate_run(b, tree)
+  let own = env["TIDE_CLI_SCRATCH"]
+  assert_true(own.has_prefix("\{base}/\{prefix}gate."), msg=own)
   // A maker that ended, and this test's own process, which runs.
   let ended = b.run("echo $$", cwd=tree).out.trim().to_owned()
   let running = b.run("echo $PPID", cwd=tree).out.trim().to_owned()
-  let left = "\{base}/\{prefix}left.\{ended}.a1"
-  let live = "\{base}/\{prefix}live.\{running}.b2"
-  let unstated = unstated(base, prefix)
-  for dir in [left, live, ..unstated] {
+  // A run beside the gate, killed while the gate's tests run.
+  let beside = "\{base}/\{prefix}beside.\{ended}.a1"
+  let live = "\{own}/\{prefix}live.\{running}.b2"
+  let unstated = unstated(own, prefix)
+  for dir in [beside, live, ..unstated] {
     @fs.mkdir(dir)
   }
-  let checked = b.run(
-    "scripts/scratch-left.sh check \{b.root}/before",
-    cwd=tree,
-  )
+  let checked = b.run("scripts/scratch-left.sh check", cwd=tree, env~)
+  assert_eq((checked.code, checked.err), (0, ""))
+  let left = "\{own}/\{prefix}left.\{ended}.c3"
+  @fs.mkdir(left)
+  // Another gate's sweep leaves this one's directory, and what it holds,
+  // and takes what the killed run left.
+  let swept = b.run("scripts/scratch-left.sh sweep", cwd=tree)
+  assert_eq(swept.code, 0, msg=swept.err)
+  assert_true(!@fs.exists(beside))
+  let checked = b.run("scripts/scratch-left.sh check", cwd=tree, env~)
   assert_eq(checked.code, 1, msg=checked.err)
   assert_true(checked.err.contains("@scratch.with_dir"), msg=checked.err)
-  assert_true(checked.err.contains("\n\{left}\n"), msg=checked.err)
-  for dir in [live, ..unstated] {
-    assert_true(!checked.err.contains(dir), msg=checked.err)
-  }
-  // Each listed before is another's, and not counted.
-  let listed = b.run("scripts/scratch-left.sh list", cwd=tree)
-  @fs.write_text("\{b.root}/before", listed.out, create_mode=CreateOrTruncate)
-  let again = b.run("scripts/scratch-left.sh check \{b.root}/before", cwd=tree)
-  assert_eq(again.code, 0, msg=again.err)
+  assert_true(checked.err.has_suffix(":\n\{left}\n"), msg=checked.err)
+  // The gate's own sweep, as it ends, takes its directory whole.
+  let swept = b.run("scripts/scratch-left.sh sweep \{own}", cwd=tree)
+  assert_eq(swept.code, 0, msg=swept.err)
+  assert_true(!@fs.exists(own))
+}
+
+///|
+async test "scratch-left.sh check refuses a gate that gave its tests no directory of their own" {
+  guard Bench::new() is Some(b) else { return }
+  defer @async.protect_from_cancel(() => b.remove())
+  let tree = scratch_tree(b, "left-")
+  let ran = b.run("scripts/scratch-left.sh check", cwd=tree)
+  assert_eq(ran.code, 2)
+  assert_true(ran.err.contains("scratch-left.sh run"), msg=ran.err)
 }
 
 ///|
@@ -146,13 +169,12 @@ async test "scratch-left.sh does not count a directory its maker removed before 
   defer @async.protect_from_cancel(() => b.remove())
   let prefix = "left-"
   let tree = scratch_tree(b, prefix)
-  let base = scratch_base(b, prefix)
-  @fs.write_text("\{b.root}/before", "")
-  // Another gate's test, running when the list is taken.
+  let env = gate_run(b, tree)
+  // A test still running when the list is taken.
   let maker = b.run("sleep 60 >/dev/null 2>&1 & echo $!", cwd=tree).out
     .trim()
     .to_owned()
-  let dir = "\{base}/\{prefix}race.\{maker}.c3"
+  let dir = "\{env["TIDE_CLI_SCRATCH"]}/\{prefix}race.\{maker}.c3"
   defer @async.protect_from_cancel(() => {
     b.run("kill \{maker} 2>/dev/null", cwd=tree) |> ignore
   })
@@ -169,9 +191,6 @@ async test "scratch-left.sh does not count a directory its maker removed before 
       $|
     ),
   )
-  let checked = b.run(
-    "scripts/scratch-left.sh check \{b.root}/before",
-    cwd=tree,
-  )
+  let checked = b.run("scripts/scratch-left.sh check", cwd=tree, env~)
   assert_eq(checked.code, 0, msg=checked.err)
 }
