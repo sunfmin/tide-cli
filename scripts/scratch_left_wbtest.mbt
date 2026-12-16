@@ -18,12 +18,21 @@ async fn scratch_tree(b : Bench, prefix : String) -> String {
 }
 
 ///|
-/// Directories in the bench's `$TMPDIR` that start with `prefix` as a
+/// Where the bench's tool whose prefix is `prefix` makes its scratch
+/// directories, made.
+async fn scratch_base(b : Bench, prefix : String) -> String {
+  let base = "\{b.root}/home/.cache/\{prefix}scratch"
+  @fs.mkdir(base, recursive=true)
+  base
+}
+
+///|
+/// Directories in `base` that start with `prefix` as a
 /// scratch directory does, but whose names state no maker: whose they are,
 /// and whether they still run, nothing says.
-fn unstated(b : Bench, prefix : String) -> Array[String] {
+fn unstated(base : String, prefix : String) -> Array[String] {
   ["unnamed", "state-Ab12Cd", "state.1a.b2", "state.a1"].map(name => {
-    "\{b.root}/tmp/\{prefix}\{name}"
+    "\{base}/\{prefix}\{name}"
   })
 }
 
@@ -33,15 +42,16 @@ async test "scratch-left.sh fails naming each directory left since the list whos
   defer @async.protect_from_cancel(() => b.remove())
   let prefix = "left-"
   let tree = scratch_tree(b, prefix)
+  let base = scratch_base(b, prefix)
   let before = b.run("scripts/scratch-left.sh list", cwd=tree)
   assert_eq((before.code, before.out), (0, ""), msg=before.err)
   @fs.write_text("\{b.root}/before", before.out)
   // A maker that ended, and this test's own process, which runs.
   let ended = b.run("echo $$", cwd=tree).out.trim().to_owned()
   let running = b.run("echo $PPID", cwd=tree).out.trim().to_owned()
-  let left = "\{b.root}/tmp/\{prefix}left.\{ended}.a1"
-  let live = "\{b.root}/tmp/\{prefix}live.\{running}.b2"
-  let unstated = unstated(b, prefix)
+  let left = "\{base}/\{prefix}left.\{ended}.a1"
+  let live = "\{base}/\{prefix}live.\{running}.b2"
+  let unstated = unstated(base, prefix)
   for dir in [left, live, ..unstated] {
     @fs.mkdir(dir)
   }
@@ -78,11 +88,12 @@ async test "scratch-left.sh sweep removes each directory whose maker ended, and 
   defer @async.protect_from_cancel(() => b.remove())
   let prefix = "sweep-"
   let tree = scratch_tree(b, prefix)
+  let base = scratch_base(b, prefix)
   let ended = b.run("echo $$", cwd=tree).out.trim().to_owned()
   let running = b.run("echo $PPID", cwd=tree).out.trim().to_owned()
-  let left = "\{b.root}/tmp/\{prefix}left.\{ended}.a1"
-  let live = "\{b.root}/tmp/\{prefix}live.\{running}.b2"
-  let unstated = unstated(b, prefix)
+  let left = "\{base}/\{prefix}left.\{ended}.a1"
+  let live = "\{base}/\{prefix}live.\{running}.b2"
+  let unstated = unstated(base, prefix)
   for dir in [left, live, ..unstated] {
     @fs.mkdir(dir)
   }
@@ -99,15 +110,16 @@ async test "scratch-left.sh sweep removes each directory whose maker ended, and 
 }
 
 ///|
-async test "scratch-left.sh sweep takes every directory out of $TMPDIR before it removes any, and the next sweep removes what one cut short left" {
+async test "scratch-left.sh sweep takes every directory out of where they are made before it removes any, and the next sweep removes what one cut short left" {
   guard Bench::new() is Some(b) else { return }
   defer @async.protect_from_cancel(() => b.remove())
   let prefix = "aside-"
   let tree = scratch_tree(b, prefix)
+  let base = scratch_base(b, prefix)
   let ended = b.run("echo $$", cwd=tree).out.trim().to_owned()
   let dirs = [
-    "\{b.root}/tmp/\{prefix}a.\{ended}.a1",
-    "\{b.root}/tmp/\{prefix}b.\{ended}.b2",
+    "\{base}/\{prefix}a.\{ended}.a1",
+    "\{base}/\{prefix}b.\{ended}.b2",
   ]
   for dir in dirs {
     @fs.mkdir(dir)
@@ -118,7 +130,7 @@ async test "scratch-left.sh sweep takes every directory out of $TMPDIR before it
   let cut = b.run("scripts/scratch-left.sh sweep", cwd=tree)
   assert_true(cut.code != 0, msg=cut.err)
   for dir in dirs {
-    assert_true(!@fs.exists(dir), msg="\{dir} is still in $TMPDIR\n\{cut.err}")
+    assert_true(!@fs.exists(dir), msg="\{dir} is still there\n\{cut.err}")
   }
   let aside = "\{tree}/_build/scratch-left"
   assert_true(@fs.exists(aside))
@@ -134,12 +146,13 @@ async test "scratch-left.sh does not count a directory its maker removed before 
   defer @async.protect_from_cancel(() => b.remove())
   let prefix = "left-"
   let tree = scratch_tree(b, prefix)
+  let base = scratch_base(b, prefix)
   @fs.write_text("\{b.root}/before", "")
   // Another gate's test, running when the list is taken.
   let maker = b.run("sleep 60 >/dev/null 2>&1 & echo $!", cwd=tree).out
     .trim()
     .to_owned()
-  let dir = "\{b.root}/tmp/\{prefix}race.\{maker}.c3"
+  let dir = "\{base}/\{prefix}race.\{maker}.c3"
   defer @async.protect_from_cancel(() => {
     b.run("kill \{maker} 2>/dev/null", cwd=tree) |> ignore
   })

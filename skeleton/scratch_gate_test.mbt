@@ -54,20 +54,20 @@ async test "a new tool's gate fails naming a scratch directory its tests left, a
   }
   with_tool_tree(async fn(dir) {
     @fs.mkdir("\{dir}/bin")
-    @fs.mkdir("\{dir}/tmp")
+    @fs.mkdir("\{dir}/cache/demo-scratch", recursive=true)
     // A stand-in slimfit, its tests run: with LEAK set, one leaves its
     // directory, named as the tool's scratch package names one.
     write(
       dir,
       "bin/slimfit",
-      "#!/bin/sh\n[ -z \"$LEAK\" ] || mkdir \"$TMPDIR/demo-$LEAK.$$.x\"\n",
+      "#!/bin/sh\n[ -z \"$LEAK\" ] || mkdir \"$XDG_CACHE_HOME/demo-scratch/demo-$LEAK.$$.x\"\n",
       executable=true,
     )
-    let script = "set -eu\nexport TMPDIR=\"\{dir}/tmp\"\nPATH=\"$PWD/bin:/usr/bin:/bin\"\n\{scratch_block()}"
+    let script = "set -eu\nexport XDG_CACHE_HOME=\"\{dir}/cache\"\nPATH=\"$PWD/bin:/usr/bin:/bin\"\n\{scratch_block()}"
     let (code, _, err) = sh(dir, "export LEAK=\n\{script}")
     assert_eq((code, err), (0, ""))
     let (code, _, err) = sh(dir, "export LEAK=leak\n\{script}")
     assert_eq(code, 1, msg=err)
-    assert_true(err.contains("\n\{dir}/tmp/demo-leak."), msg=err)
+    assert_true(err.contains("\n\{dir}/cache/demo-scratch/demo-leak."), msg=err)
   })
 }

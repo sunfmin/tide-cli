@@ -5,7 +5,7 @@
 # whole), and `truefit model`.
 set -eu
 cd "$(dirname "$0")"
-# The scratch directories in $TMPDIR whose maker ended are removed as this
+# The scratch directories whose maker ended are removed as this
 # starts and as it ends, however it ends: a run its limit ends by a signal
 # runs none of its tests' defers, and left theirs (3, on 2026-12-15).
 scripts/scratch-left.sh sweep

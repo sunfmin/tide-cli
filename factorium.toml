@@ -15,7 +15,7 @@ regenerated = [".slimfit/baseline.json", ".docfit/baseline.json", ".truefit/mode
 # while the host is idle.
 # The version lines come first: factorium reads the answers as one run of
 # JSON from the first `{` line. As the line ends, red or by its limit too,
-# its sweep removes the scratch directories in $TMPDIR its killed tests left
+# its sweep removes the scratch directories its killed tests left
 # (slimfit's mutants are such runs), naming them on stderr alone. The
 # daemon's PATH has no moon: slimfit's moonbit suite builds and tests with
 # the one scripts/moon-path names.

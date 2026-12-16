@@ -423,7 +423,7 @@ check = ["test a gate step printed, asked its version or commented out is not ru
 
 [[promise]]
 name = "a-scratch-directory-is-removed-however-its-block-ends"
-says = "So a package, `scratch`, is the one maker: `with_dir(name, body)` makes `$TMPDIR/<prefix><name>.<pid>.<random>` and removes it, git's read-only objects with it (`rm -rf`, as Windows needs), when `body` returns, raises or is cancelled; `dir` and `remove` serve what outlives a block, the scripts' bench."
+says = "So a package, `scratch`, is the one maker: `with_dir(name, body)` makes `~/.cache/<prefix>scratch/<prefix><name>.<pid>.<random>` and removes it, git's read-only objects with it (`rm -rf`, as Windows needs), when `body` returns, raises or is cancelled; `dir` and `remove` serve what outlives a block, the scripts' bench."
 source = "docs/adr/0027-a-test-s-scratch-directory-is-the-scratch-package-s-and-the-gate-fails-on-one-left.md:5"
 check = ["test a scratch directory is new and empty, named by the prefix, and gone after", "test a test that fails still removes its scratch directory", "test a directory made apart is the prefix's, and remove takes it with what it holds"]
 
@@ -434,25 +434,25 @@ source = "docs/adr/0027-a-test-s-scratch-directory-is-the-scratch-package-s-and-
 check = ["test scratch-left.sh sweep removes each directory whose maker ended, and leaves a running one's and one whose name states none", "test a new tool's gate and idle line remove each scratch directory whose maker ended, green, red or ended by SIGTERM, and no other"]
 
 [[promise]]
-name = "a-sweep-empties-tmpdir-before-it-removes-anything"
-says = "So the sweep first renames them all out of `$TMPDIR`, into the checkout's `_build/scratch-left`, and only then removes them; what one cut short leaves there, the next removes."
+name = "a-sweep-moves-all-aside-before-it-removes-anything"
+says = "So the sweep first renames them all out of where they are made, into the checkout's `_build/scratch-left`, and only then removes them; what one cut short leaves there, the next removes."
 source = "docs/adr/0027-a-test-s-scratch-directory-is-the-scratch-package-s-and-the-gate-fails-on-one-left.md:11"
-check = ["test scratch-left.sh sweep takes every directory out of $TMPDIR before it removes any, and the next sweep removes what one cut short left"]
+check = ["test scratch-left.sh sweep takes every directory out of where they are made before it removes any, and the next sweep removes what one cut short left"]
 
 [[promise]]
-name = "a-scratch-directory-is-made-in-tmpdir"
-says = "No sweep as a run ends can be relied on, so `dir` makes them in `$TMPDIR`, the user's own"
+name = "a-scratch-directory-is-made-in-the-tool-s-own-directory"
+says = "No sweep as a run ends can be relied on, so `dir` makes them in a directory of the tool's own that holds nothing else, `${XDG_CACHE_HOME:-~/.cache}/<prefix>scratch`"
 source = "docs/adr/0027-a-test-s-scratch-directory-is-the-scratch-package-s-and-the-gate-fails-on-one-left.md:13"
-check = ["test a scratch directory is in $TMPDIR, where scratch-left.sh lists it"]
+check = ["test a scratch directory is in the tool's own cache directory, where scratch-left.sh lists it"]
 
 [[promise]]
 name = "a-sweep-removes-only-a-name-that-states-its-maker"
 says = "so the script lists, and the sweep removes, only a name that states its maker's pid."
-source = "docs/adr/0027-a-test-s-scratch-directory-is-the-scratch-package-s-and-the-gate-fails-on-one-left.md:15"
+source = "docs/adr/0027-a-test-s-scratch-directory-is-the-scratch-package-s-and-the-gate-fails-on-one-left.md:17"
 check = ["test scratch-left.sh sweep removes each directory whose maker ended, and leaves a running one's and one whose name states none"]
 
 [[promise]]
 name = "the-gate-fails-naming-a-scratch-directory-the-tests-left"
 says = "tide-cli's tests, the capabilities' runtimes copied into tools, and the skeleton's tests all make theirs through it; the package and the script are skeleton files, so `upgrade` brings both to a tool, and a tool that added only this step to its gate (tide-xcode) can take the skeleton's `gate.sh` back."
-source = "docs/adr/0027-a-test-s-scratch-directory-is-the-scratch-package-s-and-the-gate-fails-on-one-left.md:17"
+source = "docs/adr/0027-a-test-s-scratch-directory-is-the-scratch-package-s-and-the-gate-fails-on-one-left.md:19"
 check = ["test scratch-left.sh fails naming each directory left since the list whose maker ended, and no other", "test a new tool's gate fails naming a scratch directory its tests left, and passes when they leave none", "test a new tool carries tide-cli's scratch package, its prefix the tool's name"]
