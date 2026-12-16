@@ -149,7 +149,9 @@ async test "a new tool's gate and idle line remove each scratch directory whose 
   guard @scripts.Bench::new() is Some(bench) else { return }
   defer @async.protect_from_cancel(() => bench.remove())
   let dir = fresh(bench.root)
-  let named = "\{bench.root}/tmp/plans-"
+  let base = "\{bench.root}/home/.cache/plans-scratch"
+  @fs.mkdir(base, recursive=true)
+  let named = "\{base}/plans-"
   recorded(bench, dir, "sh gate.sh") |> ignore
   let ended = bench.run("echo $$", cwd=dir).out.trim().to_owned()
   let running = bench.run("echo $PPID", cwd=dir).out.trim().to_owned()

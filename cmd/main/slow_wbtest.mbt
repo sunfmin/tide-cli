@@ -128,8 +128,9 @@ async test "a new tool given db and jobs has its gate green: a runner killed mid
 ///|
 /// The clusters' directories under the temp directory, each
 /// `x-pg.<pid>.<n>`, the scratch directory of a test of the tool `x`, by
-/// name.
+/// name; none where `base` is not made yet.
 async fn clusters(base : String) -> Array[String] {
+  guard @fs.exists(base) else { return [] }
   @fs.readdir(base, include_hidden=true).filter(name => name.has_prefix("x-pg."))
 }
 
@@ -147,13 +148,17 @@ async test "a new tool given postgres has its gate green; each test on a cluster
     let dir = made(root, capabilities=["postgres"])
     // The runtime's tests and the binary's each start a cluster of their own:
     // none is left once its process ends.
-    // The temp directory, root's own; Windows names it with `\`.
+    // Where `x` makes its own: beside tide-cli's, whose directory holds
+    // root; on Windows the temp directory both are in, named with `\`.
     let slash = root.rev_find("/").unwrap_or(-1)
     let backslash = root.rev_find("\\").unwrap_or(-1)
     let cut = if slash > backslash { slash } else { backslash }
-    let base = root[:cut + 1].to_owned()
+    let base = root[:cut + 1]
+      .to_owned()
+      .replace(old="/\{@scratch.prefix}scratch/", new="/x-scratch/")
     let before = clusters(base)
     tool_gate(dir)
+    assert_true(@fs.exists(base), msg="\{base}: x's tests made none there")
     for name in clusters(base) {
       let pid = name
         .split(".")

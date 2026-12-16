@@ -76,14 +76,17 @@ fn restore_path(path : String?) -> Unit {
 }
 
 ///|
-/// A run ended by SIGKILL removes nothing: what it leaves is out of the
-/// `/tmp` every program shares, and where the next gate's sweep looks.
-async test "a scratch directory is in $TMPDIR, where scratch-left.sh lists it" {
+/// A run ended by SIGKILL removes nothing: what it leaves is in a directory
+/// that holds nothing else, where the next gate's sweep looks.
+async test "a scratch directory is in the tool's own cache directory, where scratch-left.sh lists it" {
   if @env.get_env_var("OS") is Some("Windows_NT") {
     return
   }
-  let tmp = @env.get_env_var("TMPDIR").unwrap_or("/tmp")
-  let start = "\{tmp.trim_end(chars="/")}/\{@scratch.prefix}scratch-listed."
+  let cache = match @env.get_env_var("XDG_CACHE_HOME") {
+    Some(cache) if cache != "" => cache
+    _ => "\{@env.get_env_var("HOME").unwrap_or("")}/.cache"
+  }
+  let start = "\{cache}/\{@scratch.prefix}scratch/\{@scratch.prefix}scratch-listed."
   @scratch.with_dir("scratch-listed", async fn(dir) {
     assert_true(dir.has_prefix(start), msg=dir)
     let listed = @process.run(
