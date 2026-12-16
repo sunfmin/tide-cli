@@ -169,7 +169,7 @@ test "words says how a tool registers its glossary and decisions, and ties a dec
 }
 
 ///|
-test "the index and gate say whose an entry of /tmp is, and tests what kills a mutant in a copied package" {
+test "the index and gate say whose an entry of $TMPDIR is, and tests what kills a mutant in a copied package" {
   let manual = @rules.manual()
   assert_true(manual.index().contains("`tide-cli-new.…`"))
   for

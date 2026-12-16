@@ -74,3 +74,28 @@ fn restore_path(path : String?) -> Unit {
     None => @env.unset_env_var("PATH")
   }
 }
+
+///|
+/// A run ended by SIGKILL removes nothing: what it leaves is out of the
+/// `/tmp` every program shares, and where the next gate's sweep looks.
+async test "a scratch directory is in $TMPDIR, where scratch-left.sh lists it" {
+  if @env.get_env_var("OS") is Some("Windows_NT") {
+    return
+  }
+  let tmp = @env.get_env_var("TMPDIR").unwrap_or("/tmp")
+  let start = "\{tmp.trim_end(chars="/")}/\{@scratch.prefix}scratch-listed."
+  @scratch.with_dir("scratch-listed", async fn(dir) {
+    assert_true(dir.has_prefix(start), msg=dir)
+    let listed = @process.run(
+      "scripts/scratch-left.sh",
+      ["list"],
+      // The test above points this process's own elsewhere, maybe now.
+      extra_env={ "PATH": "/usr/bin:/bin" },
+      stdout=Collect,
+    ).stdout_text()
+    assert_true(
+      listed.split("\n").any(line => line == dir),
+      msg="\{dir} is not in:\n\{listed}",
+    )
+  })
+}

@@ -48,34 +48,26 @@ test "a new tool carries tide-cli's scratch package, its prefix the tool's name"
 
 ///|
 async test "a new tool's gate fails naming a scratch directory its tests left, and passes when they leave none" {
-  // The step is a shell script's on /tmp, which Windows' runs do not hold.
+  // The step is a shell script's, which Windows' runs do not hold.
   if @env.get_env_var("OS") is Some("Windows_NT") {
     return
   }
   with_tool_tree(async fn(dir) {
     @fs.mkdir("\{dir}/bin")
-    // A prefix of this run's own, none another's begins: a gate beside this
-    // one, sweeping `demo-*`, removes nothing of it.
-    let prefix = "leak-\{dir.split(".").last().unwrap_or("")}-"
-    let scratch = @fs.read_text("\{dir}/scratch/scratch.mbt")
-    write(
-      dir,
-      "scratch/scratch.mbt",
-      scratch.replace(old="\"demo-\"", new="\"\{prefix}\""),
-    )
+    @fs.mkdir("\{dir}/tmp")
     // A stand-in slimfit, its tests run: with LEAK set, one leaves its
     // directory, named as the tool's scratch package names one.
     write(
       dir,
       "bin/slimfit",
-      "#!/bin/sh\n[ -z \"$LEAK\" ] || mkdir \"/tmp/\{prefix}$LEAK.$$.x\"\n",
+      "#!/bin/sh\n[ -z \"$LEAK\" ] || mkdir \"$TMPDIR/demo-$LEAK.$$.x\"\n",
       executable=true,
     )
-    let script = "set -eu\nPATH=\"$PWD/bin:/usr/bin:/bin\"\n\{scratch_block()}"
+    let script = "set -eu\nexport TMPDIR=\"\{dir}/tmp\"\nPATH=\"$PWD/bin:/usr/bin:/bin\"\n\{scratch_block()}"
     let (code, _, err) = sh(dir, "export LEAK=\n\{script}")
     assert_eq((code, err), (0, ""))
     let (code, _, err) = sh(dir, "export LEAK=leak\n\{script}")
     assert_eq(code, 1, msg=err)
-    assert_true(err.contains("\n/tmp/\{prefix}leak."), msg=err)
+    assert_true(err.contains("\n\{dir}/tmp/demo-leak."), msg=err)
   })
 }

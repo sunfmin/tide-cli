@@ -53,9 +53,9 @@ pub let recorder : String =
 
 ///|
 /// A scratch directory, `root`, where a script runs on stand-ins alone:
-/// `$HOME` is `root`/home, `$LOG` `root`/log, and `PATH` is `root`/bin's
-/// programs before the system's, like factorium's daemon's, which has no
-/// moon. Unix only: the stand-ins are shell scripts.
+/// `$HOME` is `root`/home, `$TMPDIR` `root`/tmp, `$LOG` `root`/log, and
+/// `PATH` is `root`/bin's programs before the system's, like factorium's
+/// daemon's, which has no moon. Unix only: the stand-ins are shell scripts.
 pub struct Bench {
   root : String
   priv mut held : Bool
@@ -69,7 +69,7 @@ pub async fn Bench::new() -> Bench? {
     return None
   }
   let root = @scratch.dir("new")
-  for dir in ["\{root}/bin", "\{root}/home"] {
+  for dir in ["\{root}/bin", "\{root}/home", "\{root}/tmp"] {
     @fs.mkdir(dir, recursive=true)
   }
   @fs.write_text("\{root}/log", "")
@@ -126,6 +126,7 @@ pub async fn Bench::run(
 ) -> Ran {
   let all = {
     "HOME": "\{self.root}/home",
+    "TMPDIR": "\{self.root}/tmp",
     // sha256sum is in /sbin on macOS.
     "PATH": "\{self.root}/bin:/usr/bin:/bin:/usr/sbin:/sbin",
     "LOG": "\{self.root}/log",
