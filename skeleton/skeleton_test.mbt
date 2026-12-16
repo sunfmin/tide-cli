@@ -721,9 +721,20 @@ test "new writes the release: tide-cli's packaging/release.sh and a [cut] for th
   }
   assert_true(
     factorium.contains(
-      "\n[cut]\nsteps = [\"packaging/release.sh cut $FACTORIUM_VERSION\"]\nformula = \"sunfmin/tap/my-plans\"\nlimit = ",
+      "\n[cut]\nsteps = [\"packaging/release.sh prepare $FACTORIUM_VERSION\"]\nwait = \"packaging/release.sh wait $FACTORIUM_VERSION\"\nformula = \"sunfmin/tap/my-plans\"\nlimit = ",
     ),
     msg=factorium,
+  )
+  // The wait for GitHub is in `wait`, off factorium's heavy queue: no step
+  // runs a mode of release.sh that waits for the tap.
+  let cut = factorium[factorium.find("\n[cut]\n").unwrap_or(0):]
+  guard cut.split("\n").find_first(line => line.has_prefix("steps = "))
+    is Some(steps) else {
+    fail("no steps in [cut]")
+  }
+  assert_true(
+    !steps.contains("release.sh cut") && !steps.contains("release.sh wait"),
+    msg=steps.to_owned(),
   )
   guard files.iter().find_first(f => f.0 == "gate.sh") is Some((_, gate, _)) else {
     fail("no gate.sh")

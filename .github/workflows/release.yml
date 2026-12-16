@@ -4,7 +4,7 @@
 # and every tool `tide-cli new` makes run this same workflow.
 #
 # A version tag vX.Y.Z on origin (factorium's cut pushes it through
-# packaging/release.sh cut, or a person does) builds the tool at the tag on
+# packaging/release.sh wait, or a person does) builds the tool at the tag on
 # each platform's own GitHub runner, with MoonBit's default channel's toolchain
 # (scripts/moon-path), and
 # runs it once before it ships: it must say `<name> X.Y.Z`. The archives

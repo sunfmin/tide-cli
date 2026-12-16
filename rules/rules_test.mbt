@@ -188,7 +188,8 @@ test "release says how the cut reads a run, and how to try a cut with nothing pu
   for
     fact in [
       "actions/runs/<run>/jobs", "check-runs/<job>/annotations", "gh run cancel",
-      "cmd/main/release_wbtest.mbt", "$HOME/.moon/bin",
+      "scripts/release_wbtest.mbt", "$HOME/.moon/bin", "release.sh wait <vX.Y.Z>",
+      "the tag and the run",
     ] {
     assert_true(release.contains(fact), msg=fact)
   }

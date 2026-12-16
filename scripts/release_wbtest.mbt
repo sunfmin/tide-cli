@@ -29,6 +29,8 @@ let gh : String =
   #|flaky() { [ -f "$GH/$1" ] || { : >"$GH/$1"; echo '{"message": "Server Error"}'; echo "gh: HTTP 502" >&2; exit 1; }; }
   #|assets() { while [ "$1" != -- ]; do shift; done; shift; cp -- "$@" "$GH/assets/"; }
   #|now=$(cat "$GH/clock" 2>/dev/null)
+  #|# TERM to the release.sh run, as factorium sends it, as gh answers $TERM_ON.
+  #|term() { [ "${TERM_ON:-}" != "$1" ] || kill -TERM "$(cat "$GH/pid")"; }
   #|count=$(ls "$GH/runs" 2>/dev/null | wc -l | tr -d ' ')
   #|of() {
   #|    read -r kind at <"$GH/runs/$1"
@@ -63,6 +65,7 @@ let gh : String =
   #|    ;;
   #|"run view")
   #|    of "$3"
+  #|    term "$kind $status"
   #|    case " $* " in
   #|    *" --log-failed "*) [ "$kind" != red ] || echo "the failed step's log" ;;
   #|    *) echo "{\"status\": \"$status\", \"conclusion\": \"$conclusion\"}" | jq -r "$jq" ;;
@@ -80,6 +83,7 @@ let gh : String =
   #|"api repos/sunfmin/homebrew-tap/check-runs/90"*)
   #|    r=${2%/annotations}
   #|    of "${r##*/90}"
+  #|    term "annotations $kind"
   #|    echo "[{\"annotation_level\": \"failure\", \"message\": \"$why\"}]" | jq -r "$jq"
   #|    ;;
   #|*)
@@ -90,9 +94,9 @@ let gh : String =
   #|
 
 ///|
-/// What one `release.sh cut v1.2.3` did: its exit code, all it printed, and
-/// the dispatches, cancels, builds, tag pushes and release deletes it made, in
-/// order.
+/// What one cut did, `release.sh cut v1.2.3` or its modes one after the
+/// other: the last one's exit code, all they printed, and the dispatches,
+/// cancels, builds, tag pushes and release deletes they made, in order.
 priv struct Cut {
   code : Int32
   said : String
@@ -100,17 +104,22 @@ priv struct Cut {
 }
 
 ///|
-/// Runs `packaging/release.sh cut v1.2.3` for a tool `demo` whose origin is a
-/// repository beside it and whose tap's runs go as `plan` says
-/// (`gh`), waiting `limit` seconds at most, the script's own when
-/// empty. With `tagged`, origin has the tag on that commit, and its release,
-/// before the cut. No network, no real tag and no real time: `sleep` moves
-/// the clock `date` reads, a minute each, whatever it is asked. `None` on
-/// Windows, where no release is cut.
+/// Runs `packaging/release.sh <mode> v1.2.3`, each of `modes` in turn in one
+/// tree (as factorium runs `[cut]`'s step, then its wait) until one fails,
+/// for a tool `demo` whose origin is a repository beside it and whose tap's
+/// runs go as `plan` says (`gh`), waiting `limit` seconds at most, the
+/// script's own when empty. With `tagged`, origin has the tag on that commit,
+/// and its release, before the cut. With `term_on`, the script is sent TERM
+/// as `gh` answers that (`gh`'s `term`), as factorium sends it when the
+/// wait's limit is up or its daemon stops. No network, no real tag and no
+/// real time: `sleep` moves the clock `date` reads, a minute each, whatever
+/// it is asked. `None` on Windows, where no release is cut.
 async fn cut(
   plan : Array[String],
+  modes~ : Array[String] = ["cut"],
   limit~ : String = "",
   tagged~ : Bool = false,
+  term_on~ : String = "",
 ) -> Cut? {
   guard Bench::new() is Some(bench) else { return None }
   defer @async.protect_from_cancel(() => bench.remove())
@@ -121,15 +130,23 @@ async fn cut(
     @fs.mkdir(dir, recursive=true)
   }
   // The toolchain release.sh builds on, held as the gate holds it, so
-  // scripts/moon-path asks no channel; the other programs beside it, found
-  // only on the PATH it leaves.
+  // scripts/moon-path asks no channel; the build's other programs beside it,
+  // found only on the PATH it leaves. What the wait runs is on the PATH
+  // factorium's daemon has: the wait sources no toolchain.
   bench.hold_moon(beside=[
-    ("gh", gh),
     ("lipo", "#!/bin/sh\necho arm64\n"),
     ("ruby", "#!/bin/sh\n"),
-    ("date", "#!/bin/sh\ncat \"$GH/clock\"\n"),
-    ("sleep", "#!/bin/sh\necho $(($(cat \"$GH/clock\") + 60)) >\"$GH/clock\"\n"),
   ])
+  for
+    program in [
+      ("gh", gh),
+      ("date", "#!/bin/sh\ncat \"$GH/clock\"\n"),
+      (
+        "sleep", "#!/bin/sh\necho $(($(cat \"$GH/clock\") + 60)) >\"$GH/clock\"\n",
+      ),
+    ] {
+    bench.program(program.0, program.1)
+  }
   for
     path in ["packaging/release.sh", "scripts/version.sh", "scripts/moon-path"] {
     @fs.write_text("\{repo}/\{path}", @fs.read_text(path))
@@ -151,11 +168,25 @@ async fn cut(
     ignore(git(repo, ["push", "--quiet", "origin", "HEAD:refs/tags/v1.2.3"]))
   }
   bench.clear_log()
-  let ran = bench.run(
-    "exec sh packaging/release.sh cut v1.2.3 2>&1",
-    cwd=repo,
-    env={ "GH": "\{root}/gh", "RELEASE_WAIT_LIMIT": limit },
-  )
+  let mut code = 0
+  let said = StringBuilder()
+  for mode in modes {
+    // In the background, its pid where gh's `term` reads it.
+    let ran = bench.run(
+      "sh packaging/release.sh \{mode} v1.2.3 2>&1 & echo $! >\"$GH/pid\"; wait $!",
+      cwd=repo,
+      env={
+        "GH": "\{root}/gh",
+        "RELEASE_WAIT_LIMIT": limit,
+        "TERM_ON": term_on,
+      },
+    )
+    code = ran.code
+    said.write_string(ran.out)
+    if code != 0 {
+      break
+    }
+  }
   let did = []
   for line in bench.log() {
     for
@@ -174,7 +205,7 @@ async fn cut(
       }
     }
   }
-  Some({ code: ran.code, said: ran.out, did, })
+  Some({ code, said: said.to_string(), did, })
 }
 
 ///|
@@ -260,6 +291,71 @@ async test "a cut that fails takes away neither a tag it did not push nor that t
   guard cut(["red"], tagged=true) is Some(found) else { return }
   assert_eq(found.code, 1, msg=found.said)
   assert_eq(found.did, ["build", "dispatch"], msg=found.said)
+}
+
+///|
+async test "the cut in two halves: prepare builds and tags nothing; wait, after it, builds nothing and runs again a run never given a runner" {
+  guard cut(["lost", "ok"], modes=["prepare", "wait"]) is Some(halves) else {
+    return
+  }
+  assert_eq(halves.code, 0, msg=halves.said)
+  assert_eq(
+    halves.did,
+    ["build", "tag", "dispatch", "dispatch"],
+    msg=halves.said,
+  )
+  assert_true(
+    halves.said.contains(
+      "release: demo v1.2.3 is prepared: packaging/release.sh wait v1.2.3 tags and publishes it\n",
+    ),
+    msg=halves.said,
+  )
+  assert_true(
+    halves.said.contains("release: demo v1.2.3 is published"),
+    msg=halves.said,
+  )
+  // Not prepared at this commit, it tags nothing.
+  guard cut(["ok"], modes=["wait"]) is Some(unprepared) else { return }
+  assert_eq(unprepared.code, 1, msg=unprepared.said)
+  assert_eq(unprepared.did, [], msg=unprepared.said)
+  assert_true(
+    unprepared.said.contains(
+      "is not prepared at this commit: packaging/release.sh prepare v1.2.3",
+    ),
+    msg=unprepared.said,
+  )
+}
+
+///|
+async test "a wait ended by TERM leaves the tag and the run while the run goes on, and takes the tag and its release away when the run is red" {
+  // factorium's KILL comes 2s after: too short to cancel a run, so it is
+  // left, with its tag, and factorium waits for the version the tag names.
+  guard cut(["ok"], modes=["prepare", "wait"], term_on="ok queued")
+    is Some(going) else {
+    return
+  }
+  assert_eq(going.code, 143, msg=going.said)
+  assert_eq(going.did, ["build", "tag", "dispatch"], msg=going.said)
+  assert_true(
+    going.said.contains("release: stopped: demo v1.2.3 is left to its run"),
+    msg=going.said,
+  )
+  // Its run red, nothing would publish the tag: the tag goes first, then
+  // the release its push made.
+  guard cut(
+      ["lost", "ok"],
+      modes=["prepare", "wait"],
+      term_on="annotations lost",
+    )
+    is Some(red) else {
+    return
+  }
+  assert_eq(red.code, 143, msg=red.said)
+  assert_eq(
+    red.did,
+    ["build", "tag", "dispatch", "untag", "unrelease"],
+    msg=red.said,
+  )
 }
 
 ///|
