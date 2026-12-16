@@ -1,0 +1,16 @@
+{
+  "tree": "c4e28ef36ba578ed08414b185a884716a0db6cd2+3e0ad91f6fb03ddb",
+  "picker": "codex:01a28057-c284-7163-ba5c-9cb0650c1972:default",
+  "author": "claude-code:ad3a5cb9-7b52-5751-8e4b-67395cfa4634:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "drift/drift.mbt:500:8: replace line.trim().has_prefix(\"[\") with false in cut_table [m-94fc8d96554d482f]",
+        "why": "The test keeps [cut] at the end of the file, so it would miss a wait key in a later table suppressing the legacy-cut warning.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 35
+}
