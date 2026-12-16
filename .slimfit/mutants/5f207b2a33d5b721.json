@@ -1,0 +1,16 @@
+{
+  "tree": "3798e5bfa6a843942bddeceb2a6f46ee2e2871e6+d1fba762150c532c",
+  "picker": "codex:01a27cd1-bee3-7653-9063-412b263232f3:default",
+  "author": "claude-code:474e9a49-82e1-5d63-b6e4-1dc8a0dd9111:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "scratch/scratch.mbt:29:6: replace @env.get_env_var(\"OS\") is Some(\"Windows_NT\") with false in dir [m-e8406c3426c659ef]",
+        "why": "Unix runs already take the shell path, and the new listing test skips Windows, so the suite may miss the loss of the Windows fallback.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 24
+}
