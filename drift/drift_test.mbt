@@ -332,6 +332,11 @@ test "the release: a [cut] whose step waits for the tap, release.sh cut with no 
     found[0].fix.contains("goes into `wait` after it"),
     msg=found[0].fix,
   )
+  // A `wait` in a table after `[cut]` is not the cut's.
+  let unsplit = files["factorium.toml"]
+  files["factorium.toml"] = unsplit + "\n[later]\nwait = \"true\"\n"
+  assert_eq(codes(drift(files)), ["release"])
+  files["factorium.toml"] = unsplit
   // A tool whose own script's `cut` is the host's part, with a wait, is
   // split already.
   files["factorium.toml"] = files["factorium.toml"].replace(
