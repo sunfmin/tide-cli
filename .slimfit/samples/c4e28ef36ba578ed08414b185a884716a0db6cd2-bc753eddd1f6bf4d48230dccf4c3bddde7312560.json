@@ -1,0 +1,34 @@
+{
+  "tip": "c4e28ef36ba578ed08414b185a884716a0db6cd2",
+  "from": "bc753eddd1f6bf4d48230dccf4c3bddde7312560",
+  "pool": 6,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "drift/drift.mbt:500:8: replace line.trim().has_prefix(\"[\") with true in cut_table [m-712fbacb2e78a76a]",
+        "outcome": "killed",
+        "at": "500:8"
+      },
+      {
+        "name": "drift/drift.mbt:468:48: replace && with || in release_findings [m-c0a648f205fe7b59]",
+        "outcome": "killed",
+        "at": "468:48"
+      },
+      {
+        "name": "drift/drift.mbt:468:10: replace cut.contains(\"\\{release_script} cut\") && !cut.split(\"\\n\").any(line => line.trim().has_prefix(\"wait\")) with false in release_findings [m-5efdd213b561a42b]",
+        "outcome": "killed",
+        "at": "468:10"
+      },
+      {
+        "name": "drift/drift.mbt:468:10: replace cut.contains(\"\\{release_script} cut\") && !cut.split(\"\\n\").any(line => line.trim().has_prefix(\"wait\")) with true in release_findings [m-fe580780d7a453be]",
+        "outcome": "killed",
+        "at": "468:10"
+      },
+      {
+        "name": "drift/drift.mbt:499:24: replace + with - in cut_table [m-10369fbaf6f96ce2]",
+        "outcome": "killed",
+        "at": "499:24"
+      }
+    ]
+  }
+}
