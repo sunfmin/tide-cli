@@ -1,0 +1,34 @@
+{
+  "tip": "74fb22dad95d73c13d35105debffc83c24b0215b",
+  "from": "8889acf1a8b9d62e6c3579cb4b29aca8a654e09f",
+  "pool": 18,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "skeleton/upgrade.mbt:424:8: replace table.has_prefix(\"[suite]]\") && recorded(table, \"preset\") == Some(\"moonbit\") && recorded(table, \"setup\") is None with true in sourcing [m-b656e01e4ea740fb]",
+        "outcome": "killed",
+        "at": "424:8"
+      },
+      {
+        "name": "skeleton/upgrade.mbt:377:8: replace text != slimfit with true in plan [m-357b967ea92029ff]",
+        "outcome": "killed",
+        "at": "377:8"
+      },
+      {
+        "name": "skeleton/upgrade.mbt:377:13: replace != with == in plan [m-4e2cab3e8044b1f1]",
+        "outcome": "killed",
+        "at": "377:13"
+      },
+      {
+        "name": "skeleton/upgrade.mbt:425:33: replace == with != in sourcing [m-3a8dde554ba457e5]",
+        "outcome": "killed",
+        "at": "425:33"
+      },
+      {
+        "name": "skeleton/upgrade.mbt:414:14: replace > with < in sourcing [m-e5c4b5a37339a8aa]",
+        "outcome": "killed",
+        "at": "414:14"
+      }
+    ]
+  }
+}
