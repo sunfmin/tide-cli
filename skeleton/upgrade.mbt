@@ -216,7 +216,8 @@ let request_path : String = "core/request.mbt"
 /// its hash holding but not what this skeleton writes, written as this
 /// skeleton writes it with the capabilities the tool chose; one whose
 /// header the tool deleted, or that was edited under its header, left; no
-/// seed written; and the record's `skeleton` raised to this skeleton's,
+/// seed written but the `setup` a MoonBit suite of `slimfit.toml` lacks
+/// (`sourcing`); and the record's `skeleton` raised to this skeleton's,
 /// last. Or every fault it refuses for.
 pub fn upgrade(
   files : Map[String, String],
@@ -371,6 +372,16 @@ fn plan(
       ", pinned as tide-cli pins them",
     })
   }
+  if files.get(slimfit_path) is Some(slimfit) {
+    let text = sourcing(slimfit)
+    if text != slimfit {
+      written.push({
+        path: slimfit_path,
+        text,
+        why: "its MoonBit suite has no `setup`: it sources `scripts/moon-path` first, as this tide-cli's skeleton \{VERSION} writes it, so slimfit builds on the gate's toolchain wherever it is started",
+      })
+    }
+  }
   let record = files[record_path]
   let text = rerecorded(record, chosen)
   if text != record {
@@ -381,6 +392,45 @@ fn plan(
     })
   }
   { written, left, }
+}
+
+///|
+/// The tool's slimfit configuration, a seed `upgrade` adds the setup to.
+let slimfit_path : String = "slimfit.toml"
+
+///|
+/// `slimfit` with the setup the skeleton's own gives a MoonBit suite, the
+/// remark above it as the seed has it, after the last line of each
+/// `[[suite]]` whose `preset` is `moonbit` and that sets no `setup`: so each
+/// of its commands sources `scripts/moon-path` first, wherever slimfit is
+/// started. A seed the skeleton wrote before it comes out as the skeleton
+/// writes it now.
+fn sourcing(slimfit : String) -> String {
+  let seed = t_slimfit_toml.split("\n").collect()
+  guard seed.search_by(line => entry(line, "setup") is Some(_)) is Some(at) else {
+    return slimfit
+  }
+  let mut from = at
+  while from > 0 && seed[from - 1].has_prefix("#") {
+    from -= 1
+  }
+  let setup = seed[from:at + 1].join("\n")
+  // Each table, split at its header; the one before the first header, the
+  // text before it, starts with the newline put first.
+  ("\n" + slimfit)
+  .split("\n[")
+  .map(table => {
+    let body = table.trim_end(chars="\n")
+    if table.has_prefix("[suite]]") &&
+      recorded(table, "preset") == Some("moonbit") &&
+      recorded(table, "setup") is None {
+      body.to_owned() + "\n" + setup + table[body.length():].to_owned()
+    } else {
+      table.to_owned()
+    }
+  })
+  .collect()
+  .join("\n[")[1:].to_owned()
 }
 
 ///|
