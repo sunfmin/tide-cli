@@ -1,0 +1,7 @@
+{
+  "tree": "74fb22dad95d73c13d35105debffc83c24b0215b+d1fba762150c532c",
+  "picker": "codex:01a280c6-5b78-7b43-8962-e7cba5cd67bd:default",
+  "author": "claude-code:6154c3cf-3c07-50d1-bf7c-bbf6b09c52a3:opus",
+  "none": "The added tests check exact migration output, preservation of an existing setup and a TypeScript suite, and a second upgrade with no writes. Those assertions cover the listed mutations that can build.",
+  "added_lines": 38
+}
