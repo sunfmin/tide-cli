@@ -23,7 +23,7 @@
 # <run> is the gate's own scratch directory, exported as TIDE_CLI_SCRATCH
 # (scripts/scratch-left.sh run): every process the gate starts inherits it.
 # What factorium ends with the gate's session is not all of them
-# (tide-xcode#393, 2026-12-18: a removed landing worktree written 19 s after):
+# (2026-12-18: a removed landing worktree of tide-xcode written 19 s after):
 # - a test's helper may start a process in a session of its own (setsid),
 #   and with it what that process builds;
 # - Swift Build starts each compiler in a process group of its own and with
