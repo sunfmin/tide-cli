@@ -24,7 +24,8 @@ import {
 // scripts/moon-path, which names the toolchain, its scripts/test-names.sh,
 // which lists the tests for truefit, its scratch package and
 // scripts/scratch-left.sh, which make the tests' scratch directories and
-// fail the gate on one left, and moon.mod, whose imports pin each
+// fail the gate on one left, its scripts/procs-left.sh, which ends what the
+// gate's run started as it ends, and moon.mod, whose imports pin each
 // capability's modules.
 
 options(
@@ -183,6 +184,11 @@ options(
       "input": "../scripts/scratch-left.sh",
       "output": "embedded_v_scripts_scratch_left_sh.mbt",
       "command": ":embed -i $input -o $output --name v_scripts_scratch_left_sh",
+    },
+    {
+      "input": "../scripts/procs-left.sh",
+      "output": "embedded_v_scripts_procs_left_sh.mbt",
+      "command": ":embed -i $input -o $output --name v_scripts_procs_left_sh",
     },
     {
       "input": "../scratch/moon.pkg",

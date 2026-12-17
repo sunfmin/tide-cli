@@ -183,6 +183,74 @@ async test "a new tool's gate and idle line remove each scratch directory whose 
 }
 
 ///|
+async test "a new tool's gate ends each process its run started, one its test put in a session of its own among them, green, red or its session ended by TERM, 2 s, KILL" {
+  guard @scripts.Bench::new() is Some(bench) else { return }
+  defer @async.protect_from_cancel(() => bench.remove())
+  let dir = fresh(bench.root)
+  recorded(bench, dir, "sh gate.sh") |> ignore
+  // Ended only if it still runs as that helper, should the gate leave it.
+  defer @async.protect_from_cancel(() => {
+    bench.run(
+      (
+        #|pid=$(cat beat.pid 2>/dev/null) && ps -p "$pid" -o command= | grep -q beat && kill "$pid"
+      ),
+      cwd=dir,
+    )
+    |> ignore
+  })
+  // A test's helper, out of the gate's session as setsid puts it: writes
+  // into the checkout every 0.5 s until something ends it.
+  let detach =
+    #|perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' sh -c 'echo $$ >"$0.pid"; while :; do date >>"$0"; sleep 0.5; done' "$PWD/beat" </dev/null >/dev/null 2>&1 &
+  // The gate in a session of its own, as factorium starts it, ended as
+  // factorium ends it once the helper has written. Its KILL may cut the
+  // trap short, leaving the watcher to end the helper: on a loaded host
+  // that takes its rounds of ps seconds, so the run waits until none runs
+  // (at most 30 s), not a fixed time, and says how long it waited.
+  let session = (ending : String) => {
+    (
+      $|perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' sh gate.sh & g=$!
+      $|i=0; while [ ! -s beat ] && [ $i -lt 100 ]; do sleep 0.2; i=$((i + 1)); done
+      $|\{ending}
+      $|wait $g; code=$?
+      $|i=0; while ps -A -o command= | grep -F "$PWD/beat" | grep -qv grep && [ $i -lt 150 ]; do sleep 0.2; i=$((i + 1)); done
+      $|echo "waited $i rounds of 0.2 s for the helper to end" >&2
+      $|exit $code
+    )
+  }
+  // What still runs that writes it, and whether it grows in 1.5 s.
+  let check =
+    #|ps -A -o command= | grep -F "$PWD/beat" | grep -v grep
+    #|before=$(wc -c <beat); sleep 1.5; after=$(wc -c <beat)
+    #|[ "$before" = "$after" ] || echo "grew from $before to $after"
+  for
+    ending in [
+      ("exit 0", "sh gate.sh", [0]),
+      ("exit 1", "sh gate.sh", [1]),
+      // Its trap's own exit, or the KILL's where the trap outlasts the
+      // 2 s on a loaded host.
+      (
+        "sleep 30",
+        session("kill -TERM -$g; sleep 2; kill -KILL -$g 2>/dev/null"),
+        [143, 137],
+      ),
+      ("sleep 30", session("kill -KILL -$g"), [137]),
+    ] {
+    let (tests, gate, codes) = ending
+    bench.program("slimfit", "#!/bin/sh\n\{detach}\n\{tests}\n")
+    @fs.write_text("\{dir}/beat", "", create_mode=CreateOrTruncate)
+    let ran = bench.run(gate, cwd=dir)
+    assert_true(
+      codes.contains(ran.code),
+      msg="\{ran.code}: \{gate}\n\{ran.err}",
+    )
+    let left = bench.run(check, cwd=dir)
+    assert_eq(left.out, "", msg="\{gate}\n\{ran.err}")
+    assert_true(@fs.read_text("\{dir}/beat") != "", msg=gate)
+  }
+}
+
+///|
 /// What `tide-cli next --strict --all --dir <dir>` answers, and its exit.
 async fn strict_next(dir : String) -> (Int32, Map[String, Json]) {
   let (code, out, _) = tide_cli(["next", "--strict", "--all", "--dir", dir])
