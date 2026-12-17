@@ -506,3 +506,44 @@ test "a Whole field is the number given, anything else refused naming its option
     )
   }
 }
+
+///|
+/// A command, no request, whose arguments declare fields as no request's
+/// may: a flag's field not `Switch`, a `List` field of an option not
+/// repeatable, and a field under the key `verb`.
+enum Misfielded {
+  Show
+}
+
+///|
+impl @help.Command for Misfielded with fn help(_) {
+  @help.CommandHelp::new(
+    "show",
+    group="Run by the agent",
+    text="Shows.",
+    request=false,
+    args=[
+      @help.Arg::flag("all", help="Every one.", field=Text),
+      @help.Arg::option("id", help="Which.", field=List(Whole)),
+      @help.Arg::option("as", help="As what.", key="verb", field=Text),
+    ],
+  )
+}
+
+///|
+test "check fails on a field of no request, a flag's not Switch, a List not repeatable and a key `verb`" {
+  let help = @help.Help::new("tool", text="Does it.", commands=[
+    Misfielded::Show,
+  ])
+  let faults = try @help.check(help) catch {
+    Faults(faults) => faults
+  } noraise {
+    _ => []
+  }
+  assert_eq(faults, [
+    "`--all` of `tool show` declares a field, and the command is no request", "`--all` of `tool show`: a flag's field, and only a flag's, is `Switch`",
+    "`--id <id>` of `tool show` declares a field, and the command is no request",
+    "`--id <id>` of `tool show`: a `List` field is a repeatable option's", "`--as <as>` of `tool show` declares a field, and the command is no request",
+    "`--as <as>` of `tool show`: its key `verb` is the request's tag",
+  ])
+}
