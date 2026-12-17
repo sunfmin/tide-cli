@@ -181,6 +181,14 @@
       "end": 171,
       "hash": "d26f82c292552a81",
       "reason": "run through the built program by cmd/main/slimfit_wbtest.mbt, 'a new tool whose slimfit init failed is named so, and so is its scan after', which asserts the finding of a program that exits 127, and by main_wbtest.mbt, 'tide-cli new sets a tool up, the fits' records made, its gate running slimfit check', which asserts the one for a program a host lacks"
+    },
+    {
+      "suite": "moonbit",
+      "file": "setup/setup.mbt",
+      "start": 36,
+      "end": 39,
+      "hash": "8f33fe3e414e6bc6",
+      "reason": "run through the built program by cmd/main/upgrade_wbtest.mbt's \"tide-cli upgrade leaves a file whose header was deleted and one edited under it\" (each left file's path and why) and \"add jobs ...\" through integration_fix (integrate and fix); upgrade asks slimfit doctor, a process, so no fast test reaches Answer's JSON"
     }
   ],
   "kept_levels": [
