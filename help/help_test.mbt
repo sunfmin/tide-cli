@@ -627,3 +627,10 @@ test "a field's MoonBit type is its table's name, Array of a list's and ? after 
     "  Pick(code~ : Code, port~ : Array[Int32?], user~ : String?)",
   ])
 }
+
+///|
+test "an optional field's JSON is its value, or null, never MoonBit's array" {
+  assert_eq(@help.nullable(Some(4)), Json::number(4))
+  assert_eq(@help.nullable(Some("u1")), Json::string("u1"))
+  assert_eq(@help.nullable((None : Int32?)), Json::null())
+}
