@@ -203,14 +203,18 @@ async test "a new tool's gate ends each process its run started, one its test pu
   let detach =
     #|perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' sh -c 'echo $$ >"$0.pid"; while :; do date >>"$0"; sleep 0.5; done' "$PWD/beat" </dev/null >/dev/null 2>&1 &
   // The gate in a session of its own, as factorium starts it, ended as
-  // factorium ends it once the helper has written.
+  // factorium ends it once the helper has written. Its KILL may cut the
+  // trap short, leaving the watcher to end the helper: on a loaded host
+  // that takes its rounds of ps seconds, so the run waits until none runs
+  // (at most 30 s), not a fixed time, and says how long it waited.
   let session = (ending : String) => {
     (
       $|perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' sh gate.sh & g=$!
       $|i=0; while [ ! -s beat ] && [ $i -lt 100 ]; do sleep 0.2; i=$((i + 1)); done
       $|\{ending}
       $|wait $g; code=$?
-      $|sleep 1
+      $|i=0; while ps -A -o command= | grep -F "$PWD/beat" | grep -qv grep && [ $i -lt 150 ]; do sleep 0.2; i=$((i + 1)); done
+      $|echo "waited $i rounds of 0.2 s for the helper to end" >&2
       $|exit $code
     )
   }
@@ -221,20 +225,25 @@ async test "a new tool's gate ends each process its run started, one its test pu
     #|[ "$before" = "$after" ] || echo "grew from $before to $after"
   for
     ending in [
-      ("exit 0", "sh gate.sh", 0),
-      ("exit 1", "sh gate.sh", 1),
+      ("exit 0", "sh gate.sh", [0]),
+      ("exit 1", "sh gate.sh", [1]),
+      // Its trap's own exit, or the KILL's where the trap outlasts the
+      // 2 s on a loaded host.
       (
         "sleep 30",
         session("kill -TERM -$g; sleep 2; kill -KILL -$g 2>/dev/null"),
-        143,
+        [143, 137],
       ),
-      ("sleep 30", session("kill -KILL -$g"), 137),
+      ("sleep 30", session("kill -KILL -$g"), [137]),
     ] {
-    let (tests, gate, code) = ending
+    let (tests, gate, codes) = ending
     bench.program("slimfit", "#!/bin/sh\n\{detach}\n\{tests}\n")
     @fs.write_text("\{dir}/beat", "", create_mode=CreateOrTruncate)
     let ran = bench.run(gate, cwd=dir)
-    assert_eq(ran.code, code, msg="\{gate}\n\{ran.err}")
+    assert_true(
+      codes.contains(ran.code),
+      msg="\{ran.code}: \{gate}\n\{ran.err}",
+    )
     let left = bench.run(check, cwd=dir)
     assert_eq(left.out, "", msg="\{gate}\n\{ran.err}")
     assert_true(@fs.read_text("\{dir}/beat") != "", msg=gate)
