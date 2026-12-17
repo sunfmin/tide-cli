@@ -1,0 +1,59 @@
+{
+  "evidence": {
+    "brief": {
+      "constraints": "a new tool's name becomes its directory, its binary and its package names",
+      "preserve": "only lowercase letters and digits joined by single dashes, starting with a letter and at most forty long, are accepted",
+      "problem": "a person chooses the name of a tool they are about to make"
+    },
+    "discovery": {
+      "basis": "Passing Given/When/Then test, a named call and per-test production lines",
+      "contract": "skeleton/skeleton_test.mbt",
+      "hits": {
+        "skeleton/catalogue.mbt": [
+          39,
+          42,
+          48,
+          52,
+          56,
+          62,
+          69,
+          78,
+          99,
+          109,
+          114,
+          118,
+          123,
+          139,
+          140,
+          142,
+          143,
+          150
+        ],
+        "skeleton/skeleton.mbt": [
+          110,
+          295,
+          296,
+          300,
+          301,
+          302,
+          303,
+          306
+        ]
+      },
+      "line": 5,
+      "production": [
+        "skeleton/catalogue.mbt",
+        "skeleton/skeleton.mbt"
+      ],
+      "suite": "moonbit",
+      "test": "skeleton/skeleton_test.mbt::a tool's name is lowercase letters, digits and single dashes"
+    },
+    "facts": "005017ce7ed6b50e",
+    "interface": "skeleton/skeleton.mbt:294 good_name",
+    "name": "moonbit::skeleton/skeleton_test.mbt::a tool's name is lowercase letters, digits and single dashes",
+    "scope": "feature"
+  },
+  "initiator": "claude-code:11428c50-2bed-4360-9777-ab69b0b51296",
+  "reviewer": "claude-code-subagent:aa26a748fa45ce712",
+  "design": "**Goal.** The person wants to name a tool once and have that name work everywhere it lands: the directory, the binary and the packages. They don't care about the naming rule. They care that the name never breaks something later on.\n\n**Can we remove the work?** We could slugify whatever they type and skip validation entirely. I'd reject that, because it silently changes a name the person chose, and that name becomes permanent. The cheaper redefinition is \"refuse, and suggest\". The rule still runs, but the person never has to learn it.\n\n**The essential piece.** One value type, `ToolName`, has one constructor that can fail. Holding a `ToolName` proves the name is valid. Nothing downstream re-checks it.\n\n**Interface (pure package):**\n\n- `ToolName::parse(String) -> Result[ToolName, NameError]`\n- `ToolName::to_string(self) -> String`: the name exactly as given. This is used for the directory and the binary.\n- `ToolName::ident(self) -> String`: dashes become underscores, for any spot where a dash is illegal, such as a package identifier.\n- `NameError` has these cases: `Empty`, `TooLong(len)`, `MustStartWithLetter`, `BadChar(at, char)`, `DoubleDash(at)`, `EdgeDash(at)`. Each error also carries `suggestion : ToolName?`.\n\n**What the interface hides:**\n\n- The rule itself: the allowed characters, the 40-character limit and the dash placement.\n- How each target spells the name.\n- How a suggestion is made: lowercase it, map other characters to a dash, squeeze repeated dashes, trim, cut to 40, and drop leading digits. A suggestion is offered only if it parses.\n\nCallers never see a regex or a length.\n\n**One home per fact.** The rule lives only in `parse`. Each spelling lives only in its derivation function. The tool records its name once, in its module manifest. The directory, binary and package names are derived from that record, never typed a second time. Renaming means changing that one record and regenerating.\n\n**Composition.** `new` takes a `ToolName`, not a `String`, so an unchecked name can't reach the generator. Checking a name and creating a tool are separate steps. Whether the target directory already exists is checked when the generator writes files, not in `parse`. A name can be valid and still taken, and those are different errors.\n\n**What must last.**\n\n- **Old names stay valid.** Every name accepted today must still parse tomorrow, because existing tools carry their names. The rule may be loosened later but never tightened.\n- **Stable error codes.** Agents branch on the case names in `NameError`, so those must not change.\n- **Stable derivations.** `ident` must be deterministic and must never change for an existing name, or regenerating a tool would rename its packages.\n\n**Example:**\n```\n$ tool new My_Tool\n{\"error\":\"bad_name\",\"case\":\"BadChar\",\"at\":0,\"char\":\"M\",\n \"suggestion\":\"my-tool\",\"fix\":\"tool new my-tool\"}\n$ tool new my-tool\n{\"created\":\"my-tool\",\"binary\":\"my-tool\",\"package_ident\":\"my_tool\"}\n```\n\n**What could disprove this design:**\n\n1. **A valid name fails somewhere it lands.** For example, `ident` produces a MoonBit keyword, or the binary name shadows a common command (`test`, `true`). That would mean \"valid\" needs a per-target check, and `parse` would take a list of reserved words.\n2. **Two names derive the same identifier.** Today `a-b` gives `a_b` and no other valid name can, because underscores aren't accepted. If the rule ever allowed underscores, this would break.\n3. **A package name needs something other than the identifier form.** If package paths accept dashes, `ident` is only needed for code identifiers. If some target rejects digits or limits length, a fourth spelling appears and the \"one rule\" claim fails.\n4. **Users mostly take the suggestion anyway.** That would show slugifying with a confirmation prompt is cheaper than refusing."
+}

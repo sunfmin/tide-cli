@@ -1,0 +1,86 @@
+{
+  "after": ".slimfit/rethink/d9c7179692fbed4e.json",
+  "reviewer": "claude-code-subagent:ab85fe4c1fe923bff",
+  "findings": [
+    {
+      "verdict": "keep",
+      "reference": "skeleton/upgrade.mbt:222 upgrade -> plan() (lines 237-395), with the record pushed last at lines 385-393; test skeleton/skeleton_test.mbt:187",
+      "cost": "Low. The record is a single push at the end of the same `written` array, so the order is a fact of the plan's data rather than a second mechanism.",
+      "value": "Missing and outdated files come first and tide-cli.toml comes last. Because the plan is pure, the test asserts the order without touching disk.",
+      "alternative": "My blind design had the same order: write the missing files, then raise the version, and raise it only if every write succeeded. The existing code reaches 'only if every write succeeded' because setup/write throws and stops on the first failed write, so the record write is never reached. That matches my design with no extra code.",
+      "impact": "None. This is the current behaviour.",
+      "verify": "skeleton_test.mbt:187 asserts written == [\"gate.sh\", record_path]. Read setup/setup.mbt:236-250: the writes run in order and each one renames its file into place.",
+      "counterexample": "None found against the order. The record is raised even when files are listed under `left` (Edited or Owned). I assumed raising should wait until all files were written. That holds here because left files are not failures: the help says 'A file left is no fault'."
+    },
+    {
+      "verdict": "ask-user",
+      "reference": "skeleton/upgrade.mbt entry()/rerecorded(): the version is replaced in place by byte span on each `skeleton = ` line",
+      "cost": "About 50 lines of hand parsing (quote, escape and UTF-16 width handling) instead of a TOML library.",
+      "value": "Notes on their own lines and remarks after a value stay byte for byte. This is the 'notes stay as they wrote them' requirement, and it is tested at skeleton_test.mbt:187 and in the remark test after it. A parse and re-serialise would lose comments.",
+      "alternative": "My blind design is the same: replace the value's span and never re-serialise. My design named a multi-line value or a key inside another table as risks, and both apply here (see the next item). A line equal to the stored VERSION is returned untouched, so a second run is a no-op.",
+      "impact": "Rare: only hand-written records with a duplicated key are affected.",
+      "verify": "Unit test: a record of \"name=\\\"plans\\\"\\nskeleton=0\\n[notes]\\nskeleton = \\\"keep me\\\"\\n\" passed through upgrade, then assert the [notes] line is unchanged.",
+      "counterexample": "rerecorded() rewrites every line whose key is `skeleton`, in any table. A person's `[notes]` table with `skeleton = ...` would be rewritten too, and the version that tool() reads is only the first match."
+    },
+    {
+      "verdict": "ask-user",
+      "reference": "skeleton/upgrade.mbt chosen_in/listed on a multi-line `capabilities = [\\n \"db\",\\n]` in tide-cli.toml",
+      "cost": "A silent wrong reading. entry() returns the value \"[\", listed() returns [], and chosen becomes [].",
+      "value": "The single-line form that `new` and `add` write reads correctly.",
+      "alternative": "My design treats only the version as a value it edits. The existing record holds a second value the upgrade depends on: the plan is computed from `capabilities`. A value it cannot read should refuse (a fault such as `bad_record`) rather than default to none.",
+      "impact": "Users who hand-format the record could get a tool that no longer builds. A refusal would change behaviour that users can see: a new fault code on a command that used to run.",
+      "verify": "Unit test: take plans() with `db` added, reformat the record's capabilities over several lines, run @skeleton.upgrade, and assert that written does not hold cmd/main/main.mbt. Expect red if the Outdated reasoning holds; status.mbt has to be read to confirm that.",
+      "counterexample": "A person reformats `capabilities` over several lines, which is valid TOML in the file they annotate. upgrade then plans the files for no capability. A shared skeleton file such as cmd/main/main.mbt whose hash holds is then likely classed Outdated and rewritten without the capability's sections. The record line is left as it is because has_list is true when chosen is empty, so nothing shows the loss."
+    },
+    {
+      "verdict": "keep",
+      "reference": "Header hash classifying each file (skeleton/status.mbt State: Missing/Outdated/Edited/Owned), used by plan()",
+      "cost": "Every skeleton file carries a header with a hash, and status.mbt adds a seven-state enum.",
+      "value": "It tells an untouched file from an older skeleton (rewritten safely) apart from one the person edited or took over (left with a fix). Deleting it would lose safe automatic updating of every existing file.",
+      "alternative": "My blind design only added missing files and reported every differing file as `differs`. That is too weak: an unedited file from an older skeleton would never update, and the person would merge every release by hand. The existing design costs more and covers the 'rename or change an existing file' case I named as my own disproof.",
+      "impact": "None. This is the current behaviour.",
+      "verify": "Run cmd/main/upgrade_wbtest.mbt:102 and :127. They cover an Outdated file being rewritten and an Edited or Owned file being left.",
+      "counterexample": "None found against keeping it. It disproves my simpler design."
+    },
+    {
+      "verdict": "keep",
+      "reference": "The recorded `skeleton` value: tool() reads it, but upgrade() discards it (`Ok((name, _, chosen))`)",
+      "cost": "A fact kept in the person's file with one consumer: the NewerSkeleton refusal, plus doctor and help.",
+      "value": "It refuses a downgrade and states which version made the tool. Each file's hash header, not the record, decides what is rewritten, so a stale or wrong record cannot cause a wrong overwrite.",
+      "alternative": "My design treated the version as the upgrade's main input. The existing code makes it nearly informational, which is more robust because each file carries its own truth. Raising it last still matters, because a kill midway then leaves the old version and the NewerSkeleton check stays meaningful.",
+      "impact": "None.",
+      "verify": "Read upgrade.mbt:226-229: the second tuple field is `_`.",
+      "counterexample": "If the record is raised but a later file write failed, the next run still repairs the tool, because the plan reads hashes and not the version. The ordering is therefore partly belt-and-braces."
+    },
+    {
+      "verdict": "keep",
+      "reference": "setup/setup.mbt:181 upgrade -> apply -> write; the --dry-run path; cmd/main/main.mbt:57-65",
+      "cost": "The effect layer is thin: about 45 lines, a write beside each file plus a rename, and the same answer for a dry run.",
+      "value": "A pure plan in skeleton/ and the effects in setup/ make the design composable. `--dry-run` answers the same JSON, and `add` reuses plan() with `adding`.",
+      "alternative": "This matches my `--plan` idea. My design had `new` as an upgrade into an empty directory. The existing `new` builds its own plan from @skeleton.files, a second listing path beside filled(), but it reuses write().",
+      "impact": "Low: a stray temp file after a crash.",
+      "verify": "Read setup.mbt:242-249. Check whether read() or doctor reports files that end in `.tide-cli-upgrade`.",
+      "counterexample": "After a kill between write_text and rename, `<path>.tide-cli-upgrade` stays in the tool. The next run truncates and renames it, so it heals, but until then doctor or git may see the stray file."
+    },
+    {
+      "verdict": "keep",
+      "reference": "plan(): the sourcing(slimfit.toml) seed edit, and the manual_path/request_path handling (lines 293-384)",
+      "cost": "Seed-specific special cases (more than 100 lines) inside the general upgrade, which make the module wider.",
+      "value": "slimfit runs on the gate's toolchain, and the generated core/request.mbt stays consistent with a manual the tool owns. Deleting either would break tools that skeleton 34 and later rely on.",
+      "alternative": "My design never touched seeds. The existing code needs exceptions for them, which my problem definition did not foresee. These could live behind one 'seed migration' list instead of inline in plan(), but that is a refactor, not a behaviour change.",
+      "impact": "No user-visible change if refactored.",
+      "verify": "Help rules/rules.mbt:351 documents the slimfit setup; the integration case is covered by add's tests in cmd/main/upgrade_wbtest.mbt.",
+      "counterexample": "Each future seed change would add another inline case to plan(), with no single home for them."
+    },
+    {
+      "verdict": "keep",
+      "reference": "rules/rules.mbt:348 upgrade_text, against the doc comments on skeleton/upgrade.mbt:214 and setup/setup.mbt:176",
+      "cost": "The ordering and crash-safety promise ('written beside itself, then moved over it, tide-cli.toml last') is stated in three places by hand.",
+      "value": "The help is the agent's manual and has to say it.",
+      "alternative": "One home: keep the promise in the help, and let the code comments point to it.",
+      "impact": "None for users.",
+      "verify": "grep \"tide-cli.toml last\\|record last\" rules/ setup/ skeleton/",
+      "counterexample": "Wording drift without a behaviour change. Today the three statements agree."
+    }
+  ]
+}

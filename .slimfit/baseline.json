@@ -30,14 +30,6 @@
   "kept_files": [
     {
       "suite": "moonbit",
-      "file": "skeleton/skeleton.mbt",
-      "prod_lines": 398,
-      "commits_90d": 24,
-      "commits_total": 24,
-      "reason": "Deep enough: a small interface (files, headed/unheaded/hash, good_name, Refusal/Fault, upgrade/add) hides filling templates, resolving capability sections, and writing and reading back hashed headers. Its churn is each capability or skeleton bump adding its rows to files_table, Refusal and Fault::new: the one home of which files a tool gets and why tide-cli refuses. Splitting the refusals into a file of their own would move lines, not deepen the module."
-    },
-    {
-      "suite": "moonbit",
       "file": "serve/serve.mbt",
       "prod_lines": 679,
       "commits_90d": 7,
@@ -99,6 +91,30 @@
       "commits_90d": 6,
       "commits_total": 6,
       "reason": "Deep enough: request_source and request hide the Request's shape, its source, its JSON and how argv fills it, so one declaration of an argument drives all three. Fields, tagged and nullable are public only because the generated core/request.mbt calls them: moving their text into the generated source would copy them into every tool's file. The writer and the reader of one shape stay in one file so they change together; its churn is that shape settling (ADR 0026) and growth reviews' cuts"
+    },
+    {
+      "suite": "moonbit",
+      "file": "skeleton/skeleton.mbt",
+      "prod_lines": 438,
+      "commits_90d": 54,
+      "commits_total": 54,
+      "reason": "deep enough: the skeleton's few entry points (files, upgrade, add, findings, statuses) hide its file table, templates' capability sections, headers and hashes, refusals and the record; 19 of its 57 commits in 90 days are the one-line VERSION bump every skeleton change makes, its one home, and the rest add files or refusals where they belong. Splitting it would spread the skeleton over modules that change together."
+    },
+    {
+      "suite": "moonbit",
+      "file": "setup/read.mbt",
+      "prod_lines": 148,
+      "commits_90d": 10,
+      "commits_total": 10,
+      "reason": "deep enough: read and scan, two calls, hide the walk of the tool's files, git ls-remote of agent-cli, slimfit doctor and git's last known versions, the effect layer that feeds the pure drift package; its churn is the list of files doctor reads growing as rules read more, a one-line change each, in this one place."
+    },
+    {
+      "suite": "moonbit",
+      "file": "db/db.mbt",
+      "prod_lines": 285,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "deep enough: open, path and a Store's read, write, changes and dump hide SQLite, migrations, the store's version, the change log, cursors and retention behind a small interface every capability (jobs, session, operators, support) uses; 5 commits in 90 days, each a capability's need or the growth review's cut."
     }
   ],
   "kept_spans": [
@@ -181,6 +197,14 @@
       "end": 171,
       "hash": "d26f82c292552a81",
       "reason": "run through the built program by cmd/main/slimfit_wbtest.mbt, 'a new tool whose slimfit init failed is named so, and so is its scan after', which asserts the finding of a program that exits 127, and by main_wbtest.mbt, 'tide-cli new sets a tool up, the fits' records made, its gate running slimfit check', which asserts the one for a program a host lacks"
+    },
+    {
+      "suite": "moonbit",
+      "file": "setup/setup.mbt",
+      "start": 36,
+      "end": 39,
+      "hash": "8f33fe3e414e6bc6",
+      "reason": "run through the built program by cmd/main/upgrade_wbtest.mbt's \"tide-cli upgrade leaves a file whose header was deleted and one edited under it\" (each left file's path and why) and \"add jobs ...\" through integration_fix (integrate and fix); upgrade asks slimfit doctor, a process, so no fast test reaches Answer's JSON"
     }
   ],
   "kept_levels": [

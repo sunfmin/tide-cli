@@ -1,0 +1,6 @@
+{
+  "kind": "fixed-often",
+  "mark": "not",
+  "summary": "rules/rules.mbt was changed by 3 fixes in 180 days, and no registered promise's check covers it",
+  "why": "rules/rules.mbt holds the manual's words: each of its 3 fixes (tide-cli#127's when-to-use sentence, tide-cli#77's doctor/upgrade/next text, 2fd0624's fix commands) changed only the help's prose to say what code elsewhere now does (drift, setup, skeleton), which those packages' tests keep; the prose keeps no promise of its own, and 'the manual is whole' and the skill test check it"
+}

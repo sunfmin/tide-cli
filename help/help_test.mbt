@@ -506,3 +506,131 @@ test "a Whole field is the number given, anything else refused naming its option
     )
   }
 }
+
+///|
+/// A command, no request, whose arguments declare fields as no request's
+/// may: a flag's field not `Switch`, a `List` field of an option not
+/// repeatable, and a field under the key `verb`.
+enum Misfielded {
+  Show
+}
+
+///|
+impl @help.Command for Misfielded with fn help(_) {
+  @help.CommandHelp::new(
+    "show",
+    group="Run by the agent",
+    text="Shows.",
+    request=false,
+    args=[
+      @help.Arg::flag("all", help="Every one.", field=Text),
+      @help.Arg::option("id", help="Which.", field=List(Whole)),
+      @help.Arg::option("as", help="As what.", key="verb", field=Text),
+    ],
+  )
+}
+
+///|
+test "check fails on a field of no request, a flag's not Switch, a List not repeatable and a key `verb`" {
+  let help = @help.Help::new("tool", text="Does it.", commands=[
+    Misfielded::Show,
+  ])
+  let faults = try @help.check(help) catch {
+    Faults(faults) => faults
+  } noraise {
+    _ => []
+  }
+  assert_eq(faults, [
+    "`--all` of `tool show` declares a field, and the command is no request", "`--all` of `tool show`: a flag's field, and only a flag's, is `Switch`",
+    "`--id <id>` of `tool show` declares a field, and the command is no request",
+    "`--id <id>` of `tool show`: a `List` field is a repeatable option's", "`--as <as>` of `tool show` declares a field, and the command is no request",
+    "`--as <as>` of `tool show`: its key `verb` is the request's tag",
+  ])
+}
+
+///|
+/// A command with verbs `add`, `drop` and `list`, whose fields share keys:
+/// `--name` for `add` and `--title` for `drop`, apart; `--user` for `add`
+/// and `--owner` for `add` and `list`, a verb in common; `--limit` beside
+/// every verb and `--most` for `list`.
+enum Keyed {
+  Item
+}
+
+///|
+impl @help.Command for Keyed with fn help(_) {
+  @help.CommandHelp::new("item", group="Run by the agent", text="Items.", args=[
+    @help.Arg::positional("verb", help="What to do.", values=[
+      ("add", "Adds one."),
+      ("drop", "Drops one."),
+      ("list", "Lists them."),
+    ]),
+    @help.Arg::option("name", help="Its name.", field=Text, verbs=["add"]),
+    @help.Arg::option("title", help="Its title.", key="name", field=Text, verbs=[
+      "drop",
+    ]),
+    @help.Arg::option("user", help="Whose.", field=Text, verbs=["add"]),
+    @help.Arg::option("owner", help="Whose.", key="user", field=Text, verbs=[
+      "add", "list",
+    ]),
+    @help.Arg::option("limit", help="At most.", field=Whole),
+    @help.Arg::option("most", help="At most.", key="limit", field=Whole, verbs=[
+      "list",
+    ]),
+  ])
+}
+
+///|
+test "check fails on two fields of one key that a verb takes both, not on two for verbs apart" {
+  let help = @help.Help::new("tool", text="Does it.", commands=[Keyed::Item])
+  let faults = try @help.check(help) catch {
+    Faults(faults) => faults
+  } noraise {
+    _ => []
+  }
+  assert_eq(faults, [
+    "`--owner <owner>` of `tool item`: a second field `user`", "`--most <most>` of `tool item`: a second field `limit`",
+  ])
+}
+
+///|
+/// A command whose fields are of every type a field's MoonBit type is
+/// written from: a table's code, a list and an optional.
+enum Typed {
+  Pick
+}
+
+///|
+impl @help.Command for Typed with fn help(_) {
+  @help.CommandHelp::new("pick", group="Run by the agent", text="Picks.", args=[
+    @help.Arg::option("code", help="Which code.", field=Code("Code")),
+    @help.Arg::option(
+      "port",
+      help="A port.",
+      repeatable=true,
+      field=List(Optional(Whole)),
+    ),
+    @help.Arg::option("user", help="Whose.", field=Optional(Text)),
+  ])
+}
+
+///|
+test "a field's MoonBit type is its table's name, Array of a list's and ? after an optional's" {
+  let help = @help.Help::new("tool", text="Does it.", commands=[Typed::Pick])
+  let source = help.request_source(rewrite="rewrite")
+  let variant = source
+    .split("\n")
+    .filter(line => line.has_prefix("  Pick("))
+    .map(line => line.to_owned())
+    .collect()
+  assert_eq(variant, [
+    "  Pick(code~ : Code, port~ : Array[Int32?], user~ : String?)",
+  ])
+}
+
+///|
+test "an optional field's JSON is its value, or null, never MoonBit's array" {
+  assert_eq(@help.nullable(Some(4)), Json::number(4))
+  assert_eq(@help.nullable(Some("u1")), Json::string("u1"))
+  assert_eq(@help.nullable((None : Int32?)), Json::null())
+}

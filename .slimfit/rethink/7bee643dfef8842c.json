@@ -1,0 +1,46 @@
+{
+  "after": ".slimfit/rethink/fa2602b004dd158e.json",
+  "reviewer": "claude-code-subagent:aa26a748fa45ce712",
+  "findings": [
+    {
+      "verdict": "keep",
+      "reference": "skeleton/skeleton.mbt:294 good_name(String)->Bool; production callers setup/setup.mbt:96 (new) and skeleton/upgrade.mbt:196 (tool(), shared by upgrade and add); contract test skeleton/skeleton_test.mbt:5-23",
+      "cost": "A Bool predicate built from one 18-line loop. Each of the two callers repeats `if !good_name(name) { faults.push(Fault::new(BadName, name~, dir~)) }`. After the check the name travels on as a plain String.",
+      "value": "It is a small, total and pure check with no error type to learn. Returning Bool lets new gather bad_name and not_empty in a single refusal (cmd/main/main_wbtest.mbt:281-286). upgrade and add use the same rule on a recorded name, so a damaged tide-cli.toml can't fill templates. Deleting it would let any string become a directory, a module, a binary and an env prefix.",
+      "alternative": "My blind design had ToolName::parse returning Result[ToolName, NameError], with a newtype so that only a checked name reaches the generator. What exists is simpler and does the same job, because every path into filled/files goes through one of the two checks. The newtype would only protect against a future caller that doesn't exist yet.",
+      "impact": "None if kept. A newtype would change the public .mbti of skeleton and setup but nothing a user sees.",
+      "verify": "grep -rn 'good_name\\|files(' --include=*.mbt and confirm every call to files/filled is preceded by good_name. Read skeleton/skeleton.mbt:294-311 against skeleton_test.mbt:5-23.",
+      "counterexample": "Toward my design: a third writing command calling @skeleton.files without good_name. I found none. Against my design: rules/rules.mbt renders the manual's templates with placeholder names like <tool>, which a mandatory ToolName would reject."
+    },
+    {
+      "verdict": "keep",
+      "reference": "Statements of the rule: good_name's doc comment at skeleton/skeleton.mbt:291-293, the manual text at :363, the BadName fix at :419, and the generated skills/tide-cli/SKILL.md:41. MAX_NAME at :29 reaches the manual through max_name() :383 and rules/rules.mbt:251.",
+      "cost": "The character rule is enforced in code once and written in prose three times (doc comment, manual message, fix). If the rule changes, all of them must be edited by hand and nothing checks that they agree. Only the length has a single home: MAX_NAME, through {const:MAX_NAME} and \\{MAX_NAME}.",
+      "value": "The prose gives the whole rule wherever a person or agent meets a refusal, without them reading code. The limit already can't drift.",
+      "alternative": "My design hid the rule behind parse and gave per-violation causes and a suggestion (e.g. BadChar at 0, suggestion my-tool). The existing fix restates the whole rule and gives the example `plans`. That costs less to keep and is enough for a five-clause rule, but it doesn't say which clause failed or offer a corrected name.",
+      "impact": "Adding per-clause causes or a suggestion field would change bad_name's message/fix text and possibly the JSON shape of faults, which is user-visible to agents that match on text. Keeping it changes nothing.",
+      "verify": "grep -rn 'single `-` between them' across the repo and compare the wording. Run `tide-cli new My_Tool --dry-run` and read the fault's message and fix.",
+      "counterexample": "I found no case where the prose and the code disagree today: 'Plans', '1plans', 'my--tool', 'plän' and 41 x's all fail and are covered by the prose. Toward my design: for a long name with one bad character, the user has to find it themselves."
+    },
+    {
+      "verdict": "ask-user",
+      "reference": "Name derivations in skeleton/skeleton.mbt:146-160 filled(): {{name}} goes into paths and contents as given; {{NAME}} = name.to_upper().replace_all('-','_'). The generated help code applies name.replace_all('-','_') (skeleton/embedded_v_help_request_mbt.mbt:36).",
+      "cost": "The spellings are computed inline in filled and again inside a template, not by one exported derivation. A reader has to look in two places to know how a dash is spelled.",
+      "value": "Each derivation is one line and stays next to the placeholder it fills. Because good_name rejects '_' and uppercase, the mapping is injective: no two valid names give the same {{NAME}} or identifier.",
+      "alternative": "My design had ToolName::ident() as the single home for the dash-to-underscore spelling. What exists has the same mapping in two places (filled and the help template), plus an extra uppercase form I hadn't foreseen.",
+      "impact": "None for users today. If a dashed or digit-led name ever fails to build, the fix would be to tighten good_name, which would break existing tools whose recorded names upgrade re-checks. That is a compatibility break.",
+      "verify": "grep -rn \"replace_all(old=\\\"-\\\"\" skeleton/. To probe the counterexample, run tide-cli new a-1 and tide-cli new test into scratch dirs under worker exclusive and run each tool's ./gate.sh. This was not run here; read-only scope.",
+      "counterexample": "Against both designs: valid names whose segments start with a digit (a-1 becomes A_1) or names that collide with MoonBit keywords or shell commands (test, true). Nothing tests these. The slow gate (cmd/main/slow_wbtest.mbt) builds only plans/x end to end, so it isn't proven that every name good_name accepts builds as a module, package and env prefix."
+    },
+    {
+      "verdict": "ask-user",
+      "reference": "Scenario: tide-cli.toml has a skeleton but a missing or invalid name, then tide-cli upgrade/add runs. Path: skeleton/upgrade.mbt:187-197, name = recorded(record,\"name\").unwrap_or(\"\") then good_name, giving BadName.",
+      "cost": "The refusal's fix says 'give a name of lowercase ASCII letters…', worded for new's argument. In upgrade there is no name argument; the bad name is in tide-cli.toml.",
+      "value": "Re-checking the recorded name stops a corrupted record from filling templates. It covers the 'must last across runs' point that my design only assumed.",
+      "alternative": "My design said the name is recorded once and everything derives from it, which matches. It didn't foresee that a recorded name has to be re-validated, or that the fix text depends on where the name came from.",
+      "impact": "Wording the fix per caller (e.g. 'set name in tide-cli.toml') is a user-visible text change for upgrade/add. The code, JSON shape and exit status stay the same.",
+      "verify": "Read skeleton/upgrade.mbt:180-200 and skeleton/skeleton.mbt:416-420. Check the existing test at skeleton/skeleton_test.mbt:321 or 368, which asserts [BadName] on the upgrade path.",
+      "counterexample": "Someone who edits tide-cli.toml by hand and breaks the name runs upgrade and is told to 'give a name', with no pointer to the file."
+    }
+  ]
+}
