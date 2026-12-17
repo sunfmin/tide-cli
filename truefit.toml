@@ -462,3 +462,15 @@ name = "every-tool-carries-the-scratch-package-and-its-script"
 says = "tide-cli's tests, the capabilities' runtimes copied into tools, and the skeleton's tests all make theirs through it; the package and the script are skeleton files, so `upgrade` brings both to a tool, and a tool that added only this step to its gate (tide-xcode) can take the skeleton's `gate.sh` back."
 source = "docs/adr/0027-a-test-s-scratch-directory-is-the-scratch-package-s-and-the-gate-fails-on-one-left.md:19"
 check = ["test a new tool carries tide-cli's scratch package, its prefix the tool's name"]
+
+[[promise]]
+name = "the-gate-ends-every-process-its-run-started"
+says = "So the gate, tide-cli's and a tool's, ends every process its run started before it returns, green, red or ended by a signal"
+source = "docs/adr/0028-the-gate-ends-every-process-its-run-started.md:5"
+check = ["test a new tool's gate ends each process its run started, one its test put in a session of its own among them, green, red or its session ended by TERM, 2 s, KILL"]
+
+[[promise]]
+name = "a-watcher-ends-them-after-a-gate-ended-by-sigkill"
+says = "A gate ended by SIGKILL runs no trap, so the gate starts a watcher in a session of its own that runs the same every 0.25 s for 5 s once the gate has ended"
+source = "docs/adr/0028-the-gate-ends-every-process-its-run-started.md:7"
+check = ["test a new tool's gate ends each process its run started, one its test put in a session of its own among them, green, red or its session ended by TERM, 2 s, KILL"]
