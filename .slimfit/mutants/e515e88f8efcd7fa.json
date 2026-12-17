@@ -1,0 +1,7 @@
+{
+  "tree": "617a378c903c6a03ddc551c69603db4848131f90+d1fba762150c532c",
+  "picker": "codex:01a283ec-07c7-7463-aa88-3a44e755ec2e:default",
+  "author": "claude-code:e686b074-e911-5da7-a50e-9ef901ebfcd4:opus",
+  "none": "Slimfit lists no candidates for this change, and the retry logic is in a shell script outside the MoonBit mutant listing.",
+  "added_lines": 1
+}
