@@ -183,6 +183,18 @@ test "the index and gate say whose a scratch directory is, and tests what kills 
 }
 
 ///|
+test "gate says where a tool takes the scratch package's current files, never an older skeleton's" {
+  let gate = @rules.manual().topic_help("gate")
+  for
+    fact in [
+      "`scratch/scratch.mbt`, `scratch/scratch_test.mbt` and `scripts/scratch-left.sh`",
+      "tide-cli new <tool> --dir <scratch>", "from tide-cli's git history", "`$TMPDIR` in skeleton 29 alone",
+    ] {
+    assert_true(gate.contains(fact), msg=fact)
+  }
+}
+
+///|
 test "release says how the cut reads a run, and how to try a cut with nothing published" {
   let release = @rules.manual().topic_help("release")
   for

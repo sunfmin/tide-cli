@@ -90,6 +90,9 @@ async test "moon-path fails, changing nothing, when the channel cannot be read o
   assert_eq(c.installed(), before)
   let (_, staged) = c.source("ls moon/.stage")
   assert_true(!staged.contains("1.0.0-b"), msg=staged)
+  // curl's own --retry: macOS 27.3's curl 8.14.1 then exits 0 on a 404 or a
+  // missing file://, and the failures above pass for reads.
+  assert_true(!@fs.read_text("scripts/moon-path").contains("--retry"))
 }
 
 ///|
