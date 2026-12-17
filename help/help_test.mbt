@@ -592,3 +592,38 @@ test "check fails on two fields of one key that a verb takes both, not on two fo
     "`--owner <owner>` of `tool item`: a second field `user`", "`--most <most>` of `tool item`: a second field `limit`",
   ])
 }
+
+///|
+/// A command whose fields are of every type a field's MoonBit type is
+/// written from: a table's code, a list and an optional.
+enum Typed {
+  Pick
+}
+
+///|
+impl @help.Command for Typed with fn help(_) {
+  @help.CommandHelp::new("pick", group="Run by the agent", text="Picks.", args=[
+    @help.Arg::option("code", help="Which code.", field=Code("Code")),
+    @help.Arg::option(
+      "port",
+      help="A port.",
+      repeatable=true,
+      field=List(Optional(Whole)),
+    ),
+    @help.Arg::option("user", help="Whose.", field=Optional(Text)),
+  ])
+}
+
+///|
+test "a field's MoonBit type is its table's name, Array of a list's and ? after an optional's" {
+  let help = @help.Help::new("tool", text="Does it.", commands=[Typed::Pick])
+  let source = help.request_source(rewrite="rewrite")
+  let variant = source
+    .split("\n")
+    .filter(line => line.has_prefix("  Pick("))
+    .map(line => line.to_owned())
+    .collect()
+  assert_eq(variant, [
+    "  Pick(code~ : Code, port~ : Array[Int32?], user~ : String?)",
+  ])
+}
