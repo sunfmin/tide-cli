@@ -547,3 +547,48 @@ test "check fails on a field of no request, a flag's not Switch, a List not repe
     "`--as <as>` of `tool show`: its key `verb` is the request's tag",
   ])
 }
+
+///|
+/// A command with verbs `add`, `drop` and `list`, whose fields share keys:
+/// `--name` for `add` and `--title` for `drop`, apart; `--user` for `add`
+/// and `--owner` for `add` and `list`, a verb in common; `--limit` beside
+/// every verb and `--most` for `list`.
+enum Keyed {
+  Item
+}
+
+///|
+impl @help.Command for Keyed with fn help(_) {
+  @help.CommandHelp::new("item", group="Run by the agent", text="Items.", args=[
+    @help.Arg::positional("verb", help="What to do.", values=[
+      ("add", "Adds one."),
+      ("drop", "Drops one."),
+      ("list", "Lists them."),
+    ]),
+    @help.Arg::option("name", help="Its name.", field=Text, verbs=["add"]),
+    @help.Arg::option("title", help="Its title.", key="name", field=Text, verbs=[
+      "drop",
+    ]),
+    @help.Arg::option("user", help="Whose.", field=Text, verbs=["add"]),
+    @help.Arg::option("owner", help="Whose.", key="user", field=Text, verbs=[
+      "add", "list",
+    ]),
+    @help.Arg::option("limit", help="At most.", field=Whole),
+    @help.Arg::option("most", help="At most.", key="limit", field=Whole, verbs=[
+      "list",
+    ]),
+  ])
+}
+
+///|
+test "check fails on two fields of one key that a verb takes both, not on two for verbs apart" {
+  let help = @help.Help::new("tool", text="Does it.", commands=[Keyed::Item])
+  let faults = try @help.check(help) catch {
+    Faults(faults) => faults
+  } noraise {
+    _ => []
+  }
+  assert_eq(faults, [
+    "`--owner <owner>` of `tool item`: a second field `user`", "`--most <most>` of `tool item`: a second field `limit`",
+  ])
+}
