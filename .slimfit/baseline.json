@@ -30,14 +30,6 @@
   "kept_files": [
     {
       "suite": "moonbit",
-      "file": "skeleton/skeleton.mbt",
-      "prod_lines": 398,
-      "commits_90d": 24,
-      "commits_total": 24,
-      "reason": "Deep enough: a small interface (files, headed/unheaded/hash, good_name, Refusal/Fault, upgrade/add) hides filling templates, resolving capability sections, and writing and reading back hashed headers. Its churn is each capability or skeleton bump adding its rows to files_table, Refusal and Fault::new: the one home of which files a tool gets and why tide-cli refuses. Splitting the refusals into a file of their own would move lines, not deepen the module."
-    },
-    {
-      "suite": "moonbit",
       "file": "serve/serve.mbt",
       "prod_lines": 679,
       "commits_90d": 7,
@@ -99,6 +91,14 @@
       "commits_90d": 6,
       "commits_total": 6,
       "reason": "Deep enough: request_source and request hide the Request's shape, its source, its JSON and how argv fills it, so one declaration of an argument drives all three. Fields, tagged and nullable are public only because the generated core/request.mbt calls them: moving their text into the generated source would copy them into every tool's file. The writer and the reader of one shape stay in one file so they change together; its churn is that shape settling (ADR 0026) and growth reviews' cuts"
+    },
+    {
+      "suite": "moonbit",
+      "file": "skeleton/skeleton.mbt",
+      "prod_lines": 438,
+      "commits_90d": 54,
+      "commits_total": 54,
+      "reason": "deep enough: the skeleton's few entry points (files, upgrade, add, findings, statuses) hide its file table, templates' capability sections, headers and hashes, refusals and the record; 19 of its 57 commits in 90 days are the one-line VERSION bump every skeleton change makes, its one home, and the rest add files or refusals where they belong. Splitting it would spread the skeleton over modules that change together."
     }
   ],
   "kept_spans": [
