@@ -1,0 +1,7 @@
+{
+  "tree": "617a378c903c6a03ddc551c69603db4848131f90+d1fba762150c532c",
+  "picker": "codex:01a283ec-0864-7362-a464-378ccfbf51dd:default",
+  "author": "claude-code:98cee9ef-7b5c-5630-8902-f128a97f5c61:opus",
+  "none": "Slimfit lists no candidates, so the shell retry logic and skeleton version bump have no listed mutant to run.",
+  "added_lines": 1
+}
