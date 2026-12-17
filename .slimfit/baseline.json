@@ -99,6 +99,14 @@
       "commits_90d": 54,
       "commits_total": 54,
       "reason": "deep enough: the skeleton's few entry points (files, upgrade, add, findings, statuses) hide its file table, templates' capability sections, headers and hashes, refusals and the record; 19 of its 57 commits in 90 days are the one-line VERSION bump every skeleton change makes, its one home, and the rest add files or refusals where they belong. Splitting it would spread the skeleton over modules that change together."
+    },
+    {
+      "suite": "moonbit",
+      "file": "setup/read.mbt",
+      "prod_lines": 148,
+      "commits_90d": 10,
+      "commits_total": 10,
+      "reason": "deep enough: read and scan, two calls, hide the walk of the tool's files, git ls-remote of agent-cli, slimfit doctor and git's last known versions, the effect layer that feeds the pure drift package; its churn is the list of files doctor reads growing as rules read more, a one-line change each, in this one place."
     }
   ],
   "kept_spans": [
