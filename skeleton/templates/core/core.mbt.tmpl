@@ -1015,12 +1015,17 @@ pub fn Answer::status(self : Answer) -> Int32 {
 {{/serve}}
 
 ///|
-/// The answer when the arguments did not parse: `message` says why.
-pub fn Answer::usage(message : String) -> Answer {
+/// The answer when the arguments did not parse: `message` says why; its fix
+/// points at the help of `command`, the command they name, else the index.
+pub fn Answer::usage(message : String, command? : String) -> Answer {
+  let help = match command {
+    Some(command) => "\{binary} \{command} --help"
+    None => "\{binary} --help"
+  }
   Answer::refuse(
     Usage,
     message,
-    "run `\{binary} --help`, then the command with what it takes",
+    "run `\{help}`, then the command with what it takes",
   )
 }
 

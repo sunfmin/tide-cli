@@ -97,6 +97,20 @@ async test "a command there is not is refused: usage, exit 2" {
 }
 
 ///|
+async test "a command given an argument it does not take is refused: its own --help, in message and fix" {
+  let (code, out, err) = run(["help", "--bogus"])
+  assert_eq((code, err), (2, ""))
+  let answer : @core.Answer = @json.from_json(@json.parse(out))
+  guard answer is Refused(faults~, ..) && faults.length() == 1 else {
+    fail("not one fault: \{out}")
+  }
+  let help = "run `\{@core.binary} help --help`"
+  assert_eq(faults[0].code, Usage)
+  assert_eq(faults[0].fix, "\{help}, then the command with what it takes")
+  assert_true(faults[0].message.contains(help), msg=out)
+}
+
+///|
 test "the manual is whole" {
   @help.check(manual())
 }
