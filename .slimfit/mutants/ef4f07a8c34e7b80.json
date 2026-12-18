@@ -1,0 +1,7 @@
+{
+  "tree": "54b9c4da10e3b29d3d4d650809bcbf979691ab65+d1fba762150c532c",
+  "picker": "codex:01a289c1-de30-7d23-a61a-ee4aaef83c4b:default",
+  "author": "claude-code:f07a5fd6-63df-5598-9b2e-9fe69d6eedda:opus",
+  "none": "The new test requires `command_named([\"walk\"])` to return `None`, but the inverted comparison would accept `walk` as soon as it sees any configured command.",
+  "added_lines": 20
+}
