@@ -1,0 +1,7 @@
+{
+  "tree": "54b9c4da10e3b29d3d4d650809bcbf979691ab65+d1fba762150c532c",
+  "picker": "codex:01a289c2-4fcd-75b1-9f3d-83ee8af66f7a:default",
+  "author": "claude-code:6167657c-b899-5efc-a2f1-3d263b8f1cda:opus",
+  "none": "The only candidate makes the direct command lookup accept `walk`, which the new test explicitly asserts returns `None`.",
+  "added_lines": 20
+}
