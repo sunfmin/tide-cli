@@ -183,6 +183,21 @@ test "parse refuses an unknown command and answers --help" {
 }
 
 ///|
+test "a refusal of a named command points at that command's --help" {
+  let help = tool("Does it.")
+  guard help.parse(["run", "--bogus"]) is Refused(why) else {
+    fail("--bogus ran")
+  }
+  inspect(
+    why,
+    content="unexpected argument '--bogus' found; run `tool run --help`",
+  )
+  assert_eq(help.command_named(["run", "--bogus"]), Some("run"))
+  assert_eq(help.command_named(["--", "run"]), None)
+  assert_eq(help.command_named(["walk"]), None)
+}
+
+///|
 /// A tool with verbs, and a command the server does not answer.
 enum Verbs {
   Store
@@ -231,7 +246,10 @@ test "parse refuses a verb its positional does not list" {
   let help = @help.Help::new("tool", text="Does it.", commands=[Store])
   assert_true(help.parse(["store", "count"]) is Run(Store, _))
   guard help.parse(["store", "drop"]) is Refused(why) else { fail("drop ran") }
-  inspect(why, content="`<verb>` takes `export`, `count`, not `drop`")
+  inspect(
+    why,
+    content="`<verb>` takes `export`, `count`, not `drop`; run `tool store --help`",
+  )
 }
 
 ///|
@@ -312,7 +330,7 @@ test "an option not repeatable is refused when given twice" {
   }
   inspect(
     why,
-    content="argument '--seed' cannot be used multiple times; run `tool --help`",
+    content="argument '--seed' cannot be used multiple times; run `tool replay --help`",
   )
 }
 
@@ -322,7 +340,10 @@ test "a repeatable option with values refuses a bad one in second place" {
   guard replay(["--on", "ios", "--on", "tv"]) is Refused(why) else {
     fail("tv was taken")
   }
-  inspect(why, content="`--on` takes `ios`, `web`, not `tv`")
+  inspect(
+    why,
+    content="`--on` takes `ios`, `web`, not `tv`; run `tool replay --help`",
+  )
 }
 
 ///|

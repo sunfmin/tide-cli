@@ -84,7 +84,7 @@ test "a verb lacking what it takes, or unknown, or missing, is refused" {
   )
   assert_eq(
     asked(["note", "drop"]),
-    Err("`<verb>` takes `add`, `remove`, not `drop`"),
+    Err("`<verb>` takes `add`, `remove`, not `drop`; run `notes note --help`"),
   )
   assert_true(asked(["note"]) is Err(_))
 }
