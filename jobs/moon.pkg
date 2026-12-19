@@ -18,4 +18,5 @@ import {
 import {
   "sunfmin/tide-cli/scratch",
   "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
 } for "wbtest"
