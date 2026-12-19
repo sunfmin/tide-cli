@@ -671,3 +671,35 @@ test "--help alone answers the index, or the refusal naming the manual's faults"
     ),
   )
 }
+
+///|
+/// A command whose options have defaults: a whole number's and a text's.
+enum Defaulted {
+  List
+}
+
+///|
+impl @help.Command for Defaulted with fn help(_) {
+  @help.CommandHelp::new("list", group="Run by the agent", text="Lists.", args=[
+    @help.Arg::option("limit", help="At most.", default="20", field=Whole),
+    @help.Arg::option("sort", help="By what.", default="name", field=Text),
+  ])
+}
+
+///|
+test "a field's default is read as written: a whole number bare, a text quoted" {
+  let source = @help.Help::new("tool", text="Does it.", commands=[List]).request_source(
+    rewrite="rewrite",
+  )
+  let read = source
+    .split("\n")
+    .filter(line => line.contains("fields.or("))
+    .map(line => line.trim().to_owned())
+    .collect()
+  inspect(
+    read.join("\n"),
+    content=(
+      #|List(limit=fields.or("limit", 20), sort=fields.or("sort", "name"))
+    ),
+  )
+}
