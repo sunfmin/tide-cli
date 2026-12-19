@@ -1,12 +1,12 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 8200,
-      "test_lines": 8694,
-      "tests": 298,
+      "prod_lines": 8210,
+      "test_lines": 8754,
+      "tests": 300,
       "failures": 0,
       "test_seconds": 9.812,
-      "covered_lines": 2700,
+      "covered_lines": 2704,
       "uncovered_lines": 159
     }
   },
@@ -144,14 +144,6 @@
     },
     {
       "suite": "moonbit",
-      "file": "jobs/jobs.mbt",
-      "start": 500,
-      "end": 508,
-      "hash": "41b3d27897c3c3c4",
-      "reason": "run through the built program only: spawn starts a detached runner process, which a fast test may not; a tool's binary test \"a job is answered at once, its runner finishes it, and job wait answers its answer\" (skeleton/templates/cmd/main/main_wbtest.mbt.tmpl) asserts what it decides, run by cmd/main's \"tide-cli add jobs gives a tool with a store its jobs and the tool's gate stays green\" (slow.sh)"
-    },
-    {
-      "suite": "moonbit",
       "file": "sim/sim.mbt",
       "start": 298,
       "end": 300,
@@ -217,8 +209,8 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 309,
-      "test_seconds": 94.525
+      "uncovered_lines": 306,
+      "test_seconds": 81.857
     }
   }
 }
