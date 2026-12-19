@@ -655,3 +655,19 @@ test "an optional field's JSON is its value, or null, never MoonBit's array" {
   assert_eq(@help.nullable(Some("u1")), Json::string("u1"))
   assert_eq(@help.nullable((None : Int32?)), Json::null())
 }
+
+///|
+test "--help alone answers the index, or the refusal naming the manual's faults" {
+  let help = tool("Does it.")
+  guard help.parse(["--help"]) is Answer(page) else { fail("no index") }
+  assert_eq(page, help.index())
+  guard tool("See [it](help:nowhere).").parse(["-h"]) is Refused(why) else {
+    fail("a faulty manual answered")
+  }
+  inspect(
+    why,
+    content=(
+      #|`tool`: the link `help:nowhere` names no topic; topics are none
+    ),
+  )
+}
