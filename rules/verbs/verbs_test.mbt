@@ -88,3 +88,25 @@ test "a verb lacking what it takes, or unknown, or missing, is refused" {
   )
   assert_true(asked(["note"]) is Err(_))
 }
+
+///|
+test "a request naming no command the manual has is refused, naming it and its verb" {
+  let refusal = (text : String) => {
+    let request : @verbs.Request = @json.from_json(@json.parse(text)) catch {
+      error => return "\{error}"
+    }
+    "read \{ToJson::to_json(request).stringify()}"
+  }
+  inspect(
+    refusal("{\"command\":\"note\",\"verb\":\"drop\"}"),
+    content=(
+      #|JsonDecodeError((, no command `note drop`))
+    ),
+  )
+  inspect(
+    refusal("{\"command\":\"walk\"}"),
+    content=(
+      #|JsonDecodeError((, no command `walk`))
+    ),
+  )
+}
