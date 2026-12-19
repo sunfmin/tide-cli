@@ -1,0 +1,59 @@
+{
+  "evidence": {
+    "brief": {
+      "constraints": "a new tool's name becomes its directory, its binary and its package names",
+      "preserve": "only lowercase letters and digits joined by single dashes, starting with a letter and at most forty long, are accepted",
+      "problem": "a person chooses the name of a tool they are about to make"
+    },
+    "discovery": {
+      "basis": "Passing Given/When/Then test, a named call and per-test production lines",
+      "contract": "skeleton/skeleton_test.mbt",
+      "hits": {
+        "skeleton/catalogue.mbt": [
+          39,
+          42,
+          48,
+          52,
+          56,
+          62,
+          69,
+          78,
+          99,
+          109,
+          114,
+          118,
+          123,
+          139,
+          140,
+          142,
+          143,
+          150
+        ],
+        "skeleton/skeleton.mbt": [
+          113,
+          298,
+          299,
+          303,
+          304,
+          305,
+          306,
+          309
+        ]
+      },
+      "line": 5,
+      "production": [
+        "skeleton/catalogue.mbt",
+        "skeleton/skeleton.mbt"
+      ],
+      "suite": "moonbit",
+      "test": "skeleton/skeleton_test.mbt::a tool's name is lowercase letters, digits and single dashes"
+    },
+    "facts": "86965dc73cf66966",
+    "interface": "skeleton/skeleton.mbt:297 good_name",
+    "name": "moonbit::skeleton/skeleton_test.mbt::a tool's name is lowercase letters, digits and single dashes",
+    "scope": "feature"
+  },
+  "initiator": "6b198efc-a590-4aae-a3b6-6153e1729a92",
+  "reviewer": "aa287eccbff655d85",
+  "design": "**Goal.** The person isn't trying to \"validate a string\". They want a name that can safely be used as a directory, a binary and a package name, and they want to hear right away when one won't work, with a reason they can act on. Validation is only the means.\n\n**Could a different framing remove work?** We could derive the name instead (slugify whatever is typed), but that silently picks a name the person didn't choose, and the rule says to reject, not rewrite. A suggested slug may go in the error message, never be applied. So the feature stays, and it stays small.\n\n**What matters.** There is one rule, it is checked in one place, and the result is a value that can't be invalid.\n\n**Interface.** A pure module, so it can be proved and tested without I/O:\n\n```\ntype ToolName  // opaque; only `parse` builds one\nfn ToolName::parse(s : String) -> Result[ToolName, NameError]\nfn ToolName::to_string(self) -> String\nenum NameError { Empty; TooLong(len); BadStart(char); BadChar(pos, char); BadDash(pos) }\n```\n\n- **What it hides:** the alphabet, the 40 limit, and the dash rules. Callers never repeat them.\n- **Where each fact lives:** the rule lives only in `parse`. Directory, binary and package names are all derived from `ToolName`. If a package name needs a different form (for example dashes to underscores, if MoonBit requires it), that mapping is a method on `ToolName` as well, so callers never touch a raw string.\n- **The CLI layer:** `new <name>` calls `parse` before touching disk. On failure it prints one JSON error object, `{\"error\":\"bad_name\",\"at\":5,\"reason\":\"double dash\",\"hint\":\"my-tool\"}`, and exits non-zero with nothing written.\n\n**Composition.** `parse` sits at the edge. Everything downstream (scaffold, write, gate) takes a `ToolName`, so it type-checks only after a successful parse. An agent can also call a `name check <s>` subcommand that runs the same `parse`, to try names before committing to one.\n\n**What must last.** The rule binds names that already exist on disk and in published packages. Loosening it later is safe; tightening it strands existing tools. So the rule is versioned only in this one function, and its tests pin the boundary cases.\n\n**Example.** `new json-lint2` creates `json-lint2/`, the binary `json-lint2` and the package `json-lint2`. These are rejected:\n\n- `2fast` (BadStart)\n- `my--tool` and `tool-` (BadDash)\n- `My-Tool` (BadChar 0)\n- a 41-character name (TooLong)\n\nA 40-character name is accepted.\n\n**What could disprove the design.**\n- A downstream consumer (moon's package naming, the file system, a Homebrew formula) rejects a name `parse` accepts. Then the rule is wrong, not just the call site.\n- Some caller builds a path from a raw `String` instead of a `ToolName`. That would show the opaque type isn't actually holding the line.\n- People regularly need a name the rule forbids (underscores, uppercase). That would mean the problem was defined too narrowly."
+}

@@ -1,0 +1,66 @@
+{
+  "after": ".slimfit/rethink/844f4ef21d1482b8.json",
+  "reviewer": "aa10c71476baa40c9",
+  "findings": [
+    {
+      "verdict": "keep",
+      "reference": "skeleton/upgrade.mbt:222 upgrade(files, dir~) -> Result[Plan, Array[Fault]]; applied by setup/setup.mbt:181 setup.upgrade -> apply -> write; called from cmd/main/main.mbt:57,65,87",
+      "cost": "Two layers: a pure planner (Map of path to text, giving an ordered Plan of written and left files) and an effect layer that writes each file beside itself and then moves it over the original, in order.",
+      "value": "The ordering rule (missing or outdated files first, the record last) lives in one pure function, so tests can check it without touching disk (skeleton_test.mbt:187). Because each write is a write-then-rename done in order, a run killed midway leaves the old version recorded, and the next run finishes the job.",
+      "alternative": "My blind design hid the order and the version-last rule behind one command. The implementation does the same, but more deeply: the plan is data and it is applied separately. My --dry-run maps onto the same apply step with dry_run.",
+      "impact": "None. This is the existing behaviour.",
+      "verify": "Read setup/setup.mbt:226-260 (write) and confirm it renames in plan order. Run moon test -p skeleton -f skeleton_test.mbt and check the test at line 187 passes.",
+      "counterexample": "None found. Neither design survives a kill partway through the final record write itself, but the rename makes that step atomic."
+    },
+    {
+      "verdict": "ask-user",
+      "reference": "skeleton/upgrade.mbt entry() and rerecorded(); tests at skeleton_test.mbt:187, :215 (a remark after the value) and :235 (record already current, so not written)",
+      "cost": "About 60 lines of hand-written line scanning, including quote and escape handling so that a # inside a string is not read as a remark.",
+      "value": "The person's notes, whole-line comments, spacing (skeleton=0 with a tab) and trailing remarks stay byte-identical. Only the value token changes. Running again writes nothing, which is idempotent.",
+      "alternative": "This is the token splice my design proposed. The implementation also handles the trailing-remark case and the record-already-current case, which I only listed as risks.",
+      "impact": "Small: it changes only how one value is written, never the person's notes. Changing it would alter output for quoted records.",
+      "verify": "Add a case like test 187 with the record line skeleton = \"0\" and assert on the written text. Add another with a [mine] table containing skeleton = 1.",
+      "counterexample": "A record written as skeleton = \"3\" (quoted) is read through unquoted() and rewritten as skeleton = 7 without the quotes, so how the person wrote the value is not kept. Also, rerecorded rewrites every line whose key is skeleton, not just the first one that entry() reads. A second skeleton key, for example in a [table] the person added, would be changed too."
+    },
+    {
+      "verdict": "keep",
+      "reference": "rerecorded(text, chosen): also rewrites or appends capabilities = [...]",
+      "cost": "The record holds a second fact the generator owns, and upgrade can append a line to the person's file.",
+      "value": "The capabilities a tool chose live in one place (the record), which add, upgrade and doctor (status.mbt reading()) all read.",
+      "alternative": "My design assumed the record held only the version, and I named 'the record holds more than one generator fact' as something that would disprove it. That condition holds here, so a version-only splice is too narrow and the implementation is right to edit both fields.",
+      "impact": "Only tools that predate the capabilities line, and only after add has run on them.",
+      "verify": "Run upgrade or add on a record ending in '# footer\\n' with no capabilities line, then inspect the written text.",
+      "counterexample": "A record with no capabilities line but a non-empty chosen list gets capabilities appended at the end, after the person's trailing notes. The appended line may sit under a comment that was meant for something else."
+    },
+    {
+      "verdict": "keep",
+      "reference": "plan() -> status() states Outdated / Edited / Owned (skeleton/status.mbt), using the hash header described in GLOSSARY.md 'Skeleton'",
+      "cost": "Every skeleton file carries a header with a version and a hash. There are seven states to learn. Seeds and the record are never rewritten.",
+      "value": "Files the skeleton changed are brought up to date automatically while their hash still matches (Outdated). Files the person edited (Edited) or claimed by deleting the header (Owned) are left alone and reported with a fix. This solves the main thing I said would break my design: content changes to files that already exist.",
+      "alternative": "My design only added missing files and reported every difference as 'differs' for hand merging. That forces manual work on every unedited file each time the skeleton changes. The hash header removes that work at the price of one line per file. Deleting the header mechanism would lose automatic updates for every unedited file.",
+      "impact": "None. This is the existing behaviour, and the Unwritten files are reported by doctor.",
+      "verify": "In skeleton_test.mbt, find the cases for Outdated rewrite, Edited left, and Owned left. Confirm that nothing in plan() deletes a file.",
+      "counterexample": "A file the person edited, header kept, is Edited and left alone, which is correct. A file the skeleton removed shows up as Unwritten in status but is never deleted, so it stays in the tool. My design had the same gap."
+    },
+    {
+      "verdict": "keep",
+      "reference": "tool(): faults NoSkeleton, NewerSkeleton, BadName; ADR 0008",
+      "cost": "A tool made before the record existed has to have its record written by hand at skeleton 1.",
+      "value": "upgrade refuses a tool tide-cli did not make and refuses to downgrade. It also reports every fault at once rather than stopping at the first.",
+      "alternative": "Same as my no_record and newer_than_tool errors. I had chosen to refuse rather than recreate the record, and ADR 0008 makes the same choice.",
+      "impact": "None.",
+      "verify": "Read docs/adr/0008 and the fault tests in skeleton_test.mbt.",
+      "counterexample": "None found."
+    },
+    {
+      "verdict": "ask-user",
+      "reference": "plan(..., adding~) shared by upgrade and add; the special case for core/request.mbt and cmd/main/main.mbt; sourcing() for slimfit.toml; importing() for moon.mod",
+      "cost": "plan() is about 150 lines and mixes the general file convergence with special cases for particular files: the generated request file, the setup line in slimfit's seed, and moon.mod imports.",
+      "value": "upgrade and add share one convergence path. That is the composition I proposed between new and upgrade, and here it lives between add and upgrade. The special cases deliver real migrations for files that cannot simply be rewritten.",
+      "alternative": "My design had no special cases and pushed them to hand merging. The implementation pays a higher cost to understand in exchange for less manual work. One possible simplification is to describe these special cases as data in catalogue.mbt instead of as branches in plan(). That is only a suggestion and I have not checked it.",
+      "impact": "Documentation only. The glossary sentence should be corrected, or the exception should be stated in it.",
+      "verify": "Compare GLOSSARY.md line 13 with upgrade.mbt sourcing() and the slimfit_path entry in plan().",
+      "counterexample": "sourcing() writes to slimfit.toml, which is a seed, and GLOSSARY.md says 'upgrade never writes it'. The glossary and the code disagree."
+    }
+  ]
+}

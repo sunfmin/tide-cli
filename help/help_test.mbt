@@ -655,3 +655,51 @@ test "an optional field's JSON is its value, or null, never MoonBit's array" {
   assert_eq(@help.nullable(Some("u1")), Json::string("u1"))
   assert_eq(@help.nullable((None : Int32?)), Json::null())
 }
+
+///|
+test "--help alone answers the index, or the refusal naming the manual's faults" {
+  let help = tool("Does it.")
+  guard help.parse(["--help"]) is Answer(page) else { fail("no index") }
+  assert_eq(page, help.index())
+  guard tool("See [it](help:nowhere).").parse(["-h"]) is Refused(why) else {
+    fail("a faulty manual answered")
+  }
+  inspect(
+    why,
+    content=(
+      #|`tool`: the link `help:nowhere` names no topic; topics are none
+    ),
+  )
+}
+
+///|
+/// A command whose options have defaults: a whole number's and a text's.
+enum Defaulted {
+  List
+}
+
+///|
+impl @help.Command for Defaulted with fn help(_) {
+  @help.CommandHelp::new("list", group="Run by the agent", text="Lists.", args=[
+    @help.Arg::option("limit", help="At most.", default="20", field=Whole),
+    @help.Arg::option("sort", help="By what.", default="name", field=Text),
+  ])
+}
+
+///|
+test "a field's default is read as written: a whole number bare, a text quoted" {
+  let source = @help.Help::new("tool", text="Does it.", commands=[List]).request_source(
+    rewrite="rewrite",
+  )
+  let read = source
+    .split("\n")
+    .filter(line => line.contains("fields.or("))
+    .map(line => line.trim().to_owned())
+    .collect()
+  inspect(
+    read.join("\n"),
+    content=(
+      #|List(limit=fields.or("limit", 20), sort=fields.or("sort", "name"))
+    ),
+  )
+}

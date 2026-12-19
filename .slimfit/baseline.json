@@ -2,11 +2,11 @@
   "suites": {
     "moonbit": {
       "prod_lines": 8210,
-      "test_lines": 8754,
-      "tests": 300,
+      "test_lines": 8813,
+      "tests": 303,
       "failures": 0,
       "test_seconds": 9.812,
-      "covered_lines": 2704,
+      "covered_lines": 2713,
       "uncovered_lines": 159
     }
   },
@@ -115,6 +115,22 @@
       "commits_90d": 5,
       "commits_total": 5,
       "reason": "deep enough: open, path and a Store's read, write, changes and dump hide SQLite, migrations, the store's version, the change log, cursors and retention behind a small interface every capability (jobs, session, operators, support) uses; 5 commits in 90 days, each a capability's need or the growth review's cut."
+    },
+    {
+      "suite": "moonbit",
+      "file": "skeleton/compare.mbt",
+      "prod_lines": 111,
+      "commits_90d": 8,
+      "commits_total": 8,
+      "reason": "deep enough: one pub fn, where_written, over private helpers of one concept (how a tool's file compares to the skeleton's and the commands that rebuild it), used by status and upgrade inside the skeleton package and tested through it (integrate_test); its 90-day churn is features landing (capability record, integration by hand, tide-cli#93's one catalogue), not a shallow seam"
+    },
+    {
+      "suite": "moonbit",
+      "file": "scripts/bench.mbt",
+      "prod_lines": 124,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "deep enough: Bench hides a scratch root, its stand-in programs, the held toolchain's environment and the log behind new, program, hold_moon, run, log, clear_log and remove, which every script test and cmd/main's gate tests share; its 90-day churn is moves into one bench (tide-cli#96) and the scratch package's adoption (tide-cli#105, #129), not a shallow interface"
     }
   ],
   "kept_spans": [
@@ -197,6 +213,14 @@
       "end": 39,
       "hash": "8f33fe3e414e6bc6",
       "reason": "run through the built program by cmd/main/upgrade_wbtest.mbt's \"tide-cli upgrade leaves a file whose header was deleted and one edited under it\" (each left file's path and why) and \"add jobs ...\" through integration_fix (integrate and fix); upgrade asks slimfit doctor, a process, so no fast test reaches Answer's JSON"
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/parse.mbt",
+      "start": 146,
+      "end": 150,
+      "hash": "eb071d29d64d9bee",
+      "reason": "unreachable from any argv: the parser disables argparse help and version (help/parse.mbt parser) and --help is answered before argparse runs, and every parse failure argparse returns for this parser starts \"error: \"; the arms stay for exhaustiveness and as a guard on argparse text, so a fast test could not run them, let alone assert what they decide"
     }
   ],
   "kept_levels": [
@@ -209,8 +233,8 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 306,
-      "test_seconds": 81.857
+      "uncovered_lines": 297,
+      "test_seconds": 81.742
     }
   }
 }
