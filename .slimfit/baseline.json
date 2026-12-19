@@ -115,6 +115,14 @@
       "commits_90d": 5,
       "commits_total": 5,
       "reason": "deep enough: open, path and a Store's read, write, changes and dump hide SQLite, migrations, the store's version, the change log, cursors and retention behind a small interface every capability (jobs, session, operators, support) uses; 5 commits in 90 days, each a capability's need or the growth review's cut."
+    },
+    {
+      "suite": "moonbit",
+      "file": "skeleton/compare.mbt",
+      "prod_lines": 111,
+      "commits_90d": 8,
+      "commits_total": 8,
+      "reason": "deep enough: one pub fn, where_written, over private helpers of one concept (how a tool's file compares to the skeleton's and the commands that rebuild it), used by status and upgrade inside the skeleton package and tested through it (integrate_test); its 90-day churn is features landing (capability record, integration by hand, tide-cli#93's one catalogue), not a shallow seam"
     }
   ],
   "kept_spans": [
