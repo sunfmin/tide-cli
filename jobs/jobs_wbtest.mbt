@@ -234,3 +234,12 @@ async test "a runner spawned by a caller that kills its own process group outliv
     until("runner \{pid} gone", async fn() { !alive(pid) })
   })
 }
+
+///|
+async test "spawn returns once its runner is started, and the runner runs" {
+  @scratch.with_dir("jobs", async fn(root) {
+    let ran = "\{root}/ran"
+    spawn("/bin/sh", ["-c", "touch \"$1\"", "runner", ran])
+    until("the runner ran", async fn() { @fs.exists(ran) })
+  })
+}
