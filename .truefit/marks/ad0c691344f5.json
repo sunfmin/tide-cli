@@ -1,0 +1,6 @@
+{
+  "kind": "fixed-often",
+  "mark": "not",
+  "summary": "skeleton/pkg.generated.mbti was changed by 3 fixes in 180 days, and no registered promise's check covers it",
+  "why": "the fixes change skeleton/pkg.generated.mbti only as the interface follows its source: VERSION raised with each skeleton change (tide-cli#132, #147: the bump every template change carries, kept by skeleton's tests) and capability_of made public for doctor's fix text (2fd0624); no order of steps, at-most-once or state never reached, so no model or sim promise"
+}
