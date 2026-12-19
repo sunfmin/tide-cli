@@ -123,6 +123,14 @@
       "commits_90d": 8,
       "commits_total": 8,
       "reason": "deep enough: one pub fn, where_written, over private helpers of one concept (how a tool's file compares to the skeleton's and the commands that rebuild it), used by status and upgrade inside the skeleton package and tested through it (integrate_test); its 90-day churn is features landing (capability record, integration by hand, tide-cli#93's one catalogue), not a shallow seam"
+    },
+    {
+      "suite": "moonbit",
+      "file": "scripts/bench.mbt",
+      "prod_lines": 124,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "deep enough: Bench hides a scratch root, its stand-in programs, the held toolchain's environment and the log behind new, program, hold_moon, run, log, clear_log and remove, which every script test and cmd/main's gate tests share; its 90-day churn is moves into one bench (tide-cli#96) and the scratch package's adoption (tide-cli#105, #129), not a shallow interface"
     }
   ],
   "kept_spans": [
