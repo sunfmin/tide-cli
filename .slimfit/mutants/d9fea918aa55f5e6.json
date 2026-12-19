@@ -1,0 +1,16 @@
+{
+  "tree": "20f1c81a72169cf792e16d5524f56d2e14d31004+d1fba762150c532c",
+  "picker": "codex:01a28bb6-f124-77b0-aad8-8d3796c89774:default",
+  "author": "claude-code:e71f3dd7-791d-5ad7-a403-d4ca2f4b0dff:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "jobs/jobs.mbt:505:5: replace true with false in spawn [m-7730c0fa893b8fb7]",
+        "why": "The new detachment test calls spawning directly, so it may miss spawn rejecting even a successful Perl launcher exit.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 19
+}
