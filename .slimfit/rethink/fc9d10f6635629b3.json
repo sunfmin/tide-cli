@@ -1,0 +1,46 @@
+{
+  "after": ".slimfit/rethink/92c38d7fc5dd577e.json",
+  "reviewer": "aa287eccbff655d85",
+  "findings": [
+    {
+      "verdict": "keep",
+      "reference": "skeleton/skeleton.mbt:297 `pub fn good_name(name : String) -> Bool`, called by setup/setup.mbt:96 (`tide-cli new`) and skeleton/upgrade.mbt:196 (`upgrade` re-checks the name recorded in an existing tool)",
+      "cost": "A single 20-line pure function and one constant `MAX_NAME` (skeleton.mbt:29). It is cheap to read and to test.",
+      "value": "The rule lives in one place. Both entry points refuse with the same `BadName` fault, and `new` reports it alongside other faults (`bad_name` + `not_empty`, main_wbtest.mbt:286). Deleting it would let names like `my--tool` or `Plans` reach the directory, the binary, the moon module and `{{NAME}}` (an env-var-style prefix: to_upper, dash to underscore, skeleton.mbt:157).",
+      "alternative": "My blind design used an opaque `ToolName` returned by `parse`, with a typed `NameError` that gives the position. The existing code is a Bool predicate plus a fault enum. It is simpler and does the job, because the callers check before they build anything.",
+      "impact": "None if kept. Moving to an opaque type would change pub signatures (`files`, possibly `new`): an API change inside the repo only, with no user-visible output change.",
+      "verify": "`grep -rn 'skeleton.files(\\|good_name' --include=*.mbt .` to confirm that every caller of `files` checks first; `moon test -p skeleton` for the boundary test.",
+      "counterexample": "`skeleton.files(name, ...)` (skeleton.mbt:~150) takes a raw `String`. A future caller could skip `good_name` and still generate a tool, and the type system would not catch it. That is the case my opaque type guards against. Right now only the two checked paths call `files`, so no real case exists yet."
+    },
+    {
+      "verdict": "keep",
+      "reference": "Refusal message and fix for BadName, skeleton.mbt:365 and :422, and the manual constant `{const:MAX_NAME}` exported via `max_name()` to rules/rules.mbt:251",
+      "cost": "The rule's wording is written out twice, in the message (:366) and in the fix (:422). The number comes from `MAX_NAME` both times, but the description of the allowed alphabet and dashes is duplicated prose.",
+      "value": "The manual and the error text cannot drift on the limit, because 40 lives in one place and is rendered into the help. That covers the 'one home per fact' concern for the number.",
+      "alternative": "My design gave a per-cause error (position and reason, plus a suggested slug). The existing code gives one generic message that restates the whole rule. That is less precise, but it is shorter and has no extra error variants to keep in sync. For a 40-character name, a full restatement is enough for an agent to fix it.",
+      "impact": "Wording only; no compatibility effect.",
+      "verify": "`sed -n 360,425p skeleton/skeleton.mbt`; compare the two strings.",
+      "counterexample": "If the rule changed (say, to allow underscores), `good_name` and the two prose strings would need editing together, and nothing ties the prose to the predicate except the test. Small risk, since it only matters if the rule ever changes."
+    },
+    {
+      "verdict": "keep",
+      "reference": "Scenario: a tool created under an older rule, whose recorded name now fails `good_name`, is run through `tide-cli upgrade` (upgrade.mbt:196)",
+      "cost": "`upgrade` refuses with `bad_name` (documented in rules.mbt:353) and gives no migration path.",
+      "value": "Upgrade never writes files under a name the generator would not produce, so existing tools stay consistent with new ones.",
+      "alternative": "My design noted that tightening the rule strands existing tools. The existing code makes that choice explicit: `upgrade` refuses rather than rewriting. That matches my design's 'reject, never rewrite' stance.",
+      "impact": "Only matters if the rule is changed later; it would then be user-visible.",
+      "verify": "skeleton_test.mbt:321/368 assert `[BadName]` from upgrade-side paths; read upgrade.mbt:185-205.",
+      "counterexample": "Tightening the rule (for example, lowering MAX_NAME) would block upgrades of existing tools. That would be a compatibility break for users, so any future change to the rule needs the user's decision. Under the current rule there is no such case."
+    },
+    {
+      "verdict": "keep",
+      "reference": "skeleton/catalogue.mbt (capability names used as package dirs, `\\{name}/\\{name}.mbt`, catalogue.mbt:100)",
+      "cost": "Capability names become package paths but are not run through `good_name`. They are internal constants, not user input.",
+      "value": "There is no user-chosen name here, so no validation is needed. Adding it would be dead work.",
+      "alternative": "My design would route every derived package name through `ToolName`. That is overkill here: catalogue names are fixed by the repo and covered by its own tests.",
+      "impact": "None for users.",
+      "verify": "`grep -n 'name:' skeleton/catalogue.mbt` and read the literals; the gate's release build catches a bad package name.",
+      "counterexample": "A catalogue entry added with a bad name (for example, with an underscore or uppercase letters) would not be caught by `good_name`. It would surface instead in moon's build or the gate, which already runs on every change."
+    }
+  ]
+}
