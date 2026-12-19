@@ -197,6 +197,14 @@
       "end": 39,
       "hash": "8f33fe3e414e6bc6",
       "reason": "run through the built program by cmd/main/upgrade_wbtest.mbt's \"tide-cli upgrade leaves a file whose header was deleted and one edited under it\" (each left file's path and why) and \"add jobs ...\" through integration_fix (integrate and fix); upgrade asks slimfit doctor, a process, so no fast test reaches Answer's JSON"
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/parse.mbt",
+      "start": 146,
+      "end": 150,
+      "hash": "eb071d29d64d9bee",
+      "reason": "unreachable from any argv: the parser disables argparse help and version (help/parse.mbt parser) and --help is answered before argparse runs, and every parse failure argparse returns for this parser starts \"error: \"; the arms stay for exhaustiveness and as a guard on argparse text, so a fast test could not run them, let alone assert what they decide"
     }
   ],
   "kept_levels": [
