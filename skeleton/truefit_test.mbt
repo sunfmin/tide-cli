@@ -158,9 +158,12 @@ async test "test-names.sh lists each test of the sources git knows, a skipped on
       assert_true(!names.contains(name), msg=out)
     }
     // An unreadable source is a failure, never a shorter list.
-    sh(dir, "chmod 000 extra/extra_test.mbt") |> ignore
+    // A missing tracked file also fails under Windows and as root.
+    let (stage, _, err) = sh(
+      dir, "git add extra/extra_test.mbt && rm extra/extra_test.mbt",
+    )
+    assert_eq(stage, 0, msg=err)
     let (code, _, _) = sh(dir, "scripts/test-names.sh")
-    sh(dir, "chmod 644 extra/extra_test.mbt") |> ignore
     assert_true(code != 0)
     // Outside a git repository nothing says which sources are the tool's.
     sh(dir, "rm -rf .git") |> ignore
@@ -172,6 +175,13 @@ async test "test-names.sh lists each test of the sources git knows, a skipped on
 ///|
 async test "a new tool passes truefit check; an undeclared stand-in and an unchecked promise each fail it until declared" {
   with_tool_tree(async fn(dir) {
+    // The tap currently ships truefit for macOS only.
+    let (skip, _, _) = sh(
+      dir, "test \"$(uname -s)\" != Darwin && ! command -v truefit",
+    )
+    if skip == 0 {
+      return
+    }
     assert_eq(check(dir), (0, []))
     // A stand-in in tests/standins/, where truefit looks unasked.
     write(

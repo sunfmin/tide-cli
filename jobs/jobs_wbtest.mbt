@@ -182,12 +182,15 @@ async fn until(what : String, ready : async () -> Bool) -> Unit {
 
 ///|
 /// Whether the process `pid` is there to signal.
+#cfg(not(platform="windows"))
 async fn alive(pid : String) -> Bool {
   @process.run("kill", ["-0", pid], stderr=Discard, accepted_exit_code=_ => true).exit_code ==
   0
 }
 
 ///|
+// Only POSIX exposes the process group and controlling terminal via ps.
+#cfg(not(platform="windows"))
 async test "a runner spawned by a caller that kills its own process group outlives it, in a session of its own, until canceled" {
   @scratch.with_dir("jobs", async fn(root) {
     // A runner that writes its pid, then runs until it is canceled.

@@ -5,6 +5,11 @@ name: platforms
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/platforms.yml
+      - .github/workflows/release.yml
+      - packaging/release.sh
   push:
     branches: [main]
 

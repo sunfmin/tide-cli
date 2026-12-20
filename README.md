@@ -12,6 +12,27 @@ agent-cli's MoonBit version. agent-cli (`sunfmin/agent-cli`) is the rules, and t
 
 What each agent-cli rule and part becomes, and the order the layers are built in, is decided in `docs/adr/`, starting at ADR 0001. Built so far: layers 1 to 5 (the help library and output contract, the manual and skill, `new`, `doctor` and `next`, `upgrade` and `add`), and of layer 6 the capabilities `db`, `postgres`, `serve`, `stream`, `jobs`, `session`, `operators` and `support`.
 
+## Install
+
+On Linux (x86_64 or ARM64) and macOS (Apple silicon), use Homebrew.
+
+```sh
+brew install sunfmin/tap/tide-cli
+tide-cli --version
+```
+
+On Windows x64 or Windows 11 on ARM, use Scoop in PowerShell. Windows on ARM runs the x64 build through emulation.
+
+```powershell
+scoop bucket add sunfmin https://github.com/sunfmin/scoop-bucket
+scoop install sunfmin/tide-cli
+tide-cli --version
+```
+
+You can also download a Linux tarball or Windows ZIP from [GitHub Releases](https://github.com/sunfmin/tide-cli/releases). Verify the archive against that release's `SHA256SUMS` before extracting it.
+
+Run `tide-cli --help` to explore the commands. To work on a generated tool, use Git and Bash (Git Bash on Windows) and source `scripts/moon-path` in the project to find or install MoonBit. The full gate also uses slimfit, docfit and truefit, currently distributed for macOS.
+
 ## Where things are
 
 - `help/`: the help library. A tool writes its help on its types (each command, an enum of refusal codes, a topic); the manual answers `--help`, `<command> --help`, `help <topic>` and `help all`, parses argv from the same description, and `check` is the one test that keeps it whole.

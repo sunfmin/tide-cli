@@ -22,8 +22,8 @@
 #                             scripts/version.sh; moon.mod is not edited),
 #                             check it is arm64 and `<name> --version` says
 #                             it: <outdir> holds `<name>` and the formula
-#                             `<name>.rb`, its url and sha256 left as @URL@
-#                             and @SHA256@ for the tap to fill in. Signs
+#                             `<name>.rb`. The tap fills in the signed Mac
+#                             URL and all three archive checksums. Signs
 #                             nothing, needs no secret. Refuses first, before
 #                             building, a moon.mod `description` the formula
 #                             cannot carry (described, below), and a
@@ -225,12 +225,24 @@ build() {
 class $CLASS < Formula
 ${agent}  desc "$desc"
   homepage "$REPO"
-  url "@URL@"
-  sha256 "@SHA256@"
   version "$version"
 
-  depends_on arch: :arm64
-  depends_on :macos
+  on_macos do
+    depends_on arch: :arm64
+    url "@URL@"
+    sha256 "@SHA256@"
+  end
+
+  on_linux do
+    on_arm do
+      url "$REPO/releases/download/v$version/$NAME-$version-linux-arm64.tar.gz"
+      sha256 "@LINUX_ARM64_SHA256@"
+    end
+    on_intel do
+      url "$REPO/releases/download/v$version/$NAME-$version-linux-x86_64.tar.gz"
+      sha256 "@LINUX_X86_64_SHA256@"
+    end
+  end
 
   def install
     bin.install "$NAME"
@@ -249,14 +261,21 @@ FORMULA
 publish() {
     (
         cd "$2"
+        base=$NAME-${1#v}
         rm -f SHA256SUMS
+        # The tap and Scoop both consume these names. Never publish a
+        # partial matrix or accidentally include another tag's files.
+        for archive in "$base-linux-arm64.tar.gz" "$base-linux-x86_64.tar.gz" "$base-windows-x86_64.zip"; do
+            [ -s "$archive" ] || { echo "release: missing or empty $archive" >&2; exit 1; }
+        done
+        (set -- *; [ "$#" -eq 3 ]) || { echo "release: unexpected files in $2" >&2; exit 1; }
         sha256sum -- * >SHA256SUMS
         cat SHA256SUMS
         if gh release view "$1" >/dev/null 2>&1; then
             gh release upload "$1" --clobber -- *
         else
             gh release create "$1" --verify-tag --title "$NAME ${1#v}" \
-                --notes "$NAME ${1#v} for Linux (x86_64, arm64) and Windows (x86_64). macOS arm64: \`brew install sunfmin/tap/$NAME\`, signed and notarized." \
+                --notes "On Linux (x86_64 or arm64) and macOS (arm64, signed and notarized), run \`brew install sunfmin/tap/$NAME\`. On Windows x64, extract the ZIP and run \`$NAME.exe --version\`. Check direct downloads against SHA256SUMS." \
                 -- *
         fi
     )

@@ -203,9 +203,13 @@ async test "tide-cli next answers what doctor left unchecked offline, exit 0, an
     @fs.write_text("\{dir}/moon.mod", "name = \"sunfmin/tide-cli\"\n")
     @fs.write_text("\{dir}/.agent-cli-rev", "0".repeat(40) + "\n")
     let offline = { "TIDE_CLI_AGENT_CLI": "\{root}/none" }
-    guard doctor(dir, env=offline).get("unchecked")
-      is Some(Array([String(why)])) else {
-      fail("nothing unchecked")
+    // On hosts without slimfit, doctor also reports that missing check.
+    guard doctor(dir, env=offline).get("unchecked") is Some(Array(unchecked)) &&
+      unchecked
+      .iter()
+      .find_first(u => u is String(s) && s.has_prefix("agent_cli: "))
+      is Some(String(why)) else {
+      fail("agent_cli must be unchecked offline")
     }
     let (code, out, err) = tide_cli(
       ["next", "--all", "--dir", dir],
@@ -225,7 +229,7 @@ async test "tide-cli next answers what doctor left unchecked offline, exit 0, an
     )
     assert_eq(code, @drift.UNCHECKED, msg=out)
     assert_true(object(out).get("error") is Some(String(_)), msg=out)
-    assert_eq(object(out).get("unchecked"), Some([Json::string(why)]))
+    assert_eq(object(out).get("unchecked"), Some(Json::array(unchecked)))
     // Without --all, the keys of every `next`.
     let (code, out, _) = tide_cli(["next", "--dir", dir], env=offline)
     assert_eq(code, 0)
