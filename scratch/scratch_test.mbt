@@ -10,7 +10,9 @@ async test "a scratch directory is new and empty, named by the prefix, and gone 
   })
   assert_eq(held, ["nested"])
   assert_true(
-    seen.replace(old="\\", new="/").contains("/\{@scratch.prefix}scratch-test."),
+    seen
+    .replace_all(old="\\", new="/")
+    .contains("/\{@scratch.prefix}scratch-test."),
     msg=seen,
   )
   assert_false(@fs.exists(seen))
@@ -45,7 +47,9 @@ async test "a test that fails still removes its scratch directory" {
 async test "a directory made apart is the prefix's, and remove takes it with what it holds" {
   let dir = @scratch.dir("scratch-apart")
   assert_true(
-    dir.replace(old="\\", new="/").contains("/\{@scratch.prefix}scratch-apart."),
+    dir
+    .replace_all(old="\\", new="/")
+    .contains("/\{@scratch.prefix}scratch-apart."),
     msg=dir,
   )
   @fs.mkdir("\{dir}/a", recursive=true)
