@@ -1,0 +1,7 @@
+{
+  "tree": "4da4d5a08a5ccbede93cf4d49832a120ea5af90f+d1fba762150c532c",
+  "picker": "codex:01a29523-9769-79d0-96e4-0c22cd8fa6b5:default",
+  "author": "claude-code:7a4e81ac-6855-5b38-8f75-7b941f4865ee:opus",
+  "none": "The new test directly asserts both branches of the only mutated decision, including Windows lookup and fallback, Linux, and an unset OS.",
+  "added_lines": 6
+}
