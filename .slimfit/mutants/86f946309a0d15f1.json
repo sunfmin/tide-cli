@@ -1,0 +1,7 @@
+{
+  "tree": "4da4d5a08a5ccbede93cf4d49832a120ea5af90f+d1fba762150c532c",
+  "picker": "codex:01a29525-519f-77f3-a8bd-463d9e35a09b:default",
+  "author": "claude-code:ca141b9b-02dc-5f9d-a2fb-d5ac59dd32d3:opus",
+  "none": "The new white-box test directly asserts both branches with the same search path, so either constant replacement fails.",
+  "added_lines": 6
+}
