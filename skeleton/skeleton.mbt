@@ -1,7 +1,7 @@
 ///|
 /// The skeleton's version: what a file's header records, so `upgrade` can
 /// tell which skeleton wrote it.
-pub const VERSION : Int32 = 39
+pub const VERSION : Int32 = 40
 
 ///|
 /// The oldest truefit whose `truefit check` the skeleton's `gate.sh` runs:
@@ -79,6 +79,7 @@ let files_table : Array[(String, String, Kind, String)] = [
   ("scratch/moon.pkg", v_scratch_moon_pkg, Skeleton, ""),
   ("scratch/scratch.mbt", v_scratch_scratch_mbt, Skeleton, ""),
   ("scratch/scratch_test.mbt", v_scratch_scratch_test_mbt, Skeleton, ""),
+  ("scratch/scratch_wbtest.mbt", v_scratch_scratch_wbtest_mbt, Skeleton, ""),
   ("packaging/release.sh", v_packaging_release_sh, Skeleton, ""),
   (
     ".github/workflows/release.yml",

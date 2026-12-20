@@ -206,6 +206,11 @@ options(
       "command": ":embed -i $input -o $output --name v_scratch_scratch_test_mbt",
     },
     {
+      "input": "../scratch/scratch_wbtest.mbt",
+      "output": "embedded_v_scratch_scratch_wbtest_mbt.mbt",
+      "command": ":embed -i $input -o $output --name v_scratch_scratch_wbtest_mbt",
+    },
+    {
       "input": "../scripts/moon-path",
       "output": "embedded_v_scripts_moon_path.mbt",
       "command": ":embed -i $input -o $output --name v_scripts_moon_path",
