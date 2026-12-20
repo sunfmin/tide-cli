@@ -375,7 +375,11 @@ priv struct Published {
 /// where the release is `release` (`draft`, `published`, or empty for none)
 /// and origin has the tag when `tag` holds. `None` on Windows, where no
 /// release is published.
-async fn publish(release : String, tag~ : Bool = true) -> Published? {
+async fn publish(
+  release : String,
+  tag~ : Bool = true,
+  windows~ : Bool = true,
+) -> Published? {
   guard Bench::new() is Some(bench) else { return None }
   defer @async.protect_from_cancel(() => bench.remove())
   let root = bench.root
@@ -394,7 +398,9 @@ async fn publish(release : String, tag~ : Bool = true) -> Published? {
     archive in [
       "demo-1.2.3-linux-x86_64.tar.gz", "demo-1.2.3-linux-arm64.tar.gz", "demo-1.2.3-windows-x86_64.zip",
     ] {
-    @fs.write_text("\{repo}/dist/\{archive}", archive)
+    if windows || !archive.has_suffix(".zip") {
+      @fs.write_text("\{repo}/dist/\{archive}", archive)
+    }
   }
   if release != "" {
     @fs.write_text("\{root}/gh/release", "\{release}\n")
@@ -443,6 +449,18 @@ async test "publish leaves the release published, holding every archive and SHA2
       msg=done.said,
     )
   }
+}
+
+///|
+async test "publish refuses an incomplete release before uploading any assets" {
+  guard publish("", windows=false) is Some(done) else { return }
+  assert_true(done.code != 0, msg=done.said)
+  assert_true(
+    done.said.contains("demo-1.2.3-windows-x86_64.zip"),
+    msg=done.said,
+  )
+  assert_eq(done.release, "", msg=done.said)
+  assert_eq(done.assets, [])
 }
 
 ///|
@@ -525,6 +543,21 @@ async test "the release refuses a desc the formula cannot carry, naming the rule
     assert_true(dry.said.contains(bad.1), msg=dry.said)
     assert_true(dry.said.contains("tide-cli help release"), msg=dry.said)
     assert_true(!dry.built, msg=dry.said)
+  }
+}
+
+///|
+async test "the formula selects a signed Mac build or the matching tagged Linux archive" {
+  guard dry("Keeps an agent's plans") is Some(done) else { return }
+  assert_eq(done.code, 0, msg=done.said)
+  let base = "https://github.com/sunfmin/demo/releases/download/v0.1.0+0.dirty/demo-0.1.0+0.dirty-linux"
+  for
+    line in [
+      "on_macos do\n    depends_on arch: :arm64\n    url \"@URL@\"\n    sha256 \"@SHA256@\"",
+      "on_linux do\n    on_arm do\n      url \"\{base}-arm64.tar.gz\"\n      sha256 \"@LINUX_ARM64_SHA256@\"",
+      "on_intel do\n      url \"\{base}-x86_64.tar.gz\"\n      sha256 \"@LINUX_X86_64_SHA256@\"",
+    ] {
+    assert_true(done.formula.contains(line), msg=done.formula)
   }
 }
 

@@ -102,11 +102,11 @@ async test "an install killed midway names nothing, and the next run installs wh
   c.add("a")
   c.offer("a")
   let (code, said) = c.source(
-    "(. \"$MOON_PATH\") & pid=$!; sleep 1; kill -9 $pid; wait $pid; ls moon",
+    "(. \"$MOON_PATH\") & pid=$!; sleep 1; kill -9 $pid && wait $pid",
     env={ "SLOW_BUNDLE": "3" },
   )
-  ignore(code)
-  assert_true(said.contains("Killed"), msg=said)
+  // Some shells omit the diagnostic for a killed background job.
+  assert_eq(code, 128 + 9, msg=said)
   assert_eq(c.installed(), [])
   let (code, said) = c.source(use_it)
   assert_eq(code, 0, msg=said)
