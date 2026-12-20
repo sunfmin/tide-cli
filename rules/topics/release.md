@@ -1,11 +1,12 @@
-A tool is released by `packaging/release.sh`, the same script in every tool: factorium's `[cut]` runs it, never a person; its users install it by the lines this topic gives ("How a user installs a released tool"). macOS arm64 goes through Homebrew, signed by `sunfmin/homebrew-tap`; Linux (x86_64, arm64) and Windows (x86_64) go to the tool's own GitHub release, built on GitHub's runners by `.github/workflows/release.yml` when the cut's tag reaches origin.
+Factorium's `[cut]` runs `packaging/release.sh`, the same script in every tool. When the cut's tag reaches origin, `.github/workflows/release.yml` builds Linux (x86_64, arm64) and Windows (x86_64) archives for the tool's GitHub release. `sunfmin/homebrew-tap` signs and notarizes the macOS arm64 build and checks the Linux archives against that release's `SHA256SUMS` before publishing one formula for both systems.
 
 ## How a user installs a released tool
 
 What a tool's README tells its users, by platform. tide-cli writes no installer: each line below is the home of the script it runs, so a README gives the line and links there, never copying the script.
 
-- macOS arm64: `brew install sunfmin/tap/<name>`, the formula `sunfmin/homebrew-tap` signs.
-- Linux, and Windows from GitHub: the archive for the platform from the tool's own GitHub release `vX.Y.Z`, checked against its `SHA256SUMS`.
+- On Linux (x86_64, arm64) and macOS arm64, run `brew install sunfmin/tap/<name>`. Linux requires a formula published with the multi-platform template from skeleton 39 or later, or one updated by hand.
+- On Linux or Windows x64, download the archive for the platform from the tool's own GitHub release `vX.Y.Z` and check it against `SHA256SUMS`.
+- For tide-cli on Windows, run `scoop bucket add sunfmin https://github.com/sunfmin/scoop-bucket` once, then `scoop install sunfmin/tide-cli`. Windows 11 on ARM runs the x64 build through emulation. Other tools need their own Scoop manifest.
 - Without GitHub (from China): AtomGit's `sunfminag/homebrew-tap` (https://atomgit.com/sunfminag/homebrew-tap) serves two installers as assets of its `latest` release. Neither names a version: each reads the newest release that `sunfmin/homebrew-tap` mirrored to AtomGit.
   - Windows, in PowerShell, one tool:
 
@@ -62,7 +63,7 @@ A tool made before skeleton 24 adopts these checks in one change of its own:
 ## The script's modes
 
 - `release.sh dry [<outdir>]`: what the gate runs ([gate](help:gate)): the cut's build at the development version, its formula checked, nothing published.
-- `release.sh build <vX.Y.Z[-pre]> <outdir>`: the binary `<name>`, checked to be arm64 and to say that version, and the formula `<name>.rb`, its url and sha256 left for the tap to fill in. It signs nothing and needs no secret.
+- `release.sh build <vX.Y.Z[-pre]> <outdir>` writes the binary `<name>`, checked to be arm64 and to say that version, and the formula `<name>.rb`. The tap fills in the signed macOS archive's URL and all three checksums. The local build needs no signing secret.
 - `release.sh binary <vX.Y.Z[-pre]> <outdir>`: `build`'s binary alone, on any host moon runs on: `<name>` (`<name>.exe` on Windows), checked to say that version; no arch check, no formula. What the workflow runs on each runner.
 - `release.sh prepare <vX.Y.Z>`: `build` at that version into a temporary directory, and `_build/cut/of` naming the tag and the commit, which `wait` reads. It tags and dispatches nothing.
 - `release.sh wait <vX.Y.Z>`: refused, tagging nothing, unless `prepare` ran in this tree at this commit; then the tag pushed to origin, then the release workflow of `sunfmin/homebrew-tap` run on it and waited for: that workflow signs, notarizes and publishes. It builds nothing and resolves no toolchain. A run GitHub never started (it ended in failure, no runner given to any job and no step run) is dispatched again on the same tag. Any other red run fails the cut at once: one whose step ran, one cancelled, one with no job. Every red run's annotations are printed, the only reason there is for a job that never ran.
