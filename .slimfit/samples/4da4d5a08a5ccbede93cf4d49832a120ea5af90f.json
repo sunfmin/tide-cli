@@ -1,0 +1,17 @@
+{
+  "tip": "4da4d5a08a5ccbede93cf4d49832a120ea5af90f",
+  "from": "0ba202999f5ff08f7c52056b045a9251a9b2d820",
+  "pool": 2,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "scratch/scratch.mbt:67:6: replace os is Some(\"Windows_NT\") with false in rm_command [m-733d42c9bcafd0a4]",
+        "outcome": "killed"
+      },
+      {
+        "name": "scratch/scratch.mbt:67:6: replace os is Some(\"Windows_NT\") with true in rm_command [m-1d6441d693ad6ee7]",
+        "outcome": "killed"
+      }
+    ]
+  }
+}
