@@ -34,6 +34,7 @@ test "a new tool carries tide-cli's scratch package, its prefix the tool's name"
   )
   assert_true(!scratch.contains("tide-cli"), msg=scratch)
   assert_true(body("scratch/scratch_test.mbt").contains("@scratch.with_dir"))
+  assert_true(body("scratch/scratch_wbtest.mbt").contains("rm_command("))
   assert_true(body("scratch/moon.pkg").contains("moonbitlang/core/async/fs"))
   assert_true(body("scripts/scratch-left.sh").has_prefix("#!/bin/sh\n"))
   guard files.iter().find_first(f => f.0 == "scripts/scratch-left.sh")

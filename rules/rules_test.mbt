@@ -187,7 +187,7 @@ test "gate says where a tool takes the scratch package's current files, never an
   let gate = @rules.manual().topic_help("gate")
   for
     fact in [
-      "`scratch/scratch.mbt`, `scratch/scratch_test.mbt` and `scripts/scratch-left.sh`",
+      "`scratch/scratch.mbt`, `scratch/scratch_test.mbt`, `scratch/scratch_wbtest.mbt` and `scripts/scratch-left.sh`",
       "tide-cli new <tool> --dir <scratch>", "from tide-cli's git history", "`$TMPDIR` in skeleton 29 alone",
     ] {
     assert_true(gate.contains(fact), msg=fact)
