@@ -1,0 +1,36 @@
+{
+  "after": ".slimfit/rethink/24296dabf1f974ff.json",
+  "reviewer": "blind-agent-a05ae1c2",
+  "findings": [
+    {
+      "verdict": "keep",
+      "reference": "skeleton/skeleton.mbt:298 `pub fn good_name(String) -> Bool`, called from setup/setup.mbt:96 (`tide-cli new`, via cmd/main/main.mbt:38) and skeleton/upgrade.mbt:196 (`upgrade` checks the name in the tool's record), with the test at skeleton/skeleton_test.mbt:5",
+      "cost": "Small. It is one 20-line pure function returning Bool. Callers have to remember to call it, and both do. The length check counts code units, which is only safe because every non-ASCII character is refused anyway.",
+      "value": "The rule is checked in one place and both entry points use it. Checking again in `upgrade` means a name hand-edited in the record is caught on every run. That is the 'every run re-checks the stored name' property my design asked for, and it already exists. The test covers the edges: 40 vs 41 characters, leading digit, leading or trailing dash, double dash, underscore, uppercase, non-ASCII. Verdict's reasons: one home for the rule, checked at both entry points and again on every upgrade. The opaque type would cost signature churn to close a gap no caller reaches.",
+      "alternative": "My design proposed an opaque `ToolName` built only by `parse`, returning a `NameError` with a position and a hint. What exists is a Bool predicate next to raw Strings. Both keep the rule in one home. The opaque type would add one type and change the signatures of `files`, `findings`, `new` and `tool` for a guarantee that two callers already give by hand.",
+      "impact": "None if kept. An opaque type would break the public `.mbti` of `skeleton` (`good_name`, `files`), with no change users can see.",
+      "verify": "`grep -rn 'good_name\\|@skeleton.files(' --include=*.mbt .` lists every caller. Confirm each `files` call is preceded by a `good_name` check.",
+      "counterexample": "I looked for a path that skips the check: `@skeleton.files(name)` is pub and takes any String (skeleton.mbt:125). But the only callers I found that produce files (`new`, `upgrade`) check first. I found no third caller, so the gap is not reachable from the CLI today."
+    },
+    {
+      "verdict": "ask-user",
+      "reference": "How each derived name is spelled: skeleton/skeleton.mbt `filled` (lines ~150-170) replaces `{{name}}` in paths and text, `{{NAME}}` = upper-case with `-` turned into `_`, `\"sunfmin/tide-cli/` becomes `\"<name>/`, and the scratch prefix `\"tide-cli-\"` becomes `\"<name>-\"`. Per-runtime package paths are at skeleton/catalogue.mbt:100-102.",
+      "cost": "The derivations are a few `replace_all` calls inside one function instead of named functions (`dir`, `binary`, `package`) on the name. Someone looking for how a package path is spelled has to read the template replacements.",
+      "value": "Each derivation lives once, in `filled`, and none is stored on disk: the record holds only `name = \"...\"`. That matches the 'stored once, derived in code' fact my design asked for. `{{NAME}}` is injective because `_` is refused in names, so two tools cannot get the same environment-variable prefix. Verdict's reasons: the derivations themselves should stay as they are. Whether to refuse names that collide with the skeleton's own packages (`core`, `main`, …) is a change users would see, and I have not verified that any collision exists.",
+      "alternative": "My design had named methods on `ToolName`. Here substitution happens in the template step, which is simpler when every derived name is just the name or its upper-case form. Named methods would pay off only once a derivation needs its own logic, for example if MoonBit refused dashes in some package path.",
+      "impact": "None if kept. Refusing reserved words would be a change users can see: names that are accepted today would be refused.",
+      "verify": "Run `tide-cli new core --dry-run` and `tide-cli new main --dry-run` in a scratch directory, then read the written paths for collisions with the skeleton's own `core/` and `cmd/main/`. I did not run this.",
+      "counterexample": "Tried to break injectivity: `a-b` versus `a_b` would collide on `A_B`, but `a_b` is refused. I also checked for a reserved package or directory name such as `main`, `test`, `core` or `con`: `good_name` accepts `main`, `core` and `con`. Whether `skills/main/` or a tool package named `core` (the skeleton already has core/) clashes with skeleton paths is not shown by the code I read."
+    },
+    {
+      "verdict": "keep",
+      "reference": "The refusal text: skeleton/skeleton.mbt:366-367 (the BadName message, using `{const:MAX_NAME}`) and :420-423 (the BadName fix, using `\\{MAX_NAME}`), with rules/rules.mbt:251 exporting `MAX_NAME` to the manual",
+      "cost": "The rule's prose ('lowercase ASCII letters, digits and single `-` between them, starting with a letter, at most N characters') is written out twice, plus once more in the doc comment of `good_name`. If the rule changes, three places need editing and no test ties them together. The number is a single constant; the wording is not.",
+      "value": "A refused name gets an answer that names the rule and an example (`plans`). The limit itself has one home, `MAX_NAME`, and the manual reads it through `max_name()`. Verdict's reasons: the duplicated wording is a small risk of drift that a refactor could remove, with no visible change. Adding a position or suggested-name field would be a visible JSON change and is not needed.",
+      "alternative": "My design returned which rule broke, where, and a corrected spelling. The existing Bool gives no position and only a fixed example. That is enough for a 40-character name a person just typed. A per-character NameError would add cases to test and keep stable in the output.",
+      "impact": "Merging the duplicated wording is internal. Adding a position or hint field to the fault would be a visible change to the JSON output.",
+      "verify": "`grep -rn 'single `-` between them' --include=*.mbt .` should show three copies.",
+      "counterexample": "Is the per-position hint worth having? For an agent reading the JSON, the rule text alone lets it fix the name in one try. I found no evidence of repeated BadName attempts, so the extra detail has no demonstrated user."
+    }
+  ]
+}
