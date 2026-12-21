@@ -13,6 +13,11 @@
 ///   - `ok`: its step runs, and it ends green 195s after its dispatch;
 ///   - `red`: its step fails, 60s after;
 ///   - `lost`: GitHub gives it no runner, and fails it 903s after;
+///   - `partly`: as `lost`, but only its macOS job: beside it one job ran,
+///     green, and one was skipped, as in the runs of a tool the tap tests
+///     elsewhere first;
+///   - `mixed`: as `partly`, but the job that ran failed;
+///   - `skipped`: it fails with no job but a skipped one;
 ///   - `stopped`: someone cancels it in the queue, 60s after;
 ///   - `nojobs`: its workflow does not start, so it has no job.
 ///
@@ -31,14 +36,22 @@ let gh : String =
   #|now=$(cat "$GH/clock" 2>/dev/null)
   #|# TERM to the release.sh run, as factorium sends it, as gh answers $TERM_ON.
   #|term() { [ "${TERM_ON:-}" != "$1" ] || kill -TERM "$(cat "$GH/pid")"; }
+  #|skipped='{"id": 70, "conclusion": "skipped", "steps": [], "runner_id": null}'
   #|count=$(ls "$GH/runs" 2>/dev/null | wc -l | tr -d ' ')
   #|of() {
   #|    read -r kind at <"$GH/runs/$1"
-  #|    runner=7 steps='{"name": "Build"}' why="Process completed with exit code 1."
+  #|    runner=7 steps='{"name": "Build"}' beside= why="Process completed with exit code 1."
   #|    case $kind in
   #|    ok) ends=195 conclusion=success ;;
   #|    red) ends=60 conclusion=failure ;;
   #|    lost) ends=903 conclusion=failure runner=0 steps= why="The job was not acquired by Runner" ;;
+  #|    partly | mixed)
+  #|        ends=903 conclusion=failure runner=0 steps= why="The job was not acquired by Runner"
+  #|        ran=success
+  #|        [ "$kind" = partly ] || ran=failure
+  #|        beside="{\"id\": 80$1, \"conclusion\": \"$ran\", \"steps\": [{\"name\": \"Test\"}], \"runner_id\": 7}, $skipped, "
+  #|        ;;
+  #|    skipped) ends=60 conclusion=failure ;;
   #|    stopped) ends=60 conclusion=cancelled runner=0 steps= why="The run was canceled" ;;
   #|    nojobs) ends=0 conclusion=startup_failure ;;
   #|    esac
@@ -76,9 +89,14 @@ let gh : String =
   #|    r=${r##*/}
   #|    flaky "read-$r"
   #|    of "$r"
-  #|    job="{\"id\": 90$r, \"steps\": [$steps], \"runner_id\": $runner}"
-  #|    [ "$kind" != nojobs ] || job=
-  #|    echo "{\"jobs\": [$job]}" | jq -r "$jq"
+  #|    # A job given no runner ends cancelled, though its run ends in failure.
+  #|    [ "$runner" != 0 ] || conclusion=cancelled
+  #|    job="{\"id\": 90$r, \"conclusion\": \"$conclusion\", \"steps\": [$steps], \"runner_id\": $runner}"
+  #|    case $kind in
+  #|    nojobs) job= ;;
+  #|    skipped) job=$skipped ;;
+  #|    esac
+  #|    echo "{\"jobs\": [$beside$job]}" | jq -r "$jq"
   #|    ;;
   #|"api repos/sunfmin/homebrew-tap/check-runs/90"*)
   #|    r=${2%/annotations}
@@ -86,6 +104,7 @@ let gh : String =
   #|    term "annotations $kind"
   #|    echo "[{\"annotation_level\": \"failure\", \"message\": \"$why\"}]" | jq -r "$jq"
   #|    ;;
+  #|"api repos/sunfmin/homebrew-tap/check-runs/"[78]0*) echo '[]' | jq -r "$jq" ;;
   #|*)
   #|    echo "the stand-in gh has no: $*" >&2
   #|    exit 1
@@ -226,13 +245,27 @@ async test "the cut dispatches again a run GitHub never gave a runner, on the sa
 }
 
 ///|
-async test "the cut fails at once on a red run that GitHub started or someone stopped, and prints why" {
+async test "the cut dispatches again a run whose macOS job alone was never given a runner, beside jobs green or skipped" {
+  guard cut(["partly", "ok"]) is Some(cut) else { return }
+  assert_eq(cut.code, 0, msg=cut.said)
+  assert_eq(cut.did, ["build", "tag", "dispatch", "dispatch"], msg=cut.said)
+  assert_true(
+    cut.said.contains("release: failure: The job was not acquired by Runner\n"),
+    msg=cut.said,
+  )
+}
+
+///|
+async test "the cut fails at once on a red run with a job that failed, no job, only skipped ones, or that someone stopped, and prints why" {
   for
     red in [
       (
         "red", "release: failure: Process completed with exit code 1.\nrelease: run 1 of demo v1.2.3 ended 'completed failure'\nthe failed step's log\n",
       ),
       ("stopped", "release: failure: The run was canceled\n"),
+      // A job that failed is not repeated, whatever another job lacked.
+      ("mixed", "ended 'completed failure'\n"),
+      ("skipped", "ended 'completed failure'\n"),
       ("nojobs", "ended 'completed startup_failure'\n"),
     ] {
     guard cut([red.0, "ok"]) is Some(cut) else { return }
