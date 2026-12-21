@@ -195,6 +195,18 @@ test "gate says where a tool takes the scratch package's current files, never an
 }
 
 ///|
+test "tests says what answers slimfit's uncovered on a copied package or main's dispatch" {
+  let tests = @rules.manual().topic_help("tests")
+  for
+    fact in [
+      "uncovered", "`help/parse.mbt`", "`cmd/main/main.mbt`", "runs in no test's own process",
+      "manual().parse(", "slimfit keep", "Never copy tide-cli's `help/help_test.mbt`",
+    ] {
+    assert_true(tests.contains(fact), msg=fact)
+  }
+}
+
+///|
 test "release says how the cut reads a run, and how to try a cut with nothing published" {
   let release = @rules.manual().topic_help("release")
   for
