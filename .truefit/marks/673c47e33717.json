@@ -1,0 +1,6 @@
+{
+  "kind": "fixed-often",
+  "mark": "not",
+  "summary": "help/help_test.mbt was changed by 3 fixes in 180 days, and no registered promise's check covers it",
+  "why": "the fixes change help/help_test.mbt by adding tests of the help package's behaviour (a field's default read as written, --help alone answering the index or the manual's faults, a subcommand's usage refusal pointing at its own --help, nullable, a field's MoonBit type, check's faults): each a test kept by the moonbit suite, a test truefit cannot see; no order of steps, at-most-once or state never reached, so no model or sim promise"
+}
