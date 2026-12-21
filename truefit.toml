@@ -474,3 +474,15 @@ name = "a-watcher-ends-them-after-a-gate-ended-by-sigkill"
 says = "A gate ended by SIGKILL runs no trap, so the gate starts a watcher in a session of its own that runs the same every 0.25 s for 5 s once the gate has ended"
 source = "docs/adr/0028-the-gate-ends-every-process-its-run-started.md:7"
 check = ["test a new tool's gate ends each process its run started, one its test put in a session of its own among them, green, red or its session ended by TERM, 2 s, KILL"]
+
+[[promise]]
+name = "the-gate-fails-on-a-c-stub-s-posix-only-header-or-call"
+says = "Each POSIX-only header the file includes, and each POSIX-only function it calls, fails the gate, named by file and line, unless an enclosing block is one Windows' build skips"
+source = "docs/adr/0030-the-gate-fails-on-a-c-stub-s-posix-only-header-or-call-outside-a-windows-guard.md:5"
+check = ["test a new tool's gate fails naming the file and line of a C stub's POSIX-only header or call Windows' build would meet, and passes it guarded"]
+
+[[promise]]
+name = "the-gate-runs-posix-only-sh-after-moon-check"
+says = "So the gate, tide-cli's and a tool's, runs `scripts/posix-only.sh`, a skeleton file, after `moon check`"
+source = "docs/adr/0030-the-gate-fails-on-a-c-stub-s-posix-only-header-or-call-outside-a-windows-guard.md:5"
+check = ["test a new tool's gate fails naming the file and line of a C stub's POSIX-only header or call Windows' build would meet, and passes it guarded"]

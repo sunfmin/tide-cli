@@ -1,7 +1,7 @@
 ///|
 /// The skeleton's version: what a file's header records, so `upgrade` can
 /// tell which skeleton wrote it.
-pub const VERSION : Int32 = 40
+pub const VERSION : Int32 = 41
 
 ///|
 /// The oldest truefit whose `truefit check` the skeleton's `gate.sh` runs:
@@ -61,12 +61,14 @@ let t_record : String =
 /// output packages, its `scripts/version.sh`, its `packaging/release.sh`,
 /// its `.github/workflows/release.yml`, its `scripts/moon-path`, its
 /// `scripts/test-names.sh`, its scratch package, its
-/// `scripts/scratch-left.sh` and its `scripts/procs-left.sh` are copied as
-/// they are: the new tool's binary is built, stamped and released as
-/// tide-cli's is, on the toolchain tide-cli's is, its tests listed for
-/// truefit as tide-cli's are, each scratch directory its tests leave fails
-/// its gate as tide-cli's does, and each process its gate's run started is
-/// ended as the gate ends, as tide-cli's is.
+/// `scripts/scratch-left.sh`, its `scripts/procs-left.sh` and its
+/// `scripts/posix-only.sh` are copied as they are: the new tool's binary
+/// is built, stamped and released as tide-cli's is, on the toolchain
+/// tide-cli's is, its tests listed for truefit as tide-cli's are, each
+/// scratch directory its tests leave fails its gate, each process its
+/// gate's run started is ended as the gate ends, and each POSIX-only header
+/// or call of its C stubs that Windows' build would meet fails its gate, as
+/// tide-cli's do.
 let files_table : Array[(String, String, Kind, String)] = [
   ("moon.mod", t_moon_mod, Seed, ""),
   (".gitignore", t_gitignore, Seed, ""),
@@ -76,6 +78,7 @@ let files_table : Array[(String, String, Kind, String)] = [
   ("scripts/test-names.sh", v_scripts_test_names_sh, Skeleton, ""),
   ("scripts/scratch-left.sh", v_scripts_scratch_left_sh, Skeleton, ""),
   ("scripts/procs-left.sh", v_scripts_procs_left_sh, Skeleton, ""),
+  ("scripts/posix-only.sh", v_scripts_posix_only_sh, Skeleton, ""),
   ("scratch/moon.pkg", v_scratch_moon_pkg, Skeleton, ""),
   ("scratch/scratch.mbt", v_scratch_scratch_mbt, Skeleton, ""),
   ("scratch/scratch_test.mbt", v_scratch_scratch_test_mbt, Skeleton, ""),

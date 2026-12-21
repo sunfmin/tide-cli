@@ -25,8 +25,9 @@ import {
 // which lists the tests for truefit, its scratch package and
 // scripts/scratch-left.sh, which make the tests' scratch directories and
 // fail the gate on one left, its scripts/procs-left.sh, which ends what the
-// gate's run started as it ends, and moon.mod, whose imports pin each
-// capability's modules.
+// gate's run started as it ends, its scripts/posix-only.sh, which fails it
+// on a C stub's POSIX-only header or call Windows' build would meet, and
+// moon.mod, whose imports pin each capability's modules.
 
 options(
   "pre-build": [
@@ -189,6 +190,11 @@ options(
       "input": "../scripts/procs-left.sh",
       "output": "embedded_v_scripts_procs_left_sh.mbt",
       "command": ":embed -i $input -o $output --name v_scripts_procs_left_sh",
+    },
+    {
+      "input": "../scripts/posix-only.sh",
+      "output": "embedded_v_scripts_posix_only_sh.mbt",
+      "command": ":embed -i $input -o $output --name v_scripts_posix_only_sh",
     },
     {
       "input": "../scratch/moon.pkg",
