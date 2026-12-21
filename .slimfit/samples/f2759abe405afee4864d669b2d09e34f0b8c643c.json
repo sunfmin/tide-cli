@@ -1,0 +1,17 @@
+{
+  "tip": "f2759abe405afee4864d669b2d09e34f0b8c643c",
+  "from": "657822b7d71a970b041e5a460e5a849858dc038c",
+  "pool": 2,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "jobs/jobs.mbt:522:10: replace @async.is_being_cancelled() with true in launch [m-19b35ee132e00e2d]",
+        "outcome": "killed"
+      },
+      {
+        "name": "jobs/jobs.mbt:517:7: replace true with false in launch [m-62ee770b8e7a55c3]",
+        "outcome": "killed"
+      }
+    ]
+  }
+}

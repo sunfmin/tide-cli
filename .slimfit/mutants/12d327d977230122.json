@@ -1,0 +1,16 @@
+{
+  "tree": "f2759abe405afee4864d669b2d09e34f0b8c643c+d1fba762150c532c",
+  "picker": "codex:01a299b8-70d3-7a53-86b2-2b242cbcb50d:default",
+  "author": "claude-code:97113dfb-bb3a-558c-a784-b4f0e3139baa:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "jobs/jobs.mbt:522:10: replace @async.is_being_cancelled() with false in launch [m-7d8e56ba3cc6188a]",
+        "why": "The missing-program tests never cancel the launching task, so misclassifying cancellation as Unspawned could go unnoticed.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 18
+}
