@@ -1,5 +1,0 @@
-{
-  "mark": "not",
-  "sentence": "On 2026-12-22 three tools' Windows releases failed on a C stub that included a POSIX-only header with no `_WIN32` guard: trot-cli's `service/group.c` (`spawn.h`, trot-cli#66), simhangar's `service/process.c` and tide-xcode's `service/become.c` (`sys/wait.h`). Each was found only when the release workflow ran.",
-  "source": "docs/adr/0030-the-gate-fails-on-a-c-stub-s-posix-only-header-or-call-outside-a-windows-guard.md:3"
-}
