@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "**Run the check in `tide-cli doctor`**: doctor runs when an agent asks, while the gate runs on every landing.",
+  "source": "docs/adr/0030-the-gate-fails-on-a-c-stub-s-posix-only-header-or-call-outside-a-windows-guard.md:11"
+}

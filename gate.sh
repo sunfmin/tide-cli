@@ -12,6 +12,11 @@ echo "gate: $TIDE_CLI_MOON, moonc $TIDE_CLI_MOONC" >&2
 
 moon fmt --check
 moon check --deny-warn --target native
+# Each C stub as Windows' build of the release reads it, which no host
+# here builds before a cut: a POSIX-only header or call outside an
+# `#ifndef _WIN32` block fails here, named by file and line
+# (scripts/posix-only.sh).
+scripts/posix-only.sh
 # Alone, before the tests: beside them it shares the cores, and its time
 # measures them (`tide-cli help gate`).
 moon prove
