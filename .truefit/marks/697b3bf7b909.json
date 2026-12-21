@@ -1,0 +1,6 @@
+{
+  "kind": "fixed-often",
+  "mark": "not",
+  "summary": ".agent-cli-rev was changed by 3 fixes in 180 days, and no registered promise's check covers it",
+  "why": "the fixes change .agent-cli-rev only by raising the pin to agent-cli's newest commit, each a drift-agent_cli task's step (tide-cli#85, #144, #151), with rules/agent-cli/ written again unchanged; what they keep, that tide-cli's rules follow agent-cli at the pinned commit, is checked by the rules test (TIDE_CLI_RULES) and doctor's agent_cli rule, code truefit cannot see; no order of steps, at-most-once or state never reached"
+}
