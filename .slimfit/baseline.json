@@ -237,6 +237,14 @@
       "end": 686,
       "hash": "6e80ad6ab9f15ab7",
       "reason": "with_cluster's retry when pg_ctl starts no cluster on a port, and its failure after eight: they run only when the real pg_ctl fails to start (a port taken), so a fast test could only run them, not assert what they decide"
+    },
+    {
+      "suite": "moonbit",
+      "file": "postgres/postgres.mbt",
+      "start": 715,
+      "end": 716,
+      "hash": "1930a5a5328cfd0b",
+      "reason": "removed's failure past its 30 s bound: it runs only when the host still holds the cluster's directory 30 s after pg_ctl stop (Windows), so only a 30 s test against the real host could reach it, and a fast test could not"
     }
   ],
   "kept_levels": [
