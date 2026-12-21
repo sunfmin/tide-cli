@@ -1,0 +1,7 @@
+{
+  "tree": "be036cecdf160b1758a8e4fe2082b3e9fbbd4c45+d1fba762150c532c",
+  "picker": "codex:01a29abb-8791-7042-8270-8996b587f392:default",
+  "author": "claude-code:ce3ebb00-a25f-5f36-9fb7-9ea050fb8504:opus",
+  "none": "The retry decisions are in shell and jq, and the only MoonBit production change is a version bump, so slimfit lists no candidates.",
+  "added_lines": 1
+}
