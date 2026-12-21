@@ -245,6 +245,14 @@
       "end": 716,
       "hash": "1930a5a5328cfd0b",
       "reason": "removed's failure past its 30 s bound: it runs only when the host still holds the cluster's directory 30 s after pg_ctl stop (Windows), so only a 30 s test against the real host could reach it, and a fast test could not"
+    },
+    {
+      "suite": "moonbit",
+      "file": "serve/serve.mbt",
+      "start": 146,
+      "end": 147,
+      "hash": "a77f08a5fa959ecf",
+      "reason": "say's catch: it runs only when the process's real stdout refuses a write (its reader gone), which a test's own process cannot arrange without losing its own output, so a fast test could only run it, not assert what it decides"
     }
   ],
   "kept_levels": [
