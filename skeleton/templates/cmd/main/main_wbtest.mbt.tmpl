@@ -504,6 +504,34 @@ async test "a job is answered at once, its runner finishes it, and job wait answ
 }
 
 ///|
+async test "a job whose runner cannot be spawned, no perl on PATH, is refused no_runner naming perl, and canceled" {
+  with_store(db => {
+    @scratch.with_dir("path", async fn(path) {
+      let ran = @process.run(
+        binary(),
+        ["tick", "--steps", "1", "--db", db],
+        extra_env={ "PATH": path },
+        stdin=Empty,
+        stdout=Collect,
+        stderr=Collect,
+        accepted_exit_code=_ => true,
+      )
+      let out = ran.stdout_text()
+      assert_eq(ran.exit_code, 37, msg=out)
+      assert_true(out.contains("\"code\":\"no_runner\""), msg=out)
+      assert_true(out.contains("`perl`"), msg=out)
+      assert_true(!out.contains("bad_store"), msg=out)
+    })
+    guard answered(["job", "list", "--db", db]) is Object(listed) &&
+      listed.get("jobs") is Some(Array([Object(job)])) &&
+      job.get("status") is Some(String(status)) else {
+      fail("not one job listed")
+    }
+    assert_eq(status, "canceled")
+  })
+}
+
+///|
 async test "job follow prints each step's event as its runner keeps it, then the job's answer" {
   with_store(db => {
     let id = queued_id(answered(["tick", "--steps", "3", "--db", db]))

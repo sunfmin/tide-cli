@@ -430,6 +430,8 @@ pub(all) enum Refusal {
   Canceled
   /// The job failed.
   JobFailed
+  /// The job's runner cannot be spawned.
+  NoRunner
 {{/jobs}}
 {{#auth}}
   /// No credential where one is needed.
@@ -513,6 +515,7 @@ pub fn Refusal::all() -> Array[Refusal] {
     NotLost,
     Canceled,
     JobFailed,
+    NoRunner,
   ]
 {{/jobs}}
 {{/store}}
@@ -545,6 +548,7 @@ pub fn Refusal::all() -> Array[Refusal] {
     NotLost,
     Canceled,
     JobFailed,
+    NoRunner,
 {{/jobs}}
 {{#auth}}
     NoCredential,
@@ -604,6 +608,7 @@ pub impl @help.Table for Refusal with fn code(self) {
     NotLost => "not_lost"
     Canceled => "canceled"
     JobFailed => "job_failed"
+    NoRunner => "no_runner"
 {{/jobs}}
 {{#auth}}
     NoCredential => "no_credential"
@@ -685,6 +690,8 @@ pub impl @help.Table for Refusal with fn help(self) {
       "The job was canceled by `job cancel`: it stopped at its next step."
     JobFailed =>
       "The job failed, and the message says why: one lost in a step that cannot be repeated (a payment, a message sent) fails, its fix to run its command again."
+    NoRunner =>
+      "The job's runner cannot be spawned: the program that spawns it, perl (for setsid(2)), is not on PATH or cannot be run. The job is canceled; put perl on PATH, then run its command again."
 {{/jobs}}
 {{#session}}
 {{^operators}}
@@ -915,6 +922,7 @@ pub fn Refusal::exit_code(
     NotLost => ExitCode::new(16)
     Canceled => ExitCode::new(17)
     JobFailed => ExitCode::new(18)
+    NoRunner => ExitCode::new(37)
 {{/jobs}}
 {{#auth}}
     NoCredential => ExitCode::new(21)
@@ -975,6 +983,7 @@ pub fn Refusal::status(self : Refusal) -> Int32 {
     NotLost => 409
     Canceled => 409
     JobFailed => 500
+    NoRunner => 500
 {{/jobs}}
 {{#auth}}
     NoCredential | BadCredential => 401

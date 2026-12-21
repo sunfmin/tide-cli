@@ -246,3 +246,15 @@ async test "spawn returns once its runner is started, and the runner runs" {
     until("the runner ran", async fn() { @fs.exists(ran) })
   })
 }
+
+///|
+async test "a runner whose spawning program cannot be run is refused naming that program" {
+  let refused = try {
+    launch("no-such-perl-tide-cli", ["-e", "exit 0"])
+    None
+  } catch {
+    Unspawned(program~, why~) => Some((program, why != ""))
+    error => fail("not Unspawned: \{error}")
+  }
+  assert_eq(refused, Some(("no-such-perl-tide-cli", true)))
+}
