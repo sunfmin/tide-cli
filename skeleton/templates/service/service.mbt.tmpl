@@ -429,6 +429,12 @@ fn refused(error : Error, db : String) -> @core.Answer {
         "the job `\{id}` is \{status}, not lost",
         "resume only a lost job; `\{@core.binary} job wait \{id}` waits for this one",
       )
+    @jobs.Unspawned(program~, why~) =>
+      @core.Answer::refuse(
+        NoRunner,
+        "the job's runner cannot be spawned: `\{program}`, which spawns it, cannot be run: \{why}; the job is canceled",
+        "put `\{program}` on PATH, then run the command again",
+      )
 {{/jobs}}
     @db.Newer(version~, known~) =>
       @core.Answer::refuse(
@@ -908,7 +914,7 @@ async fn queued(
   db : String,
 ) -> @core.Answer {
   let id = @jobs.queue(store, ToJson::to_json(request))
-  spawn(id, db)
+  started(store, id, db)
   Queued(job=id)
 }
 
@@ -917,6 +923,14 @@ async fn queued(
 /// on the store at `db`, the same whether the CLI or `serve` spawns it.
 async fn spawn(id : String, db : String) -> Unit {
   @jobs.spawn(@env.args()[0], ["job", "run", id, "--db", db])
+}
+
+///|
+/// Spawns the runner of the queued job `id`; when it cannot be spawned,
+/// cancels the job, so no runner spawned later runs it unasked, and raises.
+async fn started(store : @db.Store, id : String, db : String) -> Unit {
+  errdefer @jobs.cancel(store, id) |> ignore
+  spawn(id, db)
 }
 
 ///|
@@ -938,7 +952,7 @@ async fn job(
     Cancel(id~) => stated(@jobs.cancel(store, id))
     Resume(id~) => {
       let state = @jobs.requeue(store, id)
-      spawn(id, db)
+      started(store, id, db)
       stated(state)
     }
     Wait(id~, timeout~) => watch(store, id, @stream.Events::discard(), timeout)
