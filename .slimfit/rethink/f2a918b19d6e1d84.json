@@ -1,0 +1,66 @@
+{
+  "after": ".slimfit/rethink/5acaa23d28dcef74.json",
+  "reviewer": "blind-agent-abaa8ce9",
+  "findings": [
+    {
+      "verdict": "keep",
+      "reference": "skeleton/upgrade.mbt:222 `upgrade(files, dir~) -> Result[Plan, Array[Fault]]`, called only through setup/setup.mbt:181 `@setup.upgrade` → `apply` → `write`, from cmd/main/main.mbt:65 (`tide-cli upgrade`) and :88 (`add` shares `plan`)",
+      "cost": "Low. One pure function over a map of path→text, and one thin effect layer. To use it you only need to know it takes files and returns a Plan or Faults.",
+      "value": "It matches my design's plan/apply split. dry-run is the same plan with no writes (setup.write's `dry_run`). `new` builds a Plan from nothing (setup.mbt:105). `add` is upgrade plus capabilities. Tests can check the Plan without touching disk, as skeleton_test.mbt:187 does. Verdict's reasons: deep, small interface, composes as designed",
+      "alternative": "My blind design had `plan(tree, record, target)` + `apply(plan)` and made `new` the same operation on an empty tree. The code already has that shape. I found nothing simpler.",
+      "impact": "None. No change proposed.",
+      "verify": "grep for `@skeleton.upgrade` and `@skeleton.add`: the only hits are setup/setup.mbt and tests. Read setup/setup.mbt:212-256.",
+      "counterexample": "I looked for callers that bypass the Plan and write files directly. I found none: every write goes through setup.write."
+    },
+    {
+      "verdict": "keep",
+      "reference": "Durability: setup/setup.mbt:228-256 `write` (each file written to `<path>.tide-cli-upgrade`, then renamed over the original, in Plan order). skeleton/upgrade.mbt `plan` pushes the record entry last. Test: skeleton_test.mbt:187 asserts written == [\"gate.sh\", record_path].",
+      "cost": "The guarantee depends on two facts in two places: plan order (skeleton) and sequential writes (setup). Only the order has a test I could find.",
+      "value": "A kill midway leaves the old version recorded, so the next run finishes the job. It is idempotent: the test near :215 checks that a second run writes nothing. This is my design's 'stamp as commit marker'. Verdict's reasons: . Leftover-temp handling is unverified; I only flag it.",
+      "alternative": "Same as my design. I would also add a test of the effect layer that stops after file k and checks the record is unchanged.",
+      "impact": "Hidden. At worst a leftover temp file in the user's tool.",
+      "verify": "grep `tide-cli-upgrade` for any cleanup or doctor check. Look in cmd/main/upgrade_wbtest.mbt for a test that interrupts a run.",
+      "counterexample": "A kill between the write and the rename leaves a stray `*.tide-cli-upgrade` file. Nothing I read removes it, and `doctor` may not mention it."
+    },
+    {
+      "verdict": "ask-user",
+      "reference": "Keeping the notes: upgrade.mbt `entry` + `rerecorded` edit only the value span of the `skeleton` and `capabilities` lines. Remarks, quotes and `\\r` are kept; a line already at VERSION is left byte-for-byte (test 'rerecorded keeps a skeleton at this version as the record spells it').",
+      "cost": "A hand-written TOML line scanner (quotes, escapes, UTF-16 widths), with its own tests in upgrade_wbtest.mbt.",
+      "value": "It does exactly what my design asked: 'span edit of that one value, never parse-and-rewrite'. Every other line of the record stays as written, including '# mine' (skeleton_test.mbt:187). Verdict's reasons: either refuse records the scanner can't safely edit (a Fault with a fix), or edit only the first top-level match. Either is a user-visible behaviour change.",
+      "alternative": "Same approach as my design. A real TOML parser would lose comments and formatting, so the scanner is justified.",
+      "impact": "Users whose notes or formatting use those forms. Their record could be corrupted, against the 'notes stay as they wrote them' rule.",
+      "verify": "Add tests: a record with a multi-line capabilities array, and one with `[mine]\\nskeleton = \"x\"`. Run `@skeleton.upgrade` and compare the record text.",
+      "counterexample": "(1) A person writes `capabilities = [` over several lines. `entry` sees the value `[`, `listed` returns [], and `rerecorded` replaces that one line with `[...]`, leaving the old item lines dangling, so the TOML may break. (2) `rerecorded` rewrites every line whose key is `skeleton`, while `recorded` reads only the first. A person's own `skeleton = …` under another table would be rewritten too."
+    },
+    {
+      "verdict": "keep",
+      "reference": "plan(): files whose state is Outdated (header hash holds) are rewritten; Edited/Owned files (header deleted, or edited under it) are left with a `fix`; missing ones are restored (status.mbt states).",
+      "cost": "More concepts than 'restore missing': header, hash, Outdated/Edited/Owned, Left.integrate.",
+      "value": "It answers my design's third disproof: changes inside existing files reach the tool when the person hasn't touched them. Deleting the header is a recorded opt-out for edits. Kept files come with a 'how to compare' fix. Verdict's reasons: . Restoring missing files is the required behaviour. A deletion opt-out is the user's call if it's ever wanted.",
+      "alternative": "My design restored only missing files and left everything else. I now think that is too weak: tools would be half-upgraded. The hash-header approach is better.",
+      "impact": "Users who prune files. A change here would be new user-visible behaviour.",
+      "verify": "Delete a Skeleton-kind file from plans(), run upgrade, and see that it comes back as 'missing: this skeleton writes it'.",
+      "counterexample": "A person who deletes a generated file on purpose gets it back on every upgrade. There is a per-edit opt-out (the header) but no per-deletion one."
+    },
+    {
+      "verdict": "keep",
+      "reference": "plan() special cases: core/request.mbt regenerated from cmd/main/main.mbt's manual; `sourcing` adds slimfit.toml setup; `importing` edits moon.mod; seeds written only by `add`.",
+      "cost": "High understanding cost. One function about 150 lines long mixes the general rule with three version-specific migrations and long `why` strings.",
+      "value": "Each case carries a real migration that converging to missing files cannot. Removing any of them loses that migration: a tool would compile wrongly beside a kept manual, slimfit would build on the wrong toolchain, or modules would go unimported. Verdict's reasons: the behaviour is worth it. Restructuring is optional and internal, so no user decision is needed.",
+      "alternative": "My design kept named steps inside plan, before the stamp. A list of named steps (each step: files→writes/lefts) would let readers see the general rule apart from each migration. Each fact keeps one home either way.",
+      "impact": "Internal only. Plan output would not change.",
+      "verify": "Read upgrade.mbt from `fn plan` to its end. Count the branches that the general file loop does not cover.",
+      "counterexample": "The steps depend on each other (request_path depends on the manual's Left and on `was`), so a step list might only move the coupling rather than remove it."
+    },
+    {
+      "verdict": "keep",
+      "reference": "setup.apply: answer `Upgraded(plan, missing=@drift.missing(...))`. cmd/main/slimfit_wbtest.mbt:296: a lost slimfit.toml or baseline is reported as missing, never rebuilt.",
+      "cost": "A third list (`missing`) next to written/left in the JSON answer.",
+      "value": "It separates what upgrade can't own (seeds, the baseline) from what it writes. My design had no place for files that are the person's and are gone.",
+      "alternative": "My design reported restored/kept/version_raised only. The existing answer is richer, and needed.",
+      "impact": "None.",
+      "verify": "Run `cmd/main/slimfit_wbtest.mbt:296` and read its assertions on `written` == [] and `missing`.",
+      "counterexample": "I tried whether `missing` could fold into `left`. It can't: those files don't exist, so there is nothing to compare."
+    }
+  ]
+}

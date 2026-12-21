@@ -221,6 +221,38 @@
       "end": 150,
       "hash": "eb071d29d64d9bee",
       "reason": "unreachable from any argv: the parser disables argparse help and version (help/parse.mbt parser) and --help is answered before argparse runs, and every parse failure argparse returns for this parser starts \"error: \"; the arms stay for exhaustiveness and as a guard on argparse text, so a fast test could not run them, let alone assert what they decide"
+    },
+    {
+      "suite": "moonbit",
+      "file": "postgres/postgres.mbt",
+      "start": 488,
+      "end": 489,
+      "hash": "5521e1b76d567877",
+      "reason": "what these lines decide is the TLS mode the driver connects with, seen only on connecting to a server that offers TLS: postgres's interface, open, connects at once, so a fast test (a closed port) could only run them, asserting nothing they decide, and the clusters the tests start serve no TLS"
+    },
+    {
+      "suite": "moonbit",
+      "file": "postgres/postgres.mbt",
+      "start": 684,
+      "end": 686,
+      "hash": "6e80ad6ab9f15ab7",
+      "reason": "with_cluster's retry when pg_ctl starts no cluster on a port, and its failure after eight: they run only when the real pg_ctl fails to start (a port taken), so a fast test could only run them, not assert what they decide"
+    },
+    {
+      "suite": "moonbit",
+      "file": "postgres/postgres.mbt",
+      "start": 715,
+      "end": 716,
+      "hash": "1930a5a5328cfd0b",
+      "reason": "removed's failure past its 30 s bound: it runs only when the host still holds the cluster's directory 30 s after pg_ctl stop (Windows), so only a 30 s test against the real host could reach it, and a fast test could not"
+    },
+    {
+      "suite": "moonbit",
+      "file": "serve/serve.mbt",
+      "start": 146,
+      "end": 147,
+      "hash": "a77f08a5fa959ecf",
+      "reason": "say's catch: it runs only when the process's real stdout refuses a write (its reader gone), which a test's own process cannot arrange without losing its own output, so a fast test could only run it, not assert what it decides"
     }
   ],
   "kept_levels": [

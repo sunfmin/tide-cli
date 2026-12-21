@@ -1,0 +1,63 @@
+{
+  "evidence": {
+    "brief": {
+      "constraints": "a new tool's name becomes its directory, its binary and its package names",
+      "preserve": "only lowercase letters and digits joined by single dashes, starting with a letter and at most forty long, are accepted",
+      "problem": "a person chooses the name of a tool they are about to make"
+    },
+    "discovery": {
+      "basis": "Passing Given/When/Then test, a named call and per-test production lines",
+      "contract": "skeleton/skeleton_test.mbt",
+      "hits": {
+        "scratch/scratch.mbt": [
+          60
+        ],
+        "skeleton/catalogue.mbt": [
+          39,
+          42,
+          48,
+          52,
+          56,
+          62,
+          69,
+          78,
+          99,
+          109,
+          114,
+          118,
+          123,
+          139,
+          140,
+          142,
+          143,
+          150
+        ],
+        "skeleton/skeleton.mbt": [
+          114,
+          299,
+          300,
+          304,
+          305,
+          306,
+          307,
+          310
+        ]
+      },
+      "line": 5,
+      "production": [
+        "scratch/scratch.mbt",
+        "skeleton/catalogue.mbt",
+        "skeleton/skeleton.mbt"
+      ],
+      "suite": "moonbit",
+      "test": "skeleton/skeleton_test.mbt::a tool's name is lowercase letters, digits and single dashes"
+    },
+    "facts": "4e821a9522175898",
+    "interface": "skeleton/skeleton.mbt:298 good_name",
+    "name": "moonbit::skeleton/skeleton_test.mbt::a tool's name is lowercase letters, digits and single dashes",
+    "scope": "feature"
+  },
+  "initiator": "worker-tide-cli-157-1",
+  "reviewer": "blind-agent-a05ae1c2",
+  "design": "**What the person wants:** to pick a name once and never think about it again. Every place the tool appears (its directory, binary and packages) should follow from that one choice and always agree with it.\n\n**Reframing.** The feature can't go away, because something has to choose the name. What can go away is the idea of several names that must be kept in step. There is one name. The directory, binary and package names are derived from it and never stored or typed separately. That removes the whole class of bugs where, say, the directory gets renamed but the package doesn't.\n\n**What's essential**\n1. One rule: lowercase letters and digits, joined by single dashes, starting with a letter, at most 40 characters.\n2. One place where the rule is checked.\n3. One place where each derived name is computed.\n\n**Interface (one small module, `toolname`)**\n\n```\ntype ToolName              // opaque; only parse can build one\nfn ToolName::parse(String) -> Result[ToolName, NameError]\nfn ToolName::to_string(Self) -> String      // the name exactly as chosen\nfn ToolName::dir(Self) -> String\nfn ToolName::binary(Self) -> String\nfn ToolName::package(Self, part : String) -> String\n\nenum NameError { Empty; TooLong(Int); BadStart(Char); BadChar(Int, Char); BadDash(Int) }\n```\n\n**What the interface hides**\n- The rule itself.\n- How each derived name is spelled. If MoonBit's package naming has quirks (dashes, a prefix), only `package` knows.\n- The order the checks run in.\n\nCallers never see a raw string they could forget to check. Because `ToolName` can only come from `parse`, an invalid name can't exist anywhere else in the program.\n\n**Errors** come back as one JSON object. Each names the broken rule and the position in the name, and adds a hint: a corrected spelling, offered but never applied for the person.\n\n**Where each fact lives**\n- The rule lives in `parse`.\n- The chosen name lives in the new tool's manifest, as the string from `to_string`.\n- The derived names live in the code (`dir`, `binary`, `package`), never on disk.\n\n**How it composes.** Commands that touch a tool (`new`, `check`, `rename`) start by reading the manifest and calling `parse` on it. After that they work only with `ToolName`. Validating a name and generating a tool are separate steps: `parse` is pure, the generator takes a `ToolName`. So a dry run, a test or a rename reuses the same check.\n\n**What must last**\n- **Across runs:** nothing besides the manifest string. Every run re-checks it the same way, so the stored name and the derived names can't drift apart.\n- **Across failures:** check the name before writing anything. Make the directory last, or in a temporary location and then rename it into place, so a bad name or a crash leaves no half-made tool.\n- **Across future changes:** loosening the rule is safe. Tightening it would reject existing manifests, so it would need a migration or a versioned rule. A test should parse every name the generator has ever written as a fixture.\n\n**Example**\n\n```\n$ tide-cli new Weather_Bot\n{\"ok\":false,\"error\":\"BadChar\",\"at\":0,\"char\":\"W\",\n \"rule\":\"lowercase letters and digits, single dashes, start with a letter, ≤40\",\n \"hint\":\"weather-bot\"}\n\n$ tide-cli new weather-bot\n→ directory weather-bot/, binary weather-bot,\n  packages derived by ToolName::package(\"cmd/main\") and the rest\n```\n\n**What would disprove this design**\n- **MoonBit rejects a valid name as a package name.** For example, if dashes aren't allowed in package paths or imports, or a reserved word like `test` or `main` is refused. Then either the rule is too loose or `package` must transform the name, and the transform must not turn two different names into the same package name.\n- **The file system treats two names as the same.** On case-insensitive disks lowercase-only rules this out, but a reserved name on Windows (for example `con` or `nul`) would break the directory.\n- **Forty characters plus suffixes exceed a limit.** A path, binary or package name length limit somewhere downstream would make 40 too long.\n- **Callers want to keep raw strings.** If a caller needs a name before it can be checked, the opaque type is in the wrong place.\n\nEach of these is a test against the real toolchain, run at the edges: forty characters, `a1`, `a-b-c`, and the reserved words."
+}
