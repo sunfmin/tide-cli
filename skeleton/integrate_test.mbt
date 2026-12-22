@@ -504,3 +504,62 @@ test "add marks core/request.mbt from a manual with a command of its own as need
     assert_eq(left, [("core/request.mbt", false), ("cmd/main/main.mbt", true)])
   }
 }
+
+///|
+/// Given a tool keeps its own version of a package and has none of the tests that came with the original
+/// When its maintainer brings the rest of the tool up to date
+/// Then no test of the original is put beside their version, and they are told which and why
+test "upgrade leaves out a missing test of a file the tool keeps, saying why, and writes it beside the skeleton's own" {
+  // Every such pair, a capability's among them: a tool has one store.
+  for
+    chosen in [
+      ["db", "serve", "stream", "jobs", "session", "operators", "support"],
+      ["postgres"],
+    ] {
+    let fresh : Map[String, String] = Map([])
+    for file in @skeleton.files("plans", chosen~) {
+      fresh[file.0] = file.1
+    }
+    let recorded = chosen.map(c => "\"\{c}\"").join(", ")
+    fresh[@skeleton.record_path] = fresh[@skeleton.record_path] +
+      "capabilities = [\{recorded}]\n"
+    let tests = fresh.keys().filter(path => path.has_suffix("test.mbt"))
+    for path in tests {
+      let source = path
+        .replace(old="_wbtest.mbt", new=".mbt")
+        .replace(old="_test.mbt", new=".mbt")
+      let files = fresh.copy()
+      files.remove(path)
+      // Beside the skeleton's own, it is written.
+      guard @skeleton.upgrade(files, dir="plans") is Ok(plan) else {
+        fail("refused")
+      }
+      assert_eq(plan.written.map(w => w.path), [path])
+      assert_eq(plan.left.map(l => l.path), [])
+      // Beside one whose header was deleted, or edited under it, it is not.
+      let own = @skeleton.unheaded(source, fresh[source]).unwrap().1
+      for text in [own, fresh[source] + "// mine\n"] {
+        files[source] = text
+        guard @skeleton.upgrade(files, dir="plans") is Ok(plan) else {
+          fail("refused")
+        }
+        assert_eq(plan.written.map(w => w.path), [])
+        guard plan.left.iter().find_first(l => l.path == path) is Some(left) else {
+          fail("\{path} is not left")
+        }
+        assert_eq(
+          left.why,
+          "missing, and not written: it tests the skeleton's `\{source}`, and the tool keeps its own, which it may not compile against",
+        )
+        assert_true(!left.integrate)
+        assert_true(left.fix.contains("`<scratch>/\{path}`"), msg=left.fix)
+      }
+    }
+  }
+  // The pair a tool was seen to stop compiling on is among them.
+  assert_true(
+    @skeleton.files("plans")
+    .iter()
+    .any(f => f.0 == "scratch/scratch_wbtest.mbt"),
+  )
+}

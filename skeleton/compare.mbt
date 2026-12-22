@@ -146,6 +146,37 @@ fn kept(
 }
 
 ///|
+/// The file of the skeleton's that the test at `path` tests, and compiles
+/// only against: `<file>.mbt` beside `<file>_test.mbt` or
+/// `<file>_wbtest.mbt`. `None` for a file that is no test.
+fn tested(path : String) -> String? {
+  for suffix in ["_wbtest.mbt", "_test.mbt"] {
+    if path.strip_suffix(suffix) is Some(file) {
+      return Some("\{file}.mbt")
+    }
+  }
+  None
+}
+
+///|
+/// The skeleton's test at `path`, which the tool `name` with the
+/// capabilities `chosen` lacks, left unwritten: it tests `source`, which the
+/// tool keeps.
+fn untested(
+  name : String,
+  path : String,
+  source : String,
+  chosen~ : Array[String],
+) -> Left {
+  {
+    path,
+    why: "missing, and not written: it tests the skeleton's `\{source}`, and the tool keeps its own, which it may not compile against",
+    fix: "nothing to do where the tool's own tests cover its `\{source}`; to take from the skeleton's what holds for it, \{where_written(name, path, recorded=Some(chosen))}",
+    integrate: false,
+  }
+}
+
+///|
 /// How to integrate by hand, never deleting the tool's own, what the
 /// skeleton's `path` changes between the capabilities `recorded` and
 /// `chosen`: the commands that write both outside the tool, the diff

@@ -215,7 +215,8 @@ let request_path : String = "core/request.mbt"
 /// `files` by their paths in it: each skeleton file missing, or headed with
 /// its hash holding but not what this skeleton writes, written as this
 /// skeleton writes it with the capabilities the tool chose; one whose
-/// header the tool deleted, or that was edited under its header, left; no
+/// header the tool deleted, or that was edited under its header, left, and
+/// a missing test of such a file with it (`tested`); no
 /// seed written but the `setup` a MoonBit suite of `slimfit.toml` lacks
 /// (`sourcing`); and the record's `skeleton` raised to this skeleton's,
 /// last. Or every fault it refuses for.
@@ -241,7 +242,7 @@ fn plan(
   adding~ : Array[String],
 ) -> Plan {
   let written = []
-  let left = []
+  let left : Array[Left] = []
   let naming = if chosen.is_empty() {
     ""
   } else {
@@ -274,7 +275,14 @@ fn plan(
             fresh=Some(fresh),
           ) {
           Some({ state: Missing, .. }) =>
-            "missing: this skeleton writes it\{naming}"
+            // The table holds a file before its tests: `left` has it by now.
+            match tested(path) {
+              Some(source) if left.iter().any(l => l.path == source) => {
+                left.push(untested(name, path, source, chosen~))
+                continue
+              }
+              _ => "missing: this skeleton writes it\{naming}"
+            }
           Some({ state: Outdated(version), .. }) =>
             "as skeleton \{version} wrote it, its hash holding: written as this tide-cli's skeleton \{VERSION} writes it\{naming}"
           Some({ state: Edited | Owned, .. } as status) => {
