@@ -1,0 +1,7 @@
+{
+  "tree": "1d7283dc80c068b60a879520eae21ef04705ad44+d1fba762150c532c",
+  "picker": "codex:01a29f73-0460-76e1-92d0-c87e29c386cc:default",
+  "author": "claude-code:02fc76f1-d376-52cc-9870-b6ab0cff88cf:opus",
+  "none": "The release decisions are in shell and workflow YAML, and slimfit lists no MoonBit candidates for the skeleton version bump.",
+  "added_lines": 1
+}
