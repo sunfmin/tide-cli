@@ -3,10 +3,13 @@
 /// the tap's runs dispatched to build it, its `--jq` applied by jq; each call
 /// appended to `$LOG` as a line. Its state is under `$GH`:
 ///
-/// - `release`, there while the release is: `draft` or `published` (empty
-///   when origin's hook made it, as the tool's release.yml does once the tag
-///   is pushed); `assets/` its files. As GitHub does, an upload leaves a
-///   draft a draft;
+/// - `release`, there while the release is: `draft` or `published` (the
+///   time of the push when origin's hook made it, as the tool's release.yml
+///   does once the tag is pushed); `assets/` its files. As GitHub does, an
+///   upload leaves a draft a draft;
+/// - `own`, how the run of the tool's own release.yml that push starts ends,
+///   60s after it: `success` or `failure`. An earlier cut's red run on the
+///   same tag is listed beside it;
 /// - `tag`, there while origin has the tag, which `--verify-tag` requires;
 /// - `clock`, the time `date` reads, and `plan`, how each run goes, a line a
 ///   run:
@@ -58,6 +61,23 @@ let gh : String =
   #|    status=completed
   #|    [ $((now - at)) -ge "$ends" ] || status=queued conclusion=
   #|}
+  #|url=https://github.com/sunfmin/demo/actions/runs
+  #|own() {
+  #|    old="{\"databaseId\": 500, \"displayTitle\": \"release v1.2.3\", \"status\": \"completed\", \"conclusion\": \"failure\", \"url\": \"$url/500\"}"
+  #|    if [ "$2" = view ]; then
+  #|        echo '{"jobs": [{"name": "linux-arm64", "conclusion": "failure", "steps": [{"name": "Build", "conclusion": "success"}, {"name": "Verify", "conclusion": "failure"}]}, {"name": "publish", "conclusion": "skipped", "steps": []}]}' | jq -r "$jq"
+  #|    elif [ -f "$GH/release" ]; then
+  #|        flaky own-listed
+  #|        status=completed conclusion=$(cat "$GH/own")
+  #|        [ $((now - $(cat "$GH/release"))) -ge 60 ] || status=in_progress conclusion=
+  #|        echo "[{\"databaseId\": 501, \"displayTitle\": \"release v1.2.3\", \"status\": \"$status\", \"conclusion\": \"$conclusion\", \"url\": \"$url/501\"}, $old]" | jq -r "$jq"
+  #|    else
+  #|        echo "[$old]" | jq -r "$jq"
+  #|    fi
+  #|}
+  #|case " $* " in
+  #|" run "*" -R sunfmin/demo "*) own "$@"; exit ;;
+  #|esac
   #|case "$1 $2" in
   #|"release view") [ -f "$GH/release" ] || { echo "release not found" >&2; exit 1; } ;;
   #|"release delete") rm "$GH/release" ;;
@@ -130,7 +150,8 @@ priv struct Cut {
 /// script's own when empty. With `tagged`, origin has the tag on that commit,
 /// and its release, before the cut. With `term_on`, the script is sent TERM
 /// as `gh` answers that (`gh`'s `term`), as factorium sends it when the
-/// wait's limit is up or its daemon stops. No network, no real tag and no
+/// wait's limit is up or its daemon stops. The tool's own release run ends
+/// as `own` says. No network, no real tag and no
 /// real time: `sleep` moves the clock `date` reads, a minute each, whatever
 /// it is asked. `None` on Windows, where no release is cut.
 async fn cut(
@@ -139,6 +160,7 @@ async fn cut(
   limit~ : String = "",
   tagged~ : Bool = false,
   term_on~ : String = "",
+  own~ : String = "success",
 ) -> Cut? {
   guard Bench::new() is Some(bench) else { return None }
   defer @async.protect_from_cancel(() => bench.remove())
@@ -172,11 +194,12 @@ async fn cut(
   }
   @fs.write_text("\{repo}/moon.mod", demo_mod)
   @fs.write_text("\{root}/gh/clock", "1000\n")
+  @fs.write_text("\{root}/gh/own", "\{own}\n")
   @fs.write_text("\{root}/gh/plan", plan.join("\n") + "\n")
   ignore(git(root, ["init", "--quiet", "--bare", origin]))
   @fs.write_text(
     "\{origin}/hooks/post-receive",
-    "#!/bin/sh\nwhile read -r _ new ref; do\n    case $new in *[!0]*) echo \"pushed $ref\"; : >\"\{root}/gh/release\" ;; *) echo \"took away $ref\" ;; esac >>\"\{root}/log\"\ndone\n",
+    "#!/bin/sh\nwhile read -r _ new ref; do\n    case $new in *[!0]*) echo \"pushed $ref\"; cat \"\{root}/gh/clock\" >\"\{root}/gh/release\" ;; *) echo \"took away $ref\" ;; esac >>\"\{root}/log\"\ndone\n",
     permission=0o755,
   )
   ignore(git(repo, ["init", "--quiet"]))
@@ -389,6 +412,137 @@ async test "a wait ended by TERM leaves the tag and the run while the run goes o
     ["build", "tag", "dispatch", "untag", "unrelease"],
     msg=red.said,
   )
+}
+
+///|
+async test "a cut whose own release run ends red fails at once, naming that run and its failed step, and cancels the tap's" {
+  guard cut(["ok"], modes=["prepare", "wait"], own="failure") is Some(red) else {
+    return
+  }
+  assert_eq(red.code, 1, msg=red.said)
+  assert_eq(
+    red.did,
+    ["build", "tag", "dispatch", "cancel 1", "unrelease", "untag"],
+    msg=red.said,
+  )
+  assert_true(
+    red.said.contains(
+      "https://github.com/sunfmin/demo/actions/runs/501 ended 'failure'",
+    ),
+    msg=red.said,
+  )
+  assert_true(
+    red.said.contains("release: linux-arm64 ended failure: Verify\n"),
+    msg=red.said,
+  )
+}
+
+///|
+/// The scripts of `workflow`'s `run: |` steps, in order.
+fn run_steps(workflow : String) -> Array[String] {
+  let steps = []
+  let mut step : StringBuilder? = None
+  for line in workflow.split("\n") {
+    if line == "        run: |" {
+      step = Some(StringBuilder())
+    } else if step is Some(script) {
+      if line.has_prefix("          ") || line == "" {
+        script.write_string(line.trim_start().to_owned() + "\n")
+      } else {
+        steps.push(script.to_string())
+        step = None
+      }
+    }
+  }
+  if step is Some(script) {
+    steps.push(script.to_string())
+  }
+  steps
+}
+
+///|
+async test "release.yml's steps write only under _build: a tool with packages named verify, bin, pkg and dist releases, its tree left as it was" {
+  guard Bench::new() is Some(bench) else { return }
+  defer @async.protect_from_cancel(() => bench.remove())
+  let root = bench.root
+  let repo = "\{root}/demo"
+  let packages = ["verify", "bin", "pkg", "dist"]
+  for dir in ["packaging", "scripts", ..packages] {
+    @fs.mkdir("\{repo}/\{dir}", recursive=true)
+  }
+  @fs.mkdir("\{root}/gh/assets", recursive=true)
+  for name in packages {
+    @fs.write_text("\{repo}/\{name}/\{name}.mbt", name)
+  }
+  for
+    path in ["packaging/release.sh", "scripts/version.sh", "scripts/moon-path"] {
+    @fs.write_text("\{repo}/\{path}", @fs.read_text(path), permission=0o755)
+  }
+  @fs.write_text("\{repo}/moon.mod", demo_mod)
+  @fs.write_text("\{repo}/README.md", "demo")
+  @fs.write_text(
+    "\{repo}/.gitignore",
+    @fs.read_text("skeleton/templates/gitignore.tmpl"),
+  )
+  ignore(git(repo, ["init", "--quiet"]))
+  ignore(git(repo, ["add", "."]))
+  ignore(git(repo, ["commit", "--quiet", "-m", "demo"]))
+  bench.hold_moon()
+  bench.program("gh", gh)
+  @fs.write_text("\{root}/gh/tag", "")
+  @fs.write_text("\{root}/env", "")
+  let workflow = @fs.read_text(".github/workflows/release.yml")
+  // The one directory, named in the workflow's `env`.
+  let out = workflow
+    .split("\n")
+    .find_first(line => line.has_prefix("  OUT: "))
+    .map(line => line.to_owned().replace(old="  OUT: ", new=""))
+    .unwrap_or("")
+  let steps = run_steps(workflow)
+  for i, step in steps {
+    if i == steps.length() - 1 {
+      // The publish job: the archive this platform made, alone, and the
+      // two others'.
+      assert_eq(@fs.readdir("\{repo}/\{out}/dist"), [
+        "demo-1.2.3-linux-x86_64.tar.gz",
+      ])
+      for other in ["linux-arm64.tar.gz", "windows-x86_64.zip"] {
+        @fs.write_text("\{repo}/\{out}/dist/demo-1.2.3-\{other}", other)
+      }
+    }
+    @fs.write_text(
+      "\{root}/step",
+      step
+      .replace_all(old="${{ matrix.os }}", new="linux")
+      .replace_all(old="${{ matrix.arch }}", new="x86_64"),
+      create_mode=CreateOrTruncate,
+    )
+    // As a runner does: what a step put in GITHUB_ENV is the next's
+    // environment.
+    let ran = bench.run(
+      "while IFS= read -r set; do export \"$set\"; done <\"$GITHUB_ENV\"; exec bash -e \"$STEP\" 2>&1",
+      cwd=repo,
+      env={
+        "GITHUB_ENV": "\{root}/env",
+        "STEP": "\{root}/step",
+        "TAG": "v1.2.3",
+        "OUT": out,
+        "GH": "\{root}/gh",
+        "GH_REPO": "sunfmin/demo",
+      },
+    )
+    assert_eq(ran.code, 0, msg="\{step}\n\{ran.out}")
+  }
+  assert_eq(@fs.readdir("\{root}/gh/assets").length(), 4)
+  assert_eq(git(repo, ["status", "--porcelain", "--ignored"]), "!! _build/")
+  assert_true(out.has_prefix("_build/"), msg="OUT: \{out}")
+  // What the actions carry between the jobs is that directory's archives.
+  let paths = workflow
+    .split("\n")
+    .map(line => line.trim().to_owned())
+    .filter(line => line.has_prefix("path: "))
+    .collect()
+  assert_eq(paths, ["path: ${{ env.OUT }}/dist/*", "path: ${{ env.OUT }}/dist"])
 }
 
 ///|

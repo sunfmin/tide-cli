@@ -1,7 +1,7 @@
 ///|
 /// The skeleton's version: what a file's header records, so `upgrade` can
 /// tell which skeleton wrote it.
-pub const VERSION : Int32 = 42
+pub const VERSION : Int32 = 43
 
 ///|
 /// The oldest truefit whose `truefit check` the skeleton's `gate.sh` runs:
