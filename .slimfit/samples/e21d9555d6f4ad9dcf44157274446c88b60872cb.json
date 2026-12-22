@@ -1,0 +1,25 @@
+{
+  "tip": "e21d9555d6f4ad9dcf44157274446c88b60872cb",
+  "from": "221841243aa9e95a87f7efeb6af51ef2510b8b9e",
+  "pool": 4,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "skeleton/compare.mbt:175:16: replace false with true in untested [m-c3c68fcc474ca601]",
+        "outcome": "killed"
+      },
+      {
+        "name": "skeleton/compare.mbt:154:8: replace path.strip_suffix(suffix) is Some(file) with true in tested [m-b0204b67c2b985e3]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "skeleton/compare.mbt:154:8: replace path.strip_suffix(suffix) is Some(file) with false in tested [m-febe8a0279db89b8]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "skeleton/upgrade.mbt:280:59: replace == with != in plan [m-258ef7ffb93a20d3]",
+        "outcome": "killed"
+      }
+    ]
+  }
+}

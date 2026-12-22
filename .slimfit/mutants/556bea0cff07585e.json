@@ -1,0 +1,7 @@
+{
+  "tree": "e21d9555d6f4ad9dcf44157274446c88b60872cb+d1fba762150c532c",
+  "picker": "codex:01a29ec4-7ae9-7dc0-bc41-22b76c1dbf46:default",
+  "author": "claude-code:a048d9f6-62c5-586d-aee9-7a47140e692e:opus",
+  "none": "Both suffix-condition replacements lose the binding of file and cannot build, while the integration test directly checks the source match and integrate flag for every generated test pair.",
+  "added_lines": 30
+}
