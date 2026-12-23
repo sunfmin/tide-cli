@@ -138,6 +138,14 @@
       "commits_90d": 5,
       "commits_total": 5,
       "reason": "deep enough: Bench hides a scratch root, its stand-in programs, the held toolchain's environment and the log behind new, program, hold_moon, run, log, clear_log and remove, which every script test and cmd/main's gate tests share; its 90-day churn is moves into one bench (tide-cli#96) and the scratch package's adoption (tide-cli#105, #129), not a shallow interface"
+    },
+    {
+      "suite": "moonbit",
+      "file": "jobs/jobs.mbt",
+      "prod_lines": 403,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "Deep enough: queue, state, list, cancel, requeue, limit, events, run and spawn, with Job's emit and step, hide the tables, the lease and its clock, lost read from the lease and never stored, checkpoints, the capacity and the detached spawn; each status change is one transaction in one function, as models/Lease.tla covers them. Splitting the lease from the job's row would spread one fact, who holds a job, over two modules. Its churn is the runtime's landings: streams, simulation's clock, no_runner"
     }
   ],
   "kept_spans": [
