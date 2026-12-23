@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "sunfmin/tide-cli/skeleton"
 
 import {
@@ -10,7 +10,7 @@ import {
 // Values
 pub const TRUEFIT : String = "0.1.44"
 
-pub const VERSION : Int32 = 43
+pub const VERSION : Int32 = 44
 
 pub fn add(Map[String, String], String, dir~ : String, strict? : Bool) -> Result[Plan, Array[Fault]]
 
