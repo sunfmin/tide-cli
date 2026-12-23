@@ -1,0 +1,7 @@
+{
+  "tree": "70f4b48945783bb62210d026f83fb069158f119f+d1fba762150c532c",
+  "picker": "codex:01a2a19c-59f8-70b1-bee7-01ed594a0ef8:default",
+  "author": "claude-code:da045e9a-62ef-5ff5-8531-1bcf09327527:opus",
+  "none": "The node_modules exclusion is shell logic, and the MoonBit version bump yields no listed mutants.",
+  "added_lines": 1
+}
