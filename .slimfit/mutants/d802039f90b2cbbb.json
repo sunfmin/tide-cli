@@ -1,0 +1,7 @@
+{
+  "tree": "ad6671170e83b35fe43e6d196ca5846acc2042cd+d1fba762150c532c",
+  "picker": "claude-code:fac79a1b-5a82-424f-aba2-b7d34e9cf370:claude-opus-5-6",
+  "author": "claude-code:2450558a-4a3c-50b1-b56b-2b39a7c67404:opus",
+  "none": "slimfit lists no candidate: the only source lines changed are the skeleton VERSION constant (45 to 46) and serve.mbt's stream reading its first line with one read_until whose errors become None, a simplification that removes a branch and adds no comparison or guard, and its refusal path is asserted by the new malformed-chunks test on /count.",
+  "added_lines": 2
+}
