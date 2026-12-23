@@ -1,0 +1,7 @@
+{
+  "tree": "b3eb80a511473a3ddfa8d5c66f5cd5751ed21407+d1fba762150c532c",
+  "picker": "grok:01a2a2ea-d77a-7220-91f3-60dee81afefc:grok-4.7-build",
+  "author": "claude-code:5ba96213-6a3b-5319-a67b-c52903ae4cce:opus",
+  "none": "The change only adds manual prose (a skeleton sentence in the rules string, alignment.md, and the skill) plus a test that asserts those phrases; slimfit lists no candidates and there is no comparison, guard, or return a mutant could flip.",
+  "added_lines": 2
+}
