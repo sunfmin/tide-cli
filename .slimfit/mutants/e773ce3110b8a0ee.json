@@ -1,0 +1,7 @@
+{
+  "tree": "166e91a609c6c149996c807bc20fd36ec359a385+d1fba762150c532c",
+  "picker": "claude-code:672a5f46-543a-4ea7-b231-cce7d764849b:claude-opus-5-6",
+  "author": "claude-code:8f1faa91-c234-53ec-8ef8-8b7e6cf9a0fb:opus",
+  "none": "slimfit lists no candidate: the only MoonBit source line changed is the constant VERSION (46 to 47), which holds no decision, and the change's real logic, _tm_rename's retry in scripts/moon-path, is shell that slimfit does not mutate and that the new tests hold on success after refusals, giving up after six tries, and another install naming the target first.",
+  "added_lines": 1
+}
