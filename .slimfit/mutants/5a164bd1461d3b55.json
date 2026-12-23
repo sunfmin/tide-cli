@@ -1,0 +1,7 @@
+{
+  "tree": "b3eb80a511473a3ddfa8d5c66f5cd5751ed21407+d1fba762150c532c",
+  "picker": "claude-code:2b07c335-8e87-4d2f-aab1-1a48ab7aa338:claude-opus-5-6",
+  "author": "claude-code:a14283dc-03fd-57b2-81ca-5abf2579e71a:opus",
+  "none": "The change adds only help prose: two lines of a string literal in rules/rules.mbt and two bullets in alignment.md, with no comparison, guard, boolean logic or return value to mutate; slimfit lists no candidate, no test is removed, and the new test asserts the added text and its skeleton version.",
+  "added_lines": 2
+}
