@@ -1,0 +1,7 @@
+{
+  "tree": "71a6dc20ab1082e0ae9fa2cac41e2f74e0c5abcb+d1fba762150c532c",
+  "picker": "codex:01a2a178-fa83-7ef2-9fc7-961a21543327:default",
+  "author": "claude-code:439cbbba-800d-5349-9749-18231d1f6de2:opus",
+  "none": "Only struct visibility, the skeleton version, generated interfaces and documentation changed, and slimfit lists no mutation candidates.",
+  "added_lines": 40
+}
