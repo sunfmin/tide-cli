@@ -1,0 +1,6 @@
+{
+  "kind": "fixed-often",
+  "mark": "not",
+  "summary": ".agent-cli-rev was changed by 4 fixes in 180 days, and no registered promise's check covers it",
+  "why": "all four fixes only raise the pin to agent-cli's newest commit, each a drift-agent_cli task's step (tide-cli#85, #144, #151, #157), changing nothing else; what they keep, that the common parts are agent-cli's at the pinned commit, is the registered promise embedded-rules-are-the-pinned-commit-s, checked by a test, whose code truefit cannot see, and doctor's agent_cli rule names a pin behind; no order of steps, at-most-once or state never reached"
+}

@@ -340,14 +340,7 @@ async fn stream(
   refused : (Refused) -> (Int32, Json),
 ) -> Int32 noraise {
   // A body of one line, with no newline, is the request alone.
-  let line = try {
-    match conn.peek_until(b"\n") {
-      Some(_) => conn.read_until(b"\n")
-      None => read_body(conn, ROOM)
-    }
-  } catch {
-    _ => None
-  }
+  let line = conn.read_until(b"\n") catch { _ => None }
   guard line is Some(line) && parsed(line) is Some(Object(_) as request) else {
     let (status, body) = refused(
       BadRequest("the body's first line is not a request"),

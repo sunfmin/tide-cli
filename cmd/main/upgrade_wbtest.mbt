@@ -644,7 +644,9 @@ async fn checked(dir : String) -> (Int32, String) {
 /// `add` takes them: none; each alone that needs no other; those `add`
 /// brings or requires with one; and the most each store takes, every
 /// capability on `db` and every one `postgres` allows. Each template's
-/// sections are kept or dropped by them in every way a test reads.
+/// sections are kept or dropped by them in every way a test reads. The sets
+/// that end in `operators` and in `support` alone are not here: the tests
+/// that add those check them, before the command they add.
 let capability_sets : Array[Array[String]] = [
   [],
   ["db"],
@@ -654,8 +656,6 @@ let capability_sets : Array[Array[String]] = [
   ["stream", "db", "serve"],
   ["db", "stream", "jobs"],
   ["db", "serve", "session"],
-  ["db", "serve", "operators"],
-  ["db", "serve", "session", "operators", "support"],
   ["db", "serve", "stream", "jobs", "session", "operators", "support"],
   ["postgres", "serve", "stream"],
 ]

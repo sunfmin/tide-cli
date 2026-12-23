@@ -1,0 +1,76 @@
+{
+  "after": ".slimfit/rethink/5c3b5266d840581a.json",
+  "reviewer": "87418da3-3013-4638-89e1-9e2f6ba43728",
+  "findings": [
+    {
+      "verdict": "keep",
+      "reference": "skeleton/skeleton.mbt:301 good_name; callers setup/setup.mbt:96 (new) and skeleton/upgrade.mbt:196 (tool, behind both upgrade and add); test skeleton/skeleton_test.mbt:5",
+      "cost": "One pure predicate of about 18 lines. Its loop starts `last` at '-' and guards on `i > 0`, so a reader must work through it to see the grammar [a-z][a-z0-9]*(-[a-z0-9]+)*.",
+      "value": "The check is necessary, small, pure and shared by the paths that write a tool. Deleting it would let `Plans`, `my_tool`, a slash or a quote reach raw substitution in skeleton.mbt:153 `filled`, which writes the name into paths, the quoted tide-cli.toml value, module imports, the environment prefix and, through moon.mod, release.sh's shell and Ruby formula. It would also let a hand-edited record name through upgrade and add.",
+      "alternative": "The blind design reached the same grammar, the same limit of 40, and rejection without silent correction. The existing check is as deep as needed: one string in, one verdict out, reused at both write boundaries. A regular expression might read more directly, but would not remove a concept.",
+      "impact": "No user, compatibility or migration effect: keep the behaviour and the interface.",
+      "verify": "Read the loop against skeleton_test.mbt:6-22, and optionally add `log-2`, `a` and `plans\\n` as cases. This review was by reading only; no tests were run.",
+      "counterexample": "I traced the empty string, a leading digit, leading, trailing and doubled dashes, an underscore, 41 characters and non-ASCII `plän`: the code rejects all of them. `a`, `a1`, `log-2` and 40 letters pass. A trailing newline falls to the `_ => false` arm. I found no input where the predicate departs from the required rule."
+    },
+    {
+      "verdict": "keep",
+      "reference": "Blind design's ToolName type versus the String passed through setup/setup.mbt:89 new, skeleton/skeleton.mbt:128 files and skeleton/status.mbt:50 reading",
+      "cost": "`@skeleton.files` is public and accepts any String, so the compiler does not prove that a name was checked. A new writing caller could forget good_name.",
+      "value": "The plain String lets the read-only paths describe tools that new did not make. It also lets the manual generate a sample from a placeholder: rules/rules.mbt:281 calls `seed(\"<name>\", \"factorium.toml\")`, which calls `@skeleton.files`. Checking at the write boundaries costs less than a type these callers would have to bypass.",
+      "alternative": "The blind design required creation to take a parsed ToolName. The implementation checks at the two boundaries that write and leaves rendering permissive. Adopting the type everywhere would need an unchecked escape, or a second renderer, for the manual and doctor.",
+      "impact": "No user-visible effect from keeping it. Introducing the type would change the public signatures in skeleton/pkg.generated.mbti and many test calls, for a mistake no current caller makes.",
+      "verify": "Search for `@skeleton.files(` and `good_name(`, then follow setup.new, skeleton.upgrade and skeleton.add to their writes. Reconsider if another writing entry point appears.",
+      "counterexample": "The strongest case against my own design is `<name>`: good_name must reject it, yet rendering with it is deliberate. Also, status.mbt:50 falls back to the last part of moon.mod's module for a tool with no record, and doctor should still report on such a tool if its name breaks the rule. In the other direction, I found no current production write path that skips the check: new checks directly, and upgrade and add go through `tool`."
+    },
+    {
+      "verdict": "keep",
+      "reference": "cmd/main/main.mbt:31-35, setup/setup.mbt:95-104, and the test at cmd/main/main_wbtest.mbt:265",
+      "cost": "The directory is a separate decision from the name: `--dir` can place tool `plans` in any directory, so `its directory` in the test's Given line (skeleton_test.mbt:2) holds only for the default `./<name>`. The target is also inspected even when the name is bad.",
+      "value": "One required argument gives the usual case, while `--dir` supports scratch directories and other checkouts. Reporting name and target faults together saves an agent a second failed attempt, and nothing is written on refusal.",
+      "alternative": "The blind design had one argument that fixed the directory, with separate availability handling. The implementation keeps the simple default and composes better through an explicit override. Validity is still pure, and occupancy is still a separate filesystem question in `target`.",
+      "impact": "Removing `--dir` would break existing commands and tests, so no change is proposed.",
+      "verify": "Read the two faults asserted at main_wbtest.mbt:284-287 and the absent directory asserted at line 280.",
+      "counterexample": "`new my--tool --dir <full>` returns both bad_name and not_empty, which the blind parse-then-create sequence would have reported one at a time. A name such as `../x` without --dir makes `target` look at `./../x` before refusing, but that is only a read."
+    },
+    {
+      "verdict": "keep",
+      "reference": "skeleton/skeleton.mbt:29 MAX_NAME, :298 good_name's comment, :370 the bad_name help and :426 the fault's fix; rules/rules.mbt:253",
+      "cost": "The grammar is executable once but described in prose three times. Changing the allowed characters means editing the predicate, its comment, the manual text and the fix together.",
+      "value": "The number 40 has one source, MAX_NAME, used by the check, the fix and the manual. The code comment, the manual's reason and the corrective instruction serve different readers, and the fix gives an example, `plans`. Generating this short prose would cost more than it saves.",
+      "alternative": "The blind design wanted help and errors to come from the same definition as the rule. A shared phrase constant could join the help and the fix, but could not guarantee agreement with the predicate, and would add indirection for a rule that should rarely change.",
+      "impact": "No user or migration effect from keeping it. Tightening the rule later would make upgrade and add refuse recorded names that were once valid, so that would be a compatibility break needing the user's decision.",
+      "verify": "Compare skeleton.mbt:298-318, :370 and :426, and trace `{const:MAX_NAME}` to rules.mbt:253.",
+      "counterexample": "Changing good_name to allow underscores would leave all three descriptions wrong. The rule test would fail on `my_tool`, prompting a look, but nothing I found compares the prose with the predicate. Today all three descriptions agree with the code."
+    },
+    {
+      "verdict": "ask-user",
+      "reference": "skeleton/skeleton.mbt:161 in filled and skeleton/upgrade.mbt:311 in plan both compute `name.to_upper().replace_all(old=\"-\", new=\"_\")`",
+      "cost": "The rule turning a tool name into its environment-variable prefix lives twice. The first fills `{{NAME}}` in the templates, including the test that reads `<PREFIX>_REQUEST`; the second tells a person which `<PREFIX>_REQUEST` to set. Changing one alone would print a repair command the tool ignores.",
+      "value": "Keep the mapping itself: because accepted names contain no underscore, replacing dashes with underscores never merges two valid names.",
+      "alternative": "The blind design gave each derived name one home. Proposal for approval: a private helper such as `env_prefix(name)` in the skeleton package, called from both places, without the full ToolName type. It is optional.",
+      "impact": "Internal only: no user-visible change, removal, compatibility break or migration, and a private helper should leave the .mbti unchanged.",
+      "verify": "Confirm both expressions, then test the manual-left repair text for a dashed tool, expecting `MY_TOOL_REQUEST`, and compare it with the generated main_wbtest.mbt.",
+      "counterexample": "The two expressions are identical today, so there is no present bug, and the duplicate is only one line. The integration tests I found assert `PLANS_REQUEST` (skeleton/integrate_test.mbt:383 and :424), which has no dash, so they would not notice the second copy losing its dash replacement."
+    },
+    {
+      "verdict": "ask-user",
+      "reference": "Interrupted creation: setup/setup.mbt:231 write, :66 target; skeleton/skeleton.mbt:72 files_table; skeleton/upgrade.mbt:182 tool and :267 the Seed arm of plan",
+      "cost": "`new` writes files one at a time into the final directory, moon.mod first and tide-cli.toml last. If it is killed between them, rerunning the same command refuses not_empty, and upgrade refuses no_skeleton. The person must work out that the partial directory should be deleted.",
+      "value": "Refusing a non-empty directory protects people's files and must stay. Writing each file beside its target and renaming it avoids half-written files, and writing the record last correctly signals an incomplete tool.",
+      "alternative": "The blind design required that a failed creation not block a retry with the same name. The implementation meets this for refused names but not for a kill during writing. The choices are to build the files in a sibling temporary directory and move it into place, to have the not_empty fix explain how to recognise and remove an interrupted creation, or to change nothing. I recommend the clearer message first.",
+      "impact": "User-visible change to failure recovery, and possibly to the not_empty message, so it needs the user's decision. Existing tools need no migration. It lies beside the naming rule rather than inside good_name.",
+      "verify": "In a scratch directory, stop `new` after its first file, then run the same `new` and `upgrade`; expect not_empty and no_skeleton. This was derived from the code and not run.",
+      "counterexample": "The no_skeleton fix suggests writing a record by hand, after which upgrade restores missing skeleton files. It skips ordinary missing seeds, so a kill before README.md or SKILL.md is written still leaves those absent. Against the proposal: the window is short, `--dir` may be an existing empty directory, and a sibling directory can itself be left behind by a kill."
+    },
+    {
+      "verdict": "keep",
+      "reference": "Derived release name: packaging/release.sh:97 CLASS and :252 bin.install, fed by names accepted at skeleton/skeleton.mbt:301",
+      "cost": "A valid spelling is not a promise that the name is free or wise. `git` passes and would install a binary called git. `a-1` and `a1` are distinct tool names, but both become the formula class `A1`.",
+      "value": "good_name stays deterministic and offline, so a recorded name does not become invalid because of what a machine or tap contains. The CamelCase conversion stays beside the formula that needs it. These cases depend on context and do not justify a reserved list or a narrower rule.",
+      "alternative": "The blind design likewise kept availability apart from validity, but named colliding derived names as something that could disprove it. This collision is real at the class level, though the binaries, repositories and formula filenames still differ.",
+      "impact": "Reserving names or tightening the grammar would be a compatibility break, because upgrade and add recheck the recorded name. No such change is proposed.",
+      "verify": "Run the awk expression from release.sh:97 on `a-1` and `a1`; by reading, both give `A1`. Revisit if a real pair of tools collides or people often choose names of existing commands.",
+      "counterexample": "Someone publishing both `a-1` and `a1` in the same tap gets two formula files declaring the same class name. I did not establish how Homebrew treats that. Banning digit-led segments would avoid this pair, but would reject reasonable names such as `log-2`, which the required rule accepts."
+    }
+  ]
+}

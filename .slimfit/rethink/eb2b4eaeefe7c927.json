@@ -1,0 +1,46 @@
+{
+  "after": ".slimfit/rethink/af40fd1e2d5ea117.json",
+  "reviewer": "f795ff0a-34c0-418b-a370-57b3016c5a5f",
+  "findings": [
+    {
+      "verdict": "keep",
+      "reference": "skeleton/upgrade.mbt:277-285 with skeleton/compare.mbt:152-177 (`tested`, `untested`); scenario skeleton/integrate_test.mbt:512; production path cmd/main/main.mbt:65 -> setup/setup.mbt:181-182 -> @skeleton.upgrade -> plan, answered by setup/setup.mbt:34-41.",
+      "cost": "A reader must learn one test-specific exception inside `plan`: a filename suffix rule, a lookup in `left`, and a comment-only ordering rule that a source precedes its tests in files_table. Two small private functions carry it, each with one caller.",
+      "value": "Deleting it would write the skeleton's test beside a source it was not written for. The test may not compile, and the maintainer would lose the entry naming it, its reason and where to read the original. For example, with the tool's own scratch/scratch.mbt, the skeleton's scratch_wbtest.mbt would be written back on every upgrade after the maintainer removed it.",
+      "alternative": "The blind design claimed that whole-package ownership removes the need for any test rule. The implementation owns single files by their header, and that is the better fit: a tool's own core/core.mbt sits beside core/request.mbt and core/json.mbt, which `add` still has to update. Freezing the package would withhold those changes. Given file ownership, a small test rule is necessary. `left` already gives the plan-and-report shape the blind design wanted, with no flag and no stored list.",
+      "impact": "Keeping it changes nothing for users. Removing it would be a user-visible regression in `upgrade` and `add`, and would contradict docs/adr/0025, line 7.",
+      "verify": "Run the scenario at skeleton/integrate_test.mbt:512. Then make the `tested` branch always fall through to the `missing` reason and confirm the scenario fails. I read the code and ran no tests.",
+      "counterexample": "I tried to break the ordering assumption. In files_table (skeleton/skeleton.mbt:72-119) and `capability` (skeleton/catalogue.mbt:99-103), every `<file>.mbt` precedes its `<file>_test.mbt` or `<file>_wbtest.mbt`, and the scenario covers all such pairs across both store choices, for deleted and edited headers. A future row placed the wrong way round would fail that scenario. The rule does miss sources whose name differs from the test's; that is a separate finding."
+    },
+    {
+      "verdict": "ask-user",
+      "reference": "skeleton/compare.mbt:148-158 says a test compiles only against its same-named file. skeleton/templates/core/core_test.mbt.tmpl:58 calls `@core.optional_from`, defined in skeleton/templates/core/json.mbt.tmpl:481, not in core.mbt.",
+      "cost": "The doc comment is false for core, so the required outcome fails in one case. If the tool keeps its own core/json.mbt, core/core.mbt is still the skeleton's and core/core_test.mbt is missing, `left` holds core/json.mbt but not core/core.mbt. The test is therefore written beside the tool's version, reported as an ordinary missing file. It fails to compile if that json.mbt lacks `optional_from`. An owned moon.pkg has the same gap: scratch/moon.pkg:11-16 holds the imports `for \"test\"` its tests need.",
+      "value": "Keep file-level ownership, the `left` entry and its fix text, and keep writing a missing test when everything it depends on is the skeleton's.",
+      "alternative": "The blind design treats the package as the boundary, which catches this case but freezes too much. Combine them: files stay owned one by one, but a missing test is withheld when any skeleton `.mbt` file or moon.pkg in its directory is kept, naming the kept files. That matches how a MoonBit package compiles and replaces the suffix-to-source mapping with a check that the path is a test. Exempt core/request.mbt, which is regenerated from the tool's manual.",
+      "impact": "USER-VISIBLE CHANGE, for the user's decision: `upgrade` and `add` would move some missing tests from `written` to `left`, with a reason naming a different file. The JSON shape, the record and existing files do not change, and no migration is needed. Tests already present are unaffected.",
+      "verify": "In a skeleton test, take @skeleton.files(\"plans\"), delete the header of core/json.mbt, rename `optional_from` in it, remove core/core_test.mbt and call @skeleton.upgrade. By my reading, `written` contains core/core_test.mbt today. Write the plan to a scratch tool and run `moon check --deny-warn --target native` to confirm the compile failure. The existing scenario cannot catch this because it derives each source from the test's name (skeleton/integrate_test.mbt:528-530).",
+      "counterexample": "The wider rule can withhold a test that would still compile, for example when the tool only added a helper to core/json.mbt. Without the core/request.mbt exemption it would withhold core_test.mbt from tools whose only change is a command of their own, because that file is then unheaded and left. If tools never keep json.mbt or moon.pkg while leaving core.mbt headed, the narrow rule is enough and only its comment needs correcting."
+    },
+    {
+      "verdict": "keep",
+      "reference": "skeleton/upgrade.mbt:286-287: the `Outdated` branch never consults `tested`. Scenario: core/core.mbt is the tool's own, while core/core_test.mbt is present, headed and as an older skeleton wrote it.",
+      "cost": "The rule is asymmetric and must be understood: a missing test beside a kept file is withheld, but a present, untouched one is rewritten to this skeleton's version, which may not match the kept file.",
+      "value": "The header is the single statement of who owns a file. A headed, unedited test is still the skeleton's to update, and its header says so (skeleton/skeleton.mbt:19). Deleting that line is an existing, explicit way to keep it.",
+      "alternative": "The blind design would write nothing into an owned package, so it would also freeze this test. That gives a simpler sentence but overrides the promise in the file's own header and leaves a stale test without the maintainer having asked for it. Absence is different: a missing file has no header to state ownership, so its neighbour is the only evidence available.",
+      "impact": "No change for users. Extending withholding to present tests would be a user-visible change to what a header promises and should be a separate decision.",
+      "verify": "Build files with an owned core/core.mbt and a core/core_test.mbt headed by `@skeleton.headed` over an older body, then call @skeleton.upgrade: the test should be in `written` and core.mbt in `left`.",
+      "counterexample": "An upgrade could change core_test.mbt to call something new in the skeleton's core.mbt, breaking the build of a tool that kept its own core.mbt. That is a real cost, but the scenario under review concerns a tool with none of the original's tests, and the rewritten test is named under `written` with its reason."
+    },
+    {
+      "verdict": "keep",
+      "reference": "skeleton/status.mbt:120-202 (`status`) feeds `plan` (skeleton/upgrade.mbt:269-297) and doctor (drift/drift.mbt:221-226). setup/setup.mbt:212-256 applies and reports the plan.",
+      "cost": "`Status` describes one file alone, so its `Missing` fix says `tide-cli upgrade` writes the file, which is untrue for a withheld test. The plan corrects this later, so the full answer lives in two steps.",
+      "value": "Ownership is derived from the header and hash on each run, so there is no owned list to go stale. The withheld test and its reason exist only in the plan, `--dry-run` answers the same plan, and the reason is repeated on each run while it remains true.",
+      "alternative": "The blind design proposed comparing against a recorded base and target. The header already carries the version and hash per file, so it needs no original at an older version and settles each file independently. This is simpler and more durable than the blind proposal. Moving the test rule into `status` would make a one-file function depend on its neighbours for no present reader.",
+      "impact": "No user, compatibility or migration effect from keeping this. Revisit the `Missing` fix only if a command starts to show it.",
+      "verify": "Search the callers of `statuses` and confirm drift/drift.mbt:222 is the only production one. Upgrade a tool with its own scratch/scratch.mbt and no scratch tests twice, and with `--dry-run`: each answer should list both tests under `left` and write neither.",
+      "counterexample": "I looked for a user who sees the wrong fix. Doctor drops `Missing` (drift/drift.mbt:226) and `plan` discards that status's fix, so neither shows it. A future reader of the public `statuses` that displayed `Missing` would expose it. For interruption, setup.mbt:237-249 writes each file beside itself, renames it, and does the record last, so a rerun derives the same withholding from the kept file's header."
+    }
+  ]
+}

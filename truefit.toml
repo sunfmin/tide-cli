@@ -12,7 +12,7 @@ name = "lease"
 spec = "models/Lease.tla"
 config = "models/Lease.cfg"
 limit = 120
-commit = "f7e657f710bba633ae3f67b7019f9e290c6cd761"
+commit = "b2a726a926744e4daa595681af7f82721790ad36"
 covers = [
   { action = "Claim", file = "jobs/jobs.mbt", function = "claim" },
   { action = "Begin", file = "jobs/jobs.mbt", function = "Job::begin" },
