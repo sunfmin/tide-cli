@@ -517,6 +517,26 @@ async test "a request refused with its body left unread is its connection's last
 }
 
 ///|
+async test "a body whose chunks are malformed is refused bad_request, a command's and a stream's" {
+  with_server(url => {
+    let address = @socket.Addr::parse(url.strip_prefix("http://").unwrap())
+    for path in ["/echo", "/count"] {
+      let conn = @socket.Tcp::connect(address)
+      defer conn.close()
+      let got = exchange(
+        conn,
+        "POST \{path} HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\nnope\r\n",
+      )
+      assert_true(
+        got.has_prefix("HTTP/1.1 400 Bad Request\r\n") &&
+        got.contains("\"code\":\"bad_request\""),
+        msg="\{path}: \{got}",
+      )
+    }
+  })
+}
+
+///|
 async test "cancelled, serve answers readyz not_ready on a connection open and the request in flight, takes no new connection, then ends" {
   @async.with_task_group(group => {
     let url = Ref("")
