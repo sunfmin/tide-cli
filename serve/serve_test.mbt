@@ -43,7 +43,8 @@ async fn until(what : String, met : async () -> Bool) -> Unit {
 ///|
 /// Runs `body` against a server on a free loopback port that answers
 /// `POST /echo` and `POST /db/export` with the request it was sent, each
-/// file field with what its file holds and a bearer token with its path, and streams `POST /count`: an event
+/// file field with what its file holds and a bearer token with its path, its
+/// status the request's `status`, 200 without one, and streams `POST /count`: an event
 /// `{"read": <bytes>}` for each chunk it reads, then `{"bytes": <all>}`;
 /// `body` is given the server's URL.
 async fn with_server(body : async (String) -> Unit) -> Unit {
@@ -66,7 +67,11 @@ async fn with_server(body : async (String) -> Unit) -> Unit {
           if fields.get("photo") is Some(String(at)) && absolute(at) {
             echoed["photo"] = Json::string(@fs.read_text(at))
           }
-          (200, Json::object(echoed))
+          let status = match fields.get("status") {
+            Some(Number(status, ..)) => status.to_int()
+            _ => 200
+          }
+          (status, Json::object(echoed))
         },
         refused~,
         listening=at => url.val = at,
@@ -532,6 +537,24 @@ async test "a body whose chunks are malformed is refused bad_request, a command'
         got.contains("\"code\":\"bad_request\""),
         msg="\{path}: \{got}",
       )
+    }
+  })
+}
+
+///|
+async test "a refusal's status line names its reason" {
+  with_server(url => {
+    for
+      expected in [
+        (401, "Unauthorized"),
+        (403, "Forbidden"),
+        (409, "Conflict"),
+        (410, "Gone"),
+      ] {
+      let (head, _) = @http.post_json(url + "/echo", {
+        "status": Json::number(expected.0.to_double()),
+      })
+      assert_eq((head.code, head.reason), expected)
     }
   })
 }
