@@ -276,6 +276,12 @@
       "metric": "uncovered_lines",
       "level": 381.0,
       "reason": "the rise (309 to 383) came with tide-cli#77 (slimfit's setup read through slimfit doctor and git) and #79 (tide-cli moon, which runs scripts/moon-path in sh); #94 has since tested setup in-process, down to 342 at f541911. What stays is code that runs only in the built program or against real host programs (cmd/main/main.mbt, new's programs, tide-cli moon), each span kept with the binary test that asserts it (tide-cli#85 tasks 1, 2, 4)"
+    },
+    {
+      "suite": "moonbit",
+      "metric": "test_seconds",
+      "level": 106.165,
+      "reason": "the rise (53 to 106 CPU s) came as the suite went from about 188 tests to 314: the capability sets compiled at landing and a new tool's gate and idle line run as written (tide-cli#91), the scripts' tests of release.sh, moon-path, bound.sh and scratch-left.sh, the gate ending every process it started (#145), upgrade's and add's integration (#90 to #101). Most of it is real programs run on generated tools, moon check among them, which no in-process test asserts. tide-cli#173 took out two compiles done twice; the suite then measured 111.9 s on a host at load 100, so the saving is within the noise"
     }
   ],
   "measured": {
