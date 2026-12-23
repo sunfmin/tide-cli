@@ -1,0 +1,56 @@
+{
+  "after": ".slimfit/rethink/7616bd005761f8e8.json",
+  "reviewer": "dbc563a1-c314-40ff-a6f1-ce4a9f8640b3",
+  "findings": [
+    {
+      "verdict": "ask-user",
+      "reference": "skeleton/upgrade.mbt:39 `entry` and skeleton/upgrade.mbt:123 `rerecorded`. Scenario: tide-cli.toml holds `name = \"plans\"\\nskeleton = 45\\n\\n[notes]\\nskeleton = \"why I stay on 45\"\\n`, and the person runs `tide-cli upgrade`.",
+      "cost": "`entry` matches a key on any line and does not know about TOML tables or multi-line strings. `recorded` reads only the first match, but `rerecorded` maps over every line and replaces each `skeleton` value that is not the current version. By trace, the person's note becomes `skeleton = 46` and its text is lost. A `skeleton = ...` line inside a multi-line string is rewritten too. A `capabilities = ...` line under `[notes]` has the same exposure. Reader and writer disagree about which line is the fact.",
+      "value": "Keep the small line editor. It preserves comments, spacing, remarks, CR characters and the person's own spelling of an equal value, and a parse-and-print of the TOML could lose those. Its tests cover remarks, quotes, escapes and wide characters.",
+      "alternative": "The blind design refused an ambiguous version and replaced only one located value. The smallest change towards that is to give reader and writer one shared notion of the record's own entries: top-level lines before the first table header, with only the located entry replaced. A new `capabilities` line would then have to be inserted before the first table, not appended at the end as now. True duplicate top-level keys are invalid TOML and could be refused.",
+      "impact": "User-visible change for the user's decision. Notes in tables would survive. A tool whose real `skeleton` or `name` was placed under a table is accepted today and would be refused, and a new duplicate-key refusal would also break records accepted now. Records as `new` and `add` write them need no migration.",
+      "verify": "In skeleton/skeleton_test.mbt, call `@skeleton.upgrade` on the record above and assert that only the first `skeleton` value changes. Add a case with a multi-line string and one where `add db` meets a record ending in a `[notes]` table. I traced this by reading and did not run it.",
+      "counterexample": "Ordinary `# notes` are already safe: `# skeleton = 3` has the key `# skeleton`, so it does not match. The record `new` writes has no tables, and I found no test or document that promises tables in it. If notes are only ever comments, the present code satisfies the scenario. Stopping at the first table header alone would still miss a multi-line string placed above it."
+    },
+    {
+      "verdict": "keep",
+      "reference": "skeleton/skeleton_test.mbt:187 `upgrade raises the record's skeleton last and keeps the rest of it`, through skeleton/upgrade.mbt:223 `upgrade`, to setup/setup.mbt:181 `upgrade` and setup/setup.mbt:231 `write`.",
+      "cost": "The order is held in two places: `plan` pushes the record last, and `write` must follow the array order. The scoped test checks the plan only, with one missing file and one comment, so it does not itself prove the order on disk or a restart after a crash.",
+      "value": "The pure plan makes the promise cheap to test exactly, and gives dry-run and the real run the same answer. Each file is written beside itself and then renamed. An interruption before the record is replaced leaves the old version recorded, and the next run plans what remains. Deleting this test would lose the direct example joining a restored file, the record's position and the preserved text.",
+      "alternative": "The blind design interleaved effects with steps in `upgrade(root)`. The existing split of pure plan and one small writer is better: it has the same command surface, easier tests and no separate progress state.",
+      "impact": "No user, compatibility or migration effect from keeping it.",
+      "verify": "Read skeleton/upgrade.mbt:254-402 and setup/setup.mbt:236-250. For stronger evidence, stop `write` after each rename, rerun `upgrade`, and compare the final files with an uninterrupted run.",
+      "counterexample": "I looked for a way the record could precede another write. The `moon.mod` and `slimfit.toml` writes are both pushed before it, `files_table` skips the `Record` kind, and `write` loops sequentially. None was found. `Missing first` is true only relative to the record: missing and outdated skeleton files are interleaved in table order, which does no harm because each is written whole."
+    },
+    {
+      "verdict": "keep",
+      "reference": "skeleton/upgrade.mbt:238 `plan`, called by `upgrade` at line 228 and `add` at line 506, using `filled` in skeleton/skeleton.mbt:153 and `status` in skeleton/status.mbt:120.",
+      "cost": "`plan` is long and carries capability seeds, module imports, files left alone, the generated `core/request.mbt` case and the slimfit setup. A reader interested only in raising a version has to pass over all of it.",
+      "value": "One path keeps `upgrade` and `add` consistent, and `doctor` shares the same file status (ADR 0025). File headers with a version and a hash distinguish untouched generated files from edited ones, so whole files can be brought to the current state without a migration per version. Deleting this would lose protection of the person's edits and the explanations of what was left.",
+      "alternative": "The blind design proposed an ordered list of repeatable steps for existing files. The implementation mostly needs none: it regenerates untouched files from current templates. That is simpler to extend and removes the blind design's concern about old steps accumulating. `sourcing` is the one narrow content migration, and it checks for an existing `setup` before adding one.",
+      "impact": "Keeping it changes nothing for users. Splitting `plan` internally would be compatible, but nothing in this scope requires it.",
+      "verify": "Trace both callers of `plan`, then check the tests `upgrade gives a skeleton-32 tool's slimfit.toml the setup that sources scripts/moon-path` and `tide-cli upgrade brings a tool of an older skeleton to this one`.",
+      "counterexample": "A second or third seed migration like `sourcing` would make inline special cases costly, and a small list of steps would then earn its place. With one such case, a framework would add a concept without removing work."
+    },
+    {
+      "verdict": "keep",
+      "reference": "skeleton/upgrade.mbt:288-295 and skeleton/compare.mbt:120 `kept`: an edited or owned file is put in `left`, while skeleton/upgrade.mbt:393-401 still raises the record.",
+      "cost": "The recorded version does not mean every file matches that skeleton. For a plain `upgrade`, `before` equals `chosen`, so `kept` compares two outputs of the current templates and reports `integrate: false` even if the kept file predates a template change. A person must read `left` to know what to compare.",
+      "value": "The person's edits are never overwritten, one customised file does not block every later upgrade, and each file left carries a reason and a way to compare it. ADR 0020 deliberately chose compatible behaviour by default and says a file left is no fault.",
+      "alternative": "The blind design stopped without raising the version when an edited file could not be changed safely. That is a poorer fit here, because deleting a header is a supported, lasting way to own a file and would make upgrades stop permanently. The record is better understood as the skeleton the tool was brought to, not as proof that every file is identical.",
+      "impact": "Keeping it preserves exit codes and existing customised tools. Blocking the version, or flagging every such file for integration, would be a user-visible compatibility change and is not proposed.",
+      "verify": "Run `upgrade` on an old record with a header-deleted `core/core.mbt`. Confirm that the file is unchanged and appears in `left`, and that the record is raised. Then trace `was` and `fresh` with `adding=[]`.",
+      "counterexample": "A kept `core/core.mbt` may not compile with newly written neighbours after a skeleton change, yet its `integrate` flag is false. This challenges the keep verdict. However, the file is still named in `left`, and the current binary does not hold the older templates needed to calculate the change between versions precisely."
+    },
+    {
+      "verdict": "keep",
+      "reference": "setup/setup.mbt:181 `upgrade` reads all files through `tool(dir)` before planning, and setup/setup.mbt:231 `write` later replaces tide-cli.toml with the text planned from that first read.",
+      "cost": "If the person saves a note in tide-cli.toml after the read and before the final rename, the planned text replaces it and the new note is lost. The atomic rename prevents a partial file but does not detect a concurrent edit.",
+      "value": "A single snapshot gives a coherent plan, and `write` stays generic, with no knowledge of the record. The interval covers only planning and local file writes; the slimfit check runs after writing.",
+      "alternative": "The blind design read the record again just before raising it. That would narrow the interval but not close it, and it would move record-specific logic into the effect layer or require a comparison before each replacement. For a short command run by one person, the present simplicity is the better trade.",
+      "impact": "No change for users, compatibility or migration. A future conflict check would add a user-visible refusal and need the user's decision.",
+      "verify": "Pause `write` before the record's rename, append a note to tide-cli.toml, then resume and inspect the file. By reading, the appended note is overwritten; I did not run this.",
+      "counterexample": "An editor's autosave during a slow filesystem write could trigger the loss. The supplied scenario says notes stay as written but does not mention edits made during the command. Evidence of concurrent use, or a real lost note, would overturn this verdict."
+    }
+  ]
+}
