@@ -1,0 +1,7 @@
+{
+  "tree": "70f4b48945783bb62210d026f83fb069158f119f+d1fba762150c532c",
+  "picker": "codex:01a2a19d-1287-7000-8b96-28d364325b1c:default",
+  "author": "claude-code:318329ec-8b73-561e-baca-a4111c3b1cae:opus",
+  "none": "The new node_modules exclusion is in a shell script, and slimfit lists no MoonBit candidates for the skeleton version bump.",
+  "added_lines": 1
+}
