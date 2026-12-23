@@ -23,6 +23,13 @@ async test "a new tool's gate fails naming the file and line of a C stub's POSIX
   }
   with_tool_tree(async fn(dir) {
     let step = posix_only_step()
+    // What npm put there for the tool's tests, at any depth, is not the tool's.
+    for
+      npm in [
+        "node_modules/fs/binding.c", "acceptance/node_modules/fs/binding.c",
+      ] {
+      write(dir, npm, "#include <unistd.h>\n")
+    }
     let (code, out, err) = sh(dir, step)
     assert_eq(code, 0, msg="\{out}\{err}")
     write(

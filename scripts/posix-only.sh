@@ -5,8 +5,10 @@
 # block Windows' build skips fails here, named with its file and line.
 #
 #   posix-only.sh [<dir>]   reads each .c and .h file under <dir>, `.`
-#                           when not given, but _build's, .mooncakes' and
-#                           those of a directory whose name starts with `.`
+#                           when not given, but _build's, .mooncakes',
+#                           those of a node_modules at any depth (npm's, no
+#                           stub of the tool) and those of a directory whose
+#                           name starts with `.`
 #
 # A line is in a block Windows skips when an `#if` around it names
 # `!defined(_WIN32)` (or `#ifndef _WIN32`), with no `||` beside it, or when
@@ -15,7 +17,7 @@
 # literals are not read.
 set -eu
 dir=${1:-.}
-files=$(find "$dir" \( -name _build -o -name .mooncakes -o -name '.?*' \) -prune -o \
+files=$(find "$dir" \( -name _build -o -name .mooncakes -o -name node_modules -o -name '.?*' \) -prune -o \
     -type f \( -name '*.c' -o -name '*.h' \) -print | LC_ALL=C sort)
 [ -n "$files" ] || exit 0
 # shellcheck disable=SC2086 # one path a line, none with a space (find's)
