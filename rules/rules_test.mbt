@@ -207,6 +207,27 @@ test "tests says what answers slimfit's uncovered on a copied package or main's 
 }
 
 ///|
+test "help says which skeleton this tide-cli writes, and how to learn which one a tool is on" {
+  let manual = @rules.manual()
+  assert_true(
+    manual
+    .index()
+    .contains("This tide-cli writes skeleton \{@skeleton.VERSION}: "),
+  )
+  let alignment = manual.topic_help("alignment")
+  for
+    fact in [
+      "this tide-cli's is skeleton \{@skeleton.VERSION}",
+      "`skeleton` in its `tide-cli.toml`",
+      "git -C <repo> show origin/proving:tide-cli.toml",
+      "tide-cli upgrade --dry-run --dir <repo>",
+      "`tide-cli --version`",
+    ] {
+    assert_true(alignment.contains(fact), msg=fact)
+  }
+}
+
+///|
 test "release says how the cut reads a run, and how to try a cut with nothing published" {
   let release = @rules.manual().topic_help("release")
   for
