@@ -7,8 +7,8 @@ pub(all) suberror Closed
 ///|
 /// Where a stream command's events go: stdout here, the response's body
 /// served, nowhere for a command run on a path that is not a stream's.
-pub struct Events {
-  priv sink : async (Bytes) -> Unit
+struct Events {
+  sink : async (Bytes) -> Unit
 }
 
 ///|

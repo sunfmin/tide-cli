@@ -313,10 +313,10 @@ pub fn[T : ToJson] nullable(value : T?) -> Json {
 ///|
 /// A request's JSON as the generated `FromJson` reads it: each key it reads
 /// marked, so that [Fields::end] refuses any other.
-pub struct Fields {
-  priv object : Map[String, Json]
-  priv path : @json.JsonPath
-  priv read : Array[String]
+struct Fields {
+  object : Map[String, Json]
+  path : @json.JsonPath
+  read : Array[String]
 }
 
 ///|
