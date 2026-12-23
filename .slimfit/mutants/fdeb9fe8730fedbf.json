@@ -1,0 +1,7 @@
+{
+  "tree": "ad6671170e83b35fe43e6d196ca5846acc2042cd+d1fba762150c532c",
+  "picker": "grok:01a2a389-246a-7d60-bf80-b05530462248:grok-4.7-build",
+  "author": "claude-code:aceab20e-9de2-53da-99ad-97d3dd003e70:opus",
+  "none": "Slimfit lists no moonbit candidate and no removed test, so there is nothing to build and run.",
+  "added_lines": 2
+}
