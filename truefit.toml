@@ -447,7 +447,7 @@ check = ["test scratch-left.sh sweep takes every directory out of where they are
 
 [[promise]]
 name = "a-sweep-removes-a-directory-left-without-write-permission"
-says = "A killed test may leave a directory without write permission, which `rm -rf` cannot empty: the sweep first gives its user every permission on each directory it removes, following no symlink."
+says = "It first opens each directory to its user, through no symlink: `rm -rf` empties none a killed test left unwritable."
 source = "docs/adr/0027-a-test-s-scratch-directory-is-the-scratch-package-s-and-the-gate-fails-on-one-left.md:11"
 check = ["test scratch-left.sh sweep removes a directory left without permission to write or search it, moved aside or not, and changes nothing a symlink in it names"]
 
