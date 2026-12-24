@@ -164,6 +164,56 @@ async test "scratch-left.sh sweep takes every directory out of where they are ma
 }
 
 ///|
+async test "scratch-left.sh sweep removes a directory left without permission to write or search it, moved aside or not, and changes nothing a symlink in it names" {
+  guard Bench::new() is Some(b) else { return }
+  defer @async.protect_from_cancel(() => b.remove())
+  let prefix = "shut-"
+  let tree = scratch_tree(b, prefix)
+  let base = scratch_base(b, prefix)
+  let ended = b.run("echo $$", cwd=tree).out.trim().to_owned()
+  let aside = "\{tree}/_build/scratch-left"
+  let outside = "\{b.root}/outside"
+  @fs.mkdir(outside, permission=0o555)
+  // The second time the scratch directory is on another file system, so
+  // nothing is moved.
+  for other_mount in [false, true] {
+    if other_mount {
+      b.program("df", "#!/bin/sh\necho \"$2\"\n")
+    }
+    // One shut below its top, one at its top, one an earlier sweep left.
+    let left = [
+      "\{base}/\{prefix}below.\{ended}.a1",
+      "\{base}/\{prefix}top.\{ended}.b2",
+      "\{aside}/\{prefix}earlier.\{ended}.c3",
+    ]
+    let made = b.run(
+      (
+        $|set -e
+        $|for dir in \{left.join(" ")}; do
+        $|    mkdir -p "$dir/data/Media" "$dir/none/held"
+        $|    touch "$dir/data/Media/f"
+        $|    ln -s "\{outside}" "$dir/data/link"
+        $|    chmod 000 "$dir/none"
+        $|    chmod 555 "$dir/data"
+        $|done
+        $|chmod 555 "\{left[1]}"
+      ),
+      cwd=tree,
+    )
+    assert_eq(made.code, 0, msg=made.err)
+    let swept = b.run("scripts/scratch-left.sh sweep", cwd=tree)
+    // Whatever the sweep left, the bench can remove.
+    b.run("chmod -R u+rwx \{base} \{tree}", cwd=tree) |> ignore
+    assert_eq(swept.code, 0, msg=swept.err)
+    assert_true(!swept.err.contains("denied"), msg=swept.err)
+    assert_true(!@fs.exists(aside), msg=swept.err)
+    assert_eq(b.run("ls -A \{base}", cwd=tree).out, "")
+    let mode = b.run("ls -ld \{outside}", cwd=tree).out
+    assert_true(mode.has_prefix("dr-xr-xr-x"), msg=mode)
+  }
+}
+
+///|
 async test "scratch-left.sh does not count a directory its maker removed before ending, after the list saw it" {
   guard Bench::new() is Some(b) else { return }
   defer @async.protect_from_cancel(() => b.remove())

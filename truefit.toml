@@ -446,6 +446,12 @@ source = "docs/adr/0027-a-test-s-scratch-directory-is-the-scratch-package-s-and-
 check = ["test scratch-left.sh sweep takes every directory out of where they are made before it removes any, and the next sweep removes what one cut short left"]
 
 [[promise]]
+name = "a-sweep-removes-a-directory-left-without-write-permission"
+says = "A killed test may leave a directory without write permission, which `rm -rf` cannot empty: the sweep first gives its user every permission on each directory it removes, following no symlink."
+source = "docs/adr/0027-a-test-s-scratch-directory-is-the-scratch-package-s-and-the-gate-fails-on-one-left.md:11"
+check = ["test scratch-left.sh sweep removes a directory left without permission to write or search it, moved aside or not, and changes nothing a symlink in it names"]
+
+[[promise]]
 name = "a-scratch-directory-is-made-in-the-tool-s-own-directory"
 says = "No sweep as a run ends can be relied on, so `dir` makes them in a directory of the tool's own that holds nothing else, `${XDG_CACHE_HOME:-~/.cache}/<prefix>scratch`"
 source = "docs/adr/0027-a-test-s-scratch-directory-is-the-scratch-package-s-and-the-gate-fails-on-one-left.md:13"

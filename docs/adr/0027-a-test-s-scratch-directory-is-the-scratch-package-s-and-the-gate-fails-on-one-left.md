@@ -8,7 +8,7 @@ Its `prefix` is one line of `scratch/scratch.mbt`, `"tide-cli-"`, which `new` wr
 
 A test that is killed runs no `defer`. So the gate, tide-cli's and a tool's, sweeps each whose maker has ended before its tests and as it ends, green, red or by a signal, and `[idle] tasks` as it ends, since `slimfit next --sample` runs mutants.
 
-A limit's SIGKILL comes 2 s after its SIGTERM, which removing them one by one outlasted on a loaded host. So the sweep first renames them all out of where they are made, into the checkout's `_build/scratch-left`, and only then removes them; what one cut short leaves there, the next removes.
+A limit's SIGKILL comes 2 s after its SIGTERM, which removing them one by one outlasted on a loaded host. So the sweep first renames them all out of where they are made, into the checkout's `_build/scratch-left`, and only then removes them; what one cut short leaves there, the next removes. A killed test may leave a directory without write permission, which `rm -rf` cannot empty: the sweep first gives its user every permission on each directory it removes, following no symlink.
 
 No sweep as a run ends can be relied on, so `dir` makes them in a directory of the tool's own that holds nothing else, `${XDG_CACHE_HOME:-~/.cache}/<prefix>scratch` (on Windows, in the user's temporary directory): what a killed run leaves is out of the `/tmp` every program shares, and the next gate's first sweep removes it.
 
