@@ -1,0 +1,7 @@
+{
+  "tree": "0fa16a98c5e97309c7f15eef478413afed91263e+d1fba762150c532c",
+  "picker": "grok:01a2a565-aecc-75e1-bf20-7577e5d4d2bd:grok-4.7-build",
+  "author": "claude-code:fba213e9-3f48-5491-bff3-9ee8e260ce8c:opus",
+  "none": "slimfit lists no MoonBit candidate: the change's decisions (exit 75 vs 1, awaits_runner, a refused untag) sit in shell and docs, and the MoonBit diff is only a version constant plus tests.",
+  "added_lines": 1
+}
