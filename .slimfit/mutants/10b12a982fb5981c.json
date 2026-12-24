@@ -1,0 +1,7 @@
+{
+  "tree": "72c161330e6040b4722e95de02430277b0fe553b+d1fba762150c532c",
+  "picker": "claude-code:bfc330b5-e5e8-4494-8acb-05bc9879b8c2:claude-opus-5-6",
+  "author": "claude-code:53cac2c1-7fb8-5ae5-aa3a-a7dcb8e95f1f:opus",
+  "none": "slimfit lists no candidate: the only MoonBit source line changed is the constant `VERSION` 48 to 49, which decides nothing, and the change's real decisions (`open_dirs`' `! -perm -700` test, `-maxdepth 0` before the move, the second call before `rm -rf`) are in the shell script `scripts/scratch-left.sh`, which slimfit does not mutate and the new sweep test runs both moved aside and not; no removed test leaves a line to re-ask.",
+  "added_lines": 1
+}
