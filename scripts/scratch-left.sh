@@ -27,7 +27,9 @@
 #                                   follows its SIGTERM by 2 s, which
 #                                   removing them one by one outlasts on a
 #                                   loaded host. What one cut short left
-#                                   there, the next removes
+#                                   there, the next removes. A directory
+#                                   a killed test left without permission
+#                                   to write it is given it first
 #
 # An entry's name is <prefix><name>.<pid>.<random>, the pid its maker's: one
 # whose maker still runs is in use, and is not counted. A name that states no
@@ -65,6 +67,13 @@ ended() {
     done
 }
 aside=_build/scratch-left
+# Gives this user every permission on each directory under the paths that
+# lacks one, before find enters it; the arguments may end in find's own
+# (-maxdepth 0). Not `chmod -R`, which changes files too, and with them a hard
+# link's file outside; find follows no symlink. What it cannot change, rm names.
+open_dirs() {
+    find "$@" -type d ! -perm -700 -exec chmod u+rwx {} \; 2>/dev/null || :
+}
 mount_of() { df -P "$1" | awk 'END { print $NF }'; }
 case "${1:-}" in
 run)
@@ -98,9 +107,12 @@ LEFT
     # On another file system a move is a copy, slower than removing.
     if [ $# -gt 0 ] && [ "$(mount_of "$base")" = "$(mount_of .)" ]; then
         mkdir -p "$aside"
+        # macOS moves no directory its user may not write.
+        open_dirs "$@" -maxdepth 0
         # One another sweep took first is gone: no failure of this one.
         mv "$@" "$aside/" 2>/dev/null || :
     fi
+    open_dirs "$@" "$aside"
     rm -rf "$@" "$aside"
     ;;
 *)
