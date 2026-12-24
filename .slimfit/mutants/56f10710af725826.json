@@ -1,0 +1,7 @@
+{
+  "tree": "0fa16a98c5e97309c7f15eef478413afed91263e+d1fba762150c532c",
+  "picker": "claude-code:166762cd-09cb-4a3d-aaa6-43939ed8331b:claude-opus-5-6",
+  "author": "claude-code:28d2764f-9087-5e09-97b3-bbc118022277:opus",
+  "none": "slimfit lists no candidate: the only MoonBit source line changed is the constant VERSION 47 -> 48, which decides nothing, and the change's real decisions (awaits_runner, no_room, the exit 1 on a kept tag) are in packaging/release.sh, a shell script slimfit does not mutate.",
+  "added_lines": 1
+}
