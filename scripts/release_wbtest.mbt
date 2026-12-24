@@ -110,7 +110,7 @@ let gh : String =
   #|    flaky "read-$r"
   #|    of "$r"
   #|    # A job given no runner ends cancelled, though its run ends in failure.
-  #|    [ "$runner" != 0 ] || conclusion=cancelled
+  #|    [ "$runner" != 0 ] || [ "$status" != completed ] || conclusion=cancelled
   #|    job="{\"id\": 90$r, \"conclusion\": \"$conclusion\", \"steps\": [$steps], \"runner_id\": $runner}"
   #|    case $kind in
   #|    nojobs) job= ;;
@@ -151,7 +151,8 @@ priv struct Cut {
 /// and its release, before the cut. With `term_on`, the script is sent TERM
 /// as `gh` answers that (`gh`'s `term`), as factorium sends it when the
 /// wait's limit is up or its daemon stops. The tool's own release run ends
-/// as `own` says. No network, no real tag and no
+/// as `own` says. With `tag_kept`, origin refuses to have the tag taken away.
+/// No network, no real tag and no
 /// real time: `sleep` moves the clock `date` reads, a minute each, whatever
 /// it is asked. `None` on Windows, where no release is cut.
 async fn cut(
@@ -161,6 +162,7 @@ async fn cut(
   tagged~ : Bool = false,
   term_on~ : String = "",
   own~ : String = "success",
+  tag_kept~ : Bool = false,
 ) -> Cut? {
   guard Bench::new() is Some(bench) else { return None }
   defer @async.protect_from_cancel(() => bench.remove())
@@ -202,6 +204,13 @@ async fn cut(
     "#!/bin/sh\nwhile read -r _ new ref; do\n    case $new in *[!0]*) echo \"pushed $ref\"; cat \"\{root}/gh/clock\" >\"\{root}/gh/release\" ;; *) echo \"took away $ref\" ;; esac >>\"\{root}/log\"\ndone\n",
     permission=0o755,
   )
+  if tag_kept {
+    @fs.write_text(
+      "\{origin}/hooks/update",
+      "#!/bin/sh\ncase $3 in *[!0]*) ;; *) exit 1 ;; esac\n",
+      permission=0o755,
+    )
+  }
   ignore(git(repo, ["init", "--quiet"]))
   ignore(git(repo, ["add", "."]))
   ignore(git(repo, ["commit", "--quiet", "-m", "demo"]))
@@ -306,9 +315,10 @@ async test "the cut fails at once on a red run with a job that failed, no job, o
 }
 
 ///|
-async test "a cut out of time cancels the run it last dispatched, then takes its tag away" {
+async test "a cut out of time as GitHub gave no runner exits 75, the run it last dispatched cancelled and its tag taken away" {
+  // The limit passes with the third run queued, never given a runner.
   guard cut(["lost", "lost", "lost"]) is Some(late) else { return }
-  assert_eq(late.code, 1, msg=late.said)
+  assert_eq(late.code, 75, msg=late.said)
   assert_eq(
     late.did,
     [
@@ -318,16 +328,61 @@ async test "a cut out of time cancels the run it last dispatched, then takes its
     msg=late.said,
   )
   assert_true(
-    late.said.contains("; GitHub gave no runner to run 1 2\n"),
+    late.said.contains("; GitHub gave no runner to run 1 2 3\n"),
     msg=late.said,
   )
   // A run that has ended is not cancelled, nor repeated with no time left.
   guard cut(["lost", "ok"], limit="905") is Some(ended) else { return }
-  assert_eq(ended.code, 1, msg=ended.said)
+  assert_eq(ended.code, 75, msg=ended.said)
   assert_eq(
     ended.did,
     ["build", "tag", "dispatch", "unrelease", "untag"],
     msg=ended.said,
+  )
+  // In `wait` alone too, the first run queued all along.
+  guard cut(["lost"], modes=["prepare", "wait"], limit="300") is Some(queued) else {
+    return
+  }
+  assert_eq(queued.code, 75, msg=queued.said)
+  assert_eq(
+    queued.did,
+    ["build", "tag", "dispatch", "cancel 1", "unrelease", "untag"],
+    msg=queued.said,
+  )
+}
+
+///|
+async test "a cut that fails for more than a runner GitHub never gave exits 1, not 75" {
+  for
+    other in [
+      // Out of time with a run that has its runner, the first or after one
+      // that lacked it, or that ran one job while another waits for its own.
+      (["ok"], "120", ["cancel 1"]),
+      (["lost", "ok"], "1200", ["dispatch", "cancel 2"]),
+      (["partly"], "300", ["cancel 1"]),
+      // A run that ran and failed, or was cancelled, after one that lacked a
+      // runner, in time or not.
+      (["lost", "red"], "", ["dispatch"]),
+      (["lost", "red"], "1100", ["dispatch"]),
+      (["lost", "stopped"], "", ["dispatch"]),
+    ] {
+    guard cut(other.0, limit=other.1) is Some(cut) else { return }
+    assert_eq(cut.code, 1, msg=cut.said)
+    assert_eq(
+      cut.did,
+      ["build", "tag", "dispatch", ..other.2, "unrelease", "untag"],
+      msg=cut.said,
+    )
+  }
+  // The tool's own release run red, while the tap's waits for a runner.
+  guard cut(["lost"], own="failure") is Some(own) else { return }
+  assert_eq(own.code, 1, msg=own.said)
+  // Its tag left on origin, someone has to take it away.
+  guard cut(["lost"], limit="300", tag_kept=true) is Some(kept) else { return }
+  assert_eq(kept.code, 1, msg=kept.said)
+  assert_true(
+    kept.said.contains("release: could not take away origin's v1.2.3"),
+    msg=kept.said,
   )
   // Out of time before the run was seen, it is looked for once more.
   guard cut(["ok"], limit="0") is Some(unseen) else { return }
