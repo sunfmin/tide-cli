@@ -1,0 +1,66 @@
+{
+  "after": ".slimfit/rethink/a3adf5af786fcc65.json",
+  "reviewer": "d681e056-c92e-453a-add6-d6e4ade87692",
+  "findings": [
+    {
+      "verdict": "ask-user",
+      "reference": "Scenario: core/core.mbt is the tool's own, core/words.mbt is still the skeleton's, and both core/core_test.mbt and core/words_test.mbt are missing. Path: cmd/main/main.mbt:82-90 -> setup/setup.mbt:185-187 -> skeleton/upgrade.mbt:240-248 -> plan, upgrade.mbt:295-303 -> tested, skeleton/compare.mbt:153-163.",
+      "cost": "The promise is about a package, but the rule pairs each test with one file. Here core_test.mbt is left out because core.mbt is kept, while words_test.mbt is written because tested() maps it only to core/words.mbt. That test uses Answer::Doctor and Answer::usage (skeleton/templates/core/words_test.mbt.tmpl:3-10), which core/core.mbt defines (skeleton/templates/core/core.mbt.tmpl:778-780 and 1047). So a test of the original is put beside the tool's own version of core, and it may not compile or pass. Likewise, a tool that owns only core/json.mbt is given core_test.mbt, which calls optional_from (core_test.mbt.tmpl:58), defined in json.mbt (json.mbt.tmpl:491). These are ordinary states: rules/topics/handle.md:17 says a new kind of Answer edits core/core.mbt and core/json.mbt, and leaves words.mbt optional.",
+      "value": "The per-file rule is small, already protects one-source packages such as scratch and the capability runtimes, and still delivers useful new tests to partly customised packages. Keep that behaviour where the tool has some of the package's skeleton tests.",
+      "alternative": "The blind design withholds every original test when the tool owns package source and has none of the original's tests there. A narrow form fits plan: for a missing skeleton test, keep the current file rule, and also leave it when its directory has a kept skeleton source and none of that directory's skeleton tests exist in files. The why would name the kept sources. This should replace neither the file rule nor its report. A smaller option is to let tested return several sources, with core.mbt, json.mbt and words.mbt for the core tests, but that adds a dependency list to maintain.",
+      "impact": "User-visible change needing the user's decision: some tests now under written would move to left, with exit 0 and the same JSON shape. No stored data or migration is needed. Tools with those tests already present are unaffected. The upgrade help in rules/rules.mbt:354, its generated skill text and ADR 0025 describe the per-file rule and would need updating.",
+      "verify": "In skeleton/integrate_test.mbt, take over core/core.mbt, remove both core tests and call upgrade. By reading the code, today's plan writes core/words_test.mbt and leaves core/core_test.mbt; I had no means to run it. Repeat with only core/json.mbt taken over. For any change, also check a tool that owns only request.mbt, and one that keeps core_test.mbt but lacks words_test.mbt.",
+      "counterexample": "A package rule can withhold too much. core/request.mbt is unheaded once regenerated from the tool's manual, so counting it as ownership would withhold core tests from nearly every tool with its own command that lacks them; generated files must be excluded. A tool that accidentally deleted all its core tests after editing core.mbt would also stop getting words_test.mbt back. Conversely, if the edits to core.mbt are only additions, words_test.mbt may compile and pass, so today's write is not always harmful."
+    },
+    {
+      "verdict": "keep",
+      "reference": "skeleton/upgrade.mbt:295-303, with tested and untested in skeleton/compare.mbt:149-181",
+      "cost": "The feature adds one branch in plan, a name-based lookup with one special case for cmd/main/words_wbtest.mbt, and one Left constructor. It also relies on files_table listing a source before its tests, a rule stated at upgrade.mbt:296 rather than enforced by a type.",
+      "value": "Deleting it would again write scratch/scratch_wbtest.mbt beside a tool's own scratch.mbt. That test calls the private rm_command (scratch/scratch_wbtest.mbt:12), so a rewritten scratch.mbt without that function would not compile with it. The deletion would also lose the explanation of which test was omitted and why.",
+      "alternative": "The blind design reached the same main choice: no flag, no ignore list, one decision in the pure plan and an ordinary report. The existing code is simpler to use because it reuses left. Its remaining gap is the package scope raised separately, not a reason to remove this branch.",
+      "impact": "Users need no new command or setting. An omission does not fail upgrade and does not set integrate, so add --strict does not refuse because of it. Keeping it requires no migration.",
+      "verify": "Run the contract test at skeleton/integrate_test.mbt:512-566. Then remove the inner match at upgrade.mbt:297-303 in a throwaway copy, always using the missing message, and confirm the test fails for the kept-source cases.",
+      "counterexample": "I looked for a table order that defeats the check. The rows in skeleton/skeleton.mbt:72-131 put each skeleton source before its test, and capability in skeleton/catalogue.mbt:103-107 does the same. A future row in the wrong order would break the rule, but the contract test walks every skeleton test for its two capability sets and would expose that."
+    },
+    {
+      "verdict": "keep",
+      "reference": "Ownership as read by status, skeleton/status.mbt:120-202, and used by plan, skeleton/upgrade.mbt:287-314",
+      "cost": "Maintainers must learn that deleting the header line, not the source file, is how to own a file. A file edited under its header is also kept, but is reported differently.",
+      "value": "Each file carries the version and hash that establish whether it is still the skeleton's. Upgrade can distinguish an outdated file from an edited one without fetching an older release or storing a separate ownership flag. Removing this would lose safe automatic updates or require another source of truth.",
+      "alternative": "The blind design compared source with the version last updated from and proposed stopping if that history was unavailable. The header hash is better here: it needs no old source, works file by file, and tolerates an interrupted upgrade in which files are at different versions. The blind design's separate base comparison should not be added.",
+      "impact": "Existing headers, including the older wording, remain valid. Keeping this needs no migration. A tool that renamed a source must retain an unheaded file at the skeleton's path to declare it kept.",
+      "verify": "Read unheaded at skeleton/skeleton.mbt:551-582 and the Owned, Edited and Outdated arms in status. Exercise the header-deleted, edited-under-header and old-header cases at skeleton/integrate_test.mbt:135-146, 276-291 and 336-365, plus the renamed-source case above.",
+      "counterexample": "If the tool deletes scratch/scratch.mbt and puts its version in scratch/mine.mbt, status reports the original as Missing, so upgrade writes both scratch.mbt and any missing scratch tests. That is a real limit of path-based ownership. The documented contract is to keep the path and delete its header, and guessing that another file replaces it would risk withholding files that are truly missing."
+    },
+    {
+      "verdict": "keep",
+      "reference": "User report path: untested, skeleton/compare.mbt:169-181 -> Answer::to_json, setup/setup.mbt:26-52 -> finish, cmd/main/main.mbt:4-11 and 82-93",
+      "cost": "The omission is recomputed and reported on every upgrade while the test is absent, even after the maintainer has decided it is irrelevant. The message and comparison commands add some reading each time.",
+      "value": "The report gives the exact test path, names the source it tests, explains the compile risk and shows how to obtain the skeleton's copy outside the repository. Silence would hide a loss of upstream coverage.",
+      "alternative": "The blind design proposed a left_out collection with test, package and reason. Reusing Left is better: callers already receive path, why, fix and integrate, and plan remains the only decision maker. A separate collection or a remembered acknowledgement would add another concept or stored fact for little gain.",
+      "impact": "The output schema and exit code 0 stay compatible, in words, JSON and dry run. Repeated entries are visible but harmless. Keeping it needs no migration.",
+      "verify": "Call upgrade with --dry-run --json for a kept scratch.mbt and a missing scratch_wbtest.mbt. Check that the test appears once under left with why, fix and integrate false, and is not under written. Repeat without --json to check the words.",
+      "counterexample": "I checked whether doctor contradicts the omission, since the Missing status says upgrade writes the file (skeleton/status.mbt:137-142). skeleton_findings in drift/drift.mbt:221-227 filters out Missing, so doctor does not show that advice. I also checked strict add: its refusal filters on integrate at skeleton/upgrade.mbt:525-531, and untested sets it to false."
+    },
+    {
+      "verdict": "keep",
+      "reference": "plan at skeleton/upgrade.mbt:255-421, applied by setup/setup.mbt:216-261",
+      "cost": "Writes are atomic per file rather than across the whole tool, so an interrupted run can leave a mixed set of skeleton versions. Understanding recovery requires knowing the file hashes and that the record is written last.",
+      "value": "Planning is separate from writing, dry run uses the same decision, each file is written beside its target and renamed, and tide-cli.toml is last. The next run derives the remaining work, including omitted tests, from the files themselves. Removing this separation would weaken preview and recovery.",
+      "alternative": "The blind design asked for changes to take effect together, or for explicit resume or rollback. Existing hashes make that extra transaction machinery unnecessary: files already updated are current, while untouched ones remain recognisably outdated or kept. The plan, apply and report composition otherwise matches the blind design.",
+      "impact": "No user migration or compatibility change. Upgrade can be rerun after interruption, and it does not mark an omitted test as installed.",
+      "verify": "Apply only a prefix of plan.written to an in-memory file map containing a kept scratch.mbt and no scratch_wbtest.mbt, then call upgrade again. Confirm that the remaining files are planned, the test stays under left and the record is the last write.",
+      "counterexample": "I tried an interruption after another file is updated but before the record. A kept scratch.mbt still has no valid matching header, and its missing test still maps to it, so the omission is derived again without relying on the record's version. A temporary .tide-cli-upgrade file may remain after a kill, but the write path reuses and truncates it if that file is written again."
+    },
+    {
+      "verdict": "keep",
+      "reference": "Contract test, skeleton/integrate_test.mbt:508-566",
+      "cost": "The test removes one test file at a time and repeats the production name mapping at lines 528-531. It therefore proves the file-pair rule, but not its own Given that the tool has none of the package's original tests. For core, removing only words_test.mbt with words.mbt kept cannot reveal what happens when core.mbt is kept and both tests are absent.",
+      "value": "It covers every skeleton test in two broad capability sets, both ways of keeping a source, and the positive case where the skeleton's own source gets its test back. It also checks the exact reason and that the omission needs no integration. Deleting it would lose the guard on names and table order.",
+      "alternative": "Keep this exhaustive pair test. The blind design's package-level promise suggests one additional scenario with several sources and all their tests absent, instead of replacing the current loop. Whether that scenario must leave every test out is the user decision raised in the first finding.",
+      "impact": "Keeping the test changes nothing for users or existing tools. Adding a scenario affects development only; making it require package-wide omission would carry the user-visible change flagged in the first finding.",
+      "verify": "Follow files.remove(path) at line 533 and the single source replacement at line 543: each iteration starts from a fresh copy and removes only one test. Compare that state with the Given at line 509 and with the uses of core.mbt in skeleton/templates/core/words_test.mbt.tmpl:3-10.",
+      "counterexample": "The repeated mapping could agree with a wrong production mapping, so passing does not prove that each named source is a test's only dependency. The core tests show the difference: words_test.mbt also depends on types and functions in core.mbt. Even so, the loop would catch a new conventional test whose source is misplaced in the table."
+    }
+  ]
+}
