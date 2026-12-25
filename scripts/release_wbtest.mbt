@@ -20,6 +20,7 @@
 ///     green, and one was skipped, as in the runs of a tool the tap tests
 ///     elsewhere first;
 ///   - `mixed`: as `partly`, but the job that ran failed;
+///   - `busy`: as `partly`, but the job that ran goes on until the end;
 ///   - `skipped`: it fails with no job but a skipped one;
 ///   - `stopped`: someone cancels it in the queue, 60s after;
 ///   - `nojobs`: its workflow does not start, so it has no job.
@@ -48,11 +49,12 @@ let gh : String =
   #|    ok) ends=195 conclusion=success ;;
   #|    red) ends=60 conclusion=failure ;;
   #|    lost) ends=903 conclusion=failure runner=0 steps= why="The job was not acquired by Runner" ;;
-  #|    partly | mixed)
+  #|    partly | mixed | busy)
   #|        ends=903 conclusion=failure runner=0 steps= why="The job was not acquired by Runner"
-  #|        ran=success
-  #|        [ "$kind" = partly ] || ran=failure
-  #|        beside="{\"id\": 80$1, \"conclusion\": \"$ran\", \"steps\": [{\"name\": \"Test\"}], \"runner_id\": 7}, $skipped, "
+  #|        ran='"success"'
+  #|        [ "$kind" != mixed ] || ran='"failure"'
+  #|        [ "$kind" != busy ] || [ $((now - at)) -ge "$ends" ] || ran=null
+  #|        beside="{\"id\": 80$1, \"conclusion\": $ran, \"steps\": [{\"name\": \"Test\"}], \"runner_id\": 7}, $skipped, "
   #|        ;;
   #|    skipped) ends=60 conclusion=failure ;;
   #|    stopped) ends=60 conclusion=cancelled runner=0 steps= why="The run was canceled" ;;
@@ -111,7 +113,9 @@ let gh : String =
   #|    of "$r"
   #|    # A job given no runner ends cancelled, though its run ends in failure.
   #|    [ "$runner" != 0 ] || [ "$status" != completed ] || conclusion=cancelled
-  #|    job="{\"id\": 90$r, \"conclusion\": \"$conclusion\", \"steps\": [$steps], \"runner_id\": $runner}"
+  #|    # GitHub says null of one that goes on.
+  #|    if [ "$status" = completed ]; then conclusion="\"$conclusion\""; else conclusion=null; fi
+  #|    job="{\"id\": 90$r, \"conclusion\": $conclusion, \"steps\": [$steps], \"runner_id\": $runner}"
   #|    case $kind in
   #|    nojobs) job= ;;
   #|    skipped) job=$skipped ;;
@@ -339,6 +343,24 @@ async test "a cut out of time as GitHub gave no runner exits 75, the run it last
     ["build", "tag", "dispatch", "unrelease", "untag"],
     msg=ended.said,
   )
+  // The limit passes with a run whose macOS job waits for a runner, the one
+  // beside it green; or with one going on after a run that lacked a runner,
+  // which took the time it needed: its jobs all have theirs, or one is
+  // still running as another waits.
+  for
+    going in [
+      (["partly"], "300", ["cancel 1"]),
+      (["lost", "ok"], "1200", ["dispatch", "cancel 2"]),
+      (["lost", "busy"], "1200", ["dispatch", "cancel 2"]),
+    ] {
+    guard cut(going.0, limit=going.1) is Some(cut) else { return }
+    assert_eq(cut.code, 75, msg=cut.said)
+    assert_eq(
+      cut.did,
+      ["build", "tag", "dispatch", ..going.2, "unrelease", "untag"],
+      msg=cut.said,
+    )
+  }
   // In `wait` alone too, the first run queued all along.
   guard cut(["lost"], modes=["prepare", "wait"], limit="300") is Some(queued) else {
     return
@@ -355,11 +377,13 @@ async test "a cut out of time as GitHub gave no runner exits 75, the run it last
 async test "a cut that fails for more than a runner GitHub never gave exits 1, not 75" {
   for
     other in [
-      // Out of time with a run that has its runner, the first or after one
-      // that lacked it, or that ran one job while another waits for its own.
+      // Out of time with the first run, which has its runner, or has a job
+      // going on while another waits for its own; or with one a job of which
+      // failed, whatever another waits for or the run before lacked.
       (["ok"], "120", ["cancel 1"]),
-      (["lost", "ok"], "1200", ["dispatch", "cancel 2"]),
-      (["partly"], "300", ["cancel 1"]),
+      (["busy"], "300", ["cancel 1"]),
+      (["mixed"], "300", ["cancel 1"]),
+      (["lost", "mixed"], "1200", ["dispatch", "cancel 2"]),
       // A run that ran and failed, or was cancelled, after one that lacked a
       // runner, in time or not.
       (["lost", "red"], "", ["dispatch"]),
