@@ -1,0 +1,14 @@
+// The tests of `db` on a new store that other processes open or hold: a
+// package of its own, as each of those processes is its test executable run
+// again, which no tool needs a copy of.
+supported_targets = "+native"
+
+import {
+  "sunfmin/tide-cli/db",
+  "sunfmin/tide-cli/scratch",
+  "moonbitstack/moonsqlite" @sqlite,
+  "moonbitlang/core/async",
+  "moonbitlang/core/string",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+} for "test"
