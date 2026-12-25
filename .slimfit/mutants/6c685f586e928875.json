@@ -1,0 +1,7 @@
+{
+  "tree": "c9650a09574efbe774a380f08fe19fc549af0ae0+d1fba762150c532c",
+  "picker": "grok:01a2adc7-6027-7641-8110-02eb2299ebdb:grok-4.7-build",
+  "author": "claude-code:050912a2-d84d-5bb7-ab78-9d2d64594fd1:opus",
+  "none": "The moonbit listing is empty, so the shell decisions in awaits_runner and none_failed, the manual, the records and the test have no mutant here to run.",
+  "added_lines": 1
+}
