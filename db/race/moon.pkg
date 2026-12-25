@@ -1,6 +1,6 @@
-// The tests of `db` on a new store that other processes open or hold: a
-// package of its own, as each of those processes is its test executable run
-// again, which no tool needs a copy of.
+// The tests of `db` on a store that other processes open or hold, or that
+// SQLite itself made: a package of its own, as each of those processes is its
+// test executable run again, which no tool needs a copy of.
 supported_targets = "+native"
 
 import {

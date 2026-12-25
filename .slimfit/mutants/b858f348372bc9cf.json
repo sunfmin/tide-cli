@@ -1,0 +1,28 @@
+{
+  "tree": "7fff5ec90332b2ccbb04c722a95a7d7a9358f409+5e9dfb9dab558059",
+  "picker": "grok:01a2ab2a-83b8-7673-9ab5-33a41df24988:grok-4.7-build",
+  "author": "claude-code:4ac199eb-6431-5bb7-8f47-dd72c0f72100:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "db/db.mbt:90:6: replace reached <= known with true in open [m-5a36a1a192afa2df]",
+        "why": "A newer store still raises Newer, and the extra set_wal only rewrites a header the suite never reads once that store is already in WAL.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "db/db.mbt:136:9: replace true with false in set_wal [m-8f6ec504d75f704e]",
+        "why": "The held-lock open still comes back Failed with the lock text after the migration busy timeout, inside the five-to-fifteen-second window, and the race still sees every open migrate once in rollback mode.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "db/db.mbt:150:30: replace && with || in locked [m-8ecebab2c3072611]",
+        "why": "The only lock the tests raise is SQLITE_BUSY, which already has a code, so the guard stays true and the same retries still end in the same timeout refusal.",
+        "outcome": "unviable",
+        "first_outcome": "unviable"
+      }
+    ]
+  },
+  "added_lines": 29
+}
