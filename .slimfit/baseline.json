@@ -1,12 +1,12 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 8446,
-      "test_lines": 9751,
-      "tests": 330,
+      "prod_lines": 9186,
+      "test_lines": 10341,
+      "tests": 348,
       "failures": 0,
       "test_seconds": 9.812,
-      "covered_lines": 2811,
+      "covered_lines": 3067,
       "uncovered_lines": 159
     }
   },
@@ -31,6 +31,13 @@
       "from": 0.0,
       "to": 1.0,
       "reason": "The pick (jobs/jobs.mbt:522 is_being_cancelled() -> false in launch) is equivalent with this toolchain: try/catch does not capture async cancellation (measured: a task canceled in @async.sleep or in @process.run of sleep 10 never enters its catch), and a launch called in a task already being cancelled has @process.run raise the cancellation before it spawns, again past the catch. The guard is never reached with a non-cancel error while cancelling, so no test can tell the mutant."
+    },
+    {
+      "suite": "moonbit",
+      "metric": "survived_mutants",
+      "from": 0.0,
+      "to": 5.0,
+      "reason": "The five picks (converge/converge.mbt 177:13, 182:19, 216:14, 262:14, 268:16) are all inside a proof_ensure of may, ready or next, which only moon prove reads: the compiled core is byte-identical with them, so no test can kill one; moon prove, a gate step, fails on the one at 216 (tide-cli#187)."
     }
   ],
   "kept": [],
@@ -214,6 +221,15 @@
       "reason": "removed's failure past its 30 s bound: it runs only when the host still holds the cluster's directory 30 s after pg_ctl stop (Windows), so only a 30 s test against the real host could reach it, and a fast test could not"
     }
   ],
+  "kept_mutants": [
+    {
+      "suite": "moonbit",
+      "mutant": "converge/converge.mbt: replace && with || in next",
+      "at": "16:20",
+      "hash": "9fd4e9abca6d0276",
+      "reason": "It is inside next's proof_ensure, which only moon prove reads: the compiled core is byte-identical with it, so no test can tell it from the original."
+    }
+  ],
   "kept_levels": [
     {
       "suite": "moonbit",
@@ -230,8 +246,8 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 301,
-      "test_seconds": 99.458
+      "uncovered_lines": 305,
+      "test_seconds": 103.55
     }
   }
 }
