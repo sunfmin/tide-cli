@@ -243,6 +243,14 @@
       "end": 135,
       "hash": "144ff182850dbf37",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt: 'tide-cli new refuses each fault at once, writing nothing' (target's three answers, the faults named together, a refusal's JSON) and 'tide-cli new sets a tool up, the fits' records made, its gate running slimfit check' (--dry-run writing nothing, the files written, git and the fits run); new runs git, moon-path and the fits, which no fast test can"
+    },
+    {
+      "suite": "moonbit",
+      "file": "setup/setup.mbt",
+      "start": 154,
+      "end": 175,
+      "hash": "d26f82c292552a81",
+      "reason": "run through the built program by cmd/main/slimfit_wbtest.mbt, 'a new tool whose slimfit init failed is named so, and so is its scan after' (a step's exit code and its finding), and by main_wbtest.mbt, 'tide-cli new sets a tool up, the fits' records made, its gate running slimfit check' (no finding when each step passes; a program not installed named, where the fits do not run); it spawns real programs, which no fast test may"
     }
   ],
   "kept_mutants": [
