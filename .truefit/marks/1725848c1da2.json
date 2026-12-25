@@ -1,0 +1,6 @@
+{
+  "kind": "fixed-often",
+  "mark": "not",
+  "summary": "cmd/main/upgrade_wbtest.mbt was changed by 3 fixes in 180 days, and no registered promise's check covers it",
+  "why": "a test file: its fixes drop two compiles done twice (tide-cli#173), stop at a tool's gate where the host has no fits (tide-cli#28), and add the test that one_store's fix runs as written (446bbf1), which itself checks the registered promise add-refusals-name-only-commands-that-add-the-capability; no code of the system's changed here, so no model or sim promise"
+}
