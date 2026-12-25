@@ -57,11 +57,7 @@ pub impl @converge.Condition for Condition with fn rule(self) {
     Directory =>
       { hand: Tool, does: "makes the directory {target}", optional: false, }
     Notes =>
-      {
-        hand: Tool,
-        does: "starts a `notes.md` in {target}",
-        optional: false,
-      }
+      { hand: Tool, does: "starts a `notes.md` in {target}", optional: false, }
     Readme =>
       {
         hand: Tool,

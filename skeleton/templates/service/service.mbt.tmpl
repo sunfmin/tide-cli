@@ -1682,11 +1682,7 @@ async fn converge(request : @core.Request) -> @core.Answer noraise {
     Misnamed(why) =>
       @core.Answer::usage(
         why,
-        command=if request is Revert(..) {
-          "revert"
-        } else {
-          "apply"
-        },
+        command=if request is Revert(..) { "revert" } else { "apply" },
       )
   }
 }
