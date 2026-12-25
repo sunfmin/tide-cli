@@ -1,0 +1,34 @@
+{
+  "tip": "c3947ed59af260a600155e2e2fadd6b95383a479",
+  "from": "2857339023d4c513bce42f9a6a1228ad0ec52973",
+  "pool": 224,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "converge/converge.mbt:787:23: replace == with != in List::apply [m-96974c1d8dd884eb]",
+        "outcome": "killed",
+        "at": "41:23"
+      },
+      {
+        "name": "converge/converge.mbt:259:20: replace && with || in next [m-9ef5b84448f424e0]",
+        "outcome": "survived",
+        "at": "16:20"
+      },
+      {
+        "name": "converge/converge.mbt:620:30: replace && with || in List::end [m-4529a15b3be685f5]",
+        "outcome": "killed",
+        "at": "17:30"
+      },
+      {
+        "name": "converge/converge.mbt:888:10: replace self.look(world).states[at] == Met with false in List::revert [m-6adf4729ac3bc9e3]",
+        "outcome": "killed",
+        "at": "55:10"
+      },
+      {
+        "name": "converge/converge.mbt:806:6: replace end != Well with true in List::apply [m-bfa94b4ac320f1a7]",
+        "outcome": "survived",
+        "at": "60:6"
+      }
+    ]
+  }
+}

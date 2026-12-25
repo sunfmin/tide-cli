@@ -1,0 +1,40 @@
+{
+  "tree": "c3947ed59af260a600155e2e2fadd6b95383a479+c7c344ce39a4d353",
+  "picker": "grok:01a2abae-ad36-7532-bae2-1af276087794:grok-4.7-build",
+  "author": "claude-code:2c126270-c232-59ed-b071-253b086e3426:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "converge/converge.mbt:177:13: replace && with || in may [m-febd18a4938645b7]",
+        "why": "When may returns true, asked is already true, so asked || !tried still discharges the ensure and the body is untouched.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "converge/converge.mbt:182:19: replace false with true in may [m-1214817164afc4a9]",
+        "why": "The Person arm of may's ensure becomes easier, and the body still returns true only for a tool hand or a consented one.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "converge/converge.mbt:216:14: replace false with true in ready [m-576013d4ac79cbb5]",
+        "why": "ready's ensure then asks only a trivial match of the predecessor state, which this loop still satisfies.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "converge/converge.mbt:262:14: replace false with true in next [m-26192afb963bdf83]",
+        "why": "next's ensure no longer rules out a non-missing index, a weaker claim that still holds because a hit is Missing and a miss is -1.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "converge/converge.mbt:268:16: replace false with true in next [m-8571f7e06c5bda83]",
+        "why": "The dependency match in next's ensure becomes always true, so the proof is weaker and the index next returns stays the same.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 742
+}

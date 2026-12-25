@@ -189,6 +189,8 @@ async test "apply from every set of conditions reaches the same end, and run aga
     assert_eq(t.acts.length(), missing.length())
     assert_eq(field(again, "changed"), Json::boolean(false))
     assert_eq(field(again, "undo"), Json::null())
+    // Well, it leaves nothing to run next.
+    assert_eq(field(again, "then"), Json::null())
   }
 }
 
