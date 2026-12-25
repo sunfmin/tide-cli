@@ -80,6 +80,8 @@ async test "processes that open a new store at once are each let in and migrate 
       defer store.close()
       let ran = store.read(tx => tx.query("SELECT step FROM ran", []))
       assert_eq(ran.map(row => row.int(0)), [2, 3], msg="store \{round}")
+      let journal = store.read(tx => tx.query("PRAGMA journal_mode", []))
+      assert_eq(journal[0].text(0), "wal", msg="store \{round}")
     }
   })
 }
@@ -101,5 +103,23 @@ async test "a new store held locked past the busy timeout is refused, once it is
     let took = @async.now() - started
     assert_true(refused.contains("database is locked"), msg=refused)
     assert_true(took >= 5_000L && took < 15_000L, msg="took \{took} ms")
+  })
+}
+
+///|
+async test "a newer store not in WAL is refused and not turned to it" {
+  @scratch.with_dir("newer", async fn(root) {
+    let path = "\{root}/newer.db"
+    let other = @sqlite.SqliteDriver::open(path)
+    defer other.close()
+    other.exec_script("PRAGMA user_version = 9")
+    let refused = try @db.open(path, migrations~) catch {
+      error => error
+    } noraise {
+      _ => fail("opened")
+    }
+    assert_eq(refused, @db.Newer(version=9, known=3))
+    let journal = other.query("PRAGMA journal_mode", [])
+    assert_eq(journal[0].text(0), "delete")
   })
 }
