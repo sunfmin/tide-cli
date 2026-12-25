@@ -26,8 +26,14 @@ async fn binary() -> String {
 
 ///|
 /// What the real binary answers `args`: its exit code, stdout and stderr.
-/// `exe` is the binary already built, when a test has it.
-async fn run(args : Array[String], exe? : String) -> (Int32, String, String) {
+/// Asked for JSON, with `--json` before them, unless in `words`, `args`
+/// alone. `exe` is the binary already built, when a test has it.
+async fn run(
+  args : Array[String],
+  exe? : String,
+  words~ : Bool = false,
+) -> (Int32, String, String) {
+  let args = if words { args } else { ["--json", ..args] }
   let exe = match exe {
     Some(exe) => exe
     None => binary()
@@ -44,32 +50,37 @@ async fn run(args : Array[String], exe? : String) -> (Int32, String, String) {
 }
 
 ///|
-async test "doctor answers its findings, exit 0" {
+async test "doctor answers in words, and with --json its findings, exit 0" {
 {{^store}}
-  let (code, out, err) = run(["doctor"])
+  let args = ["doctor"]
 {{/store}}
 {{#db}}
   let root = @scratch.dir("db")
   defer @async.protect_from_cancel(() => @scratch.remove(root))
   // The store's directory is made.
-  let (code, out, err) = run(["doctor", "--db", "\{root}/data/{{name}}.db"])
+  let args = ["doctor", "--db", "\{root}/data/{{name}}.db"]
 {{/db}}
 {{^postgres}}
+  let (code, out, err) = run(args)
   assert_eq((code, err), (0, ""))
   assert_eq(@json.parse(out), { "findings": [] })
+  assert_eq(run(args, words=true), (0, "nothing to fix\n", ""))
 {{/postgres}}
 {{#postgres}}
   with_store(db => {
     let (code, out, err) = run(["doctor", "--db", db])
     assert_eq((code, err), (0, ""))
     assert_eq(@json.parse(out), { "findings": [] })
+    assert_eq(run(["doctor", "--db", db], words=true), (
+      0, "nothing to fix\n", "",
+    ))
   })
 {{/postgres}}
 }
 
 ///|
 async test "--version names the binary and its stamped version" {
-  let (code, out, err) = run(["--version"])
+  let (code, out, err) = run(["--version"], words=true)
   assert_eq((code, err), (0, ""))
   assert_true(out.has_prefix("\{@core.binary} 0.1.0"), msg=out)
 }
@@ -94,6 +105,19 @@ async test "a command there is not is refused: usage, exit 2" {
     faults[0].fix,
     "run `\{@core.binary} --help`, then the command with what it takes",
   )
+}
+
+///|
+async test "a refusal in words is an error and a fix line, a text of several lines as many, the exit code --json's" {
+  assert_eq(run(["nosuch"], words=true).0, 2)
+  let (code, out, err) = run(["help", "no\nsuch"], words=true)
+  assert_eq((code, err), (2, ""))
+  let lines = out.split("\n").map(line => line.to_owned()).collect()
+  assert_eq(lines[:2].to_owned(), ["error:", "  no topic `no"])
+  assert_true(lines[2].has_prefix("  such`; topics are "), msg=out)
+  assert_eq(lines[3:].to_owned(), [
+    "fix: run `\{@core.binary} --help`, then the command with what it takes", "",
+  ])
 }
 
 ///|
@@ -167,6 +191,25 @@ async test "changes --since a cursor answers each change after it once, and db e
     let (code, out, _) = run(["db", "export", "--db", db])
     assert_eq(code, 0)
     assert_true(out.contains("\"tables\":{"), msg=out)
+  })
+}
+
+///|
+async test "changes and db export print the same JSON with and without --json, refused too" {
+  with_store(db => {
+    changed(db, "a")
+    for
+      args in [
+        ["changes", "--db", db],
+        ["changes", "--db", db, "--since", "nosuch"],
+        ["changes", "--bogus"],
+        ["db", "export", "--db", db],
+      ] {
+      let printed = run(args, words=true)
+      assert_eq(printed, run(args))
+      let answer : @core.Answer = @json.from_json(@json.parse(printed.1))
+      assert_eq(printed.1, ToJson::to_json(answer).stringify() + "\n")
+    }
   })
 }
 
@@ -385,9 +428,13 @@ async fn counts(via : Array[String]) -> Unit {
 async test "count prints each event as its line is read, then its answer; a refusal mid-stream is its last line" {
 {{^store}}
   counts([])
+  counts(["--json"])
 {{/store}}
 {{#store}}
-  with_store(db => counts(["--db", db]))
+  with_store(db => {
+    counts(["--db", db])
+    counts(["--json", "--db", db])
+  })
 {{/store}}
 }
 {{/stream}}
@@ -697,7 +744,7 @@ async fn served(here : Array[String], body : async (Served) -> Unit) -> Unit {
       let process = @process.spawn(
         group,
         exe,
-        ["serve", "--listen", "127.0.0.1:0", ..here],
+        ["serve", "--json", "--listen", "127.0.0.1:0", ..here],
         stdout=Shared(written),
         stderr=ToFile("\{root}/err.log"),
         accepted_exit_code=_ => true,
@@ -1105,7 +1152,7 @@ async test "a path that takes a token refuses none no_credential and a forged on
 async test "serve with no key is refused no_session_keys, exit 27, before it listens" {
   let started = @process.run(
     binary(),
-    ["serve", "--listen", "127.0.0.1:0"],
+    ["serve", "--json", "--listen", "127.0.0.1:0"],
     extra_env={ "{{NAME}}_SESSION_KEYS": "" },
     stdin=Empty,
     stdout=Collect,

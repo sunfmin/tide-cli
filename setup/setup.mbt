@@ -40,6 +40,9 @@ pub impl ToJson for Answer with fn to_json(self) {
           }),
         ),
       }
+      if plan.callers is Some(callers) {
+        answer["callers"] = Json::string(callers)
+      }
       if missing is Object(more) {
         for key, value in more {
           answer[key] = value
@@ -111,6 +114,7 @@ pub async fn new(
       why: "missing: `new` writes it",
     }),
     left: [],
+    callers: None,
   }
   let written = write(plan, dir~, dry_run~).written.map(w => w.path)
   let findings = @skeleton.findings(name, description~)
@@ -252,5 +256,6 @@ async fn write(
   {
     written: plan.written.map(w => { ..w, path: "\{dir}/\{w.path}", }),
     left: plan.left.map(l => { ..l, path: "\{dir}/\{l.path}", }),
+    callers: plan.callers,
   }
 }

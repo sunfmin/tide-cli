@@ -143,7 +143,13 @@ pub fn api(
 /// Writes `answer` on a line of stdout at once, unbuffered: a caller waits
 /// for `serve`'s first line.
 pub async fn say(answer : Json) -> Unit {
-  @stdio.stdout.write(@utf8.encode(answer.stringify() + "\n")) catch {
+  line(answer.stringify())
+}
+
+///|
+/// Writes `text` on a line of stdout at once, unbuffered, as `say` does.
+pub async fn line(text : String) -> Unit {
+  @stdio.stdout.write(@utf8.encode(text + "\n")) catch {
     _ => ()
   }
 }

@@ -1,6 +1,6 @@
 ## In MoonBit
 
-`Help::parse` parses argv; `Request` and `Answer` are enums in a pure package, and `async fn handle(Request) -> Answer` is in the effect package ([packages](help:packages)).
+`Help::parse` parses argv; `Request` and `Answer` are enums in a pure package, and `async fn handle(Request) -> Answer` is in the effect package ([packages](help:packages)). The `Answer`'s JSON is what `--json` prints and `serve` sends; without the flag the command prints its words, `Answer::words` ([output](help:output)).
 
 ### A command's fields, declared once
 
@@ -14,7 +14,7 @@ A command that is no request, such as `help` or `serve`, says `request=false`; a
 
 From that, `Help::request_source` writes `core/request.mbt`: the `Request`, one variant per command, a command's verbs an enum of its own, `<Command>Verb`, and their `ToJson` and `FromJson` in the shape above, refusing a key they do not know. `Help::request` reads a command's argv into that JSON, refusing a field its verb needs and was not given, so `main` turns every command into its `Request` in one arm. `cmd/main`'s test holds the file to the manual, and run with `<NAME>_REQUEST=write` writes it again; `core/moon.pkg` leaves it out of `moon fmt`.
 
-A new command is then its help in `cmd/main/main.mbt`, each field declared, `core/request.mbt` written again, and its arm in `handle`: three files, one of them generated. A new kind of `Answer` adds `core/core.mbt` and `core/json.mbt`, whose JSON is still written by hand.
+A new command is then its help in `cmd/main/main.mbt`, each field declared, `core/request.mbt` written again, and its arm in `handle`: three files, one of them generated. A new kind of `Answer` adds `core/core.mbt` and `core/json.mbt`, whose JSON is still written by hand; its words come from that JSON until `core/words.mbt` gives it an arm.
 
 The example below is a command with two verbs and a flag beside them: its help, then the `Request` generated from it.
 

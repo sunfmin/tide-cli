@@ -200,6 +200,8 @@ fn held(script : String, step : String) -> Held {
   // Asked the step's own help: what it does in place of the step, so said
   // before a version asked.
   let mut helped : String? = None
+  // The step without a word it needs: run, but not as the step.
+  let mut short : String? = None
   let mut wrapped : String? = None
   for command in simple_commands(script) {
     let words = program(command)
@@ -213,7 +215,9 @@ fn held(script : String, step : String) -> Held {
         want[2:].iter().all(w => words[2:].contains(w)) {
         return Runs
       }
-      if help && helped is None {
+      if words[1] == sub && !help {
+        short = Some(line)
+      } else if help && helped is None {
         helped = Some(line)
       } else if probes.contains(words[1]) && probed is None {
         probed = Some(line)
@@ -232,6 +236,9 @@ fn held(script : String, step : String) -> Held {
     }
   }
   let asked = if helped is Some(_) { helped } else { probed }
+  if short is Some(line) {
+    return Lacks(": it runs `\{line}`, without all of it")
+  }
   match (wrapped, printed, asked) {
     (Some(line), _, _) => Wrapped(line)
     (None, Some(line), _) => Lacks(": it only prints it (`\{line}`)")

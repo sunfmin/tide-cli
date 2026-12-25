@@ -31,11 +31,6 @@ options(
       "command": ":embed -i $input -o $output --name common_beliefs",
     },
     {
-      "input": "agent-cli/compose.md",
-      "output": "embedded_common_compose.mbt",
-      "command": ":embed -i $input -o $output --name common_compose",
-    },
-    {
       "input": "agent-cli/crates.md",
       "output": "embedded_common_crates.mbt",
       "command": ":embed -i $input -o $output --name common_crates",
@@ -84,11 +79,6 @@ options(
       "input": "agent-cli/operators.md",
       "output": "embedded_common_operators.mbt",
       "command": ":embed -i $input -o $output --name common_operators",
-    },
-    {
-      "input": "agent-cli/output.md",
-      "output": "embedded_common_output.mbt",
-      "command": ":embed -i $input -o $output --name common_output",
     },
     {
       "input": "agent-cli/sessions.md",

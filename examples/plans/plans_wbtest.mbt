@@ -57,7 +57,7 @@ async test "plans --help answers the index" {
       #|
       #|Keeps plans for a team, at most 10.
       #|
-      #|Every command prints one JSON object. Run `plans list` first.
+      #|Every command answers in words, and in one JSON object with `--json`. Run `plans list` first.
       #|
       #|## Usage
       #|
@@ -70,6 +70,7 @@ async test "plans --help answers the index" {
       #|- `--store <PATH>`: Where the store is.
       #|  - Default: `./plans`
       #|  - Environment: `PLANS_STORE`
+      #|- `--json`: Answer the command's one JSON object, for a program to parse, in place of words.
       #|
       #|## Commands
       #|
@@ -124,6 +125,7 @@ async test "plans <command> --help answers that command" {
       #|- `--store <PATH>`: Where the store is.
       #|  - Default: `./plans`
       #|  - Environment: `PLANS_STORE`
+      #|- `--json`: Answer the command's one JSON object, for a program to parse, in place of words.
       #|
     ),
   )
@@ -144,13 +146,14 @@ async test "plans <command> --help answers that command" {
       #|## Arguments
       #|
       #|- `--format <format>`: How the list is written.
-      #|  - Default: `json`
+      #|  - Default: `plain`
       #|  - Values:
-      #|    - `json`: One JSON object.
+      #|    - `plain`: The answer itself.
       #|    - `markdown`: A Markdown table.
       #|- `--store <PATH>`: Where the store is.
       #|  - Default: `./plans`
       #|  - Environment: `PLANS_STORE`
+      #|- `--json`: Answer the command's one JSON object, for a program to parse, in place of words.
       #|
     ),
   )
@@ -223,7 +226,7 @@ fn one_object(out : String) -> Map[String, Json] raise {
 }
 
 ///|
-async test "a refusal is one JSON object and exit 1" {
+async test "a refusal is an error line and exit 1, and with --json one JSON object" {
   for
     args in [
       ["create", "inbox"],
@@ -232,12 +235,14 @@ async test "a refusal is one JSON object and exit 1" {
       ["help", "nope"],
       [],
     ] {
-    let (code, out, err) = plans(args)
+    let (code, out, err) = plans(["--json", ..args])
     assert_eq((code, err), (1, ""))
     let object = one_object(out)
     assert_eq(object.keys().to_array(), ["error"])
+    guard object["error"] is String(error) else { fail(out) }
+    assert_eq(plans(args), (1, "error: \{error}\n", ""))
   }
-  let (_, out, _) = plans(["create", "inbox"])
+  let (_, out, _) = plans(["create", "inbox", "--json"])
   assert_eq(
     one_object(out)["error"],
     Json::string("name_taken: the name `inbox` is taken by another plan"),
@@ -245,8 +250,12 @@ async test "a refusal is one JSON object and exit 1" {
 }
 
 ///|
-async test "an answer is one JSON object and exit 0" {
-  let (code, out, err) = plans(["list", "--store", "/s"])
+async test "an answer is words and exit 0, and with --json one JSON object" {
+  assert_eq(
+    plans(["list", "--store", "/s"]),
+    (0, "store: /s\nplans:\n  - inbox\n", ""),
+  )
+  let (code, out, err) = plans(["list", "--store", "/s", "--json"])
   assert_eq((code, err), (0, ""))
   inspect(
     Json::object(one_object(out)).stringify(),

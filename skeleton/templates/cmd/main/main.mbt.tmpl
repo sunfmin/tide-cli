@@ -85,6 +85,9 @@ impl @help.Command for Command with fn help(self) {
 {{#stream}}
         stream=true,
 {{/stream}}
+{{^stream}}
+        json=true,
+{{/stream}}
       )
     Db =>
       @help.CommandHelp::new(
@@ -100,6 +103,7 @@ impl @help.Command for Command with fn help(self) {
             ("export", "The whole store as JSON."),
           ]),
         ],
+        json=true,
       )
 {{/store}}
 {{#stream}}
@@ -402,10 +406,10 @@ impl @help.Command for Command with fn help(self) {
           #|Serves every command over HTTP until sent SIGTERM: a client runs `{{name}} --server <url> <command>` and gets what a local run answers, the same JSON and exit code.
           #|
 {{^operators}}
-          #|It listens on loopback only, with no authenticator, so every caller is `Anyone`; another address is refused `not_loopback`. Once it listens it prints `{"serving": "<url>"}` at once, then one JSON line per request on stderr; `{{name}} help api` lists its paths. Sent SIGTERM, it takes no new connection, answers `/readyz` `not_ready`, and ends once every request it is answering is answered, within 20 s.
+          #|It listens on loopback only, with no authenticator, so every caller is `Anyone`; another address is refused `not_loopback`. Once it listens it prints `serving: <url>` at once, then one JSON line per request on stderr; `{{name}} help api` lists its paths. Sent SIGTERM, it takes no new connection, answers `/readyz` `not_ready`, and ends once every request it is answering is answered, within 20 s.
 {{/operators}}
 {{#operators}}
-          #|It listens on loopback only; each caller sends an operator's credential, `--token`, and is refused `role_needed` for a command its role does not admit. Another address is refused `not_loopback`. Once it listens it prints `{"serving": "<url>"}` at once, then one JSON line per request on stderr; `{{name}} help api` lists its paths. Sent SIGTERM, it takes no new connection, answers `/readyz` `not_ready`, and ends once every request it is answering is answered, within 20 s.
+          #|It listens on loopback only; each caller sends an operator's credential, `--token`, and is refused `role_needed` for a command its role does not admit. Another address is refused `not_loopback`. Once it listens it prints `serving: <url>` at once, then one JSON line per request on stderr; `{{name}} help api` lists its paths. Sent SIGTERM, it takes no new connection, answers `/readyz` `not_ready`, and ends once every request it is answering is answered, within 20 s.
 {{/operators}}
         ),
         args=[
@@ -479,10 +483,24 @@ fn manual() -> @help.Help[Command] {
       #|
 {{/operators}}
 {{/serve}}
-      #|Every command answers one JSON object on stdout. A refusal is `{"error": "…", "faults": [{"code": "…", "message": "…", "fix": "…"}]}`, its exit code the first fault's; each code is one of:
+      #|Every command answers in words on stdout, to be read as they are; with `--json`, one JSON object, for a program. Each command's page gives its answer as that object, whose fields its words hold too. A refusal in words is an `error:` and a `fix:` line for each fault; with `--json` it is `{"error": "…", "faults": [{"code": "…", "message": "…", "fix": "…"}]}`. Its exit code, the same either way, is the first fault's; each code is one of:
       #|
       #|{table:refusal}
       #|
+{{#store}}
+      #|What a program reads is JSON without the flag too: the commands `--json` names below.
+      #|
+{{/store}}
+{{^store}}
+{{#stream}}
+      #|What a program reads is JSON without the flag too: the commands `--json` names below.
+      #|
+{{/stream}}
+{{/store}}
+{{#serve}}
+      #|What `serve` sends over HTTP is JSON, whatever its flags.
+      #|
+{{/serve}}
       #|Run `{{name}} doctor` first on a new host.
     ),
 {{^store}}
@@ -681,8 +699,19 @@ fn streams(manual : @help.Help[Command]) -> Array[String] {
 ///|
 /// Prints `answer` and exits with its code.
 fn finish(answer : @core.Answer) -> Unit {
-  @output.answer(ToJson::to_json(answer))
+  @output.words(printed(answer))
   exit(answer)
+}
+
+///|
+/// `answer` as this run prints it: in words, or its one JSON object when
+/// its arguments ask for JSON or its command always answers it.
+fn printed(answer : @core.Answer) -> String {
+  if manual().json(@env.args()[1:].to_owned()) {
+    ToJson::to_json(answer).stringify()
+  } else {
+    answer.words()
+  }
 }
 
 ///|
@@ -899,6 +928,7 @@ async fn serve(manual : @help.Help[Command], args : @argparse.Matches) -> Unit {
 {{#session}}
     keys=keys(),
 {{/session}}
+    said=printed,
   )
   if refused is Some(answer) {
     finish(answer)
@@ -987,7 +1017,7 @@ async fn tick(manual : @help.Help[Command], args : @argparse.Matches) -> Unit {
   }
   match carry(request, args) {
     Queued(job~) if args.flags.get("wait") is Some(true) =>
-      stream(Job(Wait(id=job, timeout~)), args)
+      finish(carry(Job(Wait(id=job, timeout~)), args))
     answer => finish(answer)
   }
 }

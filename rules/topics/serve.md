@@ -8,7 +8,7 @@ A tool with `serve` answers its `handle` over HTTP too, so a client on another m
 
 ## HTTP
 
-- HTTP/1.1 and JSON, served and called with `moonbitlang/async`'s `http`. Each command has one path, derived from the manual's commands: `POST /<command>`, or `POST /<command>/<verb>` for each verb its positional `verb` lists. The client takes the path from the `Request`'s JSON, its `command` and `verb`. The request body is the `Request`, the response body the `Answer`, and the status is derived from the refusal as the exit code is ([handle](help:handle)).
+- HTTP/1.1 and JSON, served and called with `moonbitlang/async`'s `http`. Each command has one path, derived from the manual's commands: `POST /<command>`, or `POST /<command>/<verb>` for each verb its positional `verb` lists. The client takes the path from the `Request`'s JSON, its `command` and `verb`. The request body is the `Request`, the response body the `Answer`, both JSON whatever the client prints: `--json` is never sent, as the client says the answer in words or JSON itself. The status is derived from the refusal as the exit code is ([handle](help:handle)).
 - The body is the tool's whole `Request` as its `ToJson` writes it, not the subcommand's arguments alone. A `--dry-run` left out is false.
 - The path routes and authenticates; the body alone says which command `handle` runs. An unknown path is refused `unknown_path` (404), a body that is not a `Request` `bad_request` (400). A caller of an open path is anyone, whatever its body names, so `handle` decides from the caller's identity, never from the path it was sent to.
 - `<name> help api`, made from the same help, lists every path with its command's line, derived each time it is asked for: never a second home of the API.

@@ -810,7 +810,9 @@ test "an [idle] tasks line that runs no next of a fit's or tide-cli's, or only a
       ),
       ("truefit next", " && truefit next --all", "truefit next --all"),
       ("docfit next", " && docfit next --all", "docfit next --all"),
-      ("tide-cli next", " && tide-cli next --all", "tide-cli next --all"),
+      (
+        "tide-cli next --json", " && tide-cli next --all --json", "tide-cli next --all --json",
+      ),
     ] {
     let files = fresh()
     files["factorium.toml"] = files["factorium.toml"].replace(
@@ -825,11 +827,23 @@ test "an [idle] tasks line that runs no next of a fit's or tide-cli's, or only a
     )
     assert_true(
       found[0].fix.has_prefix(
-        "add `\{producer.2}` to `tasks`, after the `--version` lines",
+        "make `tasks` run `\{producer.2}`, once, after the `--version` lines",
       ),
       msg=found[0].fix,
     )
   }
+  // tide-cli's answer in words, which factorium cannot parse.
+  let files = fresh()
+  files["factorium.toml"] = files["factorium.toml"].replace(
+    old="tide-cli next --all --json",
+    new="tide-cli next --all",
+  )
+  let found = drift(files)
+  assert_eq(codes(found), ["idle"])
+  assert_eq(
+    found[0].finding,
+    "`factorium.toml`'s `[idle] tasks` does not run `tide-cli next --json`: it runs `tide-cli next --all`, without all of it, so factorium files none of its tasks",
+  )
   // Echoed, it is not run either.
   let files = fresh()
   files["factorium.toml"] = files["factorium.toml"].replace(
@@ -1034,7 +1048,7 @@ test "an [idle] tasks line that only asks a next for its help, and next answers 
   assert_eq(task.get("kind"), Some(Json::string("drift-idle")))
   assert_true(
     task.get("steps") is Some(String(steps)) &&
-    steps.has_prefix("add `slimfit next --all --sample 5` to `tasks`"),
+    steps.has_prefix("make `tasks` run `slimfit next --all --sample 5`"),
   )
   // Its help beside the run, in either order: run.
   for

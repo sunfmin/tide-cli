@@ -98,7 +98,7 @@ async test "tide-cli next --all answers in the form of agent-cli's, which factor
     @fs.remove("\{dir}/README.md")
     @fs.write_text("\{dir}/core/core.mbt", "\n///|\nlet x = 1\n", append=true)
     @fs.write_text("\{dir}/help/help.mbt", "\n///|\nlet x = 1\n", append=true)
-    let (_, version, _) = tide_cli(["--version"])
+    let (_, version, _) = tide_cli(["--version"], words=true)
     let (code, out, err) = tide_cli(["next", "--all", "--dir", dir])
     assert_eq((code, err), (0, ""))
     let ours = idle_answer(version + out)

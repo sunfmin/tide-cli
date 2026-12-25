@@ -8,11 +8,12 @@ So agent-cli splits each topic: its language-independent rules in a file of thei
 
 agent-cli has split its topics (commit bff4a70): each one's common part is `help/common/<name>.md`, its Rust form `help/<name>.md`; `release` has no common part, `beliefs` and `words` are common only. A tide-cli topic is its parts, as agent-cli's is: the common part read at the pinned commit, then its MoonBit form, under `In MoonBit`. A link to a topic tide-cli names otherwise (`crates`, `flux`) is led to tide-cli's name (`packages`, `prove`), and a test fails when a MoonBit form holds a line of its common part.
 
-agent-cli then moved its own design out of the common parts (commit 536d945): they name "the generator", "the tool file" and no runtime of a language. So `packages` and `gate` read theirs too, and `hand-in`, new there. Four topics stay tide-cli's own whole, as their common part still states what a MoonBit tool does otherwise:
+agent-cli then moved its own design out of the common parts (commit 536d945): they name "the generator", "the tool file" and no runtime of a language. So `packages` and `gate` read theirs too, and `hand-in`, new there. Six topics stay tide-cli's own whole, `output` and `compose` since ADR 0031, as their common part still states what a MoonBit tool does otherwise:
 
 - `prove` and `checklist` say the prover checks each function of a pure package, where `moon prove` checks those with a contract (ADR 0004).
 - `capabilities` has `new --with`, and `add` bringing what a capability needs, where tide-cli's `add` refuses most (`needs_capability`).
 - `serve` has three builds, an OpenAPI document and pages, where tide-cli has one binary and `help api` (ADR 0011).
+- `output` and `compose` hold a contract without words or `--json` (ADR 0031).
 
 ## Considered Options
 

@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**Change agent-cli's common topics and move the pin**: the owner named tide-cli only; the Rust tools stay as they are.",
+  "source": "docs/adr/0031-a-command-answers-in-words-and-in-json-with-json.md:17",
+  "why": "history or a rejected option, not what tide-cli keeps"
+}

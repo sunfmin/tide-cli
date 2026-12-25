@@ -67,6 +67,11 @@ options(
       "command": ":embed -i $input -o $output --name t_core_json_mbt",
     },
     {
+      "input": "templates/core/words.mbt.tmpl",
+      "output": "embedded_t_core_words_mbt.mbt",
+      "command": ":embed -i $input -o $output --name t_core_words_mbt",
+    },
+    {
       "input": "templates/core/moon.pkg.tmpl",
       "output": "embedded_t_core_moon_pkg.mbt",
       "command": ":embed -i $input -o $output --name t_core_moon_pkg",
@@ -130,6 +135,11 @@ options(
       "input": "../help/markdown.mbt",
       "output": "embedded_v_help_markdown_mbt.mbt",
       "command": ":embed -i $input -o $output --name v_help_markdown_mbt",
+    },
+    {
+      "input": "../help/words.mbt",
+      "output": "embedded_v_help_words_mbt.mbt",
+      "command": ":embed -i $input -o $output --name v_help_words_mbt",
     },
     {
       "input": "../help/request.mbt",
