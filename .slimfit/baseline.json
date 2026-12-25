@@ -235,6 +235,14 @@
       "end": 230,
       "hash": "49dc656d1d416d5e",
       "reason": "run through the built program by examples/plans/plans_wbtest.mbt: 'a refusal is an error line and exit 1, and with --json one JSON object' (refuse, create inbox, an unknown topic), 'an answer is words and exit 0, and with --json one JSON object' (finish, list, serve), 'plans help <topic> answers that topic' and 'plans help all answers the whole manual' (help); each prints and exits, which a test in-process could not assert"
+    },
+    {
+      "suite": "moonbit",
+      "file": "setup/setup.mbt",
+      "start": 53,
+      "end": 135,
+      "hash": "144ff182850dbf37",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt: 'tide-cli new refuses each fault at once, writing nothing' (target's three answers, the faults named together, a refusal's JSON) and 'tide-cli new sets a tool up, the fits' records made, its gate running slimfit check' (--dry-run writing nothing, the files written, git and the fits run); new runs git, moon-path and the fits, which no fast test can"
     }
   ],
   "kept_mutants": [
