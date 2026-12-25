@@ -384,7 +384,7 @@ fn idle_findings(
         found.push({
           rule: Idle,
           finding: "`factorium.toml`'s `[idle] tasks` does not run `\{step}`\{how}, so factorium files none of its tasks",
-          fix: "add `\{written}` to `tasks`, after the `--version` lines, as `tide-cli new` writes it (\{fresh(files, "factorium.toml")})",
+          fix: "make `tasks` run `\{written}`, once, after the `--version` lines, as `tide-cli new` writes it (\{fresh(files, "factorium.toml")})",
           files: ["factorium.toml"],
         })
     }
@@ -415,7 +415,8 @@ fn idle_tasks(factorium : String) -> String? {
 
 ///|
 /// The commands that make tasks in the `[idle] tasks` `tide-cli new` writes
-/// for the tool `name`, its one source: each as a step (`<program> next`)
+/// for the tool `name`, its one source: each as a step (`<program> next`,
+/// with `--json` where the template passes it, as factorium parses it)
 /// and as the template writes it.
 fn producers(name : String) -> Array[(String, String)] {
   let factorium = @skeleton.files(name)
@@ -427,7 +428,8 @@ fn producers(name : String) -> Array[(String, String)] {
   simple_commands(tasks).filter_map(command => {
     let words = program(command)
     if words.length() > 1 && words[1] == "next" {
-      Some(("\{words[0]} next", words.join(" ")))
+      let json = if words.contains("--json") { " --json" } else { "" }
+      Some(("\{words[0]} next\{json}", words.join(" ")))
     } else {
       None
     }

@@ -28,7 +28,7 @@ Working on a generated tool takes Git and Bash (Git Bash on Windows); its full g
 ## Where things are
 
 - `help/`: the help library. A tool writes its help on its types (each command, an enum of refusal codes, a topic); the manual answers `--help`, `<command> --help`, `help <topic>` and `help all`, parses argv from the same description, and `check` is the one test that keeps it whole.
-- `output/`: the output contract: one JSON object on stdout, a refusal `{"error": "…"}` with exit 1, a broken pipe a quiet end.
+- `output/`: the one writer of stdout: words, JSON with `--json`, help; a broken pipe a quiet end.
 - `rules/`: the rules, tide-cli's manual: each topic's parts, agent-cli's common part in `rules/agent-cli/` at the commit `.agent-cli-rev` pins, then tide-cli's in `rules/topics/`. Its tests hold the copies to that commit and `skills/tide-cli/SKILL.md` to the manual, each naming the command that rewrites it.
 - `skeleton/`: what `tide-cli new` writes: each file's template under `skeleton/templates/`, `{{name}}` the tool's name, with tide-cli's own `help/`, `output/`, release script and workflow copied as they are; the header that marks a file the skeleton's; the name's rule and the refusal codes.
 - `skeleton/` also plans `upgrade` and `add`, pure: a tool's files and its tide-cli.toml in, the files to write and those to leave out, each with why.

@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Until skeleton 49 every command answered one JSON object on stdout, agent-cli's rule.",
+  "source": "docs/adr/0031-a-command-answers-in-words-and-in-json-with-json.md:3",
+  "why": "history or a rejected option, not what tide-cli keeps"
+}

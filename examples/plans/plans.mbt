@@ -46,9 +46,9 @@ impl @help.Command for Command with fn help(self) {
           @help.Arg::option(
             "format",
             help="How the list is written.",
-            default="json",
+            default="plain",
             values=[
-              ("json", "One JSON object."),
+              ("plain", "The answer itself."),
               ("markdown", "A Markdown table."),
             ],
           ),
@@ -131,7 +131,7 @@ fn manual() -> @help.Help[Command] {
     text=(
       #|Keeps plans for a team, at most {const:MAX_PLANS}.
       #|
-      #|Every command prints one JSON object. Run `plans list` first.
+      #|Every command answers in words, and in one JSON object with `--json`. Run `plans list` first.
     ),
     args=[
       @help.Arg::option(
@@ -159,6 +159,26 @@ fn value(args : @argparse.Matches, name : String) -> String {
 }
 
 ///|
+/// Prints `answer`, in words, or its one JSON object when the arguments ask
+/// for `--json`, and exits with `code`.
+fn finish(answer : Json, code~ : Int32 = 0) -> Unit {
+  if manual().json(@env.args()[1:].to_owned()) {
+    @output.answer(answer)
+  } else {
+    @output.words(@help.words(answer))
+  }
+  if code != 0 {
+    @env.exit(code)
+  }
+}
+
+///|
+/// Refuses, saying `why`: exit 1.
+fn refuse(why : String) -> Unit {
+  finish({ "error": Json::string(why) }, code=1)
+}
+
+///|
 /// Runs `command`, printing its one answer.
 fn run(
   manual : @help.Help[Command],
@@ -170,17 +190,17 @@ fn run(
       let name = value(args, "name")
       // A stand-in store: it always holds the plan `inbox`.
       if name == "inbox" {
-        @output.refuse(
+        return refuse(
           "\{@help.Table::code(NameTaken)}: the name `inbox` is taken by another plan",
         )
       }
-      @output.answer({ "plan": Json::string(name) })
+      finish({ "plan": Json::string(name) })
     }
     List =>
       if value(args, "format") == "markdown" {
         @output.markdown("| plan |\n| --- |\n| inbox |\n")
       } else {
-        @output.answer({
+        finish({
           "store": Json::string(value(args, "store")),
           "plans": [Json::string("inbox")],
         })
@@ -194,11 +214,11 @@ fn run(
           manual.topic_help(topic)
         }
       } catch {
-        Faults(faults) => @output.refuse(faults.join("; "))
+        Faults(faults) => return refuse(faults.join("; "))
       }
       @output.markdown(answer)
     }
-    Serve => @output.answer({ "serving": true })
+    Serve => finish({ "serving": true })
   }
 }
 
@@ -208,7 +228,7 @@ fn main {
   let argv = @env.args()
   match manual.parse(argv[1:].to_owned(), env=@env.get_env_vars()) {
     Answer(text) => @output.markdown(text)
-    Refused(why) => @output.refuse(why)
+    Refused(why) => refuse(why)
     Run(command, args) => run(manual, command, args)
   }
 }

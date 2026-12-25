@@ -18,6 +18,8 @@ pub async fn call(String, @json.Json, files? : Array[String], max_file~ : Int64,
 
 pub async fn call_stream(String, @json.Json, &@io.BinaryReader, &@io.BinaryWriter, bearer? : String) -> @json.Json? raise ServeError
 
+pub async fn line(String) -> Unit
+
 pub fn loopback(String) -> Bool
 
 pub fn path(@json.Json) -> String

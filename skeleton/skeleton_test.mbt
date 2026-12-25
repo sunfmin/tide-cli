@@ -108,7 +108,7 @@ async test "every template under templates/ is written" {
     }
   })
   assert_eq(missing, [])
-  assert_eq(seen, 19)
+  assert_eq(seen, 22)
 }
 
 ///|
@@ -177,7 +177,7 @@ test "new records the tool's name and this skeleton in tide-cli.toml" {
   guard @skeleton.upgrade(plans(), dir="plans") is Ok(plan) else {
     fail("refused")
   }
-  assert_eq(plan, { written: [], left: [], })
+  assert_eq(plan, { written: [], left: [], callers: None, })
 }
 
 ///|
@@ -196,6 +196,33 @@ test "upgrade raises the record's skeleton last and keeps the rest of it" {
     plan.written[1].text,
     "# mine\nname = \"plans\"\nskeleton = \{@skeleton.VERSION}\n",
   )
+}
+
+///|
+test "upgrade tells a tool from before skeleton 50 that its callers must pass --json, and one since nothing" {
+  let files = plans()
+  let recorded = (skeleton : Int32) => {
+    files[@skeleton.record_path] = "name = \"plans\"\nskeleton = \{skeleton}\n"
+    match @skeleton.upgrade(files, dir="plans") {
+      Ok(plan) => plan.callers
+      Err(_) => None
+    }
+  }
+  guard recorded(49) is Some(callers) else { fail("nothing said") }
+  for
+    fact in [
+      "each program that parses `plans`'s stdout must now pass it", "the tests the tool keeps of its own",
+      "`--json`", "`changes`, `db export`",
+    ] {
+    assert_true(callers.contains(fact), msg=callers)
+  }
+  assert_eq(recorded(50), None)
+  // `add` brings the tool here too.
+  files[@skeleton.record_path] = "name = \"plans\"\nskeleton = 49\n"
+  guard @skeleton.add(files, "db", dir="plans") is Ok(plan) else {
+    fail("refused")
+  }
+  assert_eq(plan.callers, Some(callers))
 }
 
 ///|

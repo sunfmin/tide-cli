@@ -1,4 +1,34 @@
 ///|
+/// Prints `answer`, in words, or its one JSON object when the arguments ask
+/// for `--json`, and exits with `code`.
+fn finish(answer : Json, code~ : Int32 = 0) -> Unit {
+  if @rules.manual().json(@env.args()[1:].to_owned()) {
+    @output.answer(answer)
+  } else {
+    @output.words(@help.words(answer))
+  }
+  if code != 0 {
+    @env.exit(code)
+  }
+}
+
+///|
+/// Refuses, saying `why`: exit 1.
+fn refuse(why : String) -> Unit {
+  finish({ "error": Json::string(why) }, code=1)
+}
+
+///|
+/// The exit code of what `new`, `upgrade` and `add` answer: 1 for a refusal.
+fn exit_code(answer : @setup.Answer) -> Int32 {
+  if answer is Refused(_) {
+    1
+  } else {
+    0
+  }
+}
+
+///|
 /// Answers `help`: the index with no topic, else the topic, `all` the whole
 /// manual. A topic that does not exist is refused, naming those that do.
 fn help(manual : @help.Help[@rules.Command], args : @argparse.Matches) -> Unit {
@@ -10,7 +40,7 @@ fn help(manual : @help.Help[@rules.Command], args : @argparse.Matches) -> Unit {
       manual.topic_help(topic)
     }
   } catch {
-    Faults(faults) => @output.refuse(faults.join("; "))
+    Faults(faults) => return refuse(faults.join("; "))
   }
   @output.markdown(answer)
 }
@@ -36,10 +66,7 @@ async fn new(args : @argparse.Matches) -> Unit {
   let dry_run = args.flags.get("dry-run") is Some(true)
   let description = value(args, "description")
   let answer = @setup.new(name, dir~, dry_run~, description~)
-  @output.answer(ToJson::to_json(answer))
-  if answer is Refused(_) {
-    @env.exit(1)
-  }
+  finish(ToJson::to_json(answer), code=exit_code(answer))
 }
 
 ///|
@@ -64,10 +91,7 @@ async fn upgrade(args : @argparse.Matches, capability? : String) -> Unit {
     }
     None => @setup.upgrade(dir, dry_run~)
   }
-  @output.answer(ToJson::to_json(answer))
-  if answer is Refused(_) {
-    @env.exit(1)
-  }
+  finish(ToJson::to_json(answer), code=exit_code(answer))
 }
 
 ///|
@@ -81,17 +105,16 @@ async fn main {
   }
   match manual.parse(argv, env=@env.get_env_vars()) {
     Answer(text) => @output.markdown(text)
-    Refused(why) => @output.refuse(why)
+    Refused(why) => refuse(why)
     Run(Help, args) => help(manual, args)
     Run(New, args) => new(args)
     Run(Upgrade, args) => upgrade(args)
     Run(Add, args) => upgrade(args, capability=value(args, "capability"))
-    Run(Doctor, args) =>
-      @output.answer(@drift.doctor(@setup.scan(tool_dir(args))))
+    Run(Doctor, args) => finish(@drift.doctor(@setup.scan(tool_dir(args))))
     Run(Moon, _) =>
       match @setup.moon() {
-        Ok(toolchain) => @output.answer(toolchain)
-        Err(why) => @output.refuse(why)
+        Ok(toolchain) => finish(toolchain)
+        Err(why) => refuse(why)
       }
     Run(Next, args) => {
       let all = args.flags.get("all") is Some(true)
@@ -102,10 +125,7 @@ async fn main {
         all~,
         strict~,
       )
-      @output.answer(answer)
-      if exit != 0 {
-        @env.exit(exit)
-      }
+      finish(answer, code=exit)
     }
   }
 }

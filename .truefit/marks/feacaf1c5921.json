@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**JSON by default, a flag for words**: the first reader, an agent, would pass the flag on every command.",
+  "source": "docs/adr/0031-a-command-answers-in-words-and-in-json-with-json.md:15",
+  "why": "history or a rejected option, not what tide-cli keeps"
+}

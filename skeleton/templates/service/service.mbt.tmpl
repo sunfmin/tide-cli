@@ -1127,24 +1127,35 @@ fn closed() -> @core.Answer {
 {{#serve}}
 
 ///|
+/// `answer` as its one JSON object.
+fn in_json(answer : @core.Answer) -> String {
+  ToJson::to_json(answer).stringify()
+}
+
+///|
 /// Serves every command over HTTP on `listen` until sent SIGTERM: `POST` on
 /// one of `paths`, the manual's, with a `Request` as its body, answered by
 /// `handle` with the status its refusal derives, the caller `Anyone`. Once
-/// it listens it prints `{"serving": "<url>"}` at once, unbuffered. It
-/// answers only a refusal, when it cannot serve.
+/// it listens it prints its answer `Serving`, as `shown` writes it, at once,
+/// unbuffered. It answers only a refusal, when it cannot serve.
 {{#stream}}
 /// Each of `streams` is a stream's path: its events are written as they are
 /// emitted, then its answer as the last line.
 {{/stream}}
 {{^store}}
 {{^stream}}
-pub async fn serve(listen : String, paths~ : Array[String]) -> @core.Answer? {
+pub async fn serve(
+  listen : String,
+  paths~ : Array[String],
+  shown~ : (@core.Answer) -> String = in_json,
+) -> @core.Answer? {
 {{/stream}}
 {{#stream}}
 pub async fn serve(
   listen : String,
   paths~ : Array[String],
   streams~ : Array[String],
+  shown~ : (@core.Answer) -> String = in_json,
 ) -> @core.Answer? {
 {{/stream}}
 {{/store}}
@@ -1159,6 +1170,7 @@ pub async fn serve(
 {{#session}}
   keys~ : String,
 {{/session}}
+  shown~ : (@core.Answer) -> String = in_json,
 ) -> @core.Answer? {
 {{/store}}
 {{#jobs}}
@@ -1204,7 +1216,7 @@ pub async fn serve(
     },
 {{/auth}}
     refused=refusal => replied(turned(refusal)),
-    listening=url => @serve.say(ToJson::to_json(@core.Answer::Serving(url~))),
+    listening=url => @serve.line(shown(Serving(url~))),
     max_file=@core.MAX_FILE,
 {{#stream}}
     streams~,

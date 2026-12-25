@@ -23,11 +23,28 @@ pub(all) struct Left {
 
 ///|
 /// What `upgrade` does to a tool: the files it writes, the record last, and
-/// those it leaves.
+/// those it leaves; and what the programs that call the tool must do now,
+/// `None` when the skeletons between change nothing for them.
 #derive(Eq, Debug)
 pub(all) struct Plan {
   written : Array[Write]
   left : Array[Left]
+  callers : String?
+}
+
+///|
+/// The skeleton whose commands answer in words, and in JSON with `--json`
+/// alone.
+const WORDS : Int32 = 50
+
+///|
+/// What the programs that call the tool `name` must do once it is brought
+/// here from the skeleton `from`.
+fn callers(name : String, from : Int32) -> String? {
+  guard from < WORDS else { return None }
+  Some(
+    "from skeleton \{WORDS} a command answers in words, and in JSON only with `--json`: each program that parses `\{name}`'s stdout must now pass it, `[idle] tasks` of a factorium.toml that runs `\{name}` and the tests the tool keeps of its own that read its binary's stdout among them. The tool takes `--json` from this upgrade on, also while its own `\{manual_path}` still answers JSON without it, so change the callers as soon as it is installed. JSON as before without the flag: a stream command's lines, `changes`, `db export`, and what `serve` sends over HTTP",
+  )
 }
 
 ///|
@@ -225,19 +242,20 @@ pub fn upgrade(
   dir~ : String,
 ) -> Result[Plan, Array[Fault]] {
   match tool(files, dir~) {
-    Ok((name, _, chosen)) => Ok(plan(files, name, chosen, adding=[]))
+    Ok((name, from, chosen)) => Ok(plan(files, name, from, chosen, adding=[]))
     Err(faults) => Err(faults)
   }
 }
 
 ///|
-/// What `upgrade` and `add` write to the tool `name` whose files are
-/// `files`, with the capabilities `chosen`, `adding` among them, those `add`
+/// What `upgrade` and `add` write to the tool `name`, at the skeleton `from`,
+/// whose files are `files`, with the capabilities `chosen`, `adding` among them, those `add`
 /// adds now: also their seeds where missing, and their modules in
 /// `moon.mod`.
 fn plan(
   files : Map[String, String],
   name : String,
+  from : Int32,
   chosen : Array[String],
   adding~ : Array[String],
 ) -> Plan {
@@ -399,7 +417,7 @@ fn plan(
       why: "records skeleton \{recorded(record, "skeleton").unwrap_or("")} and \{chosen_list(chosen_in(record))}; this tide-cli's is \{VERSION}, \{chosen_list(chosen)}",
     })
   }
-  { written, left, }
+  { written, left, callers: callers(name, from), }
 }
 
 ///|
@@ -478,7 +496,7 @@ pub fn add(
     faults.push(Fault::new(UnknownCapability, name="", dir~, capability~))
   }
   match (tool, known) {
-    (Some((name, _, chosen)), Some({ brings: needs, requires, .. })) if faults.is_empty() => {
+    (Some((name, from, chosen)), Some({ brings: needs, requires, .. })) if faults.is_empty() => {
       let lacks = requires.filter(c => !chosen.contains(c))
       let adding = [..needs, capability].filter(c => !chosen.contains(c))
       let has = chosen.filter(c => stores.contains(c))
@@ -503,7 +521,7 @@ pub fn add(
         None if !lacks.is_empty() =>
           Err([Fault::new(NeedsCapability, name~, dir~, capability~, lacks~)])
         None => {
-          let plan = plan(files, name, [..chosen, ..adding], adding~)
+          let plan = plan(files, name, from, [..chosen, ..adding], adding~)
           let unintegrated = plan.left.filter(l => l.integrate)
           if strict && !unintegrated.is_empty() {
             return Err(

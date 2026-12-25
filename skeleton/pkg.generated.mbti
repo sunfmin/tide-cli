@@ -10,7 +10,7 @@ import {
 // Values
 pub const TRUEFIT : String = "0.1.44"
 
-pub const VERSION : Int32 = 49
+pub const VERSION : Int32 = 50
 
 pub fn add(Map[String, String], String, dir~ : String, strict? : Bool) -> Result[Plan, Array[Fault]]
 
@@ -85,6 +85,7 @@ pub(all) struct Left {
 pub(all) struct Plan {
   written : Array[Write]
   left : Array[Left]
+  callers : String?
 }
 
 #derive(Eq, @debug.Debug)

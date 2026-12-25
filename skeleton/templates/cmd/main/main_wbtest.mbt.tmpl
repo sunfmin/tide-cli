@@ -26,8 +26,14 @@ async fn binary() -> String {
 
 ///|
 /// What the real binary answers `args`: its exit code, stdout and stderr.
-/// `exe` is the binary already built, when a test has it.
-async fn run(args : Array[String], exe? : String) -> (Int32, String, String) {
+/// Asked for JSON, with `--json` before them, unless in `words`, `args`
+/// alone. `exe` is the binary already built, when a test has it.
+async fn run(
+  args : Array[String],
+  exe? : String,
+  words~ : Bool = false,
+) -> (Int32, String, String) {
+  let args = if words { args } else { ["--json", ..args] }
   let exe = match exe {
     Some(exe) => exe
     None => binary()
@@ -69,7 +75,7 @@ async test "doctor answers its findings, exit 0" {
 
 ///|
 async test "--version names the binary and its stamped version" {
-  let (code, out, err) = run(["--version"])
+  let (code, out, err) = run(["--version"], words=true)
   assert_eq((code, err), (0, ""))
   assert_true(out.has_prefix("\{@core.binary} 0.1.0"), msg=out)
 }
@@ -167,6 +173,25 @@ async test "changes --since a cursor answers each change after it once, and db e
     let (code, out, _) = run(["db", "export", "--db", db])
     assert_eq(code, 0)
     assert_true(out.contains("\"tables\":{"), msg=out)
+  })
+}
+
+///|
+async test "changes and db export print the same JSON with and without --json, refused too" {
+  with_store(db => {
+    changed(db, "a")
+    for
+      args in [
+        ["changes", "--db", db],
+        ["changes", "--db", db, "--since", "nosuch"],
+        ["changes", "--bogus"],
+        ["db", "export", "--db", db],
+      ] {
+      let printed = run(args, words=true)
+      assert_eq(printed, run(args))
+      let answer : @core.Answer = @json.from_json(@json.parse(printed.1))
+      assert_eq(printed.1, ToJson::to_json(answer).stringify() + "\n")
+    }
   })
 }
 
@@ -385,9 +410,13 @@ async fn counts(via : Array[String]) -> Unit {
 async test "count prints each event as its line is read, then its answer; a refusal mid-stream is its last line" {
 {{^store}}
   counts([])
+  counts(["--json"])
 {{/store}}
 {{#store}}
-  with_store(db => counts(["--db", db]))
+  with_store(db => {
+    counts(["--db", db])
+    counts(["--json", "--db", db])
+  })
 {{/store}}
 }
 {{/stream}}
@@ -509,7 +538,7 @@ async test "a job whose runner cannot be spawned, no perl on PATH, is refused no
     @scratch.with_dir("path", async fn(path) {
       let ran = @process.run(
         binary(),
-        ["tick", "--steps", "1", "--db", db],
+        ["tick", "--json", "--steps", "1", "--db", db],
         extra_env={ "PATH": path },
         stdin=Empty,
         stdout=Collect,
@@ -697,7 +726,7 @@ async fn served(here : Array[String], body : async (Served) -> Unit) -> Unit {
       let process = @process.spawn(
         group,
         exe,
-        ["serve", "--listen", "127.0.0.1:0", ..here],
+        ["serve", "--json", "--listen", "127.0.0.1:0", ..here],
         stdout=Shared(written),
         stderr=ToFile("\{root}/err.log"),
         accepted_exit_code=_ => true,
@@ -1105,7 +1134,7 @@ async test "a path that takes a token refuses none no_credential and a forged on
 async test "serve with no key is refused no_session_keys, exit 27, before it listens" {
   let started = @process.run(
     binary(),
-    ["serve", "--listen", "127.0.0.1:0"],
+    ["serve", "--json", "--listen", "127.0.0.1:0"],
     extra_env={ "{{NAME}}_SESSION_KEYS": "" },
     stdin=Empty,
     stdout=Collect,

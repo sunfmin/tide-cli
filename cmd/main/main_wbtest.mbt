@@ -72,12 +72,15 @@ async fn fits_here() -> Bool {
 
 ///|
 /// What the real binary answers `args`, with `env` added: its exit code,
-/// stdout and stderr.
+/// stdout and stderr. Asked for JSON, with `--json` before them, unless in
+/// `words`, `args` alone.
 async fn tide_cli(
   args : Array[String],
   env~ : Map[String, String] = Map([]),
+  words~ : Bool = false,
 ) -> (Int32, String, String) {
   let exe = binary()
+  let args = if words { args } else { ["--json", ..args] }
   let ran = @process.run(
     exe,
     args,
@@ -105,12 +108,55 @@ async test "tide-cli --help answers the index, as help with no topic does" {
   assert_eq(out, @rules.manual().index())
   assert_true(
     out.contains(
-      "- `tide-cli help output`: Every command prints exactly one JSON object on stdout, or a stream command one per line, the last its answer: that is the output contract.\n",
+      "- `tide-cli help output`: A command answers in words on stdout, made to be read as they are, or, with the global flag `--json`, in exactly one JSON object: that is the output contract.\n",
     ),
     msg=out,
   )
   assert_eq(tide_cli(["help"]).1, out)
   assert_eq(tide_cli(["-h"]).1, out)
+}
+
+///|
+async test "tide-cli answers in words, a refusal as error and fix lines, and with --json one JSON object, the exit code the same" {
+  @scratch.with_dir("new", async fn(root) {
+    let dir = fresh(root)
+    let record = @fs.read_text("\{dir}/tide-cli.toml")
+    assert_eq(tide_cli(["upgrade", "--dir", dir], words=true).0, 0)
+    // A tool of skeleton 49: its answer tells the callers, in both.
+    @fs.write_text(
+      "\{dir}/tide-cli.toml",
+      record.replace(old="skeleton = \{@skeleton.VERSION}", new="skeleton = 49"),
+      create_mode=CreateOrTruncate,
+    )
+    let args = ["upgrade", "--dry-run", "--dir", dir]
+    let (code, out, err) = tide_cli(args)
+    assert_eq((code, err), (0, ""), msg=out)
+    guard object(out).get("callers") is Some(String(callers)) else { fail(out) }
+    let (code, said, err) = tide_cli(args, words=true)
+    assert_eq((code, err), (0, ""), msg=said)
+    assert_true(
+      said.has_prefix("written:\n  - path: \{dir}/tide-cli.toml\n    why: "),
+      msg=said,
+    )
+    assert_true(said.contains("\ncallers: \{callers}\n"), msg=said)
+    // Refused: each fault's error and fix.
+    let args = ["new", "Plans", "--dir", "\{dir}/gate.sh"]
+    let (code, out, _) = tide_cli(args)
+    guard object(out).get("faults")
+      is Some(Array([Object(name), Object(target)])) else {
+      fail(out)
+    }
+    let mut want = ""
+    for fault in [name, target] {
+      guard fault.get("message") is Some(String(message)) &&
+        fault.get("fix") is Some(String(fix)) else {
+        fail(out)
+      }
+      want += "error: \{message}\nfix: \{fix}\n"
+    }
+    assert_eq(tide_cli(args, words=true), (code, want, ""))
+    assert_eq(code, 1)
+  })
 }
 
 ///|
@@ -304,7 +350,7 @@ async test "tide-cli new refuses each fault at once, writing nothing" {
 
 ///|
 async test "tide-cli --version names the binary and its stamped version" {
-  let (code, out, err) = tide_cli(["--version"])
+  let (code, out, err) = tide_cli(["--version"], words=true)
   assert_eq((code, err), (0, ""))
   assert_true(out.has_prefix("tide-cli 0.1.0"), msg=out)
 }

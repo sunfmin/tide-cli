@@ -90,7 +90,7 @@ async test "a new tool's idle line runs each fit's next and tide-cli's under the
   let runs = ran.filter(line => !line.has_prefix("moon"))
   assert_eq(runs, [
     "tide-cli --version", "slimfit --version", "truefit --version", "docfit --version",
-    "slimfit next --all --sample 5", "truefit next --all", "docfit next --all", "tide-cli next --all",
+    "slimfit next --all --sample 5", "truefit next --all", "docfit next --all", "tide-cli next --all --json",
   ])
   // The version lines first, then the JSON each next answers.
   let lines = said.split("\n").collect()

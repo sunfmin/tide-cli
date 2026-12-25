@@ -67,8 +67,8 @@ pub fn topics() -> Array[Topic] {
     common("beliefs", common_beliefs),
     split("packages", common_crates, md_packages),
     own("prove", md_prove),
-    split("output", common_output, md_output),
-    split("compose", common_compose, md_compose),
+    own("output", md_output),
+    own("compose", md_compose),
     split("manual", common_manual, md_manual),
     split("state", common_state, md_state),
     split("handle", common_handle, md_handle),
@@ -208,7 +208,7 @@ impl @help.Command for Command with fn help(self) {
         text=(
           #|Shows one topic of this manual, or all of it.
           #|
-          #|Run `tide-cli help all` before you design or change a tool: it prints every rule, in the order to read them. `tide-cli help <topic>` prints one, such as [the output contract](help:output). It reads nothing and writes nothing. It answers Markdown, not JSON; a topic that does not exist is refused, `{"error": "…"}` naming those that do, with exit 1.
+          #|Run `tide-cli help all` before you design or change a tool: it prints every rule, in the order to read them. `tide-cli help <topic>` prints one, such as [the output contract](help:output). It reads nothing and writes nothing. It answers Markdown, with `--json` as without; a topic that does not exist is refused, naming those that do, with exit 1.
         ),
         args=[
           @help.Arg::positional(
@@ -225,11 +225,11 @@ impl @help.Command for Command with fn help(self) {
 /// `tide-cli`'s own text: what it is, what to run first, and its one
 /// departure from the output contract.
 let text : String =
-  #|How every command-line tool (CLI) written in MoonBit is built here: read first by an AI agent, with pure packages proved by `moon prove`, a thin effect package, help as the only manual, one JSON object on stdout, no state in the process.
+  #|How every command-line tool (CLI) written in MoonBit is built here: read first by an AI agent, with pure packages proved by `moon prove`, a thin effect package, help as the only manual, answers in words on stdout and in JSON with `--json`, no state in the process.
   #|
   #|An agent knows a tool by three things: its `--help`, its stdout, its exit code. Those are the interface, and every rule in this manual exists to make them trustworthy. Each topic below is one part of the rules: run `tide-cli help <topic>` for one, or `tide-cli help all` for every one, in the order to read them, before you design or change a tool. Run `tide-cli help --help` first.
   #|
-  #|`tide-cli` answers its help in Markdown on stdout rather than as a JSON object: the one exception it makes to [the output contract](help:output). A refusal is one JSON object, `{"error": "…"}`, and exit 1. Its skill is this whole manual, not a few lines sending the agent here, so an agent without the tool installed still has every rule.
+  #|`tide-cli` answers in words on stdout, to be read as they are, and with `--json` in one JSON object, for a program ([the output contract](help:output)). Each command's page gives its answer as that object, whose fields its words hold too: a line `<key>: <value>` each. A refusal is an `error:` and a `fix:` line for each fault, with `--json` `{"error": "…", "faults": […]}`, and exit 1 either way. Its help is Markdown, whatever the flag. Its skill is this whole manual, not a few lines sending the agent here, so an agent without the tool installed still has every rule.
   #|
   #|This tide-cli writes skeleton {const:SKELETON}: what `new` makes a tool from and `upgrade` brings one to. Which skeleton a tool is on, and what lies between: [alignment](help:alignment).
   #|
@@ -303,7 +303,7 @@ let front_matter : String =
   #|---
   #|# Generated from `tide-cli help all`; never edit it by hand: change the help, then run `TIDE_CLI_SKILL=write moon test --target native rules`.
   #|name: tide-cli
-  #|description: Use when a task builds, designs, changes or fixes a CLI or command-line tool written in MoonBit (a repo with a `tide-cli.toml` holds one), be it a new tool, a new or changed subcommand, or its output, errors, help, `doctor`, tests, `gate.sh` or release. How every command-line tool (CLI) written in MoonBit is built here — read first by an AI agent, with pure packages proved by `moon prove`, a thin effect package, help as the only manual, one JSON object on stdout, no state in the process. Load it together with any general design skill, since it fixes the structure those leave open.
+  #|description: Use when a task builds, designs, changes or fixes a CLI or command-line tool written in MoonBit (a repo with a `tide-cli.toml` holds one), be it a new tool, a new or changed subcommand, or its output, errors, help, `doctor`, tests, `gate.sh` or release. How every command-line tool (CLI) written in MoonBit is built here — read first by an AI agent, with pure packages proved by `moon prove`, a thin effect package, help as the only manual, answers in words on stdout and in JSON with `--json`, no state in the process. Load it together with any general design skill, since it fixes the structure those leave open.
   #|---
   #|
 
@@ -320,13 +320,13 @@ let new_text : String =
   #|
   #|Run it once per tool, before any of its code. It reads whether `--dir` exists and what it holds, and writes there: `core`, a pure package `moon prove` checks, holding the `Request`, the `Answer`, an exit code bounded by its constructor and the refusal codes; `service`, holding `handle`; `cmd/main`, the binary, with one command, `doctor`, and a `--version` that a pre-build stamps from `moon.mod` and git, its help on tide-cli's help package, and a test of the real binary; `help`, `output`, `packaging/release.sh` and `.github/workflows/release.yml`, tide-cli's own, copied as they are; and `gate.sh`, as [gate](help:gate) says. Each of these is headed by one comment line, `tide-cli skeleton <version>, <hash>: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.`, in the file's comment (`//` or `#`): the skeleton's version and the hash of what it holds, for `upgrade` later; and tide-cli.toml, unheaded, records the tool's name and the skeleton, {const:SKELETON}, that `upgrade` and `add` read.
   #|
-  #|It also writes seeds, the tool's own from the start, never headed: `moon.mod`, its `description` the one `--description` gives (never a stock one: given none, it is left empty, which the release refuses, [release](help:release)), `.gitignore`, `factorium.toml` (`[gate]` running `./gate.sh` with docfit's baseline `regenerated`, `[idle]` running the fits' and `tide-cli next --all`, and `[cut]` releasing `sunfmin/tap/<name>`), `slimfit.toml`, `truefit.toml`, `README.md` and `skills/<name>/SKILL.md`, which sends an agent to `<name> --help`.
+  #|It also writes seeds, the tool's own from the start, never headed: `moon.mod`, its `description` the one `--description` gives (never a stock one: given none, it is left empty, which the release refuses, [release](help:release)), `.gitignore`, `factorium.toml` (`[gate]` running `./gate.sh` with docfit's baseline `regenerated`, `[idle]` running the fits' and `tide-cli next --all --json`, and `[cut]` releasing `sunfmin/tap/<name>`), `slimfit.toml`, `truefit.toml`, `README.md` and `skills/<name>/SKILL.md`, which sends an agent to `<name> --help`.
   #|
   #|Then, in `--dir`, it runs `git init` (branch `main`), `. scripts/moon-path` (which finds, or downloads and installs, the toolchain its gate builds on), `slimfit init`, `docfit init` and `truefit check`, and stages every file, committing none. It takes no step outside the machine but that toolchain's download: no push, no repository, no factorium checkout. Run the tool's `./gate.sh` next, then add its commands by the pattern of `doctor`.
   #|
   #|It answers `{"written": ["<dir>/moon.mod", …], "findings": [{"finding": "…", "fix": "…"}]}`: every file it wrote, and what the new tool still lacks, each with its fix: the README and the skill to fill in; the toolchain `scripts/moon-path` could not find or install (its gate builds on MoonBit's default channel's newest, [release](help:release)); and each program it ran that failed or is missing, with what to run by hand. With `--dry-run` it writes nothing and runs none of the programs, and answers the same but for what they would find.
   #|
-  #|It may refuse, naming every fault at once, writing nothing, and exiting 1 with `{"error": "…", "faults": [{"code": "…", "message": "…", "fix": "…"}]}`, each code one of:
+  #|It may refuse, naming every fault at once, writing nothing, and exiting 1 with `{"error": "…", "faults": [{"code": "…", "message": "…", "fix": "…"}]}` under `--json`, each code one of:
   #|
   #|{table:refusal}
 
@@ -352,7 +352,7 @@ let upgrade_text : String =
   #|
   #|It reads the tool's repository at `--dir`, `.` when not given, and its tide-cli.toml, which names the tool and the skeleton that made it. Each file of the skeleton (each file `new` heads, `packaging/release.sh` among them) that is missing, or still headed as the skeleton's (`tide-cli skeleton <version>, <hash>: …`, or the older `generated by tide-cli, …: skeleton <version>, <hash>`, both read) with the hash of what it holds but not as this skeleton writes it, its header among it, it rewrites whole as `tide-cli new` writes it now; then it raises tide-cli.toml's `skeleton` to this one's. A file whose header line the tool deleted is the tool's own, and one edited under its header is neither the skeleton's nor the tool's: it never writes either, and names each under `left`, with why and its fix, which shows how to write the skeleton's outside the repository and compare, never to delete the tool's file. A missing test of such a file (`scratch/scratch_wbtest.mbt` of `scratch/scratch.mbt`: `<file>_test.mbt` or `<file>_wbtest.mbt` beside `<file>.mbt`) it does not write either, as it may not compile against the tool's own, and names under `left`. A file left is no fault: the command still exits 0. It writes no seed (`moon.mod`, `factorium.toml`, `README.md`, …), nor slimfit's baseline, but one setting: to each MoonBit suite of `slimfit.toml` that sets no `setup` it adds `setup = ". scripts/moon-path"` with its comment, as the seed has them from skeleton 34, so slimfit builds on the gate's toolchain wherever it is started ([gate](help:gate)). To see what a seed says now, such as `[idle]` or the comments of `slimfit.toml`, run `tide-cli new <name> --dir <scratch>`, a directory outside the repository, compare the tool's seeds with those there, and take over by hand what changed. Each file is written beside itself, then moved over it, tide-cli.toml last, so a kill midway leaves a tool the next run finishes. Run again, it writes nothing more.
   #|
-  #|It answers `{"written": [{"path": "<dir>/gate.sh", "why": "…"}], "left": [{"path": "…", "why": "…", "fix": "…", "integrate": false}], "missing": [{"rule": "slimfit", "finding": "…", "fix": "…", "files": ["…"]}], "unchecked": ["…"]}`, nothing written when the tool is current; `integrate` is `add`'s. `missing` is what it leaves undone of slimfit's setup, as `doctor` finds it, each with its fix; `unchecked`, why slimfit could not be read. With `--dry-run` it writes nothing and answers the same. It may refuse, writing nothing and exiting 1 with `{"error": "…", "faults": [{"code", "message", "fix"}]}`, the codes `no_skeleton`, `newer_skeleton` and `bad_name` of `tide-cli new`'s.
+  #|It answers `{"written": [{"path": "<dir>/gate.sh", "why": "…"}], "left": [{"path": "…", "why": "…", "fix": "…", "integrate": false}], "missing": [{"rule": "slimfit", "finding": "…", "fix": "…", "files": ["…"]}], "unchecked": ["…"], "callers": "…"}`, nothing written when the tool is current; `integrate` is `add`'s. `missing` is what it leaves undone of slimfit's setup, as `doctor` finds it, each with its fix; `unchecked`, why slimfit could not be read. `callers`, there only for a tool of a skeleton before 50, whose commands answered JSON alone, says what each program that parses the tool's stdout must do now: pass `--json` ([output](help:output)). With `--dry-run` it writes nothing and answers the same. It may refuse, writing nothing and exiting 1 with `{"error": "…", "faults": [{"code", "message", "fix"}]}`, the codes `no_skeleton`, `newer_skeleton` and `bad_name` of `tide-cli new`'s.
 
 ///|
 /// What `tide-cli add` does, for its help.
@@ -398,6 +398,6 @@ let moon_text : String =
 let next_text : String =
   #|Answers the drift `tide-cli doctor` finds as tasks, in the form factorium's idle work files.
   #|
-  #|It reads what `doctor` reads and writes nothing; tide-cli never files an issue itself. A task is one change that lands alone: one per rule, holding each of its findings. It answers `{"by": "tide-cli <version>", "task": {…} or null, "counts": {"drift-<rule>": n}, "next": "…"}`, the first task alone; with `--all`, `"tasks": […]` in place of `task`, which a tool's `factorium.toml` runs in `[idle]` after `tide-cli --version`. A task has `kind`, `drift-<rule>`, `summary`, `files`, `evidence` (its findings), `steps` (their fixes) and `accept`: met when `doctor` answers no finding of its rule on its files and no `unchecked` entry of that rule (each begins `<rule>: `), whatever another rule left unchecked and whatever its exit.
+  #|It reads what `doctor` reads and writes nothing; tide-cli never files an issue itself. A task is one change that lands alone: one per rule, holding each of its findings. It answers `{"by": "tide-cli <version>", "task": {…} or null, "counts": {"drift-<rule>": n}, "next": "…"}`, the first task alone; with `--all`, `"tasks": […]` in place of `task`. A tool's `factorium.toml` runs `tide-cli next --all --json` in `[idle]`, since factorium parses it, after `tide-cli --version`. A task has `kind`, `drift-<rule>`, `summary`, `files`, `evidence` (its findings), `steps` (their fixes) and `accept`: met when `doctor` answers no finding of its rule on its files and no `unchecked` entry of that rule (each begins `<rule>: `), whatever another rule left unchecked and whatever its exit.
   #|
   #|It answers the same scan `doctor` does. Where that scan is incomplete, as `doctor`'s `unchecked` names (agent-cli's newest commit unread in tide-cli's own repository, offline; slimfit unread; a step behind a wrapper), its `next` says what was not checked and why, beside any task: no task then is not "nothing to do". Its keys and exit 0 stay as ever, so factorium's idle runs read it as before. With `--strict`, an incomplete scan also adds `"unchecked": ["…"]`, each with why, and `"error": "…"`, and exits {const:UNCHECKED}, apart from a refusal's 1; a complete one answers and exits as without it.

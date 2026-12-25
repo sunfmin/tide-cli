@@ -1,7 +1,7 @@
 ///|
 /// The skeleton's version: what a file's header records, so `upgrade` can
 /// tell which skeleton wrote it.
-pub const VERSION : Int32 = 49
+pub const VERSION : Int32 = 50
 
 ///|
 /// The oldest truefit whose `truefit check` the skeleton's `gate.sh` runs:
@@ -93,18 +93,22 @@ let files_table : Array[(String, String, Kind, String)] = [
   ("core/moon.pkg", t_core_moon_pkg, Skeleton, ""),
   ("core/core.mbt", t_core_core_mbt, Skeleton, ""),
   ("core/json.mbt", t_core_json_mbt, Skeleton, ""),
+  ("core/words.mbt", t_core_words_mbt, Skeleton, ""),
   ("core/request.mbt", t_core_request_mbt, Skeleton, ""),
   ("core/core_test.mbt", t_core_core_test_mbt, Skeleton, ""),
+  ("core/words_test.mbt", t_core_words_test_mbt, Skeleton, ""),
   ("service/moon.pkg", t_service_moon_pkg, Skeleton, ""),
   ("service/service.mbt", t_service_service_mbt, Skeleton, ""),
   ("cmd/main/moon.pkg", t_cmd_main_moon_pkg, Skeleton, ""),
   ("cmd/main/main.mbt", t_cmd_main_main_mbt, Skeleton, ""),
   ("cmd/main/main_wbtest.mbt", t_cmd_main_main_wbtest_mbt, Skeleton, ""),
+  ("cmd/main/words_wbtest.mbt", t_cmd_main_words_wbtest_mbt, Skeleton, ""),
   ("help/moon.pkg", v_help_moon_pkg, Skeleton, ""),
   ("help/help.mbt", v_help_help_mbt, Skeleton, ""),
   ("help/markdown.mbt", v_help_markdown_mbt, Skeleton, ""),
   ("help/parse.mbt", v_help_parse_mbt, Skeleton, ""),
   ("help/request.mbt", v_help_request_mbt, Skeleton, ""),
+  ("help/words.mbt", v_help_words_mbt, Skeleton, ""),
   ("output/moon.pkg", v_output_moon_pkg, Skeleton, ""),
   ("output/output.mbt", v_output_output_mbt, Skeleton, ""),
   ("output/stdout.c", v_output_stdout_c, Skeleton, ""),

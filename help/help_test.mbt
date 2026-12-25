@@ -75,8 +75,12 @@ test "a whole manual passes, a table's constants expanded" {
       #|## Usage
       #|
       #|```
-      #|tool <COMMAND>
+      #|tool [OPTIONS] <COMMAND>
       #|```
+      #|
+      #|## Arguments
+      #|
+      #|- `--json`: Answer the command's one JSON object, for a program to parse, in place of words.
       #|
       #|## Commands
       #|
@@ -95,8 +99,12 @@ test "a whole manual passes, a table's constants expanded" {
       #|##### Usage
       #|
       #|```
-      #|tool run
+      #|tool run [OPTIONS]
       #|```
+      #|
+      #|##### Arguments
+      #|
+      #|- `--json`: Answer the command's one JSON object, for a program to parse, in place of words.
       #|
     ),
   )
@@ -360,6 +368,7 @@ test "a command's --help marks only its repeatable options" {
         #|    - `ios`: A phone.
         #|    - `web`: A browser.
         #|- `--seed <seed>`: The seed.
+        #|- `--json`: Answer the command's one JSON object, for a program to parse, in place of words.
         #|
       ),
     ),
@@ -702,4 +711,92 @@ test "a field's default is read as written: a whole number bare, a text quoted" 
       #|List(limit=fields.or("limit", 20), sort=fields.or("sort", "name"))
     ),
   )
+}
+
+///|
+/// A command of each way of answering: in words, a store's export, a stream.
+enum Answering {
+  Show
+  Export
+  Follow
+}
+
+///|
+impl @help.Command for Answering with fn help(self) {
+  let group = "Run by the agent"
+  match self {
+    Show =>
+      @help.CommandHelp::new("show", group~, text="Shows.", args=[
+        @help.Arg::option("text", help="What."),
+      ])
+    Export =>
+      @help.CommandHelp::new("export", group~, text="Exports.", json=true)
+    Follow =>
+      @help.CommandHelp::new("follow", group~, text="Follows.", stream=true)
+  }
+}
+
+///|
+test "--json asks for JSON before or after the command, and a stream or an export answers it always" {
+  let help = @help.Help::new("tool", text="Does it.", commands=[
+    Answering::Show,
+    Export,
+    Follow,
+  ])
+  @help.check(help)
+  for
+    asked in [
+      (["show"], false),
+      (["show", "--json"], true),
+      (["--json", "show"], true),
+      (["export"], true),
+      (["follow"], true),
+      // A value named as a command is no command.
+      (["show", "--text", "export"], false),
+      // Refused, it is said as its command answers.
+      (["show", "--bogus"], false),
+      (["show", "--bogus", "--json"], true),
+      (["export", "--bogus"], true),
+      (["nosuch"], false),
+      (["show", "--", "--json"], false),
+      ([], false),
+    ] {
+    assert_eq((asked.0, help.json(asked.0)), asked)
+  }
+  assert_true(
+    help
+    .index()
+    .contains(
+      "in place of words. These answer JSON with or without it: `export`, `follow`.",
+    ),
+  )
+}
+
+///|
+/// A command that declares `--json` itself.
+enum ByHand {
+  Dump
+}
+
+///|
+impl @help.Command for ByHand with fn help(_) {
+  @help.CommandHelp::new("dump", group="Run by the agent", text="Dumps.", args=[
+    @help.Arg::flag("json", help="As JSON."),
+  ])
+}
+
+///|
+test "a --json declared by hand still parses, once, and check refuses it" {
+  let help = @help.Help::new("tool", text="Does it.", commands=[Dump])
+  assert_true(help.parse(["dump", "--json"]) is Run(Dump, _))
+  assert_true(help.json(["dump", "--json"]))
+  assert_eq(help.command_help("dump").split("- `--json`").count(), 2)
+  let faults = try @help.check(help) catch {
+    Faults(faults) => faults
+  } noraise {
+    _ => []
+  }
+  assert_eq(faults, [
+    "`--json` of `tool` is declared by hand: it is the help library's shared flag, so remove the declaration and read it with `Help::json`",
+  ])
 }
