@@ -251,6 +251,14 @@
       "end": 175,
       "hash": "d26f82c292552a81",
       "reason": "run through the built program by cmd/main/slimfit_wbtest.mbt, 'a new tool whose slimfit init failed is named so, and so is its scan after' (a step's exit code and its finding), and by main_wbtest.mbt, 'tide-cli new sets a tool up, the fits' records made, its gate running slimfit check' (no finding when each step passes; a program not installed named, where the fits do not run); it spawns real programs, which no fast test may"
+    },
+    {
+      "suite": "moonbit",
+      "file": "output/output.mbt",
+      "start": 9,
+      "end": 33,
+      "hash": "7949349a5b1239d4",
+      "reason": "run through the built program by examples/plans/plans_wbtest.mbt, 'an answer is words and exit 0, and with --json one JSON object' (words, answer) and 'plans help all answers the whole manual' (markdown, its one trailing newline): what these lines decide is the bytes on the process's stdout, which no test in-process reads"
     }
   ],
   "kept_mutants": [
