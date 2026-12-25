@@ -37,6 +37,11 @@ options(
       "command": ":embed -i $input -o $output --name t_cmd_main_main_wbtest_mbt",
     },
     {
+      "input": "templates/cmd/main/words_wbtest.mbt.tmpl",
+      "output": "embedded_t_cmd_main_words_wbtest_mbt.mbt",
+      "command": ":embed -i $input -o $output --name t_cmd_main_words_wbtest_mbt",
+    },
+    {
       "input": "templates/cmd/main/main.mbt.tmpl",
       "output": "embedded_t_cmd_main_main_mbt.mbt",
       "command": ":embed -i $input -o $output --name t_cmd_main_main_mbt",
@@ -50,6 +55,11 @@ options(
       "input": "templates/core/core_test.mbt.tmpl",
       "output": "embedded_t_core_core_test_mbt.mbt",
       "command": ":embed -i $input -o $output --name t_core_core_test_mbt",
+    },
+    {
+      "input": "templates/core/words_test.mbt.tmpl",
+      "output": "embedded_t_core_words_test_mbt.mbt",
+      "command": ":embed -i $input -o $output --name t_core_words_test_mbt",
     },
     {
       "input": "templates/core/core.mbt.tmpl",

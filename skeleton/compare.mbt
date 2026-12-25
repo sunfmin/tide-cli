@@ -148,8 +148,12 @@ fn kept(
 ///|
 /// The file of the skeleton's that the test at `path` tests, and compiles
 /// only against: `<file>.mbt` beside `<file>_test.mbt` or
-/// `<file>_wbtest.mbt`. `None` for a file that is no test.
+/// `<file>_wbtest.mbt`; for the binary's words, `manual_path`, whose
+/// `finish` prints them. `None` for a file that is no test.
 fn tested(path : String) -> String? {
+  if path == "cmd/main/words_wbtest.mbt" {
+    return Some(manual_path)
+  }
   for suffix in ["_wbtest.mbt", "_test.mbt"] {
     if path.strip_suffix(suffix) is Some(file) {
       return Some("\{file}.mbt")

@@ -526,6 +526,7 @@ test "upgrade leaves out a missing test of a file the tool keeps, saying why, an
     let tests = fresh.keys().filter(path => path.has_suffix("test.mbt"))
     for path in tests {
       let source = path
+        .replace(old="main/words_wbtest.mbt", new="main/main.mbt")
         .replace(old="_wbtest.mbt", new=".mbt")
         .replace(old="_test.mbt", new=".mbt")
       let files = fresh.copy()

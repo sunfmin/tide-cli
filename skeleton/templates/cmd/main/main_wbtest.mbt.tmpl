@@ -50,30 +50,25 @@ async fn run(
 }
 
 ///|
-async test "doctor answers in words, and with --json its findings, exit 0" {
+async test "doctor answers its findings, exit 0" {
 {{^store}}
-  let args = ["doctor"]
+  let (code, out, err) = run(["doctor"])
 {{/store}}
 {{#db}}
   let root = @scratch.dir("db")
   defer @async.protect_from_cancel(() => @scratch.remove(root))
   // The store's directory is made.
-  let args = ["doctor", "--db", "\{root}/data/{{name}}.db"]
+  let (code, out, err) = run(["doctor", "--db", "\{root}/data/{{name}}.db"])
 {{/db}}
 {{^postgres}}
-  let (code, out, err) = run(args)
   assert_eq((code, err), (0, ""))
   assert_eq(@json.parse(out), { "findings": [] })
-  assert_eq(run(args, words=true), (0, "nothing to fix\n", ""))
 {{/postgres}}
 {{#postgres}}
   with_store(db => {
     let (code, out, err) = run(["doctor", "--db", db])
     assert_eq((code, err), (0, ""))
     assert_eq(@json.parse(out), { "findings": [] })
-    assert_eq(run(["doctor", "--db", db], words=true), (
-      0, "nothing to fix\n", "",
-    ))
   })
 {{/postgres}}
 }
@@ -105,19 +100,6 @@ async test "a command there is not is refused: usage, exit 2" {
     faults[0].fix,
     "run `\{@core.binary} --help`, then the command with what it takes",
   )
-}
-
-///|
-async test "a refusal in words is an error and a fix line, a text of several lines as many, the exit code --json's" {
-  assert_eq(run(["nosuch"], words=true).0, 2)
-  let (code, out, err) = run(["help", "no\nsuch"], words=true)
-  assert_eq((code, err), (2, ""))
-  let lines = out.split("\n").map(line => line.to_owned()).collect()
-  assert_eq(lines[:2].to_owned(), ["error:", "  no topic `no"])
-  assert_true(lines[2].has_prefix("  such`; topics are "), msg=out)
-  assert_eq(lines[3:].to_owned(), [
-    "fix: run `\{@core.binary} --help`, then the command with what it takes", "",
-  ])
 }
 
 ///|
@@ -556,7 +538,7 @@ async test "a job whose runner cannot be spawned, no perl on PATH, is refused no
     @scratch.with_dir("path", async fn(path) {
       let ran = @process.run(
         binary(),
-        ["tick", "--steps", "1", "--db", db],
+        ["tick", "--json", "--steps", "1", "--db", db],
         extra_env={ "PATH": path },
         stdin=Empty,
         stdout=Collect,
