@@ -227,6 +227,14 @@
       "end": 126,
       "hash": "bffb45b6487553f1",
       "reason": "run through the built program by cmd/main's tests, each asserting the exit code and what is printed: 'tide-cli answers in words, a refusal as error and fix lines, and with --json one JSON object, the exit code the same' (finish, refuse, new, upgrade), 'tide-cli help <topic> answers that topic' and 'tide-cli help refuses a topic that does not exist' (help), 'tide-cli add marks the entry the tool took over as needing integration, --strict refuses writing nothing' (add), 'tide-cli next answers what doctor left unchecked offline, exit 0, and --strict exits apart' (next, doctor), 'tide-cli moon resolves the toolchain as scripts/moon-path does, outside any repository, and answers it' (moon), 'tide-cli --version names the binary and its stamped version'"
+    },
+    {
+      "suite": "moonbit",
+      "file": "examples/plans/plans.mbt",
+      "start": 155,
+      "end": 230,
+      "hash": "49dc656d1d416d5e",
+      "reason": "run through the built program by examples/plans/plans_wbtest.mbt: 'a refusal is an error line and exit 1, and with --json one JSON object' (refuse, create inbox, an unknown topic), 'an answer is words and exit 0, and with --json one JSON object' (finish, list, serve), 'plans help <topic> answers that topic' and 'plans help all answers the whole manual' (help); each prints and exits, which a test in-process could not assert"
     }
   ],
   "kept_mutants": [
