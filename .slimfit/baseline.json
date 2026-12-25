@@ -153,6 +153,14 @@
       "commits_90d": 5,
       "commits_total": 5,
       "reason": "Deep enough: queue, state, list, cancel, requeue, limit, events, run and spawn, with Job's emit and step, hide the tables, the lease and its clock, lost read from the lease and never stored, checkpoints, the capacity and the detached spawn; each status change is one transaction in one function, as models/Lease.tla covers them. Splitting the lease from the job's row would spread one fact, who holds a job, over two modules. Its churn is the runtime's landings: streams, simulation's clock, no_runner"
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/parse.mbt",
+      "prod_lines": 169,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "Deep enough: parse, json and command_named, over one Help, hide argparse whole: the parser built from the manual's own arguments, --help anywhere, values refused, a refusal ending in the command to ask, and whether an answer is JSON read from the same argv, a refused one too. main calls parse and json; command_named is public since a refusal's fix names the same command. Its five commits each brought a feature (repeatable options, streams, the refusal's own --help, --json), none a repair of its shape. The cut at -- is made in each of the three, two lines, which a helper would only move, at the price of a new skeleton in every tool"
     }
   ],
   "kept_spans": [
