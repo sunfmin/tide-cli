@@ -7,9 +7,7 @@ fn finish(answer : Json, code~ : Int32 = 0) -> Unit {
   } else {
     @output.words(@help.words(answer))
   }
-  if code != 0 {
-    @env.exit(code)
-  }
+  @env.exit(code)
 }
 
 ///|

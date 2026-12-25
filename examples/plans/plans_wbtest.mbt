@@ -255,6 +255,7 @@ async test "an answer is words and exit 0, and with --json one JSON object" {
     plans(["list", "--store", "/s"]),
     (0, "store: /s\nplans:\n  - inbox\n", ""),
   )
+  assert_eq(plans(["serve"]), (0, "serving: true\n", ""))
   let (code, out, err) = plans(["list", "--store", "/s", "--json"])
   assert_eq((code, err), (0, ""))
   inspect(

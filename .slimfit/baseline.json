@@ -1,12 +1,12 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 8260,
-      "test_lines": 9393,
-      "tests": 320,
+      "prod_lines": 8430,
+      "test_lines": 9653,
+      "tests": 327,
       "failures": 0,
       "test_seconds": 9.812,
-      "covered_lines": 2734,
+      "covered_lines": 2804,
       "uncovered_lines": 159
     }
   },
@@ -151,22 +151,6 @@
   "kept_spans": [
     {
       "suite": "moonbit",
-      "file": "examples/plans/plans.mbt",
-      "start": 155,
-      "end": 212,
-      "hash": "43cb00d357936c97",
-      "reason": "run through the built program by examples/plans' tests: 'plans --help answers the index', 'plans help <topic> answers that topic', 'a refusal is one JSON object and exit 1' and 'an answer is one JSON object and exit 0' assert the dispatch, the refusals and the answers of this example tool, whose store is a stand-in"
-    },
-    {
-      "suite": "moonbit",
-      "file": "output/output.mbt",
-      "start": 9,
-      "end": 34,
-      "hash": "afe3336214b3eeaf",
-      "reason": "run through the built program by examples/plans' tests: 'an answer is one JSON object and exit 0', 'a refusal is one JSON object and exit 1', 'plans help all answers the whole manual' and 'a broken pipe is a quiet end' assert stdout's bytes and the exit code, which a test's own process cannot: refuse exits it"
-    },
-    {
-      "suite": "moonbit",
       "file": "stream/stream.mbt",
       "start": 64,
       "end": 67,
@@ -192,42 +176,10 @@
     {
       "suite": "moonbit",
       "file": "setup/setup.mbt",
-      "start": 50,
-      "end": 131,
-      "hash": "22e85d74fc5938cf",
-      "reason": "run through the built program by cmd/main/main_wbtest.mbt's \"tide-cli new sets a tool up, the fits' records made, its gate running slimfit check\" (dry run, written files, the programs new runs and their findings, --description and its absence) and \"tide-cli new refuses each fault at once, writing nothing\" (bad_name, not_empty, not_a_directory and the refusal's JSON)"
-    },
-    {
-      "suite": "moonbit",
-      "file": "cmd/main/main.mbt",
-      "start": 5,
-      "end": 107,
-      "hash": "5d66dac2fd9cd6f2",
-      "reason": "the binary's main and its command handlers run only in the built program: cmd/main/main_wbtest.mbt (help, --help, help all, help <topic>, new and --description, its refusals), upgrade_wbtest.mbt (upgrade, add and their refusals), drift_wbtest.mbt (doctor, next, --strict) and toolchain_wbtest.mbt (moon) spawn it and assert each answer and exit code"
-    },
-    {
-      "suite": "moonbit",
-      "file": "setup/setup.mbt",
       "start": 17,
       "end": 22,
       "hash": "82185a4a3a48b064",
       "reason": "run through the built program by cmd/main/main_wbtest.mbt, 'tide-cli new sets a tool up, the fits' records made, its gate running slimfit check', which reads written and findings from its JSON"
-    },
-    {
-      "suite": "moonbit",
-      "file": "setup/setup.mbt",
-      "start": 150,
-      "end": 171,
-      "hash": "d26f82c292552a81",
-      "reason": "run through the built program by cmd/main/slimfit_wbtest.mbt, 'a new tool whose slimfit init failed is named so, and so is its scan after', which asserts the finding of a program that exits 127, and by main_wbtest.mbt, 'tide-cli new sets a tool up, the fits' records made, its gate running slimfit check', which asserts the one for a program a host lacks"
-    },
-    {
-      "suite": "moonbit",
-      "file": "setup/setup.mbt",
-      "start": 36,
-      "end": 39,
-      "hash": "8f33fe3e414e6bc6",
-      "reason": "run through the built program by cmd/main/upgrade_wbtest.mbt's \"tide-cli upgrade leaves a file whose header was deleted and one edited under it\" (each left file's path and why) and \"add jobs ...\" through integration_fix (integrate and fix); upgrade asks slimfit doctor, a process, so no fast test reaches Answer's JSON"
     },
     {
       "suite": "moonbit",
@@ -260,14 +212,6 @@
       "end": 716,
       "hash": "1930a5a5328cfd0b",
       "reason": "removed's failure past its 30 s bound: it runs only when the host still holds the cluster's directory 30 s after pg_ctl stop (Windows), so only a 30 s test against the real host could reach it, and a fast test could not"
-    },
-    {
-      "suite": "moonbit",
-      "file": "serve/serve.mbt",
-      "start": 146,
-      "end": 147,
-      "hash": "a77f08a5fa959ecf",
-      "reason": "say's catch: it runs only when the process's real stdout refuses a write (its reader gone), which a test's own process cannot arrange without losing its own output, so a fast test could only run it, not assert what it decides"
     }
   ],
   "kept_levels": [
@@ -286,8 +230,8 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 290,
-      "test_seconds": 127.366
+      "uncovered_lines": 301,
+      "test_seconds": 99.381
     }
   }
 }

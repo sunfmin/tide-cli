@@ -1,0 +1,34 @@
+{
+  "tip": "5032d2a2195cb4795f7999f0ce01cd4b7959b352",
+  "from": "640652f16105d9518e8a7d02106566e9a41d9dc9",
+  "pool": 56,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "help/help.mbt:337:13: replace || with && in by_hand [m-ad7e78c7ab846a83]",
+        "outcome": "killed",
+        "at": "3:13"
+      },
+      {
+        "name": "skeleton/upgrade.mbt:44:14: replace < with > in callers [m-876b0c37b5a92d82]",
+        "outcome": "killed",
+        "at": "2:14"
+      },
+      {
+        "name": "help/parse.mbt:176:36: replace && with || in Help::json [m-87659bd1eff3632d]",
+        "outcome": "killed",
+        "at": "17:36"
+      },
+      {
+        "name": "help/words.mbt:22:45: replace || with && in refusal [m-406af2566e8c9e20]",
+        "outcome": "killed",
+        "at": "3:45"
+      },
+      {
+        "name": "drift/shell.mbt:239:6: replace short is Some(line) with true in held [m-ba4f1cb6477787eb]",
+        "outcome": "unviable",
+        "at": "46:6"
+      }
+    ]
+  }
+}
