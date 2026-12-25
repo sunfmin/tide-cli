@@ -1,0 +1,64 @@
+{
+  "evidence": {
+    "brief": {
+      "constraints": "a new tool's name becomes its directory, its binary and its package names",
+      "preserve": "only lowercase letters and digits joined by single dashes, starting with a letter and at most forty long, are accepted",
+      "problem": "a person chooses the name of a tool they are about to make"
+    },
+    "discovery": {
+      "basis": "Passing Given/When/Then test, a named call and per-test production lines",
+      "contract": "skeleton/skeleton_test.mbt",
+      "hits": {
+        "scratch/scratch.mbt": [
+          60
+        ],
+        "skeleton/catalogue.mbt": [
+          39,
+          42,
+          48,
+          52,
+          56,
+          62,
+          69,
+          78,
+          84,
+          103,
+          113,
+          118,
+          122,
+          127,
+          143,
+          144,
+          146,
+          147,
+          154
+        ],
+        "skeleton/skeleton.mbt": [
+          129,
+          318,
+          319,
+          323,
+          324,
+          325,
+          326,
+          329
+        ]
+      },
+      "line": 5,
+      "production": [
+        "scratch/scratch.mbt",
+        "skeleton/catalogue.mbt",
+        "skeleton/skeleton.mbt"
+      ],
+      "suite": "moonbit",
+      "test": "skeleton/skeleton_test.mbt::a tool's name is lowercase letters, digits and single dashes"
+    },
+    "facts": "28cd0fe4fa379369",
+    "interface": "skeleton/skeleton.mbt:317 good_name",
+    "name": "moonbit::skeleton/skeleton_test.mbt::a tool's name is lowercase letters, digits and single dashes",
+    "scope": "feature"
+  },
+  "initiator": "e1cc3ff2-3b83-4c1d-a5c8-c636aab1c034",
+  "reviewer": "ca755dc7-8a07-42a4-849e-53a53d4d07bd",
+  "design": "# Design: naming a new tool\n\n## What the user is trying to accomplish\nThey want to make a tool. The name is the one thing the machine can't decide for them, and it is hard to change later because it spreads into a directory, a binary and packages. The real need is: **\"Let me say the name once, and tell me immediately if it can't work everywhere it will be used.\"**\n\n## Can a different definition remove work?\nYes. \"Choosing a name\" need not be a feature: the choice happens in the person's head. The software only has to accept or refuse it, so the name becomes a required argument of the command that makes the tool.\n\nThis removes:\n- a naming wizard or prompt\n- a separate `check-name` command\n- name suggestions and automatic correction\n- a names registry or saved draft name\n- separate settings for the directory, binary and package names\n\nWhat remains is one rule, applied once, before anything is created.\n\n## What is essential\n1. One name is given once.\n2. The name is accepted exactly as typed or refused with a useful reason.\n3. An invalid name leaves nothing behind.\n4. The directory, binary and package names all come from that one value.\n\n## Proposed interface\n\nFor the person (the verb is illustrative):\n\n```\nnew <name>\n```\n\nFor the code:\n\n```\nparse(text) -> Name | NameError\n```\n\n`Name` is an opaque value that only `parse` can construct. Holding one proves that it is valid, so nothing downstream checks again. It exposes its text and nothing else at first.\n\nThe whole rule is:\n\n```\nentire text matches  [a-z][a-z0-9]*(-[a-z0-9]+)*\nlength is at most    40\n```\n\nThis excludes the empty string, leading, trailing or doubled dashes, uppercase, spaces, dots, slashes and non-ASCII letters. Path traversal is therefore impossible without a separate check. A digit may follow a dash, so `log-2` is valid.\n\n**No silent repair.** `My_Tool` is refused, not turned into `my-tool`. The name is lasting, so the person should see and choose its exact form.\n\n## Example\n\n```\n$ new log-trimmer\ncreated log-trimmer\n\n$ new Log_Trimmer\nerror: invalid tool name \"Log_Trimmer\"\nuse lowercase letters and digits joined by single dashes,\nstarting with a letter, at most 40 characters (example: log-trimmer)\n\n$ new log-trimmer\nerror: \"log-trimmer\" already exists; nothing was changed\n```\n\nOne message stating the whole rule is enough. It is short, and it avoids a series of attempts that each reveal one more violation.\n\n## Decisions the interface hides\n- how the rule is checked\n- how the error is worded\n- how a name is spelled where a dash is not legal, if any package system requires that\n\nThe last one matters: if a translation is needed, it belongs in one function beside `Name`, never in individual templates. I would not write it until a target needs it.\n\n## Where each fact lives\n\n| Fact | Single home |\n|---|---|\n| What makes a name valid | `parse` |\n| The chosen name during creation | the `Name` value |\n| Any package spelling | one derivation from `Name` |\n| Whether a name is taken | the existence of the destination directory |\n\nThe help text and error should share one description of the rule. After creation, the name necessarily appears in several places, but these are outputs of one value, not independent settings.\n\n## Composition\n`parse` is pure: no filesystem, prompting or printing. Creation is a simple sequence:\n\n```\nparse -> claim directory -> write contents\n```\n\nScripts use the same command as people, with a nonzero exit status on failure. Any future operation that accepts a tool name reuses `parse`.\n\n## What must last\n- **Across runs:** the same text always gets the same answer. No naming state is stored.\n- **Across failures:** validation comes before any write. The directory is claimed with an atomic \"create only if absent\" operation, so two simultaneous runs cannot both win. If later writing fails, creation removes only what that run made, or reports what remains.\n- **Across changes:** loosening the rule is fairly safe, while tightening it could strand existing tools. A stricter rule should apply only to new names. Renaming is a separate operation and is not included.\n\n## What could disprove this design\n- **Dashes are illegal in a required package name.** The name then cannot be used verbatim, and a derivation is needed. If it drops dashes, `ab-c` and `a-bc` collide, so directory existence no longer proves uniqueness.\n- **Valid names fail in practice.** Language keywords, reserved filenames or existing system commands may satisfy the rule but break a build or shadow a binary. That would justify a reserved-name check inside `parse`, or a warning for shadowing.\n- **Names must be unique beyond one parent directory.** A shared package registry would need an availability check, which should stay separate from validity.\n- **People don't know the name when they start.** If they often create, delete and recreate tools to change names, the real need is cheap renaming or a late-bound name.\n- **People repeatedly fail on trivial formatting.** If most refusals are uppercase or underscores, offering a corrected name to confirm would earn its place.\n\nThe quickest test is to create tools named `a`, `log-2`, a 40-character name and a language keyword, then build each one. Also confirm that a 41-character name, `a--b`, `a-`, `2a` and `a` followed by a newline are refused with nothing written. If any accepted name fails to build, the rule or the \"one name everywhere\" assumption is wrong."
+}
