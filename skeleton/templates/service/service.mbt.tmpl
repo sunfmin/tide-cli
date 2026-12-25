@@ -33,8 +33,10 @@ let tables : String = {
 /// Answers every command: the one function the binary carries a `Request` to.
 {{^store}}
 {{^stream}}
+{{^converge}}
 /// It reads nothing yet, so it is not `async`; it becomes so with the first
 /// command that reads the world, and its callers stay as they are.
+{{/converge}}
 {{/stream}}
 {{/store}}
 {{#db}}
@@ -80,10 +82,23 @@ let tables : String = {
 {{^stream}}
 {{^store}}
 {{^serve}}
+{{^converge}}
 pub fn handle(request : @core.Request) -> @core.Answer {
+{{/converge}}
+{{#converge}}
+pub async fn handle(request : @core.Request) -> @core.Answer {
+{{/converge}}
 {{/serve}}
 {{#serve}}
+{{^converge}}
 pub fn handle(request : @core.Request, caller~ : @core.Caller) -> @core.Answer {
+{{/converge}}
+{{#converge}}
+pub async fn handle(
+  request : @core.Request,
+  caller~ : @core.Caller,
+) -> @core.Answer {
+{{/converge}}
 {{/serve}}
 {{/store}}
 {{#store}}
@@ -144,6 +159,9 @@ async fn answered(
 {{#stream}}
     Count => count(input, events)
 {{/stream}}
+{{#converge}}
+    Check(..) | Apply(..) | Revert(..) => converge(request)
+{{/converge}}
   }
 }
 {{/store}}
@@ -203,6 +221,9 @@ async fn answered(
 {{#support}}
       Support(verb) => support(store, verb, caller)
 {{/support}}
+{{#converge}}
+      Check(..) | Apply(..) | Revert(..) => converge(request)
+{{/converge}}
     }
   } catch {
     error => refused(error, db)
@@ -1594,3 +1615,79 @@ async fn resume_lost(db : String) -> Unit {
 }
 {{/jobs}}
 {{/serve}}
+{{#converge}}
+
+///|
+/// The conditions `check`, `apply` and `revert` hold a target to, the
+/// core's.
+let conditions : @converge.List[@core.Condition] = @converge.List::new(
+  @core.Condition::all(),
+)
+
+///|
+/// `target` as the runtime reaches it: through `observe`, `put_right` and
+/// `take_back` of service/conditions.mbt, the tool's own.
+fn world(target : String) -> @converge.World[@core.Condition] {
+  @converge.World::new(
+    observe=condition => observe(target, condition),
+    put_right=condition => put_right(target, condition),
+    take_back=condition => take_back(target, condition),
+    pause=() => @async.sleep(1000),
+  )
+}
+
+///|
+/// How an answer's command lines name the tool and `target`.
+fn line(target : String) -> @converge.Line {
+  { tool: @core.binary, target, }
+}
+
+///|
+/// Answers `check`, `apply` and `revert`: the runtime's loop on `target`,
+/// whose state is read from it each time, never kept.
+async fn converge(request : @core.Request) -> @core.Answer noraise {
+  try {
+    match request {
+      Check(target~) =>
+        Conditions(
+          report=conditions.check(world(target), line(target)).stringify(),
+        )
+      Apply(wait~, ..) if wait < 0 =>
+        @core.Answer::usage("`--wait` is at least 0", command="apply")
+      Apply(target~, only~, consent~, wait~, dry_run~) => {
+        let run : @converge.Run = {
+          only: FixedArray::from_array(only),
+          consent: FixedArray::from_array(consent),
+          wait,
+        }
+        if dry_run {
+          let plan = conditions.plan(world(target), line(target), run)
+          return Conditions(report=plan.stringify())
+        }
+        let (report, end) = conditions.apply(world(target), line(target), run)
+        Converged(report=report.stringify(), end~)
+      }
+      Revert(target~, condition~, dry_run~) => {
+        let (report, end) = conditions.revert(
+          world(target),
+          line(target),
+          condition,
+          dry_run~,
+        )
+        Converged(report=report.stringify(), end~)
+      }
+      _ => @core.Answer::usage("not a command on a target's conditions")
+    }
+  } catch {
+    Misnamed(why) =>
+      @core.Answer::usage(
+        why,
+        command=if request is Revert(..) {
+          "revert"
+        } else {
+          "apply"
+        },
+      )
+  }
+}
+{{/converge}}

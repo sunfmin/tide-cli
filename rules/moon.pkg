@@ -236,6 +236,11 @@ options(
       "command": ":embed -i $input -o $output --name md_support",
     },
     {
+      "input": "topics/converge.md",
+      "output": "embedded_converge.mbt",
+      "command": ":embed -i $input -o $output --name md_converge",
+    },
+    {
       "input": "topics/tests.md",
       "output": "embedded_tests.mbt",
       "command": ":embed -i $input -o $output --name md_tests",

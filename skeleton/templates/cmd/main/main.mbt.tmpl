@@ -27,6 +27,11 @@ enum Command {
 {{#support}}
   Support
 {{/support}}
+{{#converge}}
+  Check
+  Apply
+  Revert
+{{/converge}}
 {{#serve}}
   Serve
 {{/serve}}
@@ -397,6 +402,89 @@ impl @help.Command for Command with fn help(self) {
         ],
       )
 {{/support}}
+{{#converge}}
+    Check =>
+      @help.CommandHelp::new(
+        "check",
+        group=by_the_agent,
+        text=(
+          #|Says which of the conditions a target must meet hold, and what to do about each that does not: reads the target, changes nothing in it.
+          #|
+          #|The example of `tide-cli help converge`, for the tool's own to replace: its target is a directory agents share notes in. The conditions, each read from the target only once those it comes after hold:
+          #|
+          #|{table:condition}
+          #|
+          #|Answers `{"target": "…", "well": true|false, "conditions": [{"condition": "…", "state": "ok" | "missing" | "unknown"}]}`, exit 0 whatever it finds: `well` once every condition but the `"optional": true` ones is `ok`. A missing one has `why` and `fix`, the command or the act that puts it right; an unknown one has `waits_for`, the conditions that must hold before it can be read, or `the target` when that could not be read, `why` saying so. Unknown is not missing.
+        ),
+        args=[
+          @help.Arg::positional("target", help="The directory.", field=Text),
+        ],
+      )
+    Apply =>
+      @help.CommandHelp::new(
+        "apply",
+        group=by_the_agent,
+        text=(
+          #|Brings a target to where every condition holds: reads it, puts right only what is missing, and reads it again, until it is well or only a person can go on. Write.
+          #|
+          #|Safe to run from any state, killed or not, and again: where all is well it does nothing. Run one `apply` of a target at a time. `--dry-run` first: it answers `plan`, what it would put right, `needs_consent`, what it does only with `--consent <condition>`, `person`, what only a person can do, each `{"condition", "does"}`, with `waits_for` while it is unknown whether it is missing, and `conditions` as `{{name}} check` does. Consent covers the condition it names and no other.
+          #|
+          #|Answers `{"target": "…", "end": "…", "changed": true|false, "done": ["<condition>"], "conditions": […], "then": "<this command again>", "undo": ["{{name}} revert …"]}`. One condition that cannot be put right keeps its `why`, and those that do not come after it are gone on with. What cannot be taken back is said in `irreversible`, and has no line in `undo`. Its exit code is its `end`: `well` 0; `needs_consent` 38, run it again with the consent each `fix` names; `needs_person` 39, do what each `fix` says, then run `then`; `unmet` 40, something could not be read or put right.
+        ),
+        args=[
+          @help.Arg::positional("target", help="The directory.", field=Text),
+          @help.Arg::option(
+            "only",
+            help="Put right this condition and no other; may be given again.",
+            value_name="CONDITION",
+            repeatable=true,
+            field=List(Text),
+          ),
+          @help.Arg::option(
+            "consent",
+            help="Consent to put right this condition, which the plan lists under `needs_consent`; may be given again.",
+            value_name="CONDITION",
+            repeatable=true,
+            field=List(Text),
+          ),
+          @help.Arg::option(
+            "wait",
+            help="How long to keep looking, once a second, until what only a person can do is done.",
+            value_name="SECONDS",
+            default="0",
+            field=Whole,
+          ),
+          @help.Arg::flag(
+            "dry-run",
+            help="Answer the plan, and change nothing.",
+            field=Switch,
+          ),
+        ],
+      )
+    Revert =>
+      @help.CommandHelp::new(
+        "revert",
+        group=by_the_agent,
+        text=(
+          #|Takes back one condition `{{name}} apply` put right: the lines of its `undo`. Write.
+          #|
+          #|Answers `{"target": "…", "condition": "…", "end": "well", "changed": true|false, "undo": ["{{name}} apply …"]}`; where the condition does not hold it changes nothing. While another condition that comes after it holds, or the target holds something `apply` did not put there, it is left as it is: `end` `unmet`, `why` and `fix`, exit 40.
+        ),
+        args=[
+          @help.Arg::positional("target", help="The directory.", field=Text),
+          @help.Arg::positional(
+            "condition",
+            help="The condition, as `{{name}} check` names it.",
+            field=Text,
+          ),
+          @help.Arg::flag(
+            "dry-run",
+            help="Answer what it would take back, and change nothing.",
+            field=Switch,
+          ),
+        ],
+      )
+{{/converge}}
 {{#serve}}
     Serve =>
       @help.CommandHelp::new(
@@ -505,12 +593,27 @@ fn manual() -> @help.Help[Command] {
     ),
 {{^store}}
 {{^serve}}
+{{^converge}}
 {{^stream}}
     commands=[Doctor, Help],
 {{/stream}}
 {{#stream}}
     commands=[Doctor, Count, Help],
 {{/stream}}
+{{/converge}}
+{{#converge}}
+    commands=[
+      // in the order `help` lists them
+      Doctor,
+{{#stream}}
+      Count,
+{{/stream}}
+      Check,
+      Apply,
+      Revert,
+      Help,
+    ],
+{{/converge}}
 {{/serve}}
 {{/store}}
 {{#store}}
@@ -536,6 +639,7 @@ fn manual() -> @help.Help[Command] {
       ),
 {{/jobs}}
     ],
+{{^converge}}
 {{^stream}}
     commands=[Doctor, Changes, Db, Help],
 {{/stream}}
@@ -547,6 +651,26 @@ fn manual() -> @help.Help[Command] {
     commands=[Doctor, Changes, Db, Count, Tick, Job, Help],
 {{/jobs}}
 {{/stream}}
+{{/converge}}
+{{#converge}}
+    commands=[
+      // in the order `help` lists them
+      Doctor,
+      Changes,
+      Db,
+{{#stream}}
+      Count,
+{{/stream}}
+{{#jobs}}
+      Tick,
+      Job,
+{{/jobs}}
+      Check,
+      Apply,
+      Revert,
+      Help,
+    ],
+{{/converge}}
 {{/serve}}
 {{/store}}
 {{#serve}}
@@ -619,13 +743,25 @@ fn manual() -> @help.Help[Command] {
 {{#support}}
       Support,
 {{/support}}
+{{#converge}}
+      Check,
+      Apply,
+      Revert,
+{{/converge}}
       Serve,
       Help,
     ],
   )
 {{/serve}}
 {{^serve}}
+{{^converge}}
   ).table("refusal", @core.Refusal::all())
+{{/converge}}
+{{#converge}}
+  )
+  .table("refusal", @core.Refusal::all())
+  .table("condition", @core.Condition::all())
+{{/converge}}
 {{/serve}}
 {{#serve}}
   manual
@@ -633,6 +769,9 @@ fn manual() -> @help.Help[Command] {
 {{#operators}}
   .table("role", @core.Role::all())
 {{/operators}}
+{{#converge}}
+  .table("condition", @core.Condition::all())
+{{/converge}}
   .constant("MAX_FILE", @core.MAX_FILE)
 {{#support}}
   .constant("MAX_SUPPORT_TEXT", @core.MAX_SUPPORT_TEXT)
@@ -746,7 +885,12 @@ fn help(manual : @help.Help[Command], args : @argparse.Matches) -> Unit {
 {{^store}}
 {{^serve}}
 {{^stream}}
+{{^converge}}
 fn main {
+{{/converge}}
+{{#converge}}
+async fn main {
+{{/converge}}
 {{/stream}}
 {{#stream}}
 async fn main {

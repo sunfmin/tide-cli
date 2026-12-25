@@ -1,0 +1,78 @@
+///|
+/// The file of `target` that a condition of the example is, and what
+/// putting it right writes there; `None` for the directory itself.
+fn file(target : String, condition : @core.Condition) -> (String, String)? {
+  match condition {
+    Directory => None
+    Notes => Some(("\{target}/notes.md", "# Notes\n"))
+    Readme =>
+      Some(
+        ("\{target}/README.md", "Notes agents share: read `notes.md` first.\n"),
+      )
+    Owner => Some(("\{target}/owner", ""))
+    Shared => Some(("\{target}/shared", "Other agents read this.\n"))
+  }
+}
+
+///|
+/// Reads `condition` from `target`, changing nothing; raises when it cannot
+/// be read, which is never told as missing.
+async fn observe(
+  target : String,
+  condition : @core.Condition,
+) -> @converge.Seen {
+  match file(target, condition) {
+    None =>
+      if !@fs.exists(target) {
+        Lacks("nothing is there")
+      } else if @fs.kind(target) is Directory {
+        Holds
+      } else {
+        Lacks("a file is there, not a directory")
+      }
+    Some((path, _)) =>
+      if !@fs.exists(path) {
+        Lacks("there is no `\{path}`")
+      } else if condition is Owner && @fs.read_text(path).trim() == "" {
+        Lacks("`\{path}` is empty")
+      } else {
+        Holds
+      }
+  }
+}
+
+///|
+/// Puts right `condition`, just read as missing from `target`. Safe to
+/// repeat, and killed anywhere it leaves the condition missing or whole: a
+/// file is written beside itself, then renamed, over none that came since.
+async fn put_right(target : String, condition : @core.Condition) -> Unit {
+  match file(target, condition) {
+    None => @fs.mkdir(target, allow_existing=true)
+    Some((path, text)) => {
+      let beside = "\{path}.{{name}}"
+      @fs.write_text(beside, text, create_mode=CreateOrTruncate)
+      @fs.rename(beside, path)
+    }
+  }
+}
+
+///|
+/// Takes back what `put_right` did for `condition`, and nothing else: a
+/// file written in since is left, and so is a directory that holds
+/// something.
+async fn take_back(target : String, condition : @core.Condition) -> Unit {
+  match file(target, condition) {
+    None =>
+      if @fs.readdir(target, include_hidden=true).is_empty() {
+        @fs.remove(target)
+      } else {
+        raise @converge.Cannot("`\{target}` holds something")
+      }
+    Some((path, text)) =>
+      if @fs.read_text(path) == text {
+        @fs.remove(path)
+      } else {
+        raise @converge.Cannot("`\{path}` was written in since")
+      }
+  }
+}

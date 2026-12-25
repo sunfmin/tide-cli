@@ -1,0 +1,16 @@
+// The runtime of the capability `converge`: a target brought to a wanted
+// state made of many conditions, every rule of `tide-cli help converge`
+// held here but the tool's own conditions. Pure: it reads and writes the
+// world only through the `World` it is given, so a tool's core declares its
+// conditions on it, and `moon prove` proves what it chooses to do.
+// `tide-cli add converge` copies this package into the tool as it is, each
+// file headed as the skeleton's, its import of `help` renamed to the tool's.
+import {
+  "sunfmin/tide-cli/help",
+}
+
+import {
+  "moonbitlang/core/async",
+} for "test"
+
+proof_enabled = true

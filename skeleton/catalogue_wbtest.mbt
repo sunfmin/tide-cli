@@ -9,7 +9,7 @@ test "a capability's requires changed in the catalogue changes the needs_capabil
   })
   let was = requirements(capabilities)
   let now = requirements(changed)
-  let last = capabilities[capabilities.length() - 1].name
+  let last = "support"
   assert_true(
     was.contains("`\{last}` needs `db`, `serve`, `session` and `operators`"),
   )

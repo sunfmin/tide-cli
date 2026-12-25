@@ -43,6 +43,14 @@ pub(all) enum Request {
   /// `support`, as `--help` says.
   Support(SupportVerb)
 {{/support}}
+{{#converge}}
+  /// `check`, as `--help` says.
+  Check(target~ : String)
+  /// `apply`, as `--help` says.
+  Apply(target~ : String, only~ : Array[String], consent~ : Array[String], wait~ : Int32, dry_run~ : Bool)
+  /// `revert`, as `--help` says.
+  Revert(target~ : String, condition~ : String, dry_run~ : Bool)
+{{/converge}}
 }
 {{#store}}
 
@@ -195,6 +203,14 @@ pub impl ToJson for Request with fn to_json(self) {
     Support(Close(ticket~, dry_run~)) =>
       @help.tagged("support", [("ticket", ToJson::to_json(ticket)), ("dry_run", ToJson::to_json(dry_run))], verb="close")
 {{/support}}
+{{#converge}}
+    Check(target~) =>
+      @help.tagged("check", [("target", ToJson::to_json(target))])
+    Apply(target~, only~, consent~, wait~, dry_run~) =>
+      @help.tagged("apply", [("target", ToJson::to_json(target)), ("only", ToJson::to_json(only)), ("consent", ToJson::to_json(consent)), ("wait", ToJson::to_json(wait)), ("dry_run", ToJson::to_json(dry_run))])
+    Revert(target~, condition~, dry_run~) =>
+      @help.tagged("revert", [("target", ToJson::to_json(target)), ("condition", ToJson::to_json(condition)), ("dry_run", ToJson::to_json(dry_run))])
+{{/converge}}
   }
 }
 
@@ -261,6 +277,13 @@ pub impl @json.FromJson for Request with fn from_json(json, path) {
     ("support", Some("close")) =>
       Support(Close(ticket=fields.need("ticket"), dry_run=fields.or("dry_run", false)))
 {{/support}}
+{{#converge}}
+    ("check", None) => Check(target=fields.need("target"))
+    ("apply", None) =>
+      Apply(target=fields.need("target"), only=fields.need("only"), consent=fields.need("consent"), wait=fields.or("wait", 0), dry_run=fields.or("dry_run", false))
+    ("revert", None) =>
+      Revert(target=fields.need("target"), condition=fields.need("condition"), dry_run=fields.or("dry_run", false))
+{{/converge}}
     (command, verb) => raise fields.unknown(command, verb)
   }
   fields.end()

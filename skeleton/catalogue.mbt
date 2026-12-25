@@ -81,6 +81,10 @@ let capabilities : Array[Capability] = [
     modules=["moonbitlang/x"],
     requires=["db", "serve", "session", "operators"],
   ),
+  capability(
+    "converge",
+    (v_converge_moon_pkg, v_converge_converge_mbt, v_converge_converge_test_mbt),
+  ),
 ]
 
 ///|

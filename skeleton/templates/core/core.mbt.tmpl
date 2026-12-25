@@ -98,6 +98,10 @@ pub fn Request::rule(self : Request) -> (Role, Bool) {
     Support(Attachment(reveal=true, ..)) => (Admin, true)
     Support(Reply(..) | Close(..)) => (Editor, true)
 {{/support}}
+{{#converge}}
+    Check(..) => (Viewer, false)
+    Apply(..) | Revert(..) => (Admin, true)
+{{/converge}}
   }
 }
 {{#session}}
@@ -121,6 +125,9 @@ pub fn Request::users(self : Request) -> Bool {
     Support(Feedback(..) | Inbox | Read(..)) => true
     Support(_) => false
 {{/support}}
+{{#converge}}
+    Check(..) | Apply(..) | Revert(..) => false
+{{/converge}}
   }
 }
 {{/session}}
@@ -369,6 +376,9 @@ pub fn Request::files(self : Request) -> Array[String] {
     Support(Feedback(..)) => ["screenshot", "diagnostics"]
     Support(_) => []
 {{/support}}
+{{#converge}}
+    Check(..) | Apply(..) | Revert(..) => []
+{{/converge}}
   }
 }
 
@@ -860,6 +870,13 @@ pub(all) enum Answer {
   /// `support close`'s answer: whether it changed something. Irreversible.
   ClosedTicket(ticket~ : String, changed~ : Bool)
 {{/support}}
+{{#converge}}
+  /// `check`'s answer, and an `apply --dry-run`'s: every condition as the
+  /// target has it, its JSON as text.
+  Conditions(report~ : String)
+  /// `apply`'s answer and `revert`'s, their JSON as text, and how it ended.
+  Converged(report~ : String, end~ : @converge.End)
+{{/converge}}
   /// A refusal, naming every fault at once.
   Refused(error~ : String, faults~ : FixedArray[Fault])
 }
@@ -1064,6 +1081,12 @@ pub fn Answer::exit_code(
     // A wait that timed out: not a refusal, the job's state.
     TimedOut(..) => ExitCode::new(19)
 {{/jobs}}
+{{#converge}}
+    // Not refusals: how far the target was brought.
+    Converged(end=NeedsConsent, ..) => ExitCode::new(38)
+    Converged(end=NeedsPerson, ..) => ExitCode::new(39)
+    Converged(end=Unmet, ..) => ExitCode::new(40)
+{{/converge}}
     _ => ExitCode::new(0)
   }
 }

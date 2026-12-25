@@ -382,6 +382,36 @@ options(
       "command": ":embed -i $input -o $output --name v_support_support_test_mbt",
     },
     {
+      "input": "templates/core/conditions.mbt.tmpl",
+      "output": "embedded_t_core_conditions_mbt.mbt",
+      "command": ":embed -i $input -o $output --name t_core_conditions_mbt",
+    },
+    {
+      "input": "templates/service/conditions.mbt.tmpl",
+      "output": "embedded_t_service_conditions_mbt.mbt",
+      "command": ":embed -i $input -o $output --name t_service_conditions_mbt",
+    },
+    {
+      "input": "templates/service/conditions_wbtest.mbt.tmpl",
+      "output": "embedded_t_service_conditions_wbtest_mbt.mbt",
+      "command": ":embed -i $input -o $output --name t_service_conditions_wbtest_mbt",
+    },
+    {
+      "input": "../converge/moon.pkg",
+      "output": "embedded_v_converge_moon_pkg.mbt",
+      "command": ":embed -i $input -o $output --name v_converge_moon_pkg",
+    },
+    {
+      "input": "../converge/converge.mbt",
+      "output": "embedded_v_converge_converge_mbt.mbt",
+      "command": ":embed -i $input -o $output --name v_converge_converge_mbt",
+    },
+    {
+      "input": "../converge/converge_test.mbt",
+      "output": "embedded_v_converge_converge_test_mbt.mbt",
+      "command": ":embed -i $input -o $output --name v_converge_converge_test_mbt",
+    },
+    {
       "input": "../moon.mod",
       "output": "embedded_v_moon_mod.mbt",
       "command": ":embed -i $input -o $output --name v_moon_mod",

@@ -338,6 +338,9 @@ pub impl ToJson for Answer with fn to_json(self) {
         "irreversible": Json::string(ticket_closed),
       }
 {{/support}}
+{{#converge}}
+    Conditions(report~) | Converged(report~, ..) => parsed(report)
+{{/converge}}
     Refused(error~, faults~) =>
       { "error": ToJson::to_json(error), "faults": ToJson::to_json(faults) }
   }
@@ -466,6 +469,13 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
     object.get("changed") is Some(changed) {
     ClosedTicket(ticket~, changed=changed is True)
 {{/support}}
+{{#converge}}
+  } else if object.get("end") is Some(String(end)) &&
+    @converge.End::parse(end) is Some(end) {
+    Converged(report=json.stringify(), end~)
+  } else if object.get("conditions") is Some(Array(_)) {
+    Conditions(report=json.stringify())
+{{/converge}}
   } else if object.get("error") is Some(String(error)) &&
     object.get("faults") is Some(faults) {
     Refused(error~, faults=@json.from_json(faults, path~))
@@ -512,14 +522,14 @@ let reply_sent : String = "a reply sent is in the user's inbox and pushed to the
 /// answers.
 let ticket_closed : String = "a ticket closed is never opened again: its user sends new feedback"
 {{/support}}
-{{#store}}
+{{#texts}}
 
 ///|
-/// A JSON text the store answered, as JSON again; a text that is not JSON
+/// A JSON text an answer holds, as JSON again; a text that is not JSON
 /// stays a string.
 fn parsed(text : String) -> Json {
   @json.parse(text) catch {
     _ => Json::string(text)
   }
 }
-{{/store}}
+{{/texts}}

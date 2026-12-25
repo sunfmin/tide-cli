@@ -10,7 +10,7 @@ agent-cli's MoonBit version. agent-cli (`sunfmin/agent-cli`) is the rules, and t
 - the runtime of the capabilities;
 - release.
 
-What each agent-cli rule and part becomes, and the order the layers are built in, is decided in `docs/adr/`, starting at ADR 0001. Built so far: layers 1 to 5, and of layer 6 the capabilities `db`, `postgres`, `serve`, `stream`, `jobs`, `session`, `operators` and `support`.
+What each agent-cli rule and part becomes, and the order the layers are built in, is decided in `docs/adr/`, starting at ADR 0001. Built so far: layers 1 to 5, and of layer 6 the capabilities `db`, `postgres`, `serve`, `stream`, `jobs`, `session`, `operators`, `support` and `converge`.
 
 ## Install
 
@@ -33,7 +33,7 @@ Working on a generated tool takes Git and Bash (Git Bash on Windows); its full g
 - `skeleton/`: what `tide-cli new` writes: each file's template under `skeleton/templates/`, `{{name}}` the tool's name, with tide-cli's own `help/`, `output/`, release script and workflow copied as they are; the header that marks a file the skeleton's; the name's rule and the refusal codes.
 - `skeleton/` also plans `upgrade` and `add`, pure: a tool's files and its tide-cli.toml in, the files to write and those to leave out, each with why.
 - `db/`, `postgres/`: the runtimes of the store, `db` on SQLite, `postgres` on Postgres: opened and migrated, each read and write one transaction, the `changes` and their cursor, the export. `add` copies each with its tests.
-- `serve/` (`handle` over HTTP), `stream/`, `jobs/`, `session/`, `operators/`, `support/`: the runtimes of those capabilities, each holding its topic's rules; `add` copies each with its tests.
+- `serve/` (`handle` over HTTP), `stream/`, `jobs/`, `session/`, `operators/`, `support/`, `converge/`: the runtimes of those capabilities, each holding its topic's rules; `add` copies each with its tests.
 - `drift/`: `doctor` and `next`, pure: a tool's files in, each rule's findings with their fixes out, and the same as factorium's idle tasks.
 - `setup/`: the effects: `new` reads the target, writes the files and runs `git init`, `slimfit init`, `docfit init` and `truefit check` there; `upgrade` and `add` read a tool's files and write what the plan says, each beside itself then moved over it; `doctor` reads a tool's files and agent-cli's newest commit.
 - `cmd/main/`: the binary, `tide-cli`: `--help`, `help <topic>`, `help all`, `new`, `upgrade`, `add`, `doctor` and `next`; its tests run it on tools they write into a temp directory, and those tools' `./gate.sh`.

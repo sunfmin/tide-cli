@@ -241,6 +241,18 @@ async test "a new tool given db, serve, session, operators and support has its g
 
 ///|
 #skip("slow.sh runs it")
+async test "a new tool given converge has its gate green: apply reaches the same end from every start, and killed after any action is finished by the next" {
+  @scratch.with_dir("new", async fn(root) {
+    // The runtime's proofs and tests, and the example's: every combination of
+    // its conditions, a kill after each action, a check and a dry run that
+    // write nothing; and the binary's: each end's exit code, a wait ended by
+    // the person's part, an undo run as written.
+    tool_gate(made(root, capabilities=["converge"]))
+  })
+}
+
+///|
+#skip("slow.sh runs it")
 async test "the fix of an entry add left to integrate, followed, compiles, and add --strict then needs nothing more" {
   @scratch.with_dir("new", async fn(root) {
     let dir = taken_over(root)

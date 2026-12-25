@@ -1,0 +1,84 @@
+///|
+/// What must hold for a target to be as `{{name}}` wants it, each condition
+/// declared here once (`tide-cli help converge`): the example's target is a
+/// directory agents share notes in, for the tool's own to replace, with
+/// service/conditions.mbt, which reads each and puts it right, and the
+/// tests of both.
+#derive(Eq, Debug)
+pub(all) enum Condition {
+  Directory
+  Notes
+  Readme
+  Owner
+  Shared
+}
+
+///|
+/// Every condition, each after those it comes after.
+pub fn Condition::all() -> Array[Condition] {
+  [Directory, Notes, Readme, Owner, Shared]
+}
+
+///|
+pub impl @help.Table for Condition with fn code(self) {
+  match self {
+    Directory => "directory"
+    Notes => "notes"
+    Readme => "readme"
+    Owner => "owner"
+    Shared => "shared"
+  }
+}
+
+///|
+pub impl @help.Table for Condition with fn help(self) {
+  match self {
+    Directory => "The target is a directory."
+    Notes => "It has a `notes.md` to write in."
+    Readme => "It has a `README.md` that says what it is for: optional."
+    Owner =>
+      "Its `owner` names the person who answers for it: only they say so."
+    Shared => "It is marked `shared`, so other agents read it: needs consent."
+  }
+}
+
+///|
+pub impl @converge.Condition for Condition with fn after(self) {
+  match self {
+    Directory => []
+    Notes | Readme | Owner => [Directory]
+    Shared => [Notes, Owner]
+  }
+}
+
+///|
+pub impl @converge.Condition for Condition with fn rule(self) {
+  match self {
+    Directory =>
+      { hand: Tool, does: "makes the directory {target}", optional: false, }
+    Notes =>
+      {
+        hand: Tool,
+        does: "starts a `notes.md` in {target}",
+        optional: false,
+      }
+    Readme =>
+      {
+        hand: Tool,
+        does: "writes in {target} a `README.md` that says what it is for",
+        optional: true,
+      }
+    Owner =>
+      {
+        hand: Person,
+        does: "write the name of who answers for it into the file `owner` in {target}",
+        optional: false,
+      }
+    Shared =>
+      {
+        hand: Consent("other agents then read what it holds"),
+        does: "marks {target} `shared`",
+        optional: false,
+      }
+  }
+}
