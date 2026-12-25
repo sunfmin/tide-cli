@@ -268,7 +268,7 @@ async test "a store that cannot be opened is refused bad_store; a cursor not han
 async test "a store no URL names is refused no_store_url, exit 20" {
   let ran = @process.run(
     binary(),
-    ["doctor"],
+    ["doctor", "--json"],
     extra_env={ "{{NAME}}_DB": "" },
     stdin=Empty,
     stdout=Collect,
