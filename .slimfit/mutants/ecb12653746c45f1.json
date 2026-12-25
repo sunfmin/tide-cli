@@ -1,0 +1,36 @@
+{
+  "tree": "5032d2a2195cb4795f7999f0ce01cd4b7959b352+eea301e9e2f9ab7a",
+  "picker": "agy:05a45258-4882-4ccd-bb7c-d2c54a208b23:gemini-4-neon-high",
+  "author": "claude-code:3483dcc6-cb97-5513-8b5b-a6ee4f4f51f4:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "drift/shell.mbt:220:22: replace && with || in held [m-7335b903b953abdf]",
+        "why": "With `||`, a first `--version` sets `helped` and a later `--help` overwrites it, so existing `--version` and `--help` tests still pass unless a non-probe subcommand or two `--help` invocations are tested.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "examples/plans/plans.mbt:219:34: replace true with false in run [m-7d4532b679120906]",
+        "why": "`plans_wbtest.mbt` checks `list` and refusals but has no test asserting the output of `plans serve`, so flipping `serving` to `false` goes unnoticed.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "cmd/main/main.mbt:10:6: replace code != 0 with true in finish [m-d61dc853590d879e]",
+        "why": "`finish` is only reached at the end of the `tide-cli` binary's commands, so calling `@env.exit(0)` unconditionally when `code == 0` keeps stdout and exit code unchanged.",
+        "outcome": null,
+        "first_outcome": "survived",
+        "gone": true
+      },
+      {
+        "name": "examples/plans/plans.mbt:170:6: replace code != 0 with true in finish [m-dec005568e1456e7]",
+        "why": "`finish` is only exercised via the `plans` binary, so calling `@env.exit(0)` unconditionally on exit code `0` produces the same exit status and output.",
+        "outcome": null,
+        "first_outcome": "survived",
+        "gone": true
+      }
+    ]
+  },
+  "added_lines": 223
+}
