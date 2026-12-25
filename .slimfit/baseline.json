@@ -219,6 +219,14 @@
       "end": 716,
       "hash": "1930a5a5328cfd0b",
       "reason": "removed's failure past its 30 s bound: it runs only when the host still holds the cluster's directory 30 s after pg_ctl stop (Windows), so only a 30 s test against the real host could reach it, and a fast test could not"
+    },
+    {
+      "suite": "moonbit",
+      "file": "cmd/main/main.mbt",
+      "start": 5,
+      "end": 126,
+      "hash": "bffb45b6487553f1",
+      "reason": "run through the built program by cmd/main's tests, each asserting the exit code and what is printed: 'tide-cli answers in words, a refusal as error and fix lines, and with --json one JSON object, the exit code the same' (finish, refuse, new, upgrade), 'tide-cli help <topic> answers that topic' and 'tide-cli help refuses a topic that does not exist' (help), 'tide-cli add marks the entry the tool took over as needing integration, --strict refuses writing nothing' (add), 'tide-cli next answers what doctor left unchecked offline, exit 0, and --strict exits apart' (next, doctor), 'tide-cli moon resolves the toolchain as scripts/moon-path does, outside any repository, and answers it' (moon), 'tide-cli --version names the binary and its stamped version'"
     }
   ],
   "kept_mutants": [
