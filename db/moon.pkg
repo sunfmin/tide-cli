@@ -10,6 +10,7 @@ import {
   "moonbitstack/moonsqlite" @sqlite,
   "moonbitstack/moondb",
   "sunfmin/tide-cli/store",
+  "moonbitlang/core/async",
   "moonbitlang/core/async/fs",
   "moonbitlang/core/json",
 }
