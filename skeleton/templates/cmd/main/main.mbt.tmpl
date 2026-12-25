@@ -593,27 +593,19 @@ fn manual() -> @help.Help[Command] {
     ),
 {{^store}}
 {{^serve}}
-{{^converge}}
-{{^stream}}
-    commands=[Doctor, Help],
-{{/stream}}
-{{#stream}}
-    commands=[Doctor, Count, Help],
-{{/stream}}
-{{/converge}}
-{{#converge}}
     commands=[
       // in the order `help` lists them
       Doctor,
 {{#stream}}
       Count,
 {{/stream}}
+{{#converge}}
       Check,
       Apply,
       Revert,
+{{/converge}}
       Help,
     ],
-{{/converge}}
 {{/serve}}
 {{/store}}
 {{#store}}
@@ -639,20 +631,6 @@ fn manual() -> @help.Help[Command] {
       ),
 {{/jobs}}
     ],
-{{^converge}}
-{{^stream}}
-    commands=[Doctor, Changes, Db, Help],
-{{/stream}}
-{{#stream}}
-{{^jobs}}
-    commands=[Doctor, Changes, Db, Count, Help],
-{{/jobs}}
-{{#jobs}}
-    commands=[Doctor, Changes, Db, Count, Tick, Job, Help],
-{{/jobs}}
-{{/stream}}
-{{/converge}}
-{{#converge}}
     commands=[
       // in the order `help` lists them
       Doctor,
@@ -665,12 +643,13 @@ fn manual() -> @help.Help[Command] {
       Tick,
       Job,
 {{/jobs}}
+{{#converge}}
       Check,
       Apply,
       Revert,
+{{/converge}}
       Help,
     ],
-{{/converge}}
 {{/serve}}
 {{/store}}
 {{#serve}}
