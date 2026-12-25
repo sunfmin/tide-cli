@@ -1,0 +1,66 @@
+{
+  "after": ".slimfit/rethink/dc2a24795e184312.json",
+  "reviewer": "daf97327-d024-4e13-baaf-c3371017999e",
+  "findings": [
+    {
+      "verdict": "keep",
+      "reference": "skeleton/upgrade.mbt:240 upgrade -> plan (:255); contract test skeleton/skeleton_test.mbt:189. Callers: cmd/main/main.mbt:90 -> setup/setup.mbt:185 upgrade -> apply (:216) -> write (:235).",
+      "cost": "A reader must learn five file outcomes (written, left, integrate, missing test, generated request), and plan is about 165 lines serving both upgrade and add.",
+      "value": "Upgrading refreshes files the skeleton still owns, keeps edited or taken-over files, restores missing ones and raises the record last. Reducing it to presence checks would stop fixes to gate.sh, scripts/moon-path, help/ and packaging/release.sh from reaching existing tools.",
+      "alternative": "The blind design restored only missing files and never changed existing ones. It named changing existing files as its largest risk, and that risk is real here. The existing definition is better: each file's header hash separates untouched from edited files, with no per-version file migrations. Both designs share the core idea of comparing with the current expected files, not replaying versions.",
+      "impact": "Keeping it changes nothing for users and needs no migration. Adopting the blind definition would be a user-visible regression.",
+      "verify": "Run the tests at skeleton/skeleton_test.mbt:189 and :365, and cmd/main/upgrade_wbtest.mbt:102 and :127.",
+      "counterexample": "skeleton/skeleton_test.mbt:365 gives a tool help files headed by the previous skeleton. All files are present, so the blind design would write only the record and claim an upgrade that had not happened. In the other direction, I looked for an edited file being overwritten: status returns Edited when the hash fails (skeleton/status.mbt:159), and plan leaves it (skeleton/upgrade.mbt:306)."
+    },
+    {
+      "verdict": "ask-user",
+      "reference": "Capabilities split over lines in tide-cli.toml: entry (skeleton/upgrade.mbt:56) reads one line, listed (:127) parses it, and tool (:199) does not validate the result. Scenario: a tool with db whose record holds `capabilities = [`, then `\"db\", # our store`, then `]`.",
+      "cost": "This is valid TOML and a natural way to put a note beside each capability. From reading the code, entry returns `[`, listed returns an empty list, and upgrade plans the tool as having no capabilities. Core, service and main files still owned by the skeleton differ from that plan, so they are rewritten without their db sections, and the command succeeds. `add` would also replace only the first line, leaving the old items behind as broken TOML, and could miss the one_store conflict.",
+      "value": "The small line-based reader keeps remarks, spacing and the person's own spelling without a TOML writer. That is worth keeping for the one-line form `new` and `add` write.",
+      "alternative": "The blind design refuses an unreadable or ambiguous record and writes nothing. Apply that here: refuse a capabilities value that is not a complete one-line list, with a fix saying to put it on one line. Supporting multi-line lists is the friendlier but larger option. Refusing is the smaller change and keeps the reader simple.",
+      "impact": "User-visible change, for the user's decision: some records now accepted would be refused, probably with a new or widened fault code that the manual must list. One-line records need no migration. Affected people join the list onto one line.",
+      "verify": "Build files from @skeleton.files(\"plans\", chosen=[\"db\"]), replace the record with the multi-line form, and call upgrade. Today I expect Ok with core/core.mbt among the written files. After the change, expect Err and no plan. I had read-only access and did not run this.",
+      "counterexample": "No current writer produces this form: rerecorded writes one line (skeleton/upgrade.mbt:157 and :168), so only a hand-edited record triggers it. --dry-run shows the rewrites first, and edited or taken-over files are still left alone. That limits the damage but does not make a silent misreading correct. My search of the skeleton, setup, drift, cmd, rules and docs sources found no record example or test in this form."
+    },
+    {
+      "verdict": "ask-user",
+      "reference": "rerecorded (skeleton/upgrade.mbt:140) compared with recorded (:107), for a tide-cli.toml where `skeleton = ...` appears more than once, such as under a table the person added for notes.",
+      "cost": "Reading takes the first matching line, while rewriting changes every matching line. With `skeleton = 52` at the top and `[history]` followed by `skeleton = 40` below, both become 53, so the person's own history is altered. This breaks the promise that their notes stay as written.",
+      "value": "Rewriting only the value span is right: it preserves the text before it and the remark after it, as skeleton/skeleton_test.mbt:244 checks.",
+      "alternative": "The blind design edits exactly one value span and refuses ambiguity. The smallest improvement is to rewrite the same first entry that recorded reads, for both skeleton and capabilities. Reading and writing then agree on where the fact lives.",
+      "impact": "User-visible change, for the user's decision: later matching lines would stop being rewritten. Records made by `new` hold one skeleton line and behave the same, with no migration.",
+      "verify": "Add a test whose record has a top-level older skeleton and a [history] table with another skeleton value, then assert that only the first changes. The current code should fail it. I inferred this from the code and did not run it.",
+      "counterexample": "Notes written as # comments are safe, because the trimmed key would be `# skeleton`, not `skeleton`. The issue needs an uncommented matching key in a table or a multi-line string. If the only match sits inside a table, first-match reading would still accept it, so this fix does not provide full TOML semantics."
+    },
+    {
+      "verdict": "keep",
+      "reference": "setup/setup.mbt:235 write, called by apply (:216) for upgrade and add, and by new (:92).",
+      "cost": "Planning and writing are separate, so a reader must know that the order of plan.written carries meaning: the record has to be last.",
+      "value": "Each file is written beside its target and then renamed over it, in plan order. The recorded version therefore acts as the completion mark: after a failure partway, the old version remains and a rerun plans from the files present. No progress file or rollback is needed.",
+      "alternative": "This matches the blind design's durability model. The blind design also reread the record before replacing it and kept its permissions. The existing code does neither: it writes the text planned earlier with mode 0644 (setup/setup.mbt:251). I would not add that machinery without evidence that people edit the record during an upgrade or restrict its mode.",
+      "impact": "Keeping it changes nothing for users. The remaining race and mode reset are accepted limits, not guarantees.",
+      "verify": "Read setup/setup.mbt:241-254 and confirm the record is pushed last at skeleton/upgrade.mbt:411-419. To test recovery, apply only a prefix of plan.written, run upgrade again and compare with an uninterrupted run.",
+      "counterexample": "A note saved after the files are read but before the record is renamed would be lost, and a record with mode 0600 would become 0644. Both follow from the code, but they need a concurrent edit or an unusual mode on a file normally kept in git. A reread would narrow the race, not remove it."
+    },
+    {
+      "verdict": "keep",
+      "reference": "One pure plan shared by upgrade (skeleton/upgrade.mbt:240) and add (:484), with file states from status (skeleton/status.mbt:120), which doctor also uses through drift/drift.mbt:222.",
+      "cost": "plan carries `adding`, seed, module-import and integration logic that a plain upgrade mostly does not use, so changing upgrade means reading add's cases too.",
+      "value": "upgrade, add, --dry-run and doctor share one judgement of each file. ADR 0025 records that a second classification had existed in drift/ and was removed. Because planning does no I/O, the contract can be tested with a map of files.",
+      "alternative": "The blind design had expected_files, restore_missing and raise_version, with create sharing the restore step. The existing structure composes similarly: filled gives the expected files, plan decides, and setup writes, with new using the same writer (setup/setup.mbt:110-119). The blind version is easier to read only because it omits capabilities and file ownership.",
+      "impact": "Keeping it changes nothing for users and preserves the documented JSON answer.",
+      "verify": "Trace cmd/main/main.mbt:82-93 into setup/setup.mbt:185-200 and then both skeleton functions. cmd/main/upgrade_wbtest.mbt:140-143 checks that --dry-run and the real run answer the same.",
+      "counterexample": "I considered splitting upgrade from add. Adding a capability must also refresh outdated files, leave owned ones and raise the record, so a split would duplicate those rules or reintroduce a shared plan. The core/request.mbt block (skeleton/upgrade.mbt:319-385) could become a private helper, but that would move the complexity, not remove it."
+    },
+    {
+      "verdict": "ask-user",
+      "reference": "sourcing (skeleton/upgrade.mbt:434) adds `setup` to slimfit.toml, while GLOSSARY.md:14 says of a seed that `upgrade` never writes it. The command help (rules/rules.mbt:354) states the exception.",
+      "cost": "The glossary gives a false absolute rule, so someone relying on it would not expect upgrade to edit slimfit.toml. The code is also a special migration that must be understood alongside the general file rules.",
+      "value": "The edit makes slimfit use the gate's toolchain in older tools. Deleting it would leave a tool from skeleton 32 without that setup unless its owner added it by hand.",
+      "alternative": "The blind design never edits existing files and has no equivalent. Keep the behaviour and correct the glossary to name this one exception, in line with the help. Removing the edit would make the glossary true but shift work onto users.",
+      "impact": "The proposal changes documentation only, with no compatibility break or migration. Removing the behaviour instead would be user-visible and is not recommended.",
+      "verify": "Compare GLOSSARY.md:14 with rules/rules.mbt:354, then run the tests at skeleton/skeleton_test.mbt:945 and :979.",
+      "counterexample": "The edit is narrow: a suite with its own setup and a suite in another language are left alone (skeleton/skeleton_test.mbt:979), and a second upgrade writes nothing (:972-975). The mismatch is therefore in the glossary's wording, not evidence of a faulty edit."
+    }
+  ]
+}

@@ -153,6 +153,14 @@
       "commits_90d": 5,
       "commits_total": 5,
       "reason": "Deep enough: queue, state, list, cancel, requeue, limit, events, run and spawn, with Job's emit and step, hide the tables, the lease and its clock, lost read from the lease and never stored, checkpoints, the capacity and the detached spawn; each status change is one transaction in one function, as models/Lease.tla covers them. Splitting the lease from the job's row would spread one fact, who holds a job, over two modules. Its churn is the runtime's landings: streams, simulation's clock, no_runner"
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/parse.mbt",
+      "prod_lines": 169,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "Deep enough: parse, json and command_named, over one Help, hide argparse whole: the parser built from the manual's own arguments, --help anywhere, values refused, a refusal ending in the command to ask, and whether an answer is JSON read from the same argv, a refused one too. main calls parse and json; command_named is public since a refusal's fix names the same command. Its five commits each brought a feature (repeatable options, streams, the refusal's own --help, --json), none a repair of its shape. The cut at -- is made in each of the three, two lines, which a helper would only move, at the price of a new skeleton in every tool"
     }
   ],
   "kept_spans": [
@@ -219,6 +227,46 @@
       "end": 716,
       "hash": "1930a5a5328cfd0b",
       "reason": "removed's failure past its 30 s bound: it runs only when the host still holds the cluster's directory 30 s after pg_ctl stop (Windows), so only a 30 s test against the real host could reach it, and a fast test could not"
+    },
+    {
+      "suite": "moonbit",
+      "file": "cmd/main/main.mbt",
+      "start": 5,
+      "end": 126,
+      "hash": "bffb45b6487553f1",
+      "reason": "run through the built program by cmd/main's tests, each asserting the exit code and what is printed: 'tide-cli answers in words, a refusal as error and fix lines, and with --json one JSON object, the exit code the same' (finish, refuse, new, upgrade), 'tide-cli help <topic> answers that topic' and 'tide-cli help refuses a topic that does not exist' (help), 'tide-cli add marks the entry the tool took over as needing integration, --strict refuses writing nothing' (add), 'tide-cli next answers what doctor left unchecked offline, exit 0, and --strict exits apart' (next, doctor), 'tide-cli moon resolves the toolchain as scripts/moon-path does, outside any repository, and answers it' (moon), 'tide-cli --version names the binary and its stamped version'"
+    },
+    {
+      "suite": "moonbit",
+      "file": "examples/plans/plans.mbt",
+      "start": 155,
+      "end": 230,
+      "hash": "49dc656d1d416d5e",
+      "reason": "run through the built program by examples/plans/plans_wbtest.mbt: 'a refusal is an error line and exit 1, and with --json one JSON object' (refuse, create inbox, an unknown topic), 'an answer is words and exit 0, and with --json one JSON object' (finish, list, serve), 'plans help <topic> answers that topic' and 'plans help all answers the whole manual' (help); each prints and exits, which a test in-process could not assert"
+    },
+    {
+      "suite": "moonbit",
+      "file": "setup/setup.mbt",
+      "start": 53,
+      "end": 135,
+      "hash": "144ff182850dbf37",
+      "reason": "run through the built program by cmd/main/main_wbtest.mbt: 'tide-cli new refuses each fault at once, writing nothing' (target's three answers, the faults named together, a refusal's JSON) and 'tide-cli new sets a tool up, the fits' records made, its gate running slimfit check' (--dry-run writing nothing, the files written, git and the fits run); new runs git, moon-path and the fits, which no fast test can"
+    },
+    {
+      "suite": "moonbit",
+      "file": "setup/setup.mbt",
+      "start": 154,
+      "end": 175,
+      "hash": "d26f82c292552a81",
+      "reason": "run through the built program by cmd/main/slimfit_wbtest.mbt, 'a new tool whose slimfit init failed is named so, and so is its scan after' (a step's exit code and its finding), and by main_wbtest.mbt, 'tide-cli new sets a tool up, the fits' records made, its gate running slimfit check' (no finding when each step passes; a program not installed named, where the fits do not run); it spawns real programs, which no fast test may"
+    },
+    {
+      "suite": "moonbit",
+      "file": "output/output.mbt",
+      "start": 9,
+      "end": 33,
+      "hash": "7949349a5b1239d4",
+      "reason": "run through the built program by examples/plans/plans_wbtest.mbt, 'an answer is words and exit 0, and with --json one JSON object' (words, answer) and 'plans help all answers the whole manual' (markdown, its one trailing newline): what these lines decide is the bytes on the process's stdout, which no test in-process reads"
     }
   ],
   "kept_mutants": [

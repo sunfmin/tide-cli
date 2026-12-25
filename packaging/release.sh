@@ -53,9 +53,11 @@
 #                             (EX_TEMPFAIL), which factorium tries again by
 #                             itself, when the limit is up and all that was
 #                             wrong is that GitHub gave no runner: the last
-#                             run lacked one, or is queued and no job of it
-#                             has had one. Any other failure exits 1, a tag it
-#                             could not take away among them.
+#                             run lacked one; or a job of it waits for one and
+#                             each that had one is green; or a run before it
+#                             lacked one, which took the time it needed, and
+#                             no job of it failed. Any other failure exits 1,
+#                             a tag it could not take away among them.
 #                             Prints a red run's annotations. Fails at once
 #                             when this repo's own release run, which the tag
 #                             it pushed started, ends red: no archive will
@@ -448,7 +450,8 @@ dispatch() {
 
 # run_jobs: $run's jobs, a line each: its id and how it went: `skipped`,
 # `unstarted` (GitHub gave it no runner, and it ran no step), else the
-# conclusion of a job that ran. Nothing when 5 tries cannot read them.
+# conclusion of a job that ran, `null` while it goes on. Nothing when 5 tries
+# cannot read them.
 run_jobs() {
     for _ in 1 2 3 4 5; do
         # Printed only once read: a failing `gh api` puts the error's body on
@@ -479,10 +482,16 @@ lacked_runner() {
         ! echo "$1" | grep -Eqv ' (unstarted|skipped|success|cancelled)$'
 }
 
-# awaits_runner <jobs>: a job waits for a runner, and none has had one yet.
+# awaits_runner <jobs>: a job waits for a runner, and each that had one is
+# green.
 awaits_runner() {
     echo "$1" | grep -q ' unstarted$' &&
-        ! echo "$1" | grep -Eqv ' (unstarted|skipped)$'
+        ! echo "$1" | grep -Eqv ' (unstarted|skipped|success)$'
+}
+
+# none_failed <jobs>: each job is green, goes on or waits for a runner.
+none_failed() {
+    ! echo "$1" | grep -Eqv ' (unstarted|skipped|success|null)$'
 }
 
 # no_room: the cut gives up only because GitHub gave it no runner. On 75
@@ -558,17 +567,21 @@ wait_for_tap() {
         in_time || {
             # Only a run read as going on: one GitHub did not answer for may
             # have been cancelled, and `waiting` is for someone's approval.
-            waits=
+            no_runner=
             case "$state" in
             "queued "* | "in_progress "*)
-                if awaits_runner "$(run_jobs)"; then
-                    waits=yes
+                jobs=$(run_jobs)
+                if awaits_runner "$jobs"; then
+                    no_runner=yes
                     lost="${lost:-; GitHub gave no runner to run} $run"
+                elif [ -n "$lost" ] && none_failed "$jobs"; then
+                    # The runs lost before it took the time it needed.
+                    no_runner=yes
                 fi
                 ;;
             esac
             echo "release: run $run of $NAME $tag still '$state' after ${limit}s: gh run view $run -R $TAP$lost" >&2
-            [ -z "$waits" ] || no_room
+            [ -z "$no_runner" ] || no_room
             exit 1
         }
         sleep 15

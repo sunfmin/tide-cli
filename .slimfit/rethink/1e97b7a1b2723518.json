@@ -1,0 +1,66 @@
+{
+  "after": ".slimfit/rethink/0a6aa7f6496ebd76.json",
+  "reviewer": "ca755dc7-8a07-42a4-849e-53a53d4d07bd",
+  "findings": [
+    {
+      "verdict": "keep",
+      "reference": "skeleton/skeleton.mbt:317 good_name. Call path: cmd/main/main.mbt:58-68 new -> setup/setup.mbt:99 -> Fault BadName at setup/setup.mbt:100. Contract test: skeleton/skeleton_test.mbt:5.",
+      "cost": "One 18-line pure function, one length constant (skeleton.mbt:29) and one refusal code. The person gives the name once, as an argument. There is no wizard, no check-name command, no name registry and no automatic repair.",
+      "value": "Deleting it would let a bad name into the module name and package imports (templates/moon.mod.tmpl:1, templates/cmd/main/moon.pkg.tmpl:8), the skill path (skeleton.mbt:119), the scratch prefix (scratch/scratch.mbt:6, rewritten at skeleton.mbt:185), environment variable names (skeleton.mbt:173), and the released binary and formula (packaging/release.sh:234, 258). filled substitutes the name without escaping it (skeleton.mbt:177-185), so this check also keeps quotes and slashes out of generated files.",
+      "alternative": "The blind design reached the same problem definition: choosing happens in the person's head, and the software only accepts or refuses. Its pattern [a-z][a-z0-9]*(-[a-z0-9]+)* with a 40-character limit accepts the same strings as this loop. A regular expression would be shorter to state but would not change behaviour.",
+      "impact": "Keeping it changes nothing for users and needs no migration. Tightening it later would be a compatibility break, because upgrade and add apply the same rule to existing records (skeleton/upgrade.mbt:213). Verdict: necessary, small, pure, and the same rule the blind design arrived at independently.",
+      "verify": "Run the contract test, then compare good_name with the pattern over all short strings from the alphabet a, 1, -, _, A and newline, plus lengths 40 and 41. To test the open risk, build tools named a, log-2, a 40-character name and a MoonBit keyword.",
+      "counterexample": "I tried to separate the two rules by reading the loop. A leading digit or dash fails i > 0, a doubled dash fails the last check, a trailing dash fails the final expression, and a newline, slash or non-ASCII letter reaches the false arm. The name log-2 passes both. I found no difference. The rule could still be too loose if some accepted name cannot be built or released; I ran nothing, so that remains open."
+    },
+    {
+      "verdict": "keep",
+      "reference": "skeleton/skeleton.mbt:317 returns Bool, while files at skeleton.mbt:140 and filled at :165 take a plain String. Production checks are at setup/setup.mbt:99 and skeleton/upgrade.mbt:213.",
+      "cost": "The type system does not prove that a name was checked. A future caller could pass an unchecked name to files, so the reader must trace two entry points to see that writes are guarded.",
+      "value": "The Bool composes simply with fault collection: new reports bad_name and not_empty together (setup/setup.mbt:98-107, tested at cmd/main/main_wbtest.mbt:327-332). Plain String also lets the manual render templates for placeholders that are deliberately not valid names.",
+      "alternative": "The blind design proposed an opaque Name built only by parse. That gives a stronger guarantee, but here it would add a type and conversions across new, upgrade, add, doctor, the manual and many tests in order to protect two existing checks.",
+      "impact": "Keeping it has no user or compatibility effect. Changing it would alter the public signatures in skeleton/pkg.generated.mbti, with no visible benefit today. Verdict: the opaque type costs more to understand and change than the two checks it would replace, and it conflicts with real placeholder callers.",
+      "verify": "Search for good_name and @skeleton.files. Confirm that setup.new and the upgrade/add reader are the only production paths that write templates, and that rules.mbt passes placeholders. Reconsider if a third writing entry point appears.",
+      "counterexample": "The repository disproves the blind design's claim that every consumer needs a valid name. rules/rules.mbt:275 and :282 render seeds for <tool> and <name>. Doctor also reads a name from moon.mod for tools without a record (skeleton/status.mbt:50-63), including hand-made ones. An opaque Name would need an unchecked escape for these. The argument in the other direction would be a new writing command that forgets the check; I found none."
+    },
+    {
+      "verdict": "ask-user",
+      "reference": "skeleton/upgrade.mbt:204 and :213-214 raise BadName for the name in tide-cli.toml, using the text at skeleton/skeleton.mbt:439-443. Scenario: tide-cli upgrade on a record with a valid skeleton line but no name line, or with name = 'plans missing its closing quote.",
+      "cost": "A person running upgrade or add never typed a name, yet the fix says to give a name and does not mention tide-cli.toml. With no name line, the message shows an empty name in backticks. They must work out which file is wrong.",
+      "value": "Keep the refusal, its bad_name code and the shared rule. Checking the record again is necessary because it is a hand-editable file that outlives the run which created it.",
+      "alternative": "The blind design has one parse with a useful reason, but it overlooked that a name also re-enters from a saved record. The existing code handles that case and reuses the rule, which is better. The remaining gap is wording: say that the record's name is invalid or missing, and that the fix is to edit name in tide-cli.toml.",
+      "impact": "User-visible change to the message and fix of upgrade and add, in words and in JSON. The code, exit status and accepted names can stay the same. No tool needs migration, but a program matching the exact text would notice. Verdict: approve a user-visible wording change so that a bad recorded name points to tide-cli.toml?",
+      "verify": "Run upgrade on a copy of a tool whose tide-cli.toml has skeleton = 1 and no name line, and read the error and fix. After a change, assert that the fix names tide-cli.toml and that the text for new is unchanged.",
+      "counterexample": "For tide-cli new the present wording is right, so replacing it everywhere would make that command worse; the wording must depend on where the name came from. If broken records never occur in practice, the change earns little. The tests do cover such records, but at skeleton/skeleton_test.mbt:282, :350 and :397 they assert only the code, so they do not catch unhelpful text."
+    },
+    {
+      "verdict": "ask-user",
+      "reference": "The environment-variable spelling of a name is computed at skeleton/skeleton.mbt:173 and again at skeleton/upgrade.mbt:329. Both are name.to_upper().replace_all(old=-, new=_).",
+      "cost": "One fact lives in two places. If the spelling changed in only one, upgrade would tell the person to set a different variable from the one the generated test reads.",
+      "value": "The derivation itself is needed because a dash is not legal in a shell variable name. Keep the exact current spelling, since generated tools expose variables such as PLANS_DB.",
+      "alternative": "The blind design puts any alternative spelling in one function beside the name. A private helper in the skeleton package, used by both lines, would do that without a Name type or a public interface.",
+      "impact": "Internal refactoring only. Generated files, variable names and answers should stay byte for byte the same, so there is no migration and no skeleton version change. Verdict: approve a small internal helper as the single home for this spelling? No user-visible change, removal or compatibility break is proposed.",
+      "verify": "Search the skeleton package for to_upper to confirm the uses. After extracting the helper, run the existing tests and compare generated files for my-plans before and after.",
+      "counterexample": "It is a single short expression with only two uses in one package, and both agree today, so the duplication has caused no fault I could find. If the spelling is considered permanently fixed, leaving it is reasonable. I also looked for collisions: accepted names contain no underscore, so two different valid names cannot produce the same prefix."
+    },
+    {
+      "verdict": "ask-user",
+      "reference": "Scenario: tide-cli new plans is killed while writing. Path: setup/setup.mbt:102 checks the target, :119 writes, and :241-254 moves files into the final directory one at a time. The record is last in skeleton/skeleton.mbt:130.",
+      "cost": "A second identical run is refused as not_empty (setup/setup.mbt:75-78). Upgrade does not finish it either: the record is absent, so it answers no_skeleton. If the person writes the record by hand as that fix suggests, upgrade skips missing seeds (skeleton/upgrade.mbt:285). The comment at setup/setup.mbt:232, that the next run finishes, therefore holds for upgrade but not for new. Two simultaneous runs can also both pass the target check.",
+      "value": "Keep validation before any write, the refusal to overwrite a non-empty directory, per-file replacement and writing the record last. Together they protect existing work and prevent a partial tool from looking complete.",
+      "alternative": "The blind design asked for an atomic claim of the directory and cleanup of only what the run made. A smaller option is for the not_empty fix to mention that an interrupted new can be deleted and run again. A fuller one is to build in a sibling directory and rename it into place.",
+      "impact": "This lies beside the naming rule, not inside it. Better advice would change user-visible text; staged creation would change failure behaviour. Existing tools need no migration in either case. Verdict: should an interrupted new be left as it is, get clearer recovery advice, or be created in stages? The last two are user-visible changes.",
+      "verify": "In a throwaway directory, stop new after several files have been written, then run new again and run upgrade, noting both refusals. Separately, start two runs on the same missing directory and see whether both proceed.",
+      "counterexample": "The full option may not be worth it: writing is brief, the command runs once per tool, and deleting the partial directory recovers. An existing empty --dir is explicitly allowed and may be a mount point or the current directory, where renaming a sibling over it can fail. Advice to delete could also be dangerous if the directory holds someone's own files, so it must be conditional."
+    },
+    {
+      "verdict": "keep",
+      "reference": "skeleton/skeleton_test.mbt:2-22, the contract sentence and its examples, compared with cmd/main/main.mbt:60-63, where the directory is ./<name> unless --dir is given.",
+      "cost": "Thirteen direct examples, quick to read. The Given line is slightly broader than the behaviour: the name becomes the directory only by default. The examples also omit a one-letter name, a digit straight after a dash and a trailing newline.",
+      "value": "The test covers each clause of the promise: length 40 and 41, uppercase, a leading digit, leading, trailing and doubled dashes, underscore, a non-ASCII letter and the empty string. Deleting it would lose the only direct statement of the whole rule; the command tests use only Plans and my--tool as bad names (cmd/main/main_wbtest.mbt:314 and :330).",
+      "alternative": "The blind design suggested testing a, log-2 and a trailing newline too. These are cheap additions if the test is next edited, but by reading, the current loop already handles all three. The blind design also assumed the directory always equals the name; the existing --dir option is more flexible.",
+      "impact": "Keeping the test affects no user and needs no migration. Adding examples would not change accepted names either. Verdict: the test states the rule clearly at its smallest interface; the extra examples are optional and do not justify a separate change.",
+      "verify": "Temporarily make good_name reject a digit after a dash and run the contract test: it should still pass, confirming the gap. Restore the function, then confirm that a and log-2 are accepted and that plans followed by a newline is refused.",
+      "counterexample": "I looked for a plausible wrong implementation that this test would miss. One that rejected a digit immediately after a dash would pass every current example, yet would refuse log-2. That is a real gap in the examples, but not a defect in today's code."
+    }
+  ]
+}
