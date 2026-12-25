@@ -1,0 +1,6 @@
+{
+  "kind": "fixed-often",
+  "mark": "not",
+  "summary": "skeleton/skeleton.mbt was changed by 4 fixes in 180 days, and no registered promise's check covers it",
+  "why": "the fixes change skeleton/skeleton.mbt only by raising VERSION with each skeleton change (tide-cli#132, #147, #173, a bump kept by skeleton's tests) and by rewriting one_store's fix text to name rebuilt commands (446bbf1), which is the registered promise add-refusals-name-only-commands-that-add-the-capability, checked by tests, whose code truefit cannot see; no order of steps, at-most-once or state never reached"
+}
