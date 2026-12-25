@@ -211,7 +211,8 @@ test "upgrade tells a tool from before skeleton 50 that its callers must pass --
   guard recorded(49) is Some(callers) else { fail("nothing said") }
   for
     fact in [
-      "each program that parses `plans`'s stdout must now pass it", "`--json`", "`changes`, `db export`",
+      "each program that parses `plans`'s stdout must now pass it", "the tests the tool keeps of its own",
+      "`--json`", "`changes`, `db export`",
     ] {
     assert_true(callers.contains(fact), msg=callers)
   }

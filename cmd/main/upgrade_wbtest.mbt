@@ -579,9 +579,10 @@ async test "tide-cli add marks the entry the tool took over as needing integrati
     let answer = answered(["add", "jobs", "--dir", dir])
     assert_eq(Json::object(answer), Json::object(dry))
     // Its runtime and db's, which it brings, with store/, which db brings;
-    // and core/request.mbt, the skeleton's as the tool's was, beside the core.
+    // and core/request.mbt, the skeleton's as the tool's was, beside the core;
+    // and the words' tests, whose doctor names a store.
     let written = listed(answer, "written")
-    assert_eq(written.length(), 23)
+    assert_eq(written.length(), 24)
     assert_true(written.iter().any(w => w.0 == "\{dir}/core/request.mbt"))
     for path in ["store/moon.pkg", "store/store.mbt", "store/contract.mbt"] {
       assert_true(written.iter().any(w => w.0 == "\{dir}/\{path}"), msg=path)

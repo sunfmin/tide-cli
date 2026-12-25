@@ -1,0 +1,10 @@
+{
+  "tree": "8e37145fb48d7db7fbe0015ceef538f1b1144b63+9b53b62a90c4ab58",
+  "lines": 174,
+  "serves": "tide-cli#181",
+  "considered": "printing the JSON indented in place of words, moon's own Json printers, and the skeleton's existing finish, exit and Answer code",
+  "reviewer": "agy:b6ae5811-5853-46c2-aed2-00a705d9f785:gemini-4-neon-high",
+  "author": "claude-code:418ef8ad-bb02-59f5-bbf8-517cc9774da7:opus",
+  "cut": "help/words.mbt: delete under and collapse field's three redundant under arms into one fallback, and merge Null into the Object(_) | Array(_) => [\"none\"] arm in block; drift/drift.mbt: collapse producers' multi-line if into a single flag string; cmd/main/main.mbt: delete the two-use exit_code helper and inline the Refused check; help/help.mbt: inline single-use by_hand and pages in Help::new; skeleton/templates/service/service.mbt.tmpl and skeleton/templates/cmd/main/main.mbt.tmpl: replace in_json and the said callback with json~ : Bool = true so service formats Serving directly and main.mbt inlines printed into finish.",
+  "answer": "Made: help/words.mbt loses under, its repeated arms and the separate Null arm; drift's producers builds the flag as one string. Not made: exit_code has two callers, so inlining it repeats the refusal check; by_hand and pages name what Help::new and check both read, and inlining them saves nothing after formatting; the callback of serve keeps the choice between words and JSON in one place, main's printed, where a Bool would write that choice a second time in service, and its default keeps a tool that has its own main.mbt compiling. What stays is the words printer, the shared flag and the callers' notice, which the issue asks for."
+}

@@ -428,17 +428,8 @@ fn producers(name : String) -> Array[(String, String)] {
   simple_commands(tasks).filter_map(command => {
     let words = program(command)
     if words.length() > 1 && words[1] == "next" {
-      let step = "\{words[0]} next"
-      Some(
-        (
-          if words.contains("--json") {
-            "\{step} --json"
-          } else {
-            step
-          },
-          words.join(" "),
-        ),
-      )
+      let json = if words.contains("--json") { " --json" } else { "" }
+      Some(("\{words[0]} next\{json}", words.join(" ")))
     } else {
       None
     }

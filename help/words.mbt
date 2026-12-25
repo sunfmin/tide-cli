@@ -43,21 +43,20 @@ fn refusal(fields : Map[String, Json]) -> Array[String]? {
 /// line, else indented under it.
 fn field(key : String, value : Json) -> Array[String] {
   let lines = block(value)
-  match value {
-    Object({ .. } as fields) if !fields.is_empty() => under("\{key}:", lines)
-    Array([_, ..]) => under("\{key}:", lines)
-    _ if lines.length() == 1 => ["\{key}: \{lines[0]}"]
-    _ => under("\{key}:", lines)
+  let holds = match value {
+    Object(fields) => !fields.is_empty()
+    Array(items) => !items.is_empty()
+    _ => lines.length() > 1
+  }
+  if holds {
+    ["\{key}:", ..lines.map(indented)]
+  } else {
+    ["\{key}: \{lines[0]}"]
   }
 }
 
 ///|
-/// `head`, then `lines` indented under it, an empty line left empty.
-fn under(head : String, lines : Array[String]) -> Array[String] {
-  [head, ..lines.map(indented)]
-}
-
-///|
+/// `line` under what holds it, an empty one left empty.
 fn indented(line : String) -> String {
   if line == "" {
     line
@@ -70,7 +69,6 @@ fn indented(line : String) -> String {
 /// The lines of a value by itself, at least one.
 fn block(value : Json) -> Array[String] {
   match value {
-    Null => ["none"]
     String("") => ["\"\""]
     String(text) =>
       text
@@ -88,7 +86,7 @@ fn block(value : Json) -> Array[String] {
         ["- " + lines[0], ..lines[1:].map(indented)]
       })
       .flatten()
-    Object(_) | Array(_) => ["none"]
+    Null | Object(_) | Array(_) => ["none"]
     _ => [value.stringify()]
   }
 }
