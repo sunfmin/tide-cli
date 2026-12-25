@@ -339,3 +339,38 @@ test "a caller runs a command its role admits, else role_needed; none sent, no_c
   assert_eq(@core.Refusal::NoCredential.status(), 401)
 }
 {{/operators}}
+{{#converge}}
+
+///|
+test "the conditions' requests and answers read back; an end has its exit code" {
+  for
+    request in [
+      @core.Request::Check(target="t"),
+      Apply(
+        target="t",
+        only=["notes"],
+        consent=["shared"],
+        wait=5,
+        dry_run=true,
+      ),
+      Revert(target="t", condition="notes", dry_run=false),
+    ] {
+    assert_eq(round_trip(request), request)
+  }
+  let checked = @core.Answer::Conditions(report="{\"conditions\":[]}")
+  assert_eq(round_trip(checked), checked)
+  assert_eq(checked.exit_code().get(), 0)
+  for
+    end in [
+      (@converge.Well, 0),
+      (NeedsConsent, 38),
+      (NeedsPerson, 39),
+      (Unmet, 40),
+    ] {
+    let report = "{\"end\":\"\{end.0.code()}\",\"conditions\":[]}"
+    let converged = @core.Answer::Converged(report~, end=end.0)
+    assert_eq(round_trip(converged), converged)
+    assert_eq(converged.exit_code().get(), end.1)
+  }
+}
+{{/converge}}

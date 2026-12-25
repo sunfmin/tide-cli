@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "The runtime is pure: it reaches the target only through the functions it is given, so the core imports its types and `moon prove` reads it.",
+  "source": "docs/adr/0032-a-target-is-brought-to-its-state-by-conditions-and-the-loop-is-the-runtime-s.md:7"
+}

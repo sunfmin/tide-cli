@@ -12,7 +12,7 @@ An agent knows a tool by three things: its `--help`, its stdout, its exit code. 
 
 `tide-cli` answers in words on stdout, to be read as they are, and with `--json` in one JSON object, for a program ([the output contract](help:output)). Each command's page gives its answer as that object, whose fields its words hold too: a line `<key>: <value>` each. A refusal is an `error:` and a `fix:` line for each fault, with `--json` `{"error": "…", "faults": […]}`, and exit 1 either way. Its help is Markdown, whatever the flag. Its skill is this whole manual, not a few lines sending the agent here, so an agent without the tool installed still has every rule.
 
-This tide-cli writes skeleton 52: what `new` makes a tool from and `upgrade` brings one to. Which skeleton a tool is on, and what lies between: [alignment](help:alignment).
+This tide-cli writes skeleton 53: what `new` makes a tool from and `upgrade` brings one to. Which skeleton a tool is on, and what lies between: [alignment](help:alignment).
 
 The rules are agent-cli's, the same rules for a tool written in Rust: a topic is agent-cli's rules in words that name no language, then their form in MoonBit, under `In MoonBit`; where agent-cli's words hold what a MoonBit tool does otherwise, the topic is its MoonBit form alone. A tool is released by tide-cli's own `packaging/release.sh`, which its `[cut]` runs ([release](help:release)). Which tool left an entry in `~/.cache/<tool>-scratch`, `$TMPDIR` or `/tmp` (`tide-cli-new.…`, `x-db.…`) its name says: [gate](help:gate).
 
@@ -34,7 +34,7 @@ tide-cli [OPTIONS] <COMMAND>
 
 Writes a new tool's skeleton: a moon module whose `./gate.sh` is green as written.
 
-Run it once per tool, before any of its code. It reads whether `--dir` exists and what it holds, and writes there: `core`, a pure package `moon prove` checks, holding the `Request`, the `Answer`, an exit code bounded by its constructor and the refusal codes; `service`, holding `handle`; `cmd/main`, the binary, with one command, `doctor`, and a `--version` that a pre-build stamps from `moon.mod` and git, its help on tide-cli's help package, and a test of the real binary; `help`, `output`, `packaging/release.sh` and `.github/workflows/release.yml`, tide-cli's own, copied as they are; and `gate.sh`, as [gate](help:gate) says. Each of these is headed by one comment line, `tide-cli skeleton <version>, <hash>: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.`, in the file's comment (`//` or `#`): the skeleton's version and the hash of what it holds, for `upgrade` later; and tide-cli.toml, unheaded, records the tool's name and the skeleton, 52, that `upgrade` and `add` read.
+Run it once per tool, before any of its code. It reads whether `--dir` exists and what it holds, and writes there: `core`, a pure package `moon prove` checks, holding the `Request`, the `Answer`, an exit code bounded by its constructor and the refusal codes; `service`, holding `handle`; `cmd/main`, the binary, with one command, `doctor`, and a `--version` that a pre-build stamps from `moon.mod` and git, its help on tide-cli's help package, and a test of the real binary; `help`, `output`, `packaging/release.sh` and `.github/workflows/release.yml`, tide-cli's own, copied as they are; and `gate.sh`, as [gate](help:gate) says. Each of these is headed by one comment line, `tide-cli skeleton <version>, <hash>: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.`, in the file's comment (`//` or `#`): the skeleton's version and the hash of what it holds, for `upgrade` later; and tide-cli.toml, unheaded, records the tool's name and the skeleton, 53, that `upgrade` and `add` read.
 
 It also writes seeds, the tool's own from the start, never headed: `moon.mod`, its `description` the one `--description` gives (never a stock one: given none, it is left empty, which the release refuses, [release](help:release)), `.gitignore`, `factorium.toml` (`[gate]` running `./gate.sh` with docfit's baseline `regenerated`, `[idle]` running the fits' and `tide-cli next --all --json`, and `[cut]` releasing `sunfmin/tap/<name>`), `slimfit.toml`, `truefit.toml`, `README.md` and `skills/<name>/SKILL.md`, which sends an agent to `<name> --help`.
 
@@ -48,8 +48,8 @@ It may refuse, naming every fault at once, writing nothing, and exiting 1 with `
 - `not_empty`: The target directory exists and holds something: `new` writes only into a directory that is missing or empty, so it never overwrites anything.
 - `not_a_directory`: The target is a file, not a directory.
 - `no_skeleton`: `upgrade` and `add` found no tide-cli.toml recording a `skeleton`: they rewrite only what `tide-cli new` wrote, and `tide-cli doctor` answers what a tool made by hand lacks.
-- `newer_skeleton`: tide-cli.toml records a skeleton newer than this tide-cli's, 52: upgrade tide-cli first.
-- `unknown_capability`: `add` names a capability tide-cli does not add yet: it adds `db`, `postgres`, `serve`, `stream`, `jobs`, `session`, `operators`, `support`; the others come each with its own layer (ADR 0001).
+- `newer_skeleton`: tide-cli.toml records a skeleton newer than this tide-cli's, 53: upgrade tide-cli first.
+- `unknown_capability`: `add` names a capability tide-cli does not add yet: it adds `db`, `postgres`, `serve`, `stream`, `jobs`, `session`, `operators`, `support`, `converge`; the others come each with its own layer (ADR 0001).
 - `one_store`: A tool has one store, `db` or `postgres`: `add` refuses what would give it the other (`jobs` brings `db`) and what needs the other (`session`, `operators` and `support` need `db`); its fix names what to add, in order, in a new tool, never the other store beside the one the tool has.
 - `needs_capability`: `session` and `operators` need `db` and `serve`; `support` needs `db`, `serve`, `session` and `operators`, added first.
 - `needs_integration`: With `--strict`: a file of the skeleton's that the tool keeps as its own (its header deleted, or edited under it) is written otherwise with the capability, and does not hold that change: integrate it by hand as the fault's fix says, or run `add` without `--strict`, which leaves the file and names it under `left` with `"integrate": true`.
@@ -70,7 +70,7 @@ tide-cli new [OPTIONS] <name>
 
 #### `tide-cli upgrade`
 
-Brings a tool `tide-cli new` made to this tide-cli's skeleton, 52.
+Brings a tool `tide-cli new` made to this tide-cli's skeleton, 53.
 
 It reads the tool's repository at `--dir`, `.` when not given, and its tide-cli.toml, which names the tool and the skeleton that made it. Each file of the skeleton (each file `new` heads, `packaging/release.sh` among them) that is missing, or still headed as the skeleton's (`tide-cli skeleton <version>, <hash>: …`, or the older `generated by tide-cli, …: skeleton <version>, <hash>`, both read) with the hash of what it holds but not as this skeleton writes it, its header among it, it rewrites whole as `tide-cli new` writes it now; then it raises tide-cli.toml's `skeleton` to this one's. A file whose header line the tool deleted is the tool's own, and one edited under its header is neither the skeleton's nor the tool's: it never writes either, and names each under `left`, with why and its fix, which shows how to write the skeleton's outside the repository and compare, never to delete the tool's file. A missing test of such a file (`scratch/scratch_wbtest.mbt` of `scratch/scratch.mbt`: `<file>_test.mbt` or `<file>_wbtest.mbt` beside `<file>.mbt`) it does not write either, as it may not compile against the tool's own, and names under `left`. A file left is no fault: the command still exits 0. It writes no seed (`moon.mod`, `factorium.toml`, `README.md`, …), nor slimfit's baseline, but one setting: to each MoonBit suite of `slimfit.toml` that sets no `setup` it adds `setup = ". scripts/moon-path"` with its comment, as the seed has them from skeleton 34, so slimfit builds on the gate's toolchain wherever it is started ([gate](help:gate)). To see what a seed says now, such as `[idle]` or the comments of `slimfit.toml`, run `tide-cli new <name> --dir <scratch>`, a directory outside the repository, compare the tool's seeds with those there, and take over by hand what changed. Each file is written beside itself, then moved over it, tide-cli.toml last, so a kill midway leaves a tool the next run finishes. Run again, it writes nothing more.
 
@@ -92,9 +92,9 @@ tide-cli upgrade [OPTIONS]
 
 Adds one capability to a tool `tide-cli new` made: what `upgrade` does, with the capability chosen too.
 
-tide-cli adds `db`, `postgres`, `serve`, `stream`, `jobs`, `session`, `operators`, `support`; others are refused `unknown_capability`, writing nothing, until their layer comes. What a capability brings, `add` adds with it: `jobs` brings `db` and `stream`. What it requires must be added first, or `add` refuses `needs_capability`: `session` and `operators` need `db` and `serve`; `support` needs `db`, `serve`, `session` and `operators`.
+tide-cli adds `db`, `postgres`, `serve`, `stream`, `jobs`, `session`, `operators`, `support`, `converge`; others are refused `unknown_capability`, writing nothing, until their layer comes. What a capability brings, `add` adds with it: `jobs` brings `db` and `stream`. What it requires must be added first, or `add` refuses `needs_capability`: `session` and `operators` need `db` and `serve`; `support` needs `db`, `serve`, `session` and `operators`.
 
-It records the capability in tide-cli.toml's `capabilities`, and writes the skeleton's files as they are with it: the capability's runtime, tide-cli's own package copied as it is with its tests, and its sections of `core`, `service` and `cmd/main`, each as its topic says, which [capabilities](help:capabilities) links. A capability brings those it needs when the tool has not chosen them. It also writes the capabilities' seeds where missing, for `db` `core/migrations.mbt`, the tool's own list of migration steps, and imports their modules in `moon.mod`, pinned as tide-cli pins them. Adding a capability the tool has is an upgrade.
+It records the capability in tide-cli.toml's `capabilities`, and writes the skeleton's files as they are with it: the capability's runtime, tide-cli's own package copied as it is with its tests, and its sections of `core`, `service` and `cmd/main`, each as its topic says, which [capabilities](help:capabilities) links. A capability brings those it needs when the tool has not chosen them. It also writes the capabilities' seeds where missing, for `db` `core/migrations.mbt`, the tool's own list of migration steps, for `converge` `core/conditions.mbt`, `service/conditions.mbt` and `service/conditions_wbtest.mbt`, the tool's own conditions with their effects and tests, and imports their modules in `moon.mod`, pinned as tide-cli pins them. Adding a capability the tool has is an upgrade.
 
 A file of the tool's own that it leaves (`upgrade` says which) may be one the capability changes: the skeleton writes it otherwise with the capability than without, the entry `cmd/main/main.mbt` most often, and the tool's does not hold that change, so the tool may not build until it is integrated by hand. Such a file is under `left` with `"integrate": true`, in the answer of `--dry-run` as in the run's; its fix names the commands that write the skeleton without and with the capability, each in a directory outside the repository, the `diff` between the two files, and the checks to run after: carry the change into the tool's file, never delete it. One the capability leaves as it was, or that already holds the change (every line the change adds, none it takes away), is `"integrate": false`. Under `--strict`, for a run no one reads, it refuses each file to integrate as `needs_integration`, writing nothing, tide-cli.toml neither; a tool with none is added as without it.
 
@@ -108,7 +108,7 @@ tide-cli add [OPTIONS] <capability>
 
 ##### Arguments
 
-- `<capability>`: The capability: one of `db`, `postgres`, `serve`, `stream`, `jobs`, `session`, `operators`, `support`.
+- `<capability>`: The capability: one of `db`, `postgres`, `serve`, `stream`, `jobs`, `session`, `operators`, `support`, `converge`.
 - `--dir <PATH>`: The tool's repository; `.` when not given.
 - `--dry-run`: Writes nothing: decides as the command would, and answers what it would write.
 - `--strict`: Refuses `needs_integration`, writing nothing, where it would leave a file of the tool's own that needs integrating by hand: for a run no one reads.
@@ -276,7 +276,7 @@ A pure package opts in with `"proof-enabled": true` in its `moon.pkg`, and the g
 - A function without a contract is not checked, and neither is a call from one: a caller with no contract may pass what its callee's contract refuses, and the proof stays green.
 - Know its edge. A contract proves what a call requires, not that the call happens: make the last step the only thing that can produce the return value.
 - The proof starts at what the effect package reports, not at the world: contract what crosses into the pure package, and let the effect package refuse what does not fit.
-- Lengths are out of its reach: `s.length()` or `a[0]` in a contracted body is refused (`unsupported primitive operator in logic body`). A bound on a text's or an array's length is a type whose only constructor checks it ([packages](help:packages)).
+- A text's or an `Array`'s length is out of its reach: `s.length()` or `a[0]` in a contracted body is refused (`unsupported primitive operator in logic body`). A `FixedArray`'s `length()` and `xs[i]` are read, under a `∀` too. A bound on a text's or an array's length is a type whose only constructor checks it ([packages](help:packages)).
 - So are some field types: a struct's named field or an enum's payload holding an `Array`, `Map`, `Set`, `Json` or the package's own tuple struct fails the whole package, `unbound type symbol 'array'` (`'map'`, …); an `Array` passes only where the package also uses `FixedArray`. Write a `FixedArray` for an `Array`, a `FixedArray` of pairs for a `Map`, and `struct Name { text : String }` for `struct Name(String)`. A struct that must hold a `Map` itself is a tuple struct, `priv struct Index(Map[String, Int])`, in no field, payload or contracted body.
 - What a contract cannot say, say with `@quickcheck`, its generator started at the edges random input rarely reaches, or a broken rule stays green.
 - Write the contract before the body that meets it, and run `moon prove` to see it refuse the code as it stands, or a broken body (a limit one past, swapped arms): a contract never seen to fail proves nothing new.
@@ -699,10 +699,21 @@ A tool made before skeleton 23 writes its `Request` and its JSON by hand, and `t
 
 ### `tide-cli help capabilities`
 
-Every tool has the core; a database, a server, jobs, streams, sessions, operators and support are capabilities it chooses, and a tool that does not need one does not take it.
+Every tool has the core; a database, a server, jobs, streams, sessions, operators, support and bringing a target to a wanted state are capabilities it chooses, and a tool that does not need one does not take it.
+
+#### Which one a command needs
+
+- It sets something up, installs, configures, provisions, connects, pairs, onboards or repairs it (a machine, an account, a repository, a tenant, a device), or says why that does not work: `converge` ([converge](help:converge)), not a sequence of steps.
+- It keeps data of its own: `db`, or `postgres` where many servers share it ([database](help:database)).
+- It is called from another machine: `serve` ([serve](help:serve)); by users who log in, `session` too ([sessions](help:sessions)); by staff with roles, `operators` ([operators](help:operators)).
+- It runs longer than its caller waits: `jobs` ([jobs](help:jobs)).
+- It reads or writes line by line as it goes: `stream` ([streams](help:streams)).
+- Its users write in and are answered: `support` ([support](help:support)).
+
+#### What there is
 
 - **The core**, in every tool: the pure packages, `handle` ([handle](help:handle)), the help, the gate, the fits (slimfit, truefit, docfit).
-- **The capabilities**: `db` ([database](help:database)), `postgres`, the same store on Postgres for many servers sharing one database ([database](help:database)), `serve` ([serve](help:serve)), `jobs` ([jobs](help:jobs)), `stream` ([streams](help:streams)), `session` ([sessions](help:sessions)), `operators` ([operators](help:operators)), `support` ([support](help:support)). A tool has one store, `db` or `postgres`, never both. `jobs` brings `db` and `stream`; `session` and `operators` need `db` and `serve`; `support` needs `db`, `serve`, `session` and `operators`. So a tool on one store has none of what needs the other (`session`, `operators` and `support` need `db`): `tide-cli add` refuses them `one_store`, naming the new tool to add them in, never one store beside the other.
+- **The capabilities**: `db` ([database](help:database)), `postgres`, the same store on Postgres for many servers sharing one database ([database](help:database)), `serve` ([serve](help:serve)), `jobs` ([jobs](help:jobs)), `stream` ([streams](help:streams)), `session` ([sessions](help:sessions)), `operators` ([operators](help:operators)), `support` ([support](help:support)), `converge`, a target brought to a wanted state from any other ([converge](help:converge)). A tool has one store, `db` or `postgres`, never both. `jobs` brings `db` and `stream`; `session` and `operators` need `db` and `serve`; `support` needs `db`, `serve`, `session` and `operators`. So a tool on one store has none of what needs the other (`session`, `operators` and `support` need `db`): `tide-cli add` refuses them `one_store`, naming the new tool to add them in, never one store beside the other.
 - The rules of the database, HTTP and listening hold only for a tool with a store or `serve`; a core tool has none of them.
 
 #### The libraries
@@ -715,6 +726,7 @@ On MoonBit's native target the capabilities rest on these libraries; `add` impor
 - `jobs`: a row in the store, its runner a process of `moonbitlang/async`'s `process`.
 - `stream`: one JSON line per event over `moonbitlang/async`'s HTTP and stdout.
 - `session`, `operators`: `moonbitlang/x`'s `jwt` and `crypto`, and core's `env.rand`.
+- `converge`: none; it reaches the target only through the tool's own functions.
 
 That runtime is async throughout: `handle` is an `async fn`, the binary's `main` too.
 
@@ -1069,6 +1081,63 @@ The support tables are the runtime's, migrated after the tool's own steps, their
 
 `tide-cli add support` adds it to a tool with `db`, `serve`, `session` ([sessions](help:sessions)) and `operators` ([operators](help:operators)): the runtime `support/`, every rule above but the push sender, the tool's own.
 
+### `tide-cli help converge`
+
+A target (a machine, an account, a repository, a tenant, a device) is brought to a wanted state by listing every condition for it to work, reading each from the target, and putting right only what is missing. Such a command is right from any starting state, and run again changes nothing that is right already. Its opposite is a sequence of steps, which breaks in the middle and cannot say what already holds.
+
+#### When it fits
+
+- Setting up, installing, configuring, provisioning, pairing, granting, onboarding, repairing, or answering "why does this not work".
+- Each condition can be read back from the target, may be met in part before the tool comes, and may change behind its back.
+
+It does not fit, and a plain write or a [job](help:jobs) does, where:
+
+- a condition cannot be read back: nothing tells done from not done, so the second run does it twice;
+- a step cannot be repeated: killed before its answer, it is done again;
+- a fixed order is itself the business rule (an approval, then a payment): conditions say what holds, never what happened.
+
+`doctor` is about the tool and its host; `check` is about a target. A tool may build its `doctor` on such a list too, its host the target.
+
+#### The conditions
+
+Declared once, in the pure package: for each its name and what holds; those it comes after, which must hold before it can be known; whether the target is well without it; what puts it right; and who does.
+
+- **The tool, by itself**: safe to repeat, and taken back by its own command.
+- **The tool, with consent**: what spends money or is seen outside. The declaration says why.
+- **The tool, with consent, for good**: what cannot be undone. The declaration says why, and the answer says it in `irreversible`.
+- **Only a person**: the declaration says the exact thing to do.
+
+A condition is what holds ("the key is known to the server"), never the step ("upload the key"). One that costs a look at the target is worth it: a condition assumed is the one that broke.
+
+#### Reading
+
+- State is read from the target, never remembered from the step that ran: after an action the target is read again, and that reading is the answer.
+- A condition is `ok`, `missing` or `unknown`. Unknown is never told as missing: it names what it waits for, a condition before it, or the target itself when it could not be read.
+- A connection lost midway keeps what was found; the next run goes on from what it reads.
+
+#### Putting right
+
+- `check <target>` observes and changes nothing. `apply <target>` observes, puts right what is missing, and observes again, until all is well or only a person can go on.
+- `apply --dry-run` answers the plan: what is missing, what it would do, what needs consent, what a person does.
+- Consent is given by name for what the plan lists, `--consent <condition>`, and covers nothing else.
+- A condition that cannot be put right keeps its reason, and those that do not come after it are gone on with. Each is tried once a run.
+- What only a person can do is answered with the exact thing to do, an exit code of its own, and the same command to run after it. `--wait <seconds>` keeps looking until it is done.
+- `undo` holds the lines for what this run changed, the last first, and only that ([state](help:state)).
+
+#### In MoonBit
+
+`tide-cli add converge` adds the capability to a tool `tide-cli new` made: the runtime `converge/`, the loop and its answers, with its tests; the commands `check`, `apply` and `revert`; and an example of five conditions, for the tool's own to replace, in files that are the tool's from the start:
+
+- `core/conditions.mbt`: the enum `Condition`, one variant each. `@help.Table` gives its name and what holds; `@converge.Condition` gives `after`, the variants it comes after, each declared before it, and `rule`, who puts it right (`Tool`, `Consent(why)`, `Final(why)` or `Person`), what that does, `{target}` standing for the target, and whether it is optional. `@converge.faults` says what is wrong with a list.
+- `service/conditions.mbt`: the effects, three functions of a target and a condition. `observe` answers `Holds` or `Lacks(why)` and raises when it cannot read; `put_right` is safe to repeat; `take_back` undoes that and raises where the target holds something else by now. `raise @converge.Cannot("…")` words the reason. Each is one `match`, so a condition without an arm fails the gate.
+- `service/conditions_wbtest.mbt`: from every combination of conditions the same end, a run killed after each action finished by the next, and a `check` and a dry run that write nothing. Keep them for the tool's own conditions: they read the list.
+
+The loop is the runtime's, never written in a tool. What it does next is one function, proved: only a condition read as missing, that the tool may put right, once all it comes after hold.
+
+- An `apply` ends `well` 0, `needs_consent` 38, `needs_person` 39 or `unmet` 40, in its answer's `end` and its exit code; `check` and a dry run exit 0 whatever they find.
+- With `serve`, the target is reached from the server. With `operators`, `check` takes a viewer, `apply` and `revert` an admin.
+- `check`, `apply` and `revert` are the example's names too: a tool whose words are others (`pair`, `unpair`) renames them in its manual, its `Request` and the lines the runtime writes, `@converge.Line`'s.
+
 ### `tide-cli help alignment`
 
 A tool is kept aligned with these rules by its generator, the tool that writes a tool's skeleton in its language: it reads a tool's repository and answers how it has drifted, each drift with its fix.
@@ -1102,7 +1171,7 @@ A tool is kept aligned with these rules by its generator, the tool that writes a
 
 The generator is tide-cli: `tide-cli doctor`, `next --all --json`, `upgrade` and `add`. The tool file is `tide-cli.toml`, and each file of the skeleton is headed, in its comment, `tide-cli skeleton <version>, <hash>: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.` A file headed as tide-cli wrote it before, `generated by tide-cli, …`, is read the same way, and `upgrade` rewrites it with this header while its hash holds. `new` takes no `--with`: a capability is added by `tide-cli add`.
 
-- Which skeleton is current: this tide-cli's is skeleton 52, and `tide-cli --help` of any installed release (`tide-cli --version`) names the one it writes. The skeleton has a version of its own, raised when what it writes changes, so a release may leave it as it was.
+- Which skeleton is current: this tide-cli's is skeleton 53, and `tide-cli --help` of any installed release (`tide-cli --version`) names the one it writes. The skeleton has a version of its own, raised when what it writes changes, so a release may leave it as it was.
 - Which skeleton a tool is on: `skeleton` in its `tide-cli.toml`, that of the `new`, `add` or `upgrade` that last wrote there. For what a tool has landed, whatever its checkout holds, read it from the branch: `git -C <repo> show origin/proving:tide-cli.toml` after a `git fetch` (`origin/proving` where factorium lands its work, else its default branch). A lower number alone is no drift: `tide-cli doctor --dir <repo>` answers which files are, and `tide-cli upgrade --dry-run --dir <repo>` what it would write, changing nothing.
 - `tide-cli doctor --help` lists the rules it reads. It reads neither `state` nor `changes` yet, nor a `[[departure]]`: until it does, a departure is answered by its finding.
 - Not read yet, and checked by hand meanwhile: a public function of a pure package that `moon prove` can read and has no contract; a pure package doing I/O; a write with no `undo` or `--dry-run`.

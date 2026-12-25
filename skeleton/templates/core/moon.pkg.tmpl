@@ -1,6 +1,9 @@
 // What the tool decides, pure: no I/O. `moon prove` proves the contract of
 // every public function it can read.
 import {
+{{#converge}}
+  "{{name}}/converge",
+{{/converge}}
   "{{name}}/help",
   "moonbitlang/core/json",
 }

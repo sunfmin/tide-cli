@@ -84,7 +84,9 @@ test "the name fills every template and seeds and the record are not headed" {
 
 ///|
 async test "every template under templates/ is written" {
-  let paths = @skeleton.files("plans", chosen=["db"]).map(file => file.0)
+  let paths = @skeleton.files("plans", chosen=["db", "converge"]).map(file => {
+    file.0
+  })
   let missing = []
   let mut seen = 0
   @fs.walk("skeleton/templates", (dir, names) => {
@@ -108,7 +110,7 @@ async test "every template under templates/ is written" {
     }
   })
   assert_eq(missing, [])
-  assert_eq(seen, 22)
+  assert_eq(seen, 25)
 }
 
 ///|

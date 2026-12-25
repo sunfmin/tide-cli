@@ -564,6 +564,43 @@ async fn body_at(path : String) -> String {
 }
 
 ///|
+async test "tide-cli add converge gives a new tool its conditions, and upgrade writes its runtime again and leaves the tool's own conditions" {
+  @scratch.with_dir("new", async fn(root) {
+    let dir = fresh(root, name="x")
+    let written = listed(answered(["add", "converge", "--dir", dir]), "written")
+    let seeds = [
+      "core/conditions.mbt", "service/conditions.mbt", "service/conditions_wbtest.mbt",
+    ]
+    for path in ["converge/converge.mbt", ..seeds] {
+      assert_true(written.map(w => w.0).contains("\{dir}/\{path}"), msg=path)
+    }
+    for file in @skeleton.files("x", chosen=["converge"]) {
+      if file.0 != "moon.mod" && file.0 != @skeleton.record_path {
+        assert_eq(@fs.read_text("\{dir}/\{file.0}"), file.1, msg=file.0)
+      }
+    }
+    assert_eq(rules(doctor(dir)), [])
+    let (code, said) = checked(dir)
+    assert_eq(code, 0, msg=said)
+    // The tool's own conditions, and a runtime behind the skeleton's.
+    let mine = []
+    for path in seeds {
+      let path = "\{dir}/\{path}"
+      let text = @fs.read_text(path) + "\n// ours\n"
+      @fs.write_text(path, text, create_mode=CreateOrTruncate)
+      mine.push((path, text))
+    }
+    @fs.remove("\{dir}/converge/converge.mbt")
+    let again = listed(answered(["upgrade", "--dir", dir]), "written")
+    assert_true(again.map(w => w.0).contains("\{dir}/converge/converge.mbt"))
+    for file in mine {
+      assert_eq(@fs.read_text(file.0), file.1)
+    }
+    assert_eq(listed(answered(["upgrade", "--dir", dir]), "written"), [])
+  })
+}
+
+///|
 async test "tide-cli add marks the entry the tool took over as needing integration, --strict refuses writing nothing" {
   @scratch.with_dir("new", async fn(root) {
     let dir = taken_over(root)
@@ -644,7 +681,8 @@ async fn checked(dir : String) -> (Int32, String) {
 /// Each set of capabilities a tool is given in these tests, in the order
 /// `add` takes them: none; each alone that needs no other; those `add`
 /// brings or requires with one; and the most each store takes, every
-/// capability on `db` and every one `postgres` allows. Each template's
+/// capability on `db` and every one `postgres` allows; and `converge` beside
+/// those whose sections its own are written in. Each template's
 /// sections are kept or dropped by them in every way a test reads. The sets
 /// that end in `operators` and in `support` alone are not here: the tests
 /// that add those check them, before the command they add.
@@ -659,6 +697,12 @@ let capability_sets : Array[Array[String]] = [
   ["db", "serve", "session"],
   ["db", "serve", "stream", "jobs", "session", "operators", "support"],
   ["postgres", "serve", "stream"],
+  ["stream", "converge"],
+  ["serve", "converge"],
+  ["db", "stream", "jobs", "converge"],
+  [
+    "db", "serve", "stream", "jobs", "session", "operators", "support", "converge",
+  ],
 ]
 
 ///|

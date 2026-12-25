@@ -7,6 +7,9 @@ supported_targets = "+native"
 
 {{/store}}
 import {
+{{#converge}}
+  "{{name}}/converge",
+{{/converge}}
   "{{name}}/core",
 {{#db}}
   "{{name}}/db",
@@ -32,6 +35,19 @@ import {
   "moonbitlang/core/async/fs",
   "moonbitlang/core/encoding/base64",
 {{/support}}
+{{#converge}}
+{{^support}}
+  "moonbitlang/core/async/fs",
+{{/support}}
+{{^stream}}
+  "moonbitlang/core/async",
+{{/stream}}
+{{#stream}}
+{{^store}}
+  "moonbitlang/core/async",
+{{/store}}
+{{/stream}}
+{{/converge}}
 {{#stream}}
   "{{name}}/stream",
 {{#store}}
@@ -54,3 +70,9 @@ import {
 {{/jobs}}
 {{/serve}}
 }
+{{#converge}}
+
+import {
+  "{{name}}/scratch",
+} for "wbtest"
+{{/converge}}

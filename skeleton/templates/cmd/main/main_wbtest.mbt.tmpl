@@ -1550,6 +1550,69 @@ async test "a screenshot over the core's limit is refused too_large before it is
   })
 }
 {{/support}}
+{{#converge}}
+
+///|
+/// The example's target brought to its state by the binary, `via` before
+/// each command: each end has its exit code, a dry run writes nothing, and
+/// what the binary answers names is what it takes.
+async fn converges(target : String, via : Array[String]) -> Unit {
+  let exe = binary()
+  let answered = async fn(args : Array[String]) {
+    let (code, out, err) = run([..via, ..args], exe~)
+    assert_eq(err, "", msg=out)
+    guard @json.parse(out) is Object(fields) else { fail(out) }
+    (code, fields)
+  }
+  let (code, checked) = answered(["check", target])
+  assert_eq((code, checked.get("well")), (0, Some(Json::boolean(false))))
+  let consent = ["apply", target, "--consent", "shared"]
+  let (code, planned) = answered([..consent, "--dry-run"])
+  assert_eq((code, planned.get("changed")), (0, Some(Json::boolean(true))))
+  assert_true(!@fs.exists(target))
+  // Only a person can say who the owner is; then the same command goes on.
+  let (code, waiting) = answered(consent)
+  assert_eq((code, waiting.get("end")), (39, Some("needs_person")))
+  let owner = "\{target}/owner"
+  @fs.write_text(owner, "Ana\n", create_mode=CreateOrTruncate)
+  assert_eq(answered(["apply", target]).0, 38)
+  let (code, well) = answered(consent)
+  assert_eq((code, well.get("done")), (0, Some(["shared"])))
+  let (code, again) = answered(consent)
+  assert_eq((code, again.get("changed")), (0, Some(Json::boolean(false))))
+  assert_eq(again.get("undo"), None)
+  // Its undo takes back that, and leaves what it rests on.
+  let (code, reverted) = answered(["revert", target, "shared"])
+  assert_eq((code, reverted.get("changed")), (0, Some(Json::boolean(true))))
+  assert_true(@fs.exists(owner) && !@fs.exists("\{target}/shared"))
+  assert_eq(answered(["revert", target, "directory"]).0, 40)
+  assert_eq(answered(["apply", target, "--consent", "notes"]).0, 2)
+  assert_eq(answered(["apply", target, "--wait", "-1"]).0, 2)
+  // Waited for, the person's part ends the wait.
+  @fs.remove(owner)
+  let (code, _) = @async.all([
+      () => answered([..consent, "--wait", "30"]),
+      () => {
+        @async.sleep(200)
+        @fs.write_text(owner, "Ana\n", create_mode=CreateOrTruncate)
+        (0, Map([]))
+      },
+    ])[0]
+  assert_eq(code, 0)
+}
+
+///|
+async test "check finds what is missing, apply puts right only that, and each end has its exit code" {
+{{^store}}
+  @scratch.with_dir("converge", async fn(root) { converges("\{root}/t", []) })
+{{/store}}
+{{#store}}
+  @scratch.with_dir("converge", async fn(root) {
+    with_store(db => converges("\{root}/t", ["--db", db]))
+  })
+{{/store}}
+}
+{{/converge}}
 
 ///|
 /// The core's `Request`, as committed: generated from the manual, whose one

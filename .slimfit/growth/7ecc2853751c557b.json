@@ -1,0 +1,10 @@
+{
+  "tree": "f7629cc07d97955b1440326c365fdbed88c367c0+d1fba762150c532c",
+  "lines": 740,
+  "serves": "tide-cli#186",
+  "considered": "jobs/ and migrate's loops (each orders recorded steps in the store; this reads a target and keeps nothing), and the help library's Table, reused for the conditions' names",
+  "reviewer": "agy:ec0777bc-de1e-4548-b672-7ba1b485cee4:gemini-4-neon-high",
+  "author": "claude-code:95efcdf7-01b9-5523-887c-e57eacaece1a:opus",
+  "cut": "skeleton/templates/core/core.mbt.tmpl, skeleton/templates/core/json.mbt.tmpl, skeleton/templates/core/core_test.mbt.tmpl, and skeleton/templates/service/service.mbt.tmpl: delete Answer::Conditions and reuse Answer::Converged(report~, end=Well) for check and apply --dry-run (same ToJson, exit code 0, and FromJson round-trip); converge/converge.mbt and skeleton/templates/service/service.mbt.tmpl: fold List::plan into List::apply(..., dry_run~ : Bool) matching List::revert so the separate method and the if dry_run branch disappear and check/apply/revert share one Converged return; skeleton/templates/cmd/main/main.mbt.tmpl: collapse the duplicated {{^converge}}/{{#converge}} commands=[...] blocks under {{^store}}{{^serve}} and {{#store}}{{^serve}} into single multi-line lists with inline {{#converge}} Check, Apply, Revert, {{/converge}}, and bind manual once to remove the duplicated .table(\"refusal\", ...) and .table(\"condition\", ...) chains across {{^serve}}/{{#serve}} and {{^converge}}/{{#converge}}.",
+  "answer": "Cut: the commands lists are one per branch, converge's lines within. Not cut: Conditions stays, as Converged(end=Well) would call a target with missing conditions well; plan stays apart from apply, as a plan has no end; the table chains stay, as moon fmt lays one call and two out differently, so one text cannot serve both"
+}

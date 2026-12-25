@@ -32,3 +32,6 @@
 - **Ticket**: what a user's feedback opens, `open`, then `answered` once support replies, then `closed`; never deleted, never opened again.
 - **Inbox**: a user's messages, support's replies and the tool's own system messages, each read or unread, kept in the store so every device of the user reads the same.
 - **Push**: a message of a user's inbox, queued for their devices in the write that put it there and sent by the tool's sender once that write commits.
+- **Target**: what a tool with `converge` brings to a wanted state: a machine, an account, a repository, a directory, named by the argument of `check`, `apply` and `revert`.
+- **Condition**: one thing that must hold for a target to be as wanted, a variant of the core's `Condition`: `ok`, `missing`, or `unknown` while it cannot be read, never told as missing.
+- **Consent**: the caller's word, `--consent <condition>`, that `apply` may put that one condition right, which it does not do by itself.

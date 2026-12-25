@@ -39,8 +39,8 @@ test "the manual holds every topic tide-cli keeps, in agent-cli's order" {
   assert_eq(@rules.topics().map(topic => topic.name), [
     "beliefs", "packages", "prove", "output", "compose", "manual", "state", "handle",
     "capabilities", "database", "serve", "jobs", "streams", "sessions", "operators",
-    "support", "alignment", "every-tool", "tests", "diagnose", "gate", "hand-in",
-    "release", "words", "checklist",
+    "support", "converge", "alignment", "every-tool", "tests", "diagnose", "gate",
+    "hand-in", "release", "words", "checklist",
   ])
 }
 
@@ -97,6 +97,29 @@ test "a MoonBit part holds no line of its common part" {
         .collect()
       assert_eq((topic.name, copied), (topic.name, []))
     }
+  }
+}
+
+///|
+test "capabilities leads one who asks for a command that sets something up to converge, which says when it does not fit" {
+  let manual = @rules.manual()
+  let capabilities = manual.topic_help("capabilities")
+  guard capabilities
+    .split("\n")
+    .find_first(line => line.contains("sets something up"))
+    is Some(line) else {
+    fail(capabilities)
+  }
+  for word in ["installs", "a machine", "an account", "`converge`"] {
+    assert_true(line.contains(word), msg=word)
+  }
+  let converge = manual.topic_help("converge")
+  for
+    fact in [
+      "It does not fit", "cannot be read back", "cannot be repeated", "a fixed order is itself the business rule",
+      "`tide-cli add converge`",
+    ] {
+    assert_true(converge.contains(fact), msg=fact)
   }
 }
 

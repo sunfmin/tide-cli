@@ -1,7 +1,7 @@
 ///|
 /// The skeleton's version: what a file's header records, so `upgrade` can
 /// tell which skeleton wrote it.
-pub const VERSION : Int32 = 52
+pub const VERSION : Int32 = 53
 
 ///|
 /// The oldest truefit whose `truefit check` the skeleton's `gate.sh` runs:
@@ -118,6 +118,14 @@ let files_table : Array[(String, String, Kind, String)] = [
   ("README.md", t_README_md, Seed, ""),
   ("skills/{{name}}/SKILL.md", t_SKILL_md, Seed, ""),
   ("core/migrations.mbt", t_core_migrations_mbt, Seed, "store"),
+  ("core/conditions.mbt", t_core_conditions_mbt, Seed, "converge"),
+  ("service/conditions.mbt", t_service_conditions_mbt, Seed, "converge"),
+  (
+    "service/conditions_wbtest.mbt",
+    t_service_conditions_wbtest_mbt,
+    Seed,
+    "converge",
+  ),
   ..capability_files(),
   (record_path, t_record, Record, ""),
 ]
@@ -185,9 +193,10 @@ fn filled(
 
 ///|
 /// `chosen` with `store` among them when one of them is a store, `auth`
-/// when one authenticates, and `child` when the tool's tests wait for a
-/// process they started, a stream or a server: what the templates' sections and the files'
-/// capabilities are read against.
+/// when one authenticates, `child` when the tool's tests wait for a process
+/// they started, a stream or a server, and `texts` when an answer holds JSON
+/// as text: what the templates' sections and the files' capabilities are
+/// read against.
 fn marks(chosen : Array[String]) -> Array[String] {
   let marks = chosen.copy()
   if chosen.iter().any(c => stores.contains(c)) {
@@ -198,6 +207,9 @@ fn marks(chosen : Array[String]) -> Array[String] {
   }
   if chosen.contains("stream") || chosen.contains("serve") {
     marks.push("child")
+  }
+  if marks.contains("store") || marks.contains("converge") {
+    marks.push("texts")
   }
   marks
 }

@@ -1,0 +1,78 @@
+// Generated file, DON'T EDIT IT
+package "sunfmin/tide-cli/converge"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "sunfmin/tide-cli/help",
+}
+
+// Values
+pub fn[C : Condition] faults(Array[C]) -> Array[String]
+
+// Errors
+pub(all) suberror Cannot {
+  Cannot(String)
+}
+
+pub(all) suberror Misnamed {
+  Misnamed(String)
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum End {
+  Well
+  NeedsConsent
+  NeedsPerson
+  Unmet
+}
+pub fn End::code(Self) -> String
+pub fn End::parse(String) -> Self?
+
+pub(all) enum Hand {
+  Tool
+  Consent(String)
+  Final(String)
+  Person
+}
+
+pub(all) struct Line {
+  tool : String
+  target : String
+}
+
+type List[C]
+pub async fn[C : Condition] List::apply(Self[C], World[C], Line, Run) -> (@json.Json, End) raise Misnamed
+pub async fn[C : Condition] List::check(Self[C], World[C], Line) -> @json.Json noraise
+pub fn[C : Condition] List::new(Array[C]) -> Self[C]
+pub async fn[C : Condition] List::plan(Self[C], World[C], Line, Run) -> @json.Json raise Misnamed
+pub async fn[C : Condition] List::revert(Self[C], World[C], Line, String, dry_run~ : Bool) -> (@json.Json, End) raise Misnamed
+
+pub(all) struct Rule {
+  hand : Hand
+  does : String
+  optional : Bool
+}
+
+pub(all) struct Run {
+  only : FixedArray[String]
+  consent : FixedArray[String]
+  wait : Int32
+}
+
+pub(all) enum Seen {
+  Holds
+  Lacks(String)
+}
+
+pub struct World[C]((async (C) -> Seen, async (C) -> Unit, async (C) -> Unit, async () -> Unit))
+pub fn[C] World::new(observe~ : async (C) -> Seen, put_right~ : async (C) -> Unit, take_back~ : async (C) -> Unit, pause~ : async () -> Unit) -> Self[C]
+
+// Type aliases
+
+// Traits
+pub(open) trait Condition : @help.Table {
+  fn after(Self) -> FixedArray[Self]
+  fn rule(Self) -> Rule
+}

@@ -44,6 +44,11 @@ import {
 {{#serve}}
   "{{name}}/scratch",
 {{/serve}}
+{{^serve}}
+{{#converge}}
+  "{{name}}/scratch",
+{{/converge}}
+{{/serve}}
 {{/stream}}
 {{/db}}
   "moonbitlang/core/async",

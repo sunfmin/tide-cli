@@ -528,3 +528,39 @@ name = "the-help-library-owns-json"
 says = "The help library owns the flag: `Help::new` gives it to every tool, and `Help::json` says whether a run answers JSON."
 source = "docs/adr/0031-a-command-answers-in-words-and-in-json-with-json.md:7"
 check = ["test --json asks for JSON before or after the command, and a stream or an export answers it always", "test a --json declared by hand still parses, once, and check refuses it"]
+
+[[promise]]
+name = "converge-gives-check-apply-and-revert-and-holds-the-loop"
+says = "So `tide-cli add converge` gives a tool `check`, `apply` and `revert` on a target, and the runtime `converge/`, which holds the loop."
+source = "docs/adr/0032-a-target-is-brought-to-its-state-by-conditions-and-the-loop-is-the-runtime-s.md:5"
+check = ["test tide-cli add converge gives a new tool its conditions, and upgrade writes its runtime again and leaves the tool's own conditions", "test apply from every set of conditions reaches the same end, and run again there does nothing", "test an apply killed after any action is finished by the next, nothing done twice"]
+
+[[promise]]
+name = "only-a-missing-condition-the-run-may-put-right-is-acted-on"
+says = "only a condition read as missing, which the run may put right, once every condition it comes after holds."
+source = "docs/adr/0032-a-target-is-brought-to-its-state-by-conditions-and-the-loop-is-the-runtime-s.md:7"
+check = ["test check and a plan act on nothing from any set, and the plan lists each condition that does not hold once", "test a condition that cannot be put right keeps its reason and stops only those after it"]
+
+[[promise]]
+name = "consent-names-the-condition"
+says = "consent names the condition, and naming one that takes none is refused."
+source = "docs/adr/0032-a-target-is-brought-to-its-state-by-conditions-and-the-loop-is-the-runtime-s.md:9"
+check = ["test consent covers the condition it names and no other; a name that takes none, or is none, is refused before anything is done"]
+
+[[promise]]
+name = "every-state-answered-is-read-from-the-target"
+says = "Every state answered is read from the target after the last action, never kept from the action."
+source = "docs/adr/0032-a-target-is-brought-to-its-state-by-conditions-and-the-loop-is-the-runtime-s.md:9"
+check = ["test an action whose answer was lost is read from the target as done", "test a connection lost midway keeps what was found, tells the rest unknown, and the next run goes on"]
+
+[[promise]]
+name = "an-apply-s-undo-is-reverts-and-a-revert-s-an-apply-of-one"
+says = "`undo` needs a command that takes back one condition, so `revert` is one, and its own `undo` needs an `apply` of one condition, so `--only` is."
+source = "docs/adr/0032-a-target-is-brought-to-its-state-by-conditions-and-the-loop-is-the-runtime-s.md:11"
+check = ["test an apply's undo, run line by line, leaves the target as it was; what is final is named and has no line", "test only the conditions named are put right, and the end is of those"]
+
+[[promise]]
+name = "the-example-s-conditions-are-seeds"
+says = "The example's conditions, their effects and their tests are seeds, the tool's own from the start"
+source = "docs/adr/0032-a-target-is-brought-to-its-state-by-conditions-and-the-loop-is-the-runtime-s.md:15"
+check = ["test tide-cli add converge gives a new tool its conditions, and upgrade writes its runtime again and leaves the tool's own conditions"]

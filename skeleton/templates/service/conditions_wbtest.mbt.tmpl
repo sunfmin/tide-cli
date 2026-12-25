@@ -1,0 +1,195 @@
+///|
+/// A run of every condition, consent given for each that takes it.
+let whole : @converge.Run = { only: [], consent: ["shared"], wait: 0, }
+
+///|
+/// Makes `condition` hold in `target` without `put_right`, as a person or
+/// another program would.
+async fn hold(target : String, condition : @core.Condition) -> Unit {
+  match file(target, condition) {
+    None => @fs.mkdir(target)
+    Some((path, text)) =>
+      @fs.write_text(
+        path,
+        if condition is Owner {
+          "Ana\n"
+        } else {
+          text
+        },
+        create_mode=CreateOrTruncate,
+      )
+  }
+}
+
+///|
+/// What `target` holds: each file by its name, with its text and when it
+/// was last written; `None` with no directory there.
+async fn held(target : String) -> Array[(String, String, Int64, Int32)]? {
+  guard @fs.exists(target) else { return None }
+  let files = []
+  for name in @fs.readdir(target, include_hidden=true, sort=true) {
+    let path = "\{target}/\{name}"
+    let at = @fs.mtime(path)
+    files.push((name, @fs.read_text(path), at.sec(), at.subsec_nanos()))
+  }
+  Some(files)
+}
+
+///|
+/// Runs `body` on a target of its own for each combination of conditions
+/// that can hold, those already so: with no directory, none.
+async fn each_start(
+  body : async (String, Array[@core.Condition]) -> Unit,
+) -> Unit {
+  @scratch.with_dir("converge", async fn(root) {
+    let inside = @core.Condition::all().filter(c => c != Directory)
+    body("\{root}/none", [])
+    for bits in 0..<(1 << inside.length()) {
+      let target = "\{root}/\{bits}"
+      let start = [@core.Condition::Directory]
+      for i, condition in inside {
+        if ((bits >> i) & 1) == 1 {
+          start.push(condition)
+        }
+      }
+      for condition in start {
+        hold(target, condition)
+      }
+      body(target, start)
+    }
+  })
+}
+
+///|
+/// `target` reached as the tool reaches it, each condition it puts right
+/// pushed to `acts` once done, then `after` run.
+fn counted(
+  target : String,
+  acts : Array[@core.Condition],
+  after~ : async () -> Unit = () => (),
+) -> @converge.World[@core.Condition] {
+  @converge.World::new(
+    observe=condition => observe(target, condition),
+    put_right=condition => {
+      put_right(target, condition)
+      acts.push(condition)
+      after()
+    },
+    take_back=condition => take_back(target, condition),
+    pause=() => (),
+  )
+}
+
+///|
+/// Applies to `target` until it is well, the person doing theirs when only
+/// they can go on.
+async fn applied(target : String, acts : Array[@core.Condition]) -> Unit {
+  let world = counted(target, acts)
+  let (_, end) = conditions.apply(world, line(target), whole)
+  if end is NeedsPerson {
+    hold(target, Owner)
+    let (answer, end) = conditions.apply(world, line(target), whole)
+    assert_eq(end, Well, msg=answer.stringify())
+  } else {
+    assert_eq(end, Well)
+  }
+}
+
+///|
+test "the conditions are a list apply can take" {
+  assert_eq(@converge.faults(@core.Condition::all()), [])
+}
+
+///|
+async test "apply from every combination of conditions reaches the same end, and run again there does nothing" {
+  each_start((target, start) => {
+    let acts = []
+    applied(target, acts)
+    for condition in @core.Condition::all() {
+      assert_true(observe(target, condition) is Holds)
+      let does = !start.contains(condition) && condition != Owner
+      assert_eq(
+        acts.filter(c => c == condition),
+        if does {
+          [condition]
+        } else {
+          []
+        },
+      )
+    }
+    let before = held(target)
+    let count = acts.length()
+    applied(target, acts)
+    assert_eq((acts.length(), held(target)), (count, before))
+  })
+}
+
+///|
+async test "an apply killed after any action is finished by the next, which does nothing twice" {
+  let all = @core.Condition::all().filter(c => c != Owner)
+  @scratch.with_dir("converge", async fn(root) {
+    for kill in 0..<all.length() {
+      let target = "\{root}/\{kill}"
+      let acts : Array[@core.Condition] = []
+      let world = counted(target, acts, after=() => {
+        if acts.length() == 1 {
+          hold(target, Owner)
+        }
+        if acts.length() == kill + 1 {
+          @async.sleep(60000)
+        }
+      })
+      @async.with_task_group(group => {
+        let run = group.spawn(
+          () => conditions.apply(world, line(target), whole),
+          allow_failure=true,
+          no_wait=true,
+        )
+        while acts.length() < kill + 1 || !@fs.exists("\{target}/owner") {
+          @async.sleep(1)
+        }
+        run.cancel()
+      })
+      let before = acts.length()
+      applied(target, acts)
+      assert_eq((before, acts.length()), (kill + 1, all.length()))
+      for condition in all {
+        assert_true(acts.contains(condition))
+      }
+    }
+  })
+}
+
+///|
+async test "check and a dry run write nothing, from any combination" {
+  each_start((target, _) => {
+    let before = held(target)
+    let acts = []
+    let world = counted(target, acts)
+    conditions.check(world, line(target)) |> ignore
+    conditions.plan(world, line(target), whole) |> ignore
+    assert_eq((acts, held(target)), ([], before))
+  })
+}
+
+///|
+async test "each condition taken back leaves the target as it was, and what was written in since is left" {
+  @scratch.with_dir("converge", async fn(root) {
+    let target = "\{root}/t"
+    let acts = []
+    applied(target, acts)
+    let world = counted(target, acts)
+    let revert = async fn(name : String) {
+      conditions.revert(world, line(target), name, dry_run=false).1
+    }
+    @fs.write_text("\{target}/notes.md", "ours\n", create_mode=CreateOrTruncate)
+    assert_eq(revert("shared"), Well)
+    assert_eq(revert("notes"), Unmet)
+    assert_eq(@fs.read_text("\{target}/notes.md"), "ours\n")
+    @fs.remove("\{target}/notes.md")
+    @fs.remove("\{target}/owner")
+    assert_eq(revert("readme"), Well)
+    assert_eq(revert("directory"), Well)
+    assert_true(!@fs.exists(target))
+  })
+}
