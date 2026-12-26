@@ -224,6 +224,8 @@ test "tests says what answers slimfit's uncovered on a copied package or main's 
     fact in [
       "uncovered", "`help/parse.mbt`", "`cmd/main/main.mbt`", "runs in no test's own process",
       "manual().parse(", "slimfit keep", "Never copy tide-cli's `help/help_test.mbt`",
+      "`help/help.mbt`, `help/markdown.mbt`, `help/request.mbt`, `help/words.mbt`",
+      "the reason names no test of tide-cli's",
     ] {
     assert_true(tests.contains(fact), msg=fact)
   }
