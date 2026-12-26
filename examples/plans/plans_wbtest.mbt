@@ -206,7 +206,6 @@ async test "plans help all answers the whole manual" {
       #|### Run by the operator
       #|#### `plans serve`
       #|##### Usage
-      #|##### Arguments
       #|## Topics
       #|### `plans help sign-in`
     ),

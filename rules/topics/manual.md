@@ -4,6 +4,7 @@
 - The enum of the tool's commands implements `Command`, each variant answering its `CommandHelp` (its name, its group, its text, its arguments); an enum of refusal codes implements `Table`; a topic is a `Topic`. `Help::new` assembles them, `.topic`, `.table` and `.constant` add the rest.
 - A command or a refusal code whose variant has no arm in its `match` fails `moon check --deny-warn`, and a command without text fails `@help.check`.
 - The same description parses argv (`Help::parse`), so help and parser never disagree.
+- An argument every command takes is given to `Help::new`, never repeated in a `CommandHelp`. `help all` lists it once, on the tool's own page, and says before the commands that each takes it; `<command> --help`, read alone, lists it after the command's own.
 - A command's verbs are the `values` of its positional `verb` ([handle](help:handle) shows the code).
 - An option that takes several values is declared `repeatable=true` (`--flow a --flow b`), never a comma list; `args.values` holds them in order.
 - A placeholder is the name of a constant in braces after `const:` (`Help::constant`), of a table after `table:` (`Help::table`); a message names a topic by `Help::reference`.
