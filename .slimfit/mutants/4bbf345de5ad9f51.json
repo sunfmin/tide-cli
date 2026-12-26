@@ -1,0 +1,16 @@
+{
+  "tree": "3233dcf7b2722ee78e49f780808b8f457b2f82e8+0ffa66f46e39103f",
+  "picker": "codex:01a2b26b-d1fb-72b3-ac95-15a2bfb9be20:default",
+  "author": "claude-code:5a9aa131-7e27-5bf5-96dd-454900a67b00:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "help/help.mbt:643:8: replace !self.args.is_empty() with true in Help::whole [m-1a15a474a9f9dc1e]",
+        "why": "The new snapshots exercise shared arguments being present, leaving the absence of the explanatory sentence when no arguments are shared untested.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 12
+}
