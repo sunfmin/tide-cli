@@ -885,3 +885,12 @@ test "a --json declared by hand still parses, once, and check refuses it" {
     "`--json` of `tool` is declared by hand: it is the help library's shared flag, so remove the declaration and read it with `Help::json`",
   ])
 }
+
+///|
+test "the whole manual of a tool that shares no argument names none as shared" {
+  let manual = @help.Help::new("tool", text="Does it.", commands=[Dump]).manual()
+  assert_true(
+    manual.contains("\n## Commands\n\n### Run by the agent\n"),
+    msg=manual,
+  )
+}
