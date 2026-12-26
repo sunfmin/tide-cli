@@ -84,6 +84,8 @@ test "a whole manual passes, a table's constants expanded" {
       #|
       #|## Commands
       #|
+      #|Each command takes the arguments of `tool` above too; they are not repeated under it.
+      #|
       #|### Run by the agent
       #|
       #|#### `tool run`
@@ -101,10 +103,6 @@ test "a whole manual passes, a table's constants expanded" {
       #|```
       #|tool run [OPTIONS]
       #|```
-      #|
-      #|##### Arguments
-      #|
-      #|- `--json`: Answer the command's one JSON object, for a program to parse, in place of words.
       #|
     ),
   )
@@ -230,6 +228,93 @@ impl @help.Command for Verbs with fn help(self) {
     Local =>
       @help.CommandHelp::new("local", group="Run by the agent", text="Here.")
   }
+}
+
+///|
+/// A tool whose shared option is beside `--json`, with a command that has an
+/// argument of its own, `store`, and one that has none, `local`.
+fn sharing() -> @help.Help[Verbs] {
+  @help.Help::new(
+    "tool",
+    text="Does it.",
+    args=[@help.Arg::option("db", help="The database.", env="TOOL_DB")],
+    commands=[Store, Local],
+  )
+}
+
+///|
+test "the whole manual lists the shared arguments once, on the tool's page" {
+  let manual = sharing().manual()
+  for item in ["- `--db <db>`", "Environment: `TOOL_DB`", "- `--json`"] {
+    assert_eq(manual.split(item).count(), 2, msg="\{item} in \{manual}")
+  }
+  guard manual.split_once("\n## Commands\n") is Some((_, commands)) else {
+    fail(manual)
+  }
+  inspect(
+    commands,
+    content=(
+      #|
+      #|Each command takes the arguments of `tool` above too; they are not repeated under it.
+      #|
+      #|### Run by the agent
+      #|
+      #|#### `tool store`
+      #|
+      #|Answers the store.
+      #|
+      #|More.
+      #|
+      #|##### Usage
+      #|
+      #|```
+      #|tool store [OPTIONS] <verb>
+      #|```
+      #|
+      #|##### Arguments
+      #|
+      #|- `<verb>`: What of it.
+      #|  - Values:
+      #|    - `export`: All of it.
+      #|    - `count`: How many.
+      #|
+      #|#### `tool local`
+      #|
+      #|Here.
+      #|
+      #|##### Usage
+      #|
+      #|```
+      #|tool local [OPTIONS]
+      #|```
+      #|
+    ),
+  )
+}
+
+///|
+test "a command's own page lists the shared arguments after its own" {
+  inspect(
+    sharing().command_help("local"),
+    content=(
+      #|# `tool local`
+      #|
+      #|Here.
+      #|
+      #|## Usage
+      #|
+      #|```
+      #|tool local [OPTIONS]
+      #|```
+      #|
+      #|## Arguments
+      #|
+      #|- `--db <db>`: The database.
+      #|  - Environment: `TOOL_DB`
+      #|- `--json`: Answer the command's one JSON object, for a program to parse, in place of words.
+      #|
+    ),
+  )
 }
 
 ///|
