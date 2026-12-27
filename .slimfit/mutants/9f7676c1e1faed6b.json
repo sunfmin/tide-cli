@@ -1,0 +1,34 @@
+{
+  "tree": "9291957d3d393bcc8a7c98ba49d4fee0fd90831d+d1fba762150c532c",
+  "picker": "claude-code:19169a2d:claude-opus-5-6",
+  "author": "codex:ringmaster-73:gpt-6.3-astra",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "skeleton/compare.mbt:154:68: replace true with false in needs [m-81096f812d822f49]",
+        "why": "upgrade would write the core's words again into a tool that dropped them, issue #2.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "skeleton/compare.mbt:155:48: replace == with != in needs [m-4d6508e5987136fc]",
+        "why": "The binary's test of words would be written beside a main the tool keeps, and left out for any other owned file.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "skeleton/compare.mbt:158:36: replace || with && in needs [m-90ab51f55a45192b]",
+        "why": "No test of an owned file would be left out, so upgrade would write tests that do not compile.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "skeleton/compare.mbt:171:28: replace path.has_suffix(\"test.mbt\") with true in left_with [m-4d05906ac2db4a41]",
+        "why": "The answer would call core/words.mbt a test and give the wrong reason to leave it out.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 19
+}
