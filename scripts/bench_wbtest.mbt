@@ -1,10 +1,12 @@
 ///|
 async test "tests leave executable writes to @scratch.write_fixture" {
+  // Not `git grep`: the mutants run in a copy that is no repository.
   let ran = @process.run(
-    "git",
+    "grep",
     [
-      "grep", "--untracked", "-nE", "permission.*0o7[0-7]{2}", "--", "*_test.mbt",
-      "*_wbtest.mbt", "scripts/*.mbt", "scratch/*.mbt",
+      "-rnE", "permission.*0o7[0-7]{2}", ".", "--include=*test.mbt", "--include=bench.mbt",
+      "--include=fixture.mbt", "--exclude-dir=_build", "--exclude-dir=.mooncakes",
+      "--exclude-dir=.slimfit",
     ],
     stdout=Collect,
     accepted_exit_code=code => code == 0 || code == 1,
