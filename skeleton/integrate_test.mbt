@@ -564,3 +564,34 @@ test "upgrade leaves out a missing test of a file the tool keeps, saying why, an
     .any(f => f.0 == "scratch/scratch_wbtest.mbt"),
   )
 }
+
+///|
+test "upgrade leaves out missing words and their test when the tool keeps its own core" {
+  let files = taken_over("cmd/main/main.mbt", body => body)
+  let words = ["core/words.mbt", "core/words_test.mbt"]
+  for path in words {
+    files.remove(path)
+  }
+  // The tool's own main alone does not keep the core's words out.
+  guard @skeleton.upgrade(files, dir="plans") is Ok(plan) else {
+    fail("refused")
+  }
+  assert_eq(plan.written.map(w => w.path), words)
+  let core = "core/core.mbt"
+  files[core] = skeleton_body(core, []).replace(
+    old="Doctor(findings~",
+    new="Doctor(reviewer~ : String, findings~",
+  )
+  guard @skeleton.upgrade(files, dir="plans") is Ok(plan) else {
+    fail("refused")
+  }
+  assert_eq(plan.written.map(w => w.path), [])
+  let left = plan.left.filter(l => words.contains(l.path))
+  assert_eq(left.map(l => l.path), words)
+  assert_true(left[0].fix.contains("answers in JSON alone"), msg=left[0].fix)
+  for file in left {
+    assert_true(file.why.contains(core), msg=file.why)
+    assert_true(file.fix.contains("`<scratch>/\{file.path}`"), msg=file.fix)
+    assert_true(!file.integrate)
+  }
+}

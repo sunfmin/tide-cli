@@ -146,36 +146,37 @@ fn kept(
 }
 
 ///|
-/// The file of the skeleton's that the test at `path` tests, and compiles
-/// only against: `<file>.mbt` beside `<file>_test.mbt` or
-/// `<file>_wbtest.mbt`; for the binary's words, `manual_path`, whose
-/// `finish` prints them. `None` for a file that is no test.
-fn tested(path : String) -> String? {
-  if path == "cmd/main/words_wbtest.mbt" {
-    return Some(manual_path)
-  }
-  for suffix in ["_wbtest.mbt", "_test.mbt"] {
-    if path.strip_suffix(suffix) is Some(file) {
-      return Some("\{file}.mbt")
+/// Whether the missing file at `path` needs the skeleton's `source`.
+/// The core's words and their test assume its `Answer`. The binary's
+/// test of words depends on `finish` in `manual_path`.
+fn needs(path : String, source : String) -> Bool {
+  match (path, source) {
+    ("core/words.mbt" | "core/words_test.mbt", "core/core.mbt") => true
+    ("cmd/main/words_wbtest.mbt", _) => source == manual_path
+    _ => {
+      guard source.strip_suffix(".mbt") is Some(file) else { return false }
+      path == "\{file}_wbtest.mbt" || path == "\{file}_test.mbt"
     }
   }
-  None
 }
 
 ///|
-/// The skeleton's test at `path`, which the tool `name` with the
-/// capabilities `chosen` lacks, left unwritten: it tests `source`, which the
-/// tool keeps.
-fn untested(
+/// Leave the missing file at `path` with the `source` the tool keeps.
+fn left_with(
   name : String,
   path : String,
   source : String,
   chosen~ : Array[String],
 ) -> Left {
+  let (verb, covered) = if path.has_suffix("test.mbt") {
+    ("tests", "the tool's own tests cover its `\{source}`")
+  } else {
+    ("uses", "the tool answers in JSON alone")
+  }
   {
     path,
-    why: "missing, and not written: it tests the skeleton's `\{source}`, and the tool keeps its own, which it may not compile against",
-    fix: "nothing to do where the tool's own tests cover its `\{source}`; to take from the skeleton's what holds for it, \{where_written(name, path, recorded=Some(chosen))}",
+    why: "missing, and not written: it \{verb} the skeleton's `\{source}`, and the tool keeps its own, which it may not compile against",
+    fix: "nothing to do where \{covered}; to take from the skeleton's what holds for it, \{where_written(name, path, recorded=Some(chosen))}",
     integrate: false,
   }
 }

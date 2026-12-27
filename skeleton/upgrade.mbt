@@ -230,9 +230,9 @@ let request_path : String = "core/request.mbt"
 /// What `tide-cli upgrade` does to the tool at `dir`, whose files are
 /// `files` by their paths in it: each skeleton file missing, or headed with
 /// its hash holding but not what this skeleton writes, written as this
-/// skeleton writes it with the capabilities the tool chose; one whose
-/// header the tool deleted, or that was edited under its header, left, and
-/// a missing test of such a file with it (`tested`). Of the seeds it supplies
+/// skeleton writes it with the capabilities the tool chose. It leaves files
+/// the tool owns or edited under their headers and missing files that need
+/// the skeleton's versions of them (`needs`). Of the seeds it supplies
 /// a missing `sendoff.toml` and the `setup` a MoonBit suite of `slimfit.toml` lacks
 /// (`sourcing`); and the record's `skeleton` raised to this skeleton's,
 /// last. Or every fault it refuses for.
@@ -306,13 +306,13 @@ fn plan(
             fresh=Some(fresh),
           ) {
           Some({ state: Missing, .. }) =>
-            // The table holds a file before its tests: `left` has it by now.
-            match tested(path) {
-              Some(source) if left.iter().any(l => l.path == source) => {
-                left.push(untested(name, path, source, chosen~))
+            // The table lists each source before the files that need it.
+            match left.iter().find_first(l => needs(path, l.path)) {
+              Some(source) => {
+                left.push(left_with(name, path, source.path, chosen~))
                 continue
               }
-              _ => "missing: this skeleton writes it\{naming}"
+              None => "missing: this skeleton writes it\{naming}"
             }
           Some({ state: Outdated(version), .. }) =>
             "as skeleton \{version} wrote it, its hash holding: written as this tide-cli's skeleton \{VERSION} writes it\{naming}"
