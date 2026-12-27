@@ -479,7 +479,7 @@ test "add marks core/request.mbt from a manual with a command of its own as need
     // compile; then the file written from the manual, which checks it.
     assert_true(
       fix.contains(
-        "`tide-cli new plans --dir <before>`; and `tide-cli new plans --dir <after>`, then `tide-cli add db --dir <after>`, then `tide-cli add stream --dir <after>`, then `tide-cli add jobs --dir <after>`; `diff <before>/core/request.mbt <after>/core/request.mbt` shows the change; make it in `core/request.mbt`, then once `cmd/main/main.mbt` holds what it should, run `PLANS_REQUEST=write moon test --target native -p plans/cmd/main`, which writes it from the tool's manual, then run `moon check --deny-warn --target native` and `./gate.sh`",
+        "`tide-cli new plans --dir <before>`; and `tide-cli new plans --dir <after>`, then `tide-cli add db --dir <after>`, then `tide-cli add stream --dir <after>`, then `tide-cli add jobs --dir <after>`; `diff <before>/core/request.mbt <after>/core/request.mbt` shows the change; make it in `core/request.mbt`, then once `cmd/main/main.mbt` holds what it should, run `PLANS_REQUEST=write moon test --target native -p plans/cmd/main`, which writes it from the tool's manual, then run `moon check --deny-warn --target native`. The ringmaster director runs `./gate.sh` once and pushes the default branch when green",
       ),
       msg=fix,
     )

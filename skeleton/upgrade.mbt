@@ -43,7 +43,7 @@ const WORDS : Int32 = 50
 fn callers(name : String, from : Int32) -> String? {
   guard from < WORDS else { return None }
   Some(
-    "from skeleton \{WORDS} a command answers in words, and in JSON only with `--json`: each program that parses `\{name}`'s stdout must now pass it, `[idle] tasks` of a factorium.toml that runs `\{name}` and the tests the tool keeps of its own that read its binary's stdout among them. The tool takes `--json` from this upgrade on, also while its own `\{manual_path}` still answers JSON without it, so change the callers as soon as it is installed. JSON as before without the flag: a stream command's lines, `changes`, `db export`, and what `serve` sends over HTTP",
+    "from skeleton \{WORDS} a command answers in words, and in JSON only with `--json`: each program that parses `\{name}`'s stdout must now pass it, including the tests the tool keeps of its own that read its binary's stdout. The tool takes `--json` from this upgrade on, also while its own `\{manual_path}` still answers JSON without it, so change the callers as soon as it is installed. JSON as before without the flag: a stream command's lines, `changes`, `db export`, and what `serve` sends over HTTP",
   )
 }
 
@@ -333,7 +333,7 @@ fn plan(
       request_path,
       recorded=before,
       chosen~,
-      then="\{regenerate}, then run `moon check --deny-warn --target native` and `./gate.sh`",
+      then="\{regenerate}, then \{integration_checks}",
     )
     let why = "generated from the manual of `\{manual_path}`, which is left"
     match

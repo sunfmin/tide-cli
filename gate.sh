@@ -1,6 +1,5 @@
 #!/bin/sh
-# "May land": every check here passes, or nothing lands (factorium runs it on
-# every landing).
+# The director pushes the default branch once this gate and ./slow.sh pass.
 set -eu
 cd "$(dirname "$0")"
 start=$(date +%s)
@@ -32,9 +31,9 @@ TIDE_CLI_SCRATCH=$(scripts/scratch-left.sh run)
 export TIDE_CLI_SCRATCH
 # Every process this run starts, each inheriting that directory, is ended
 # before it returns, however it ends: a test's helper that leaves the
-# session factorium ends with the gate (setsid), or a build tool that puts
+# gate's session (setsid), or a build tool that puts
 # its compilers in groups of their own, would write into the checkout after
-# it is gone (scripts/procs-left.sh). By the trap, and by a watcher in a
+# the gate returns (scripts/procs-left.sh). By the trap, and by a watcher in a
 # session of its own, which a gate ended by a signal leaves running 5 s: a
 # SIGKILL runs no trap, and a limit's misses what starts meanwhile.
 watcher=$(scripts/procs-left.sh watch "$TIDE_CLI_SCRATCH" $$)
@@ -42,11 +41,10 @@ trap 'ended=$?; [ "$ended" -ge 128 ] || kill "$watcher" 2>/dev/null; scripts/pro
 trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
-# The tests, run by slimfit, which holds them to .slimfit/baseline.json
-# (`slimfit help factorium`). Bounded: moon bounds no test, and a run that
-# takes 15-140 s at the host's usual load (its build included) is ended at
+# slimfit holds the tests to .slimfit/baseline.json. Moon bounds no test,
+# so a run that takes 15-140 s at the host's usual load (its build included) is ended at
 # 300 s, red, naming the tests still running and what they wait on, never
-# left silent until the landing's limit (scripts/bound.sh).
+# left silent (scripts/bound.sh).
 scripts/bound.sh 300 slimfit check
 scripts/scratch-left.sh check
 # What the cut releases, built into a temporary directory (ADR 0006). First,
@@ -58,6 +56,7 @@ docfit check
 # Every tie truefit judges without the real system, in one run (`truefit
 # check --help`): each promise of the ADRs checked by its test, listed by
 # scripts/test-names.sh, and any stand-in under tests/standins/ declared.
-# The simulations and models are slow.sh's; real runs `truefit next`'s.
 truefit check
+# Check the declared models and replay their traces before the push.
+truefit model >/dev/null
 echo "gate: green in $(( $(date +%s) - start ))s" >&2

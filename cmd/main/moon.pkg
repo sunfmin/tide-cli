@@ -5,6 +5,8 @@ import {
   "sunfmin/tide-cli/output",
   "sunfmin/tide-cli/rules",
   "moonbitlang/core/argparse",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
 }
 

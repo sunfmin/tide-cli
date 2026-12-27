@@ -1,13 +1,15 @@
 # tide-cli
 
-agent-cli's MoonBit version: the rules and the generator for command-line tools written in MoonBit, read first by an AI agent. What it holds and the order it is built in: `docs/adr/`, from ADR 0001.
+tide-cli adapts agent-cli's rules and generator to MoonBit tools for AI agents. See `docs/adr/` from ADR 0001.
 
 - **Toolchain:** MoonBit's default channel's newest, resolved each run by `scripts/moon-path` (ADR 0021): every script that runs moon sources it first, and so does a shell you run moon in by hand (`. scripts/moon-path`). No file pins a version.
-- **`./gate.sh` is "may land".** Format, check with warnings denied, tests and a release build, all for native, then docfit and truefit.
-- **`./slow.sh` is the slow gate, run at promotion:** the tests of `cmd/main/slow_wbtest.mbt`, each writing a tool and running its gate whole, marked `#skip` so gate.sh's run leaves them out, and `truefit model`.
-- **The tests run under slimfit:** the gate runs `slimfit check` in place of `moon test`, held to `.slimfit/baseline.json`. Mutants run at promotion, picked by a second agent, none at a landing (`mutants_target`, `slimfit help factorium`).
-- **What runs at once is simulated and modelled:** `sim/` runs `postgres/`'s own `migrate` against a stand-in store, and `jobs/sim_wbtest.mbt` two runners on one job against a store whose leases it ages, the order of their steps and their crashes chosen from a seed (`scripts/sim`, run by `truefit sim`); `models/Migrate.tla` and `models/Lease.tla` are their designs, checked by `truefit model`, the simulations' runs their traces.
-- **agent-cli is read, never changed here.** A change it needs is an issue on the `agent-cli` checkout.
+- One director coordinates work with `ringmaster` in one directory on one branch. Run focused tests and commit. The director runs `./gate.sh` and `./slow.sh` once and pushes the default branch when both pass. File leftover work as a GitHub issue.
+- `tide-cli next --plan` prints the tasks of `next --all` for `ringmaster plan` and writes nothing to stdout when there are none.
+- `./gate.sh` checks format, warnings, tests and a release build for native, then docfit, `truefit check` and `truefit model`. `slimfit check` runs the tests against `.slimfit/baseline.json`.
+- `./slow.sh` runs the tests in `cmd/main/slow_wbtest.mbt`, marked `#skip` because each runs a generated tool's full gate.
+- When the owner requests a release, run `packaging/release.sh cut <vX.Y.Z>`. It dispatches the `sunfmin/homebrew-tap` workflow.
+- `truefit sim` runs `scripts/sim`. Seeded schedules and crashes exercise `postgres/` migrations in `sim/` and competing job runners in `jobs/sim_wbtest.mbt`. `truefit model` checks `models/Migrate.tla` and `models/Lease.tla` against their traces.
+- **agent-cli is read, never changed here.** Its frozen manual stays pinned at `.agent-cli-rev`.
 
 ## MoonBit conventions
 

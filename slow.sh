@@ -1,8 +1,7 @@
 #!/bin/sh
-# The slow gate (factorium.toml's `[gate] slow`), run at promotion before the
-# base moves: what gate.sh leaves out, the tests of cmd/main/slow_wbtest.mbt,
-# each marked `#skip` so no other run takes them (each tool they write gated
-# whole), and `truefit model`.
+# The director runs these slow checks alongside gate.sh before pushing
+# the default branch. Each test in cmd/main/slow_wbtest.mbt runs the whole
+# gate of a tool it writes, so #skip keeps it out of the regular suite.
 set -eu
 cd "$(dirname "$0")"
 # The scratch directories whose maker ended are removed as this
@@ -16,7 +15,4 @@ trap 'exit 143' TERM
 . scripts/moon-path
 start=$(date +%s)
 moon test --target native --include-skipped cmd/main/slow_wbtest.mbt
-# The models truefit.toml declares, and their traces: minutes, guarding the
-# base, so here and not in gate.sh (`tide-cli help gate`).
-truefit model >/dev/null
 echo "slow: green in $(( $(date +%s) - start ))s" >&2

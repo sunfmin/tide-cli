@@ -20,6 +20,8 @@ pub fn missing(Map[String, String], Result[Slimfit, String]) -> @json.Json
 
 pub fn next(Scan, by~ : String, all~ : Bool, strict? : Bool) -> (@json.Json, Int32)
 
+pub fn plan(Scan) -> String
+
 pub fn scan(Map[String, String], newest_agent_cli~ : Result[String, String]?, slimfit? : Result[Slimfit, String]) -> Scan
 
 pub let slimfit_baseline : String
@@ -46,7 +48,6 @@ pub(all) enum Rule {
   GateStep
   Tests
   Slimfit
-  Idle
   Toolchain
   Release
   Doctor

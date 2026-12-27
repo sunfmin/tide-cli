@@ -32,6 +32,39 @@ test "the manual is whole" {
 }
 
 ///|
+test "the manual explains how work lands and when to release" {
+  let help = @rules.manual()
+  let manual = help.manual()
+  for
+    word in [
+      "factorium", "lightbox", "origin/proving", "promotion", "[idle]", "[cut]",
+    ] {
+    assert_true(!manual.to_lower().contains(word), msg=word)
+  }
+  let hand_in = help.topic_help("hand-in")
+  for
+    word in [
+      "ringmaster", "one directory", "one branch", "pushes the default branch", "GitHub issue",
+    ] {
+    assert_true(hand_in.contains(word), msg=word)
+  }
+  let release = help.topic_help("release")
+  for
+    word in [
+      "owner asks", "packaging/release.sh cut <vX.Y.Z>", "sunfmin/homebrew-tap",
+    ] {
+    assert_true(release.contains(word), msg=word)
+  }
+  assert_true(
+    help
+    .command_help("next")
+    .contains(
+      "tide-cli next --plan | ringmaster plan --crew 'fix drift' --plan-file -",
+    ),
+  )
+}
+
+///|
 /// The topics agent-cli's manual has and tide-cli keeps, each under its own
 /// name or the name of its MoonBit form (`crates` is `packages`, `flux` is
 /// `prove`).
@@ -244,7 +277,7 @@ test "help says which skeleton this tide-cli writes, and how to learn which one 
     fact in [
       "this tide-cli's is skeleton \{@skeleton.VERSION}",
       "`skeleton` in its `tide-cli.toml`",
-      "git -C <repo> show origin/proving:tide-cli.toml",
+      "git -C <repo> show origin/HEAD:tide-cli.toml",
       "tide-cli upgrade --dry-run --dir <repo>",
       "`tide-cli --version`",
     ] {

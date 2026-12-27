@@ -1,4 +1,4 @@
-// The tests `slow.sh` runs, the slow gate at promotion, and no other:
+// The tests `slow.sh` runs, the slow checks before landing, and no other:
 // each marked `#skip`, so `moon test` and the gate's `slimfit check` pass
 // them by, and `slow.sh` runs this file alone with `--include-skipped`.
 // Each writes a tool and runs its gate whole (`tool_gate`), or follows a

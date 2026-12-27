@@ -181,6 +181,9 @@ fn untested(
 }
 
 ///|
+let integration_checks : String = "run `moon check --deny-warn --target native`. The ringmaster director runs `./gate.sh` once and pushes the default branch when green"
+
+///|
 /// How to integrate by hand, never deleting the tool's own, what the
 /// skeleton's `path` changes between the capabilities `recorded` and
 /// `chosen`: the commands that write both outside the tool, the diff
@@ -190,7 +193,7 @@ fn integration(
   path : String,
   recorded~ : Array[String],
   chosen~ : Array[String],
-  then~ : String = "run `moon check --deny-warn --target native` and `./gate.sh`",
+  then~ : String = integration_checks,
 ) -> String {
   "keep it and carry the skeleton's change into it by hand: outside the repository, run \{rebuilt(name, recorded, scratch="<before>")}; and \{rebuilt(name, chosen, scratch="<after>")}; `diff <before>/\{path} <after>/\{path}` shows the change; make it in `\{path}`, then \{then}"
 }

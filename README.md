@@ -1,16 +1,6 @@
 # tide-cli
 
-agent-cli's MoonBit version. agent-cli (`sunfmin/agent-cli`) is the rules, and the generator, for command-line tools written in Rust whose first reader is an AI agent; tide-cli is the same for tools written in MoonBit. It will hold:
-
-- the rules, as its own help, and the skill generated from that help;
-- a help library, the counterpart of agent-cli's `agent-help`;
-- `new`, which sets a tool up whole with its gate green;
-- `doctor` and `next`, which answer a tool's drift from the rules;
-- `upgrade` and `add`;
-- the runtime of the capabilities;
-- release.
-
-What each agent-cli rule and part becomes, and the order the layers are built in, is decided in `docs/adr/`, starting at ADR 0001. Built so far: layers 1 to 5, and of layer 6 the capabilities `db`, `postgres`, `serve`, `stream`, `jobs`, `session`, `operators`, `support` and `converge`.
+tide-cli brings the Rust manual and generator from agent-cli (`sunfmin/agent-cli`) to MoonBit. Run `tide-cli help all` for the rules or `tide-cli new --help` to start a tool. `docs/adr/` records how the agent-cli rules map to MoonBit, starting with ADR 0001.
 
 ## Install
 
@@ -29,12 +19,12 @@ Working on a generated tool takes Git and Bash (Git Bash on Windows); its full g
 
 - `help/`: the help library. A tool writes its help on its types (each command, an enum of refusal codes, a topic); the manual answers `--help`, `<command> --help`, `help <topic>` and `help all`, parses argv from the same description, and `check` is the one test that keeps it whole.
 - `output/`: the one writer of stdout: words, JSON with `--json`, help; a broken pipe a quiet end.
-- `rules/`: the rules, tide-cli's manual: each topic's parts, agent-cli's common part in `rules/agent-cli/` at the commit `.agent-cli-rev` pins, then tide-cli's in `rules/topics/`. Its tests hold the copies to that commit and `skills/tide-cli/SKILL.md` to the manual, each naming the command that rewrites it.
+- `rules/` combines the common parts of agent-cli pinned by `.agent-cli-rev` in `rules/agent-cli/` with `rules/topics/`. The manual omits the archived workflow. Tests check the pinned copies and the generated `skills/tide-cli/SKILL.md`.
 - `skeleton/`: what `tide-cli new` writes: each file's template under `skeleton/templates/`, `{{name}}` the tool's name, with tide-cli's own `help/`, `output/`, release script and workflow copied as they are; the header that marks a file the skeleton's; the name's rule and the refusal codes.
 - `skeleton/` also plans `upgrade` and `add`, pure: a tool's files and its tide-cli.toml in, the files to write and those to leave out, each with why.
 - `db/`, `postgres/`: the runtimes of the store, `db` on SQLite, `postgres` on Postgres: opened and migrated, each read and write one transaction, the `changes` and their cursor, the export. `add` copies each with its tests.
 - `serve/` (`handle` over HTTP), `stream/`, `jobs/`, `session/`, `operators/`, `support/`, `converge/`: the runtimes of those capabilities, each holding its topic's rules; `add` copies each with its tests.
-- `drift/`: `doctor` and `next`, pure: a tool's files in, each rule's findings with their fixes out, and the same as factorium's idle tasks.
+- `drift/` groups `doctor` findings and fixes into tasks for `next`.
 - `setup/`: the effects: `new` reads the target, writes the files and runs `git init`, `slimfit init`, `docfit init` and `truefit check` there; `upgrade` and `add` read a tool's files and write what the plan says, each beside itself then moved over it; `doctor` reads a tool's files and agent-cli's newest commit.
 - `cmd/main/`: the binary, `tide-cli`: `--help`, `help <topic>`, `help all`, `new`, `upgrade`, `add`, `doctor` and `next`; its tests run it on tools they write into a temp directory, and those tools' `./gate.sh`.
 - `examples/plans/`: a tool wired to the help library and the output contract; its tests run its real binary.
@@ -43,4 +33,6 @@ Working on a generated tool takes Git and Bash (Git Bash on Windows); its full g
 
 - `moon run cmd/main -- help all`: prints the whole manual (after `. scripts/moon-path`; native target).
 - `moon run examples/plans -- --help`: the example tool's index.
-- `./gate.sh`: everything a change must pass before it lands.
+- One director coordinates work with `ringmaster` in one directory on one branch, runs `./gate.sh` and `./slow.sh` once and pushes the default branch when both pass. Record leftover work in GitHub issues.
+- To assign a tool's drift fixes, review `tide-cli next --plan` in the tool's directory, then run `tide-cli next --plan | ringmaster plan --crew 'fix drift' --plan-file -` from the director's Rex pane.
+- Release only when the owner asks. `packaging/release.sh cut <vX.Y.Z>` runs the `sunfmin/homebrew-tap` workflow.

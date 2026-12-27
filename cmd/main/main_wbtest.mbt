@@ -244,6 +244,8 @@ async test "tide-cli new sets a tool up, the fits' records made, its gate runnin
     guard answer.get("written") is Some(Array(written)) else { fail(out) }
     assert_eq(written, dry)
     assert_true(written.contains(Json::string("\{dir}/gate.sh")), msg=out)
+    assert_true(!written.contains(Json::string("\{dir}/factorium.toml")))
+    assert_true(!@fs.exists("\{dir}/factorium.toml"))
     for path in written {
       guard path is String(path) else { fail(out) }
       assert_true(@fs.exists(path), msg=path)
@@ -257,7 +259,6 @@ async test "tide-cli new sets a tool up, the fits' records made, its gate runnin
     assert_true(!said.contains("exited"), msg=said)
     assert_true(@fs.exists("\{dir}/.git"), msg=said)
     // Where the fits do not run, it names each to install.
-    // which runs them, is not run.
     if !fits_here() {
       for fit in fits {
         assert_true(said.contains("`\{fit}` could not be run"), msg=said)
@@ -272,39 +273,52 @@ async test "tide-cli new sets a tool up, the fits' records made, its gate runnin
 }
 
 ///|
-/// The `[idle] tasks` line of the tool at `dir`, as its `factorium.toml`
-/// holds it.
-async fn idle_tasks(dir : String) -> String {
-  let factorium = @fs.read_text("\{dir}/factorium.toml")
-  for line in factorium.split("\n") {
-    if line.strip_prefix("tasks = \"") is Some(rest) {
-      return rest.trim_end(chars="\"").to_owned()
+async test "upgrade from skeleton 54 and add leave an existing factorium.toml unread and unchanged" {
+  @scratch.with_dir("new", async fn(root) {
+    let dir = fresh(root)
+    let path = "\{dir}/factorium.toml"
+    let legacy = "[idle]\ntasks = \"old task\"\n[gate]\nslow = \"./slow.sh\"\n"
+    @fs.write_text(path, legacy, create_mode=CreateOrTruncate)
+    assert_true(!@setup.read(dir).contains("factorium.toml"))
+    @fs.write_text(
+      "\{dir}/tide-cli.toml",
+      "name = \"plans\"\nskeleton = 54\n",
+      create_mode=CreateOrTruncate,
+    )
+    let shared = [
+      "gate.sh", "packaging/release.sh", ".github/workflows/release.yml", "scripts/moon-path",
+      "scripts/procs-left.sh",
+    ]
+    let current = Map([])
+    for file in shared {
+      current[file] = @fs.read_text("\{dir}/\{file}")
+      let old = @skeleton.headed(file, "# factorium\n").replace(
+        old="skeleton \{@skeleton.VERSION},",
+        new="skeleton 54,",
+      )
+      @fs.write_text("\{dir}/\{file}", old, create_mode=CreateOrTruncate)
     }
-  }
-  fail("no tasks line: \{factorium}")
-}
-
-///|
-async test "a new tool's idle line finds moon under the daemon's PATH, which has none" {
-  // factorium's daemon is launchd's on a Mac: no Windows host runs it.
-  guard @scripts.Bench::new() is Some(bench) else { return }
-  defer @async.protect_from_cancel(() => bench.remove())
-  let dir = fresh(bench.root)
-  // Each program the line runs, a stand-in that needs moon, as slimfit's
-  // moonbit suite does to build and test.
-  for program in ["tide-cli", "slimfit", "truefit", "docfit"] {
-    bench.program(program, "#!/bin/sh\nexec moon version >/dev/null\n")
-  }
-  // The real moon: the user's HOME, and the pair the gate holds, so
-  // scripts/moon-path asks no channel again.
-  let env = { "HOME": @env.get_env_var("HOME").unwrap_or("") }
-  for name in ["TIDE_CLI_MOON", "TIDE_CLI_MOONC", "TIDE_CLI_MOON_HOME"] {
-    if @env.get_env_var(name) is Some(value) {
-      env[name] = value
+    for index, args in [["upgrade"], ["upgrade"], ["add", "db"]] {
+      let (code, out, err) = tide_cli([..args, "--dir", dir])
+      assert_eq((code, err), (0, ""), msg=out)
+      assert_true(!out.contains("factorium"), msg=out)
+      if index == 1 {
+        assert_eq(object(out).get("written"), Some(Json::array([])), msg=out)
+      }
+      assert_eq(@fs.read_text(path), legacy)
+      for file in shared {
+        let actual = @fs.read_text("\{dir}/\{file}")
+        assert_eq(actual, current[file], msg=file)
+        assert_true(!actual.to_lower().contains("factorium"), msg=file)
+      }
+      assert_true(
+        @fs.read_text("\{dir}/tide-cli.toml").contains(
+          "skeleton = \{@skeleton.VERSION}\n",
+        ),
+      )
     }
-  }
-  let ran = bench.run(idle_tasks(dir), cwd=dir, env~)
-  assert_eq(ran.code, 0, msg=ran.err)
+    assert_true(!rules(doctor(dir)).contains("release"))
+  })
 }
 
 ///|

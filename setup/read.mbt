@@ -8,16 +8,14 @@ let unread : Array[String] = [
 /// What `doctor`, `upgrade` and `add` read of a file: a moon module's,
 /// package's and source's, a native stub's C, a script, the sourced
 /// `moon-path`, a workflow (the release's is the skeleton's), a document,
-/// the pins at the root, `factorium.toml` (for its `[cut]` and `[idle]`),
-/// `truefit.toml` (for its `[promises] tests`) and the record `tide-cli new`
-/// wrote.
+/// the pins at the root, `slimfit.toml`, `truefit.toml` (for its
+/// `[promises] tests`) and the record `tide-cli new` wrote.
 fn readable(name : String) -> Bool {
   name == "moon.mod" ||
   name == @skeleton.record_path ||
   name == "moon.pkg" ||
   name == ".moon-version" ||
   name == ".agent-cli-rev" ||
-  name == "factorium.toml" ||
   name == "truefit.toml" ||
   name == "slimfit.toml" ||
   name == ".gitignore" ||

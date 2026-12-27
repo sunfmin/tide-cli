@@ -87,11 +87,6 @@ options(
       "command": ":embed -i $input -o $output --name t_core_moon_pkg",
     },
     {
-      "input": "templates/factorium.toml.tmpl",
-      "output": "embedded_t_factorium_toml.mbt",
-      "command": ":embed -i $input -o $output --name t_factorium_toml",
-    },
-    {
       "input": "templates/gate.sh.tmpl",
       "output": "embedded_t_gate_sh.mbt",
       "command": ":embed -i $input -o $output --name t_gate_sh",

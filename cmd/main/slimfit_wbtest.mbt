@@ -1,15 +1,8 @@
 ///|
-/// Runs `script` under `/bin/sh -c` in the tool at `dir` on `bench`, each
-/// program a tool's gate and `[idle]` run a `@scripts.recorder` and the
-/// toolchain held: what it printed, and each program it ran with its
-/// arguments, in order.
-async fn recorded(
-  bench : @scripts.Bench,
-  dir : String,
-  script : String,
-) -> (String, Array[String]) {
+/// Run the generated gate on stand-ins and list each program and its arguments.
+async fn recorded(bench : @scripts.Bench, dir : String) -> Array[String] {
   bench.hold_moon()
-  for program in ["slimfit", "docfit", "truefit", "tide-cli"] {
+  for program in ["slimfit", "docfit", "truefit"] {
     bench.program(program, @scripts.recorder)
   }
   // The release's own steps are tested beside it (scripts/): here it is a
@@ -21,9 +14,9 @@ async fn recorded(
     permission=0o755,
   )
   bench.clear_log()
-  let ran = bench.run(script, cwd=dir)
+  let ran = bench.run("sh gate.sh", cwd=dir)
   assert_eq(ran.code, 0, msg=ran.err)
-  (ran.out, bench.log())
+  bench.log()
 }
 
 ///|
@@ -31,7 +24,7 @@ async test "a new tool's gate runs each step, slimfit check among them, as tide-
   guard @scripts.Bench::new() is Some(bench) else { return }
   defer @async.protect_from_cancel(() => bench.remove())
   let dir = fresh(bench.root)
-  let (_, ran) = recorded(bench, dir, "sh gate.sh")
+  let ran = recorded(bench, dir)
   for
     step in [
       "moon fmt --check", "moon check --deny-warn --target native", "moon prove",
@@ -44,7 +37,7 @@ async test "a new tool's gate runs each step, slimfit check among them, as tide-
   own(dir, "gate.sh", gate => {
     gate.replace(old="\nslimfit check\n", new="\necho \"slimfit check\"\n")
   })
-  let (_, ran) = recorded(bench, dir, "sh gate.sh")
+  let ran = recorded(bench, dir)
   assert_true(
     !ran.iter().any(line => line.has_prefix("slimfit")),
     msg=ran.join("\n"),
@@ -66,7 +59,7 @@ async test "a new tool's gate runs each step, slimfit check among them, as tide-
       new="\nslimfit check --help\n",
     )
   })
-  let (_, ran) = recorded(bench, dir, "sh gate.sh")
+  let ran = recorded(bench, dir)
   assert_eq(ran.filter(line => line.has_prefix("slimfit")), [
     "slimfit check --help",
   ])
@@ -82,103 +75,35 @@ async test "a new tool's gate runs each step, slimfit check among them, as tide-
 }
 
 ///|
-async test "a new tool's idle line runs each fit's next and tide-cli's under the daemon's PATH, versions before the JSON" {
-  guard @scripts.Bench::new() is Some(bench) else { return }
-  defer @async.protect_from_cancel(() => bench.remove())
-  let dir = fresh(bench.root)
-  let (said, ran) = recorded(bench, dir, idle_tasks(dir))
-  let runs = ran.filter(line => !line.has_prefix("moon"))
-  assert_eq(runs, [
-    "tide-cli --version", "slimfit --version", "truefit --version", "docfit --version",
-    "slimfit next --all --sample 5", "truefit next --all", "docfit next --all", "tide-cli next --all --json",
-  ])
-  // The version lines first, then the JSON each next answers.
-  let lines = said.split("\n").collect()
-  guard lines.search_by(line => line.has_prefix("{")) is Some(first) else {
-    fail(said)
-  }
-  assert_eq(first, 4, msg=said)
-  // Its next dropped, the version kept: not run, and doctor says so.
-  let factorium = @fs.read_text("\{dir}/factorium.toml")
-  @fs.write_text(
-    "\{dir}/factorium.toml",
-    factorium.replace(old=" && slimfit next --all --sample 5", new=""),
-    create_mode=CreateOrTruncate,
-  )
-  let (_, ran) = recorded(bench, dir, idle_tasks(dir))
-  assert_true(!ran.iter().any(line => line.has_prefix("slimfit next")))
-  let answer = found(doctor(dir))
-  assert_eq(answer.map(f => f.0), ["idle"])
-  assert_eq(
-    answer[0].1,
-    "`factorium.toml`'s `[idle] tasks` does not run `slimfit next`: it only asks `slimfit --version`, so factorium files none of its tasks",
-  )
-  // Asked only its help: the same, and next answers it, exit 0.
-  @fs.write_text(
-    "\{dir}/factorium.toml",
-    factorium.replace(
-      old=" && slimfit next --all --sample 5",
-      new=" && slimfit next --help",
-    ),
-    create_mode=CreateOrTruncate,
-  )
-  let (_, ran) = recorded(bench, dir, idle_tasks(dir))
-  assert_eq(ran.filter(line => line.has_prefix("slimfit next")), [
-    "slimfit next --help",
-  ])
-  let answer = found(doctor(dir))
-  assert_eq(answer.map(f => f.0), ["idle"])
-  assert_eq(
-    answer[0].1,
-    "`factorium.toml`'s `[idle] tasks` does not run `slimfit next`: it only asks `slimfit next --help`, so factorium files none of its tasks",
-  )
-  let (code, out, _) = tide_cli(["next", "--all", "--dir", dir])
-  assert_eq(code, 0, msg=out)
-  assert_true(out.contains("\"kind\":\"drift-idle\""), msg=out)
-  // Put back, the task is gone.
-  @fs.write_text(
-    "\{dir}/factorium.toml",
-    factorium,
-    create_mode=CreateOrTruncate,
-  )
-  assert_eq(rules(doctor(dir)), [])
-}
-
-///|
-async test "a new tool's gate and idle line remove each scratch directory whose maker ended, green, red or ended by SIGTERM, and no other" {
+async test "a new tool's gate removes each scratch directory whose maker ended, green, red or ended by SIGTERM, and no other" {
   guard @scripts.Bench::new() is Some(bench) else { return }
   defer @async.protect_from_cancel(() => bench.remove())
   let dir = fresh(bench.root)
   let base = "\{bench.root}/home/.cache/plans-scratch"
   @fs.mkdir(base, recursive=true)
   let named = "\{base}/plans-"
-  recorded(bench, dir, "sh gate.sh") |> ignore
+  recorded(bench, dir) |> ignore
   let ended = bench.run("echo $$", cwd=dir).out.trim().to_owned()
   let running = bench.run("echo $PPID", cwd=dir).out.trim().to_owned()
   let left = "\{named}left.\{ended}.a1"
   let live = "\{named}live.\{running}.b2"
   @fs.mkdir(live)
   // Where the tests of the run make theirs, as scratch.mbt does.
-  let killed = "mkdir \"${TIDE_CLI_SCRATCH:-\{base}}/plans-killed.$$.c3\""
-  for script in ["sh gate.sh", idle_tasks(dir)] {
-    for
-      ending in [
-        (0, ""),
-        (1, "\{killed}; exit 1"),
-        (143, "\{killed}; kill -TERM $PPID"),
-      ] {
-      let (code, tests) = ending
-      // slimfit's tests, killed: their directory is left.
-      bench.program(
-        "slimfit",
-        "#!/bin/sh\n[ \"$1\" != --version ] || exit 0\n\{tests}\n",
-      )
-      @fs.mkdir(left)
-      let ran = bench.run(script, cwd=dir)
-      assert_eq(ran.code, code, msg="\{script}\n\{ran.err}")
-      let held = bench.run("ls -d \{named}*", cwd=dir).out
-      assert_eq(held, "\{live}\n", msg="\{script}, exit \{code}\n\{ran.err}")
-    }
+  let killed = "mkdir \"$TIDE_CLI_SCRATCH/plans-killed.$$.c3\""
+  for
+    ending in [
+      (0, ""),
+      (1, "\{killed}; exit 1"),
+      (143, "\{killed}; kill -TERM $PPID"),
+    ] {
+    let (code, tests) = ending
+    // slimfit's tests, killed: their directory is left.
+    bench.program("slimfit", "#!/bin/sh\n\{tests}\n")
+    @fs.mkdir(left)
+    let ran = bench.run("sh gate.sh", cwd=dir)
+    assert_eq(ran.code, code, msg=ran.err)
+    let held = bench.run("ls -d \{named}*", cwd=dir).out
+    assert_eq(held, "\{live}\n", msg="exit \{code}\n\{ran.err}")
   }
 }
 
@@ -187,7 +112,7 @@ async test "a new tool's gate ends each process its run started, one its test pu
   guard @scripts.Bench::new() is Some(bench) else { return }
   defer @async.protect_from_cancel(() => bench.remove())
   let dir = fresh(bench.root)
-  recorded(bench, dir, "sh gate.sh") |> ignore
+  recorded(bench, dir) |> ignore
   // Ended only if it still runs as that helper, should the gate leave it.
   defer @async.protect_from_cancel(() => {
     bench.run(
@@ -202,8 +127,7 @@ async test "a new tool's gate ends each process its run started, one its test pu
   // into the checkout every 0.5 s until something ends it.
   let detach =
     #|perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' sh -c 'echo $$ >"$0.pid"; while :; do date >>"$0"; sleep 0.5; done' "$PWD/beat" </dev/null >/dev/null 2>&1 &
-  // The gate in a session of its own, as factorium starts it, ended as
-  // factorium ends it once the helper has written. Its KILL may cut the
+  // End the gate's session once the helper has written. KILL may cut the
   // trap short, leaving the watcher to end the helper: on a loaded host
   // that takes its rounds of ps seconds, so the run waits until none runs
   // (at most 30 s), not a fixed time, and says how long it waited.

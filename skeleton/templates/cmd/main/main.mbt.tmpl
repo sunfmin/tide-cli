@@ -590,6 +590,8 @@ fn manual() -> @help.Help[Command] {
       #|
 {{/serve}}
       #|Run `{{name}} doctor` first on a new host.
+      #|
+      #|When changing this tool, work in one directory on one branch. The director uses `ringmaster`, runs `./gate.sh` once and pushes the default branch when green. See `tide-cli help hand-in`.
     ),
 {{^store}}
 {{^serve}}

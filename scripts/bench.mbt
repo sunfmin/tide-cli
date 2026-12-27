@@ -31,7 +31,7 @@ let held_moon : (String, String) = (
 /// `moon version` and `moonc -v` as `held_moon`; `moon build` makes
 /// `$HOME/main.exe`, a binary that says the `$RELEASE_VERSION` it was built
 /// at; `--version` as `<name> 0.0.0` (truefit as 9.0.0, past the gate's
-/// oldest truefit) and `next` as a JSON object.
+/// oldest truefit).
 pub let recorder : String =
   #|#!/bin/sh
   #|name=$(basename "$0")
@@ -46,7 +46,6 @@ pub let recorder : String =
   #|    ;;
   #|"truefit --version") echo "truefit 9.0.0" ;;
   #|*" --version") echo "$name 0.0.0" ;;
-  #|*" next") echo '{"by":"'"$name"'","tasks":[]}' ;;
   #|esac
   #|exit 0
   #|
@@ -54,8 +53,8 @@ pub let recorder : String =
 ///|
 /// A scratch directory, `root`, where a script runs on stand-ins alone:
 /// `$HOME` is `root`/home, `$TMPDIR` `root`/tmp, `$LOG` `root`/log, and
-/// `PATH` is `root`/bin's programs before the system's, like factorium's
-/// daemon's, which has no moon. Unix only: the stand-ins are shell scripts.
+/// `PATH` is `root`/bin's programs before the system's, with no moon.
+/// Unix only: the stand-ins are shell scripts.
 pub struct Bench {
   root : String
   priv mut held : Bool

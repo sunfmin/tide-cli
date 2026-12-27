@@ -66,8 +66,7 @@ fn rules(answer : Map[String, Json]) -> Array[String] raise {
 }
 
 ///|
-/// `agent-cli next --all`'s answer, as agent-cli 0.1.34 printed it: the
-/// form factorium's idle work reads.
+/// `agent-cli next --all`'s answer, as agent-cli 0.1.34 printed it.
 let agent_cli_next : String =
   #|{"by":"agent-cli 0.1.34","counts":{"drift-record":1},"next":"do each task by its steps, then check its accept and commit","tasks":[{"accept":"`agent-cli doctor` answers no `record` finding of these files","evidence":["no agent-cli.toml records the tool's choices and departures"],"files":["agent-cli.toml"],"kind":"drift-record","steps":"write agent-cli.toml: `name = \"<name>\"`, `with = [<capabilities>]`, `release = true` or `false`, and a `[[departure]]` with `rule` and `adr` for each rule the tool keeps otherwise, as `agent-cli help alignment` says; then run the gate and commit","summary":"no agent-cli.toml records the tool's choices and departures"}]}
 
@@ -83,16 +82,7 @@ fn keys(json : Json) -> Array[String] raise {
 }
 
 ///|
-/// The answers an idle run's output lists, read as factorium reads them:
-/// the version lines, then a JSON object from the first line that starts
-/// with `{`.
-fn idle_answer(said : String) -> Json raise {
-  guard said.find("\n{") is Some(at) else { fail("no JSON line: \{said}") }
-  @json.parse(said[at + 1:].to_owned())
-}
-
-///|
-async test "tide-cli next --all answers in the form of agent-cli's, which factorium's idle reads" {
+async test "tide-cli next --all answers in the form of agent-cli's" {
   @scratch.with_dir("new", async fn(root) {
     let dir = fresh(root)
     @fs.remove("\{dir}/README.md")
@@ -101,7 +91,7 @@ async test "tide-cli next --all answers in the form of agent-cli's, which factor
     let (_, version, _) = tide_cli(["--version"], words=true)
     let (code, out, err) = tide_cli(["next", "--all", "--dir", dir])
     assert_eq((code, err), (0, ""))
-    let ours = idle_answer(version + out)
+    let ours = @json.parse(out)
     let theirs = @json.parse(agent_cli_next)
     assert_eq(keys(ours), keys(theirs))
     guard ours is Object(answer) &&
@@ -147,6 +137,57 @@ async test "tide-cli next --all answers in the form of agent-cli's, which factor
     let (_, out, _) = tide_cli(["next", "--dir", dir])
     assert_eq(object(out).get("task"), Some(tasks[0]))
   })
+}
+
+///|
+async test "tide-cli next --plan prints the tasks of --all as a ringmaster plan or nothing" {
+  guard @scripts.Bench::new() is Some(bench) else { return }
+  defer @async.protect_from_cancel(() => bench.remove())
+  let dir = fresh(bench.root)
+  bench.program("slimfit", "#!/bin/sh\necho '{\"findings\":[]}'\n")
+  let env = { "PATH": "\{bench.root}/bin:/usr/bin:/bin" }
+  let args = ["next", "--plan", "--dir", dir]
+  assert_eq(tide_cli(args, env~, words=true), (0, "", ""))
+  @fs.remove("\{dir}/README.md")
+  for path in ["core/core.mbt", "help/help.mbt"] {
+    @fs.write_text("\{dir}/\{path}", "// edited\n", append=true)
+  }
+  let (code, out, err) = tide_cli(args, env~, words=true)
+  assert_eq((code, err), (0, ""), msg=out)
+  assert_eq(tide_cli([..args, "--all"], env~), (code, out, err))
+  let blocks = out.split("\n\n=== ").collect()
+  assert_eq(blocks.length(), 2, msg=out)
+  assert_true(
+    blocks[0].has_prefix(
+      "=== drift-edited\nfiles: core/core.mbt, help/help.mbt\nkind: drift-edited\n\n",
+    ),
+    msg=out,
+  )
+  assert_true(
+    blocks[1].has_prefix(
+      "drift-readme\nfiles: README.md\nkind: drift-readme\n\n",
+    ),
+    msg=out,
+  )
+  let (_, json, _) = tide_cli(["next", "--all", "--dir", dir], env~)
+  guard object(json).get("tasks") is Some(Array(tasks)) else { fail(json) }
+  assert_eq(tasks.length(), blocks.length())
+  for i, task in tasks {
+    guard task is Object(task) &&
+      task.get("steps") is Some(String(steps)) &&
+      task.get("accept") is Some(String(accept)) &&
+      task.get("evidence") is Some(Array(evidence)) else {
+      fail(json)
+    }
+    let block = blocks[i]
+    assert_true(block.contains("Read `tide-cli doctor --help`"), msg=out)
+    assert_true(block.contains(steps) && block.contains(accept), msg=out)
+    for finding in evidence {
+      guard finding is String(finding) else { fail(json) }
+      assert_true(block.contains(finding), msg=out)
+    }
+  }
+  assert_true(!out.contains("run `./gate.sh`"), msg=out)
 }
 
 ///|
@@ -230,6 +271,19 @@ async test "tide-cli next answers what doctor left unchecked offline, exit 0, an
     assert_eq(code, @drift.UNCHECKED, msg=out)
     assert_true(object(out).get("error") is Some(String(_)), msg=out)
     assert_eq(object(out).get("unchecked"), Some(Json::array(unchecked)))
+    // A diagnostic must not become a task. Strict sends no partial plan.
+    let args = ["next", "--plan", "--dir", dir]
+    let (code, plan, err) = tide_cli(args, env=offline, words=true)
+    assert_eq(code, 0)
+    assert_true(plan.has_prefix("=== ") && !plan.contains(why), msg=plan)
+    assert_true(err.contains(why), msg=err)
+    let (code, plan, err) = tide_cli(
+      [..args, "--strict"],
+      env=offline,
+      words=true,
+    )
+    assert_eq((code, plan), (@drift.UNCHECKED, ""))
+    assert_true(err.contains(why), msg=err)
     // Without --all, the keys of every `next`.
     let (code, out, _) = tide_cli(["next", "--dir", dir], env=offline)
     assert_eq(code, 0)

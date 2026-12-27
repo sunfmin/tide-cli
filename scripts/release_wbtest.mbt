@@ -38,7 +38,7 @@ let gh : String =
   #|flaky() { [ -f "$GH/$1" ] || { : >"$GH/$1"; echo '{"message": "Server Error"}'; echo "gh: HTTP 502" >&2; exit 1; }; }
   #|assets() { while [ "$1" != -- ]; do shift; done; shift; cp -- "$@" "$GH/assets/"; }
   #|now=$(cat "$GH/clock" 2>/dev/null)
-  #|# TERM to the release.sh run, as factorium sends it, as gh answers $TERM_ON.
+  #|# Send TERM to release.sh as gh answers $TERM_ON.
   #|term() { [ "${TERM_ON:-}" != "$1" ] || kill -TERM "$(cat "$GH/pid")"; }
   #|skipped='{"id": 70, "conclusion": "skipped", "steps": [], "runner_id": null}'
   #|count=$(ls "$GH/runs" 2>/dev/null | wc -l | tr -d ' ')
@@ -148,13 +148,13 @@ priv struct Cut {
 
 ///|
 /// Runs `packaging/release.sh <mode> v1.2.3`, each of `modes` in turn in one
-/// tree (as factorium runs `[cut]`'s step, then its wait) until one fails,
+/// tree until one fails,
 /// for a tool `demo` whose origin is a repository beside it and whose tap's
 /// runs go as `plan` says (`gh`), waiting `limit` seconds at most, the
 /// script's own when empty. With `tagged`, origin has the tag on that commit,
 /// and its release, before the cut. With `term_on`, the script is sent TERM
-/// as `gh` answers that (`gh`'s `term`), as factorium sends it when the
-/// wait's limit is up or its daemon stops. The tool's own release run ends
+/// as `gh` answers that (`gh`'s `term`).
+/// The tool's own release run ends
 /// as `own` says. With `tag_kept`, origin refuses to have the tag taken away.
 /// No network, no real tag and no
 /// real time: `sleep` moves the clock `date` reads, a minute each, whatever
@@ -179,7 +179,7 @@ async fn cut(
   // The toolchain release.sh builds on, held as the gate holds it, so
   // scripts/moon-path asks no channel; the build's other programs beside it,
   // found only on the PATH it leaves. What the wait runs is on the PATH
-  // factorium's daemon has: the wait sources no toolchain.
+  // the caller supplied. The wait sources no toolchain.
   bench.hold_moon(beside=[
     ("lipo", "#!/bin/sh\necho arm64\n"),
     ("ruby", "#!/bin/sh\n"),
@@ -267,7 +267,7 @@ async fn cut(
 async test "the cut dispatches again a run GitHub never gave a runner, on the same build and tag, and leaves the tag once green" {
   guard cut(["lost", "lost", "ok"]) is Some(cut) else { return }
   assert_eq(cut.code, 0, msg=cut.said)
-  // The tag stays: factorium tags the same commit, and its one push runs
+  // The tag stays. Its one push runs
   // the tool's release.yml (ADR 0019).
   assert_eq(cut.did, ["build", "tag", "dispatch", "dispatch", "dispatch"])
   assert_true(
@@ -463,8 +463,7 @@ async test "the cut in two halves: prepare builds and tags nothing; wait, after 
 
 ///|
 async test "a wait ended by TERM leaves the tag and the run while the run goes on, and takes the tag and its release away when the run is red" {
-  // factorium's KILL comes 2s after: too short to cancel a run, so it is
-  // left, with its tag, and factorium waits for the version the tag names.
+  // TERM leaves an active run with its tag so it can finish.
   guard cut(["ok"], modes=["prepare", "wait"], term_on="ok queued")
     is Some(going) else {
     return

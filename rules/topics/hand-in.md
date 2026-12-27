@@ -1,4 +1,8 @@
 ## In MoonBit
 
-- The checks, on the gate's moon (`. scripts/moon-path`): `moon fmt --check`; `moon check --deny-warn --target native`; `moon prove` where a pure package changed; for each package touched, `moon test --target native <its directory>`; `docfit check`.
+One director coordinates work with `ringmaster` in one directory on one branch. From a Rex pane, use `ringmaster start` for a second agent or `ringmaster plan` for a group of tasks. For the findings of `tide-cli doctor`, see `tide-cli next --help`. A service without a Rex pane can print a plan for the director.
+
+- Test just the changes you make, using `. scripts/moon-path` and `moon test --target native <package>`. Commit your changes. Use `ringmaster ask` for a decision you need from the director and `ringmaster done` to report the commit and tests.
+- The director keeps `ringmaster wait` running, answers with `ringmaster tell`, reviews the combined changes, runs the whole [gate](help:gate) once and pushes the default branch when green. `ringmaster log` shows the crew's reports and decisions. `ringmaster changes --since <cursor>` lists changes since a previous read.
+- File work left for later as a GitHub issue. Release only when the owner asks, following [release](help:release).
 - moon writes no lock file: `moon.mod` pins each module's version, and is what the change carries.

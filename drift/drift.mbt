@@ -8,7 +8,6 @@ pub(all) enum Rule {
   GateStep
   Tests
   Slimfit
-  Idle
   Toolchain
   Release
   Doctor
@@ -31,7 +30,6 @@ pub fn Rule::all() -> Array[Rule] {
     GateStep,
     Tests,
     Slimfit,
-    Idle,
     Toolchain,
     Release,
     Doctor,
@@ -54,7 +52,6 @@ pub impl @help.Table for Rule with fn code(self) {
     GateStep => "gate_step"
     Tests => "tests"
     Slimfit => "slimfit"
-    Idle => "idle"
     Toolchain => "toolchain"
     Release => "release"
     Doctor => "doctor"
@@ -82,12 +79,10 @@ pub impl @help.Table for Rule with fn help(self) {
       "`truefit.toml`'s `[promises] tests` runs `moon test` to list the tests, which `truefit check` runs: the suite again in every gate, and behind a pipe a suite that fails read as a shorter list. The skeleton's `scripts/test-names.sh` lists them from the sources ([gate](help:gate))."
     Slimfit =>
       "slimfit is not set up as `slimfit doctor` judges it: no `slimfit.toml`, one it cannot read, or no `.slimfit/baseline.json`, so the gate's `slimfit check` refuses or holds nothing."
-    Idle =>
-      "`factorium.toml`'s `[idle] tasks` does not run a `next` that `tide-cli new` writes there, a fit's or tide-cli's, so factorium files none of its tasks."
     Toolchain =>
-      "`gate.sh` or an `[idle]` not sourcing `scripts/moon-path`, which names the toolchain, or a `.moon-version` left pinning one nothing reads."
+      "`gate.sh` does not source `scripts/moon-path`, which names the toolchain, or a `.moon-version` still pins one nothing reads."
     Release =>
-      "No `packaging/release.sh`, no `[cut]` in `factorium.toml` or one whose step waits for the tap (`release.sh cut`, no `wait`), or `gate.sh` runs no `packaging/release.sh dry`."
+      "The tool lacks `packaging/release.sh` or its gate does not run `packaging/release.sh dry`."
     Doctor => "No source of the tool names a command `\"doctor\"`."
     Version =>
       "The binary's `--version` is not stamped: its package has no pre-build writing the version, or no source answers `\"--version\"`."
@@ -177,7 +172,6 @@ fn checked(
   if slimfit is Some(slimfit) {
     found.push_iter(slimfit_findings(files, slimfit).iter())
   }
-  found.push_iter(idle_findings(files, unchecked).iter())
   found.push_iter(release_findings(files).iter())
   found.push_iter(binary_findings(files).iter())
   found.push_iter(document_findings(files).iter())
@@ -351,101 +345,13 @@ fn tests_findings(files : Map[String, String]) -> Array[Finding] {
 }
 
 ///|
-/// `factorium.toml`'s `[idle] tasks`, where it has one: run by factorium's
-/// daemon, whose PATH has no moon, it finds moon only through
-/// `scripts/moon-path`.
-fn idle_findings(
-  files : Map[String, String],
-  unverified : Array[String],
-) -> Array[Finding] {
-  let factorium = files.get("factorium.toml").unwrap_or("")
-  guard idle_tasks(factorium) is Some(tasks) else { return [] }
-  let found = []
-  if !factorium.contains(". scripts/moon-path &&") {
-    found.push({
-      rule: Toolchain,
-      finding: "`factorium.toml`'s `[idle] tasks` does not source `scripts/moon-path`, so slimfit finds no moon under factorium's daemon, whose PATH has none",
-      fix: "start `tasks` with `. scripts/moon-path && ` and run `tide-cli upgrade`, which writes `scripts/moon-path` (\{fresh(files, "factorium.toml")})",
-      files: ["factorium.toml"],
-    })
-  }
-  for producer in producers(@skeleton.name(files)) {
-    let (step, written) = producer
-    match held(tasks, step) {
-      Runs => ()
-      Wrapped(line) =>
-        unverified.push(
-          unread(
-            Idle,
-            "`factorium.toml`'s `[idle] tasks` runs `\{step}` only through `\{line}`, which tide-cli does not read: run `tasks` under `/bin/sh -c` with a stand-in `\{step.split(" ").next().unwrap_or("")}` first on PATH that records its arguments, and see `\{step}` recorded",
-          ),
-        )
-      Lacks(how) =>
-        found.push({
-          rule: Idle,
-          finding: "`factorium.toml`'s `[idle] tasks` does not run `\{step}`\{how}, so factorium files none of its tasks",
-          fix: "make `tasks` run `\{written}`, once, after the `--version` lines, as `tide-cli new` writes it (\{fresh(files, "factorium.toml")})",
-          files: ["factorium.toml"],
-        })
-    }
-  }
-  found
-}
-
-///|
-/// The `[idle] tasks` command of `factorium.toml`'s text, its quotes taken
-/// off; `None` where it has none.
-fn idle_tasks(factorium : String) -> String? {
-  for line in factorium.split("\n") {
-    let line = line.trim()
-    guard line.strip_prefix("tasks") is Some(rest) else { continue }
-    guard rest.trim_start().strip_prefix("=") is Some(value) else { continue }
-    let value = value.trim()
-    let value = if value.length() >= 2 &&
-      value.has_prefix("\"") &&
-      value.has_suffix("\"") {
-      value[1:value.length() - 1].replace_all(old="\\\"", new="\"")
-    } else {
-      value.to_owned()
-    }
-    return Some(value.to_owned())
-  }
-  None
-}
-
-///|
-/// The commands that make tasks in the `[idle] tasks` `tide-cli new` writes
-/// for the tool `name`, its one source: each as a step (`<program> next`,
-/// with `--json` where the template passes it, as factorium parses it)
-/// and as the template writes it.
-fn producers(name : String) -> Array[(String, String)] {
-  let factorium = @skeleton.files(name)
-    .iter()
-    .find_first(f => f.0 == "factorium.toml")
-    .map(f => f.1)
-    .unwrap_or("")
-  let tasks = idle_tasks(factorium).unwrap_or("")
-  simple_commands(tasks).filter_map(command => {
-    let words = program(command)
-    if words.length() > 1 && words[1] == "next" {
-      let json = if words.contains("--json") { " --json" } else { "" }
-      Some(("\{words[0]} next\{json}", words.join(" ")))
-    } else {
-      None
-    }
-  })
-}
-
-///|
 /// Where a tool's release script is.
 let release_script : String = "packaging/release.sh"
 
 ///|
-/// The release: `packaging/release.sh`, a `[cut]` in `factorium.toml`
-/// running it, and the gate running its `dry`.
+/// The release script and its dry run in the gate.
 fn release_findings(files : Map[String, String]) -> Array[Finding] {
   let found = []
-  let name = @skeleton.name(files)
   if !files.contains(release_script) {
     found.push({
       rule: Release,
@@ -454,57 +360,16 @@ fn release_findings(files : Map[String, String]) -> Array[Finding] {
       files: [release_script],
     })
   }
-  let factorium = files.get("factorium.toml").unwrap_or("")
-  let split = "`steps = [\"\{release_script} prepare $FACTORIUM_VERSION\"]` and `wait = \"\{release_script} wait $FACTORIUM_VERSION\"`"
-  match cut_table(factorium) {
-    None =>
-      found.push({
-        rule: Release,
-        finding: "`factorium.toml` has no `[cut]`, so factorium never releases the tool",
-        fix: "add the `[cut]` that `tide-cli new` writes, \{split}, for the formula `sunfmin/tap/\{name}` (\{fresh(files, "factorium.toml")})",
-        files: ["factorium.toml"],
-      })
-    Some(cut) =>
-      // A step that waits for the tap holds factorium's heavy queue, and
-      // everyone queued behind it, until GitHub gives the run a runner.
-      if cut.contains("\{release_script} cut") &&
-        !cut.split("\n").any(line => line.trim().has_prefix("wait")) {
-        found.push({
-          rule: Release,
-          finding: "`factorium.toml`'s `[cut]` runs `\{release_script} cut` as a step, so the cut waits for the tap's run inside factorium's heavy queue, holding up everything queued behind it",
-          fix: "in `[cut]`, run \{split} in place of the step `\{release_script} cut $FACTORIUM_VERSION`, after `tide-cli upgrade` has written the script with both modes; a step that must follow the release (one filing an issue on the version just published) goes into `wait` after it, joined by `&&`, as `wait` runs after every step, and it does no work of the host's there (`tide-cli help release`)",
-          files: ["factorium.toml"],
-        })
-      }
-  }
   if files.get("gate.sh") is Some(gate) &&
     held(gate, "\{release_script} dry") is Lacks(_) {
     found.push({
       rule: Release,
-      finding: "`gate.sh` does not run `\{release_script} dry`, so a change may land that the cut cannot build",
-      fix: "add `\{release_script} dry` to `gate.sh` after the release build, as `tide-cli help gate` places it",
+      finding: "`gate.sh` does not run `\{release_script} dry`, so a change may land that the release cannot build",
+      fix: "add `\{release_script} dry` to `gate.sh` before the release build, as `tide-cli help gate` places it",
       files: ["gate.sh"],
     })
   }
   found
-}
-
-///|
-/// The `[cut]` table of `factorium`: its lines up to the next table, or
-/// `None` when it has none.
-fn cut_table(factorium : String) -> String? {
-  let lines = factorium.split("\n").collect()
-  guard lines.search_by(line => line.trim() == "[cut]") is Some(at) else {
-    return None
-  }
-  let table = []
-  for line in lines[at + 1:] {
-    if line.trim().has_prefix("[") {
-      break
-    }
-    table.push(line.to_owned())
-  }
-  Some(table.join("\n"))
 }
 
 ///|
@@ -699,7 +564,7 @@ pub(all) struct Scan {
 /// what it could not check: for tide-cli's own, agent-cli's newest commit
 /// where `newest_agent_cli` could not be read (`Err` with why; a tool's own
 /// is never read: `None`); slimfit's setup where `slimfit` could not be read
-/// (`Err`; `None`, not read); and each step of the gate or `[idle]` run only
+/// (`Err`; `None`, not read); and each gate step run only
 /// through a wrapper it does not read.
 pub fn scan(
   files : Map[String, String],
@@ -751,8 +616,19 @@ fn counts(findings : Array[Finding], prefix~ : String) -> Json {
 }
 
 ///|
-/// One task of `next`: the findings of one rule, a change that lands alone.
-fn task(rule : Rule, findings : Array[Finding]) -> Json {
+/// The findings of one rule, shared by `next` and `next --plan`.
+#derive(ToJson)
+priv struct Task {
+  kind : String
+  summary : String
+  files : Array[String]
+  evidence : Array[String]
+  steps : String
+  accept : String
+}
+
+///|
+fn task(rule : Rule, findings : Array[Finding]) -> Task {
   let code = @help.Table::code(rule)
   let files = []
   for f in findings {
@@ -774,22 +650,62 @@ fn task(rule : Rule, findings : Array[Finding]) -> Json {
     }
   }
   {
-    "kind": Json::string("drift-\{code}"),
-    "summary": Json::string(summary),
-    "files": Json::array(files.map(Json::string)),
-    "evidence": Json::array(findings.map(f => Json::string(f.finding))),
-    "steps": Json::string(
-      "\{fixes.join("; ")}; then run `./gate.sh` and commit",
-    ),
-    "accept": Json::string(
-      "`tide-cli doctor` answers no `\{code}` finding of these files (none whose `rule` is `\{code}` and whose `files` holds one of them), and its `unchecked` names no `\{code}` (none begins `\{code}: `): the rule was read on them and holds. Another rule's findings or `unchecked`, and doctor's exit, 0 whatever it finds, say nothing of this task",
-    ),
+    kind: "drift-\{code}",
+    summary,
+    files,
+    evidence: findings.map(f => f.finding),
+    steps: fixes.join("; "),
+    accept: "`tide-cli doctor` answers no `\{code}` finding of these files (none whose `rule` is `\{code}` and whose `files` holds one of them), and its `unchecked` names no `\{code}` (none begins `\{code}: `): the rule was read on them and holds. Another rule's findings or `unchecked`, and doctor's exit, 0 whatever it finds, say nothing of this task",
   }
 }
 
 ///|
-/// `next`'s answer, and its exit: the findings as tasks, in the form
-/// factorium's idle runs file, one per rule; `by` names what read them.
+fn tasks(scan : Scan) -> Array[Task] {
+  grouped(scan.findings).map(group => task(group.0, group.1))
+}
+
+///|
+/// Keep a file name, finding or fix on one line so it cannot begin a task.
+fn one_line(text : String) -> String {
+  text.replace_all(old="\r", new="\\r").replace_all(old="\n", new="\\n")
+}
+
+///|
+/// The same tasks as `next --all` in ringmaster's plan format. Each rule
+/// stands alone. Its code gives the task a unique name. A path the comma
+/// list cannot hold goes in the text instead.
+pub fn plan(scan : Scan) -> String {
+  tasks(scan)
+  .map(task => {
+    let lines = ["=== \{task.kind.replace_all(old="_", new="-")}"]
+    let files = task.files.filter(path => {
+      !path.contains(",") && path.trim() == path && one_line(path) == path
+    })
+    if !files.is_empty() {
+      lines.push("files: \{files.join(", ")}")
+    }
+    lines.push("kind: \{task.kind}")
+    lines.push("")
+    lines.push(
+      "Read `tide-cli doctor --help` first, then check the findings in this repository with `tide-cli doctor`.",
+    )
+    for path in task.files {
+      if !files.contains(path) {
+        lines.push("Inspect `\{one_line(path)}`.")
+      }
+    }
+    for finding in task.evidence {
+      lines.push("- \{one_line(finding)}")
+    }
+    lines.push("Fix the drift: \{one_line(task.steps)}.")
+    lines.push("Done when \{task.accept}.")
+    lines.join("\n")
+  })
+  .join("\n\n")
+}
+
+///|
+/// `next`'s answer and exit, one task per rule. `by` names what read them.
 /// With `all` every task, else the first. Where the scan is incomplete, its
 /// `next` says what was not checked and why, its keys as ever; with
 /// `strict` it also names each in `unchecked`, is refused as a refusal is,
@@ -800,7 +716,7 @@ pub fn next(
   all~ : Bool,
   strict~ : Bool = false,
 ) -> (Json, Int32) {
-  let tasks = grouped(scan.findings).map(group => task(group.0, group.1))
+  let tasks = tasks(scan).map(ToJson::to_json)
   let missed = scan.unchecked.join("; ")
   let next = match (tasks.is_empty(), scan.unchecked.is_empty()) {
     (true, true) => "nothing to do: `tide-cli doctor` finds no drift"

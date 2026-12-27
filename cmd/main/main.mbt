@@ -93,6 +93,24 @@ async fn upgrade(args : @argparse.Matches, capability? : String) -> Unit {
 }
 
 ///|
+/// Reserve stdout for the plan, including when the scan is incomplete.
+async fn plan(scan : @drift.Scan, strict~ : Bool) -> Unit {
+  if !scan.unchecked.is_empty() {
+    let why = scan.unchecked.join("\n")
+    @stdio.stderr.write(@utf8.encode("tide-cli: incomplete scan\n\{why}\n")) catch {
+      _ => ()
+    }
+    if strict {
+      @env.exit(@drift.UNCHECKED)
+    }
+  }
+  let text = @drift.plan(scan)
+  if text != "" {
+    @output.words(text)
+  }
+}
+
+///|
 /// Entry point of the tide-cli binary: its manual parses argv and answers.
 async fn main {
   let manual = @rules.manual()
@@ -115,10 +133,14 @@ async fn main {
         Err(why) => refuse(why)
       }
     Run(Next, args) => {
-      let all = args.flags.get("all") is Some(true)
+      let scan = @setup.scan(tool_dir(args))
       let strict = args.flags.get("strict") is Some(true)
+      if args.flags.get("plan") is Some(true) {
+        return plan(scan, strict~)
+      }
+      let all = args.flags.get("all") is Some(true)
       let (answer, exit) = @drift.next(
-        @setup.scan(tool_dir(args)),
+        scan,
         by="tide-cli \{version}",
         all~,
         strict~,

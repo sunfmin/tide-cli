@@ -1,7 +1,7 @@
 ///|
 /// The skeleton's version: what a file's header records, so `upgrade` can
 /// tell which skeleton wrote it.
-pub const VERSION : Int32 = 55
+pub const VERSION : Int32 = 56
 
 ///|
 /// The oldest truefit whose `truefit check` the skeleton's `gate.sh` runs:
@@ -112,7 +112,6 @@ let files_table : Array[(String, String, Kind, String)] = [
   ("output/moon.pkg", v_output_moon_pkg, Skeleton, ""),
   ("output/output.mbt", v_output_output_mbt, Skeleton, ""),
   ("output/stdout.c", v_output_stdout_c, Skeleton, ""),
-  ("factorium.toml", t_factorium_toml, Seed, ""),
   ("slimfit.toml", t_slimfit_toml, Seed, ""),
   ("truefit.toml", t_truefit_toml, Seed, ""),
   ("README.md", t_README_md, Seed, ""),

@@ -419,7 +419,7 @@ check = ["test a slimfit.toml or baseline lost is taken back from its last known
 name = "a-step-printed-or-only-asked-its-version-is-not-run"
 says = "Printed, or only asked `--version` or, after its subcommand, its help (`--help` or `-h`, before any `--`), is a finding that says so; the step run anywhere else in the script still counts."
 source = "docs/adr/0022-doctor-reads-what-the-gate-and-idle-run-and-slimfit-s-own-judgement.md:11"
-check = ["test a gate step printed, asked its version or commented out is not run", "test an [idle] tasks line that runs no next of a fit's or tide-cli's, or only asks its version", "test a gate step that only asks for its help is not run, and next answers it", "test a gate step run beside its help, either first, or with --help as an argument, is run", "test an [idle] tasks line that only asks a next for its help, and next answers it", "test a new tool's gate runs each step, slimfit check among them, as tide-cli doctor reads it", "test a new tool's idle line runs each fit's next and tide-cli's under the daemon's PATH, versions before the JSON"]
+check = ["test a gate step printed, asked its version or commented out is not run", "test a gate step that only asks for its help is not run, and next answers it", "test a gate step run beside its help, either first, or with --help as an argument, is run", "test a printed release dry run or its help does not satisfy doctor", "test a new tool's gate runs each step, slimfit check among them, as tide-cli doctor reads it"]
 
 [[promise]]
 name = "a-scratch-directory-is-removed-however-its-block-ends"
@@ -435,9 +435,9 @@ check = ["test scratch-left.sh check fails naming each directory left in the gat
 
 [[promise]]
 name = "a-killed-run-s-scratch-directories-are-swept"
-says = "So the gate, tide-cli's and a tool's, sweeps each whose maker has ended before its tests and as it ends, green, red or by a signal, and `[idle] tasks` as it ends, since `slimfit next --sample` runs mutants."
+says = "So the gate, tide-cli's and a tool's, sweeps each whose maker has ended before its tests and as it ends, green, red or by a signal"
 source = "docs/adr/0027-a-test-s-scratch-directory-is-the-scratch-package-s-and-the-gate-fails-on-one-left.md:9"
-check = ["test scratch-left.sh sweep removes each directory whose maker ended, and leaves a running one's and one whose name states none", "test a new tool's gate and idle line remove each scratch directory whose maker ended, green, red or ended by SIGTERM, and no other"]
+check = ["test scratch-left.sh sweep removes each directory whose maker ended, and leaves a running one's and one whose name states none", "test a new tool's gate removes each scratch directory whose maker ended, green, red or ended by SIGTERM, and no other"]
 
 [[promise]]
 name = "a-sweep-moves-all-aside-before-it-removes-anything"
@@ -518,10 +518,10 @@ source = "docs/adr/0031-a-command-answers-in-words-and-in-json-with-json.md:11"
 check = ["test upgrade tells a tool from before skeleton 50 that its callers must pass --json, and one since nothing"]
 
 [[promise]]
-name = "doctor-finds-an-idle-line-without-json"
-says = "`doctor` finds an `[idle] tasks` that runs `tide-cli next` without it, as factorium parses that answer."
-source = "docs/adr/0031-a-command-answers-in-words-and-in-json-with-json.md:11"
-check = ["test an [idle] tasks line that runs no next of a fit's or tide-cli's, or only asks its version"]
+name = "next-prints-a-ringmaster-plan"
+says = "`tide-cli next --plan` prints the tasks of `next --all` for `ringmaster plan` and writes nothing to stdout when there are none."
+source = "CLAUDE.md:7"
+check = ["test tide-cli next --plan prints the tasks of --all as a ringmaster plan or nothing", "test a plan keeps paths and findings from adding headers or tasks"]
 
 [[promise]]
 name = "the-help-library-owns-json"

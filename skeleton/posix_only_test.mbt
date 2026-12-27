@@ -57,7 +57,7 @@ async test "a new tool's gate fails naming the file and line of a C stub's POSIX
     assert_eq(named, ["./service/wait.c:2", "./service/wait.c:6"], msg=out)
     assert_true(out.contains("<sys/wait.h>"), msg=out)
     assert_true(out.contains("#ifndef _WIN32"), msg=out)
-    // Guarded as trot-cli's service/group.c is, or by `#if !defined(_WIN32)`: green.
+    // Guarded by `#ifndef _WIN32` or by `#if !defined(_WIN32)`: green.
     for
       guard_ in [
         ("#ifdef _WIN32\n#include <windows.h>\n#else", "#endif"),

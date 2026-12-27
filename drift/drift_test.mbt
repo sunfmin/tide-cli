@@ -263,35 +263,26 @@ test "the toolchain not followed: gate.sh not sourcing scripts/moon-path, or a .
 }
 
 ///|
-test "an [idle] tasks line that does not source scripts/moon-path" {
-  let files = fresh()
-  files["factorium.toml"] = files["factorium.toml"].replace(
-    old=". scripts/moon-path && ",
-    new="",
-  )
-  let found = drift(files)
-  assert_eq(codes(found), ["toolchain"])
-  assert_eq(found[0].files, ["factorium.toml"])
-  assert_true(
-    found[0].fix.has_prefix("start `tasks` with `. scripts/moon-path && `"),
-  )
-  // No tasks line, nothing to source it.
-  files["factorium.toml"] = files["factorium.toml"]
-    .split("\n")
-    .filter(line => !line.trim().has_prefix("tasks"))
-    .collect()
-    .join("\n")
-  assert_eq(drift(files), [])
+test "doctor and next ignore legacy automation with or without a release step" {
+  for
+    legacy in [
+      "", "[idle]\ntasks = \"old task\"\n[cut]\nsteps = [\"packaging/release.sh cut\"]\n",
+    ] {
+    let files = fresh()
+    files["factorium.toml"] = legacy
+    let scan = @drift.scan(files, newest_agent_cli=None)
+    assert_eq(scan, { findings: [], unchecked: [], })
+    let (answer, exit) = @drift.next(scan, by="t", all=true, strict=true)
+    assert_eq(exit, 0)
+    guard answer is Object(answer) else { fail(answer.stringify()) }
+    assert_eq(answer.get("tasks"), Some(Json::array([])))
+  }
 }
 
 ///|
-test "the release: no release script, no [cut], and no release dry in the gate" {
+test "the release needs a script and a dry run in the gate" {
   let files = fresh()
   files.remove("packaging/release.sh")
-  files["factorium.toml"] = files["factorium.toml"].replace(
-    old="[cut]",
-    new="[uncut]",
-  )
   own(files, "gate.sh", gate => {
     gate
     .split("\n")
@@ -300,50 +291,24 @@ test "the release: no release script, no [cut], and no release dry in the gate" 
     .join("\n")
   })
   let found = drift(files)
-  assert_eq(codes(found), ["release", "release", "release"])
-  assert_eq(found.map(f => f.files), [
-    ["packaging/release.sh"],
-    ["factorium.toml"],
-    ["gate.sh"],
-  ])
-  assert_true(found[1].fix.contains("`sunfmin/tap/plans`"), msg=found[1].fix)
+  assert_eq(codes(found), ["release", "release"])
+  assert_eq(found.map(f => f.files), [["packaging/release.sh"], ["gate.sh"]])
+  assert_true(found[0].fix.contains("`tide-cli upgrade`"), msg=found[0].fix)
+  assert_true(
+    found[1].fix.contains("`packaging/release.sh dry`"),
+    msg=found[1].fix,
+  )
 }
 
 ///|
-test "the release: a [cut] whose step waits for the tap, release.sh cut with no wait, says the two lines to write" {
-  let files = fresh()
-  let split = "steps = [\"packaging/release.sh prepare $FACTORIUM_VERSION\"]\nwait = \"packaging/release.sh wait $FACTORIUM_VERSION\"\n"
-  assert_true(files["factorium.toml"].contains(split))
-  // As a tool made before skeleton 33 has it, a step after it too.
-  files["factorium.toml"] = files["factorium.toml"].replace(
-    old=split,
-    new="steps = [\"packaging/release.sh cut $FACTORIUM_VERSION\", \"scripts/qa-trial-next.sh --cut $FACTORIUM_VERSION\"]\n",
-  )
-  let found = drift(files)
-  assert_eq(codes(found), ["release"])
-  assert_eq(found[0].files, ["factorium.toml"])
-  assert_true(
-    found[0].fix.contains(
-      "`steps = [\"packaging/release.sh prepare $FACTORIUM_VERSION\"]` and `wait = \"packaging/release.sh wait $FACTORIUM_VERSION\"`",
-    ),
-    msg=found[0].fix,
-  )
-  assert_true(
-    found[0].fix.contains("goes into `wait` after it"),
-    msg=found[0].fix,
-  )
-  // A `wait` in a table after `[cut]` is not the cut's.
-  let unsplit = files["factorium.toml"]
-  files["factorium.toml"] = unsplit + "\n[later]\nwait = \"true\"\n"
-  assert_eq(codes(drift(files)), ["release"])
-  files["factorium.toml"] = unsplit
-  // A tool whose own script's `cut` is the host's part, with a wait, is
-  // split already.
-  files["factorium.toml"] = files["factorium.toml"].replace(
-    old="--cut $FACTORIUM_VERSION\"]\n",
-    new="--cut $FACTORIUM_VERSION\"]\nwait = \"packaging/release.sh wait $FACTORIUM_VERSION\"\n",
-  )
-  assert_eq(drift(files), [])
+test "a printed release dry run or its help does not satisfy doctor" {
+  for line in ["echo packaging/release.sh dry", "packaging/release.sh dry -h"] {
+    let files = fresh()
+    own(files, "gate.sh", gate => {
+      gate.replace(old="packaging/release.sh dry", new=line)
+    })
+    assert_eq(codes(drift(files)), ["release"], msg=line)
+  }
 }
 
 ///|
@@ -541,9 +506,7 @@ test "next answers a task per rule, its fixes and files each once" {
     "summary": "2 files: \{@help.Table::help(@drift.Rule::Edited)}",
     "files": ["core/core.mbt", "help/help.mbt"],
     "evidence": [edited[0].finding, edited[1].finding],
-    "steps": Json::string(
-      "\{edited[0].fix}; \{edited[1].fix}; then run `./gate.sh` and commit",
-    ),
+    "steps": Json::string("\{edited[0].fix}; \{edited[1].fix}"),
     "accept": "`tide-cli doctor` answers no `edited` finding of these files (none whose `rule` is `edited` and whose `files` holds one of them), and its `unchecked` names no `edited` (none begins `edited: `): the rule was read on them and holds. Another rule's findings or `unchecked`, and doctor's exit, 0 whatever it finds, say nothing of this task",
   })
   guard tasks[1] is Object(readme) else { fail(tasks[1].stringify()) }
@@ -559,10 +522,7 @@ test "next answers a task per rule, its fixes and files each once" {
     fail("no task")
   }
   assert_eq(task.get("files"), Some(["README.md"]))
-  assert_eq(
-    task.get("steps"),
-    Some(Json::string("\{found[2].fix}; then run `./gate.sh` and commit")),
-  )
+  assert_eq(task.get("steps"), Some(Json::string(found[2].fix)))
   assert_eq(first.get("tasks"), None)
 }
 
@@ -802,67 +762,27 @@ test "a gate step run only through a wrapper is unchecked, with how to verify it
 }
 
 ///|
-test "an [idle] tasks line that runs no next of a fit's or tide-cli's, or only asks its version" {
-  for
-    producer in [
-      (
-        "slimfit next", " && slimfit next --all --sample 5", "slimfit next --all --sample 5",
-      ),
-      ("truefit next", " && truefit next --all", "truefit next --all"),
-      ("docfit next", " && docfit next --all", "docfit next --all"),
-      (
-        "tide-cli next --json", " && tide-cli next --all --json", "tide-cli next --all --json",
-      ),
-    ] {
-    let files = fresh()
-    files["factorium.toml"] = files["factorium.toml"].replace(
-      old=producer.1,
-      new="",
-    )
-    let found = drift(files)
-    assert_eq(codes(found), ["idle"], msg=producer.0)
-    assert_eq(
-      found[0].finding,
-      "`factorium.toml`'s `[idle] tasks` does not run `\{producer.0}`: it only asks `\{producer.0.split(" ").next().unwrap()} --version`, so factorium files none of its tasks",
-    )
-    assert_true(
-      found[0].fix.has_prefix(
-        "make `tasks` run `\{producer.2}`, once, after the `--version` lines",
-      ),
-      msg=found[0].fix,
-    )
+test "a plan keeps paths and findings from adding headers or tasks" {
+  let finding : @drift.Finding = {
+    rule: GateStep,
+    files: ["gate.sh", "a,b", "bad\n=== other"],
+    finding: "line\r\n=== extra\nkind: extra",
+    fix: "first\n=== last",
   }
-  // tide-cli's answer in words, which factorium cannot parse.
-  let files = fresh()
-  files["factorium.toml"] = files["factorium.toml"].replace(
-    old="tide-cli next --all --json",
-    new="tide-cli next --all",
-  )
-  let found = drift(files)
-  assert_eq(codes(found), ["idle"])
-  assert_eq(
-    found[0].finding,
-    "`factorium.toml`'s `[idle] tasks` does not run `tide-cli next --json`: it runs `tide-cli next --all`, without all of it, so factorium files none of its tasks",
-  )
-  // Echoed, it is not run either.
-  let files = fresh()
-  files["factorium.toml"] = files["factorium.toml"].replace(
-    old="&& slimfit next --all --sample 5",
-    new="&& echo slimfit next --all --sample 5",
-  )
-  let found = drift(files)
-  assert_eq(codes(found), ["idle"])
+  let plan = @drift.plan({ findings: [finding, finding], unchecked: [], })
   assert_true(
-    found[0].finding.contains("it only prints it"),
-    msg=found[0].finding,
+    plan.has_prefix(
+      "=== drift-gate-step\nfiles: gate.sh\nkind: drift-gate_step\n\n",
+    ),
+    msg=plan,
   )
-  // Its own arguments, kept.
-  let files = fresh()
-  files["factorium.toml"] = files["factorium.toml"].replace(
-    old="slimfit next --all --sample 5",
-    new="slimfit next --all --sample 9",
+  assert_true(!plan.contains("\n=== ") && !plan.contains("\r"), msg=plan)
+  assert_true(
+    plan.contains("a,b") && plan.contains("bad\\n=== other"),
+    msg=plan,
   )
-  assert_eq(drift(files), [])
+  assert_true(plan.contains("first\\n=== last"), msg=plan)
+  assert_eq(@drift.plan({ findings: [], unchecked: [], }), "")
 }
 
 ///|
@@ -1003,7 +923,7 @@ test "a gate step that only asks for its help is not run, and next answers it" {
       task.get("steps"),
       Some(
         Json::string(
-          "add `slimfit check` to `gate.sh` where `tide-cli help gate` places it; then run `./gate.sh` and commit",
+          "add `slimfit check` to `gate.sh` where `tide-cli help gate` places it",
         ),
       ),
     )
@@ -1022,48 +942,6 @@ test "a gate step run beside its help, either first, or with --help as an argume
     })
     let scan = @drift.scan(files, newest_agent_cli=None)
     assert_eq(scan, { findings: [], unchecked: [], }, msg=line)
-  }
-}
-
-///|
-test "an [idle] tasks line that only asks a next for its help, and next answers it" {
-  let files = fresh()
-  files["factorium.toml"] = files["factorium.toml"].replace(
-    old="slimfit next --all --sample 5",
-    new="slimfit next --help",
-  )
-  let scan = @drift.scan(files, newest_agent_cli=None)
-  assert_eq(scan.unchecked, [])
-  assert_eq(codes(scan.findings), ["idle"])
-  assert_eq(
-    scan.findings[0].finding,
-    "`factorium.toml`'s `[idle] tasks` does not run `slimfit next`: it only asks `slimfit next --help`, so factorium files none of its tasks",
-  )
-  let (answer, exit) = @drift.next(scan, by="t", all=true)
-  assert_eq(exit, 0)
-  guard answer is Object(answer) &&
-    answer.get("tasks") is Some(Array([Object(task)])) else {
-    fail(answer.stringify())
-  }
-  assert_eq(task.get("kind"), Some(Json::string("drift-idle")))
-  assert_true(
-    task.get("steps") is Some(String(steps)) &&
-    steps.has_prefix("make `tasks` run `slimfit next --all --sample 5`"),
-  )
-  // Its help beside the run, in either order: run.
-  for
-    edit in [
-      "slimfit next --help && slimfit next --all --sample 5", "slimfit next --all --sample 5 && slimfit next -h",
-    ] {
-    let files = fresh()
-    files["factorium.toml"] = files["factorium.toml"].replace(
-      old="slimfit next --all --sample 5",
-      new=edit,
-    )
-    assert_eq(@drift.scan(files, newest_agent_cli=None), {
-      findings: [],
-      unchecked: [],
-    })
   }
 }
 
@@ -1154,10 +1032,6 @@ test "each entry a scan leaves unchecked begins with its rule's code" {
   own(files, "gate.sh", gate => {
     gate.replace(old="\nslimfit check\n", new="\nretry slimfit check\n")
   })
-  files["factorium.toml"] = files["factorium.toml"].replace(
-    old="&& docfit next --all",
-    new="&& $DOCFIT next --all",
-  )
   let scan = @drift.scan(
     files,
     newest_agent_cli=Some(Err("offline")),
@@ -1165,7 +1039,7 @@ test "each entry a scan leaves unchecked begins with its rule's code" {
   )
   assert_eq(
     scan.unchecked.map(why => why.split(":").next().unwrap().to_owned()),
-    ["agent_cli", "slimfit", "gate_step", "idle"],
+    ["agent_cli", "slimfit", "gate_step"],
   )
 }
 
@@ -1193,18 +1067,4 @@ test "doctor and upgrade read the same files of the skeleton when moon.mod names
   assert_eq(of_rule(Skeleton), [path])
   assert_eq(of_rule(Edited), plan.left.map(l => l.path))
   assert_eq(of_rule(Edited), ["core/core.mbt"])
-}
-
-///|
-test "the release: a wait in a table after [cut] does not split the cut" {
-  let files = fresh()
-  let split = "steps = [\"packaging/release.sh prepare $FACTORIUM_VERSION\"]\nwait = \"packaging/release.sh wait $FACTORIUM_VERSION\"\n"
-  files["factorium.toml"] = files["factorium.toml"].replace(
-      old=split,
-      new="steps = [\"packaging/release.sh cut $FACTORIUM_VERSION\"]\n",
-    ) +
-    "\n[later]\nwait = \"packaging/release.sh wait $FACTORIUM_VERSION\"\n"
-  let found = drift(files)
-  assert_eq(codes(found), ["release"])
-  assert_eq(found[0].files, ["factorium.toml"])
 }

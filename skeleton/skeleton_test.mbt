@@ -66,6 +66,7 @@ test "the name fills every template and seeds and the record are not headed" {
   let files = @skeleton.files("plans", chosen=["db"])
   let paths = files.map(file => file.0)
   assert_true(paths.contains("skills/plans/SKILL.md"), msg=paths.join(" "))
+  assert_true(!paths.contains("factorium.toml"))
   for file in files {
     // `${{ … }}` is a GitHub workflow's expression, no template's.
     assert_true(
@@ -74,8 +75,8 @@ test "the name fills every template and seeds and the record are not headed" {
     )
     let headed = file.1.contains(@skeleton.mark)
     let unheaded = [
-      "moon.mod", ".gitignore", "factorium.toml", "slimfit.toml", "truefit.toml",
-      "README.md", "skills/plans/SKILL.md", "tide-cli.toml", "core/migrations.mbt",
+      "moon.mod", ".gitignore", "slimfit.toml", "truefit.toml", "README.md", "skills/plans/SKILL.md",
+      "tide-cli.toml", "core/migrations.mbt",
     ].contains(file.0)
     assert_eq((file.0, headed), (file.0, !unheaded))
     assert_eq((file.0, file.2), (file.0, file.0.has_suffix(".sh")))
@@ -110,7 +111,7 @@ async test "every template under templates/ is written" {
     }
   })
   assert_eq(missing, [])
-  assert_eq(seen, 25)
+  assert_eq(seen, 24)
 }
 
 ///|
@@ -211,6 +212,7 @@ test "upgrade tells a tool from before skeleton 50 that its callers must pass --
     }
   }
   guard recorded(49) is Some(callers) else { fail("nothing said") }
+  assert_true(!callers.contains("factorium"), msg=callers)
   for
     fact in [
       "each program that parses `plans`'s stdout must now pass it", "the tests the tool keeps of its own",
@@ -730,7 +732,7 @@ test "add support needs db and serve and session and operators; then written wit
 }
 
 ///|
-test "new writes the release: tide-cli's packaging/release.sh and a [cut] for the tool's formula" {
+async test "new writes the release script and the gate runs only its dry mode" {
   let files = @skeleton.files("my-plans")
   guard files.iter().find_first(f => f.0 == "packaging/release.sh")
     is Some((_, script, executable)) else {
@@ -744,31 +746,15 @@ test "new writes the release: tide-cli's packaging/release.sh and a [cut] for th
   assert_true(body.has_prefix("#!/bin/sh\n"), msg=body)
   assert_true(body.contains("\nNAME=${NAME##*/}\n"), msg=body)
   assert_true(!body.contains("NAME=tide-cli"), msg=body)
-  guard files.iter().find_first(f => f.0 == "factorium.toml")
-    is Some((_, factorium, _)) else {
-    fail("no factorium.toml")
-  }
-  assert_true(
-    factorium.contains(
-      "\n[cut]\nsteps = [\"packaging/release.sh prepare $FACTORIUM_VERSION\"]\nwait = \"packaging/release.sh wait $FACTORIUM_VERSION\"\nformula = \"sunfmin/tap/my-plans\"\nlimit = ",
-    ),
-    msg=factorium,
-  )
-  // The wait for GitHub is in `wait`, off factorium's heavy queue: no step
-  // runs a mode of release.sh that waits for the tap.
-  let cut = factorium[factorium.find("\n[cut]\n").unwrap_or(0):]
-  guard cut.split("\n").find_first(line => line.has_prefix("steps = "))
-    is Some(steps) else {
-    fail("no steps in [cut]")
-  }
-  assert_true(
-    !steps.contains("release.sh cut") && !steps.contains("release.sh wait"),
-    msg=steps.to_owned(),
-  )
+  assert_eq(body, @fs.read_text("packaging/release.sh"))
+  assert_true(body.contains("sunfmin/homebrew-tap"))
   guard files.iter().find_first(f => f.0 == "gate.sh") is Some((_, gate, _)) else {
     fail("no gate.sh")
   }
   assert_true(gate.contains("\npackaging/release.sh dry\n"), msg=gate)
+  for mode in ["cut", "prepare", "wait", "publish"] {
+    assert_true(!gate.contains("release.sh \{mode}"), msg=gate)
+  }
 }
 
 ///|
@@ -791,7 +777,7 @@ async test "new writes the release workflow: tide-cli's own, which reads the too
 }
 
 ///|
-async test "one file names the toolchain, tide-cli's own, and the gate, release.sh, truefit and the idle line source it" {
+async test "one file names the toolchain, tide-cli's own, and the gate, release.sh and slimfit source it" {
   let files = @skeleton.files("plans")
   let text = (path : String) => {
     files.iter().find_first(f => f.0 == path).map(f => f.1).unwrap_or("")
@@ -813,9 +799,7 @@ async test "one file names the toolchain, tide-cli's own, and the gate, release.
     text("truefit.toml").contains("\ntests = \"scripts/test-names.sh\"\n"),
   )
   assert_true(
-    text("factorium.toml").contains(
-      "; . scripts/moon-path && tide-cli --version && ",
-    ),
+    text("slimfit.toml").contains("\nsetup = \". scripts/moon-path\"\n"),
   )
 }
 
@@ -914,28 +898,26 @@ async fn runs_model(files : Array[(String, String)]) -> Bool {
 }
 
 ///|
-async test "gate.sh runs truefit model only where no promotion stage does" {
+async test "gate.sh runs truefit model whenever a model is declared" {
   let model = "[promises]\nsources = []\n\n[[model]]\nname = \"blobs\"\n"
-  let fast = "[gate]\nfast = \"./gate.sh\"\n# `slow` holds only what the fast gate lacks\n"
   let slow = "[gate]\nfast = \"./gate.sh\"\nslow = \"./slow.sh\"\n"
   assert_true(runs_model([("truefit.toml", model)]))
-  assert_true(runs_model([("truefit.toml", model), ("factorium.toml", fast)]))
-  assert_true(!runs_model([("truefit.toml", model), ("factorium.toml", slow)]))
+  assert_true(runs_model([("truefit.toml", model), ("factorium.toml", slow)]))
+  assert_true(runs_model([("truefit.toml", "  [[ model ]] # declared\n")]))
   assert_true(!runs_model([("truefit.toml", "[promises]\n# [[model]]\n")]))
 }
 
 ///|
-test "new lists truefit model's record as regenerated" {
-  let factorium = @skeleton.files("plans")
-    .iter()
-    .find_first(f => f.0 == "factorium.toml")
-    .map(f => f.1)
-    .unwrap_or("")
-  assert_true(
-    factorium.contains("\nregenerated = [") &&
-    factorium.contains("\".truefit/models/*.json\"]"),
-    msg=factorium,
-  )
+test "the new tool and its help describe how work lands" {
+  let files = plans()
+  for path in ["README.md", "cmd/main/main.mbt"] {
+    for word in ["ringmaster", "./gate.sh", "pushes the default branch"] {
+      assert_true(files[path].contains(word), msg=path)
+    }
+  }
+  for path, text in files {
+    assert_true(!text.to_lower().contains("factorium"), msg=path)
+  }
 }
 
 ///|
@@ -946,18 +928,16 @@ test "upgrade gives a skeleton-32 tool's slimfit.toml the setup that sources scr
   let files = plans()
   let fresh = files["slimfit.toml"]
   assert_true(fresh.contains("\nsetup = \". scripts/moon-path\"\n"), msg=fresh)
-  // As the skeleton-32 template wrote it.
+  // A suite with no setup, as in skeleton 32.
   let old =
-    #|# The tests slimfit runs in place of moon's (`slimfit help factorium`), by
-    #|# its MoonBit preset; `slimfit init` measures them into .slimfit/baseline.json.
+    #|# `slimfit init` measures the MoonBit suite into .slimfit/baseline.json.
     #|[[suite]]
     #|name = "moonbit"
     #|preset = "moonbit"
     #|root = "."
     #|
     #|[check]
-    #|# The mutants of everything since the base run at promotion, picked by a
-    #|# second agent, none at a landing (`slimfit help factorium`).
+    #|# Compare mutations against the base branch.
     #|mutants_target = "origin/main"
     #|
   files["slimfit.toml"] = old
