@@ -36,14 +36,14 @@ What a tool's README tells its users, by platform. tide-cli writes no installer:
 `build`, and so `dry` and `cut`, checks both before it builds anything, and refuses, exit 1, naming the rule broken.
 
 - The desc, `moon.mod`'s `description`, is one English sentence of what the tool does for an agent. It is refused when it is empty, longer than 80 characters (Homebrew's `MAX_DESC_LENGTH`), starts with the tool's name (in any case), contains `binary` or `parses a command` (how the tool is made, not what it does), or ends with a period. `tide-cli`'s own: `Rules and generator for MoonBit CLIs whose help is the manual agents read first`.
-- A tool whose repository holds `skills/<name>/SKILL.md` is an agent's. Its formula's first lines inside the class are `# audience: agent`, then `# agent-when: <text>`, the text being the skill's front-matter `description` on one line (folded lines joined, quotes taken off): the skill is its one home, the formula a copy each release writes. A skill whose description does not begin with `Use when` is refused: an agent chooses the tool by when to reach for it, and the desc's 80 characters cannot hold that. A tool with no skill gets neither line.
+- A tool whose repository holds `skills/<name>/SKILL.md` is an agent's. Its formula's first lines inside the class are `# audience: agent`, then `# agent-when: <text>`, the text being the skill's front-matter `description` on one line (folded lines joined, quotes taken off): the skill is its one home, the formula a copy each release writes. The description must begin with `Use when` and fit in 150 characters after folding and unquoting. Move details into the skill body. A tool with no skill gets neither line.
 
-A tool made before skeleton 24 adopts these checks in one change of its own:
+Skeleton 57 adds the 150-character limit. To bring an older tool up to date, follow these steps.
 
 1. `tide-cli upgrade`, which rewrites `packaging/release.sh` while it is the skeleton's (a release script the tool owns: delete it, then `tide-cli upgrade`).
 2. Write `moon.mod`'s `description` to the rules above: in place of the skeleton's old `(the skeleton's stock description)`, or none, say what the tool does.
-3. Keep `skills/<name>/SKILL.md`, its description beginning `Use when`, for a tool an agent uses; a tool with none that is an agent's writes one as `tide-cli new` does.
-4. Run `packaging/release.sh dry <scratch>`, a directory outside the repository: `<scratch>/<name>.rb` carries the agent lines exactly when the skill is there. Then run the gate.
+3. For a tool an agent uses, keep `skills/<name>/SKILL.md` with a short `Use when` description, as `tide-cli new` writes it.
+4. Run `packaging/release.sh dry <scratch>`, a directory outside the repository: `<scratch>/<name>.rb` carries the agent lines exactly when the skill is there. The director runs the gate before pushing the default branch.
 
 ## The script's modes
 

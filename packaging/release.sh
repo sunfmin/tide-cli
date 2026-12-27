@@ -24,7 +24,8 @@
 #                             building, a moon.mod `description` the formula
 #                             cannot carry (described, below), and a
 #                             skills/<name>/SKILL.md whose description does
-#                             not begin `Use when` (for_agents)
+#                             not begin `Use when` or exceeds 150 characters
+#                             (for_agents)
 #   release.sh binary <vX.Y.Z[-pre]> <outdir>
 #                             build's binary alone, on any host moon runs on
 #                             (macOS arm64, Linux, Windows in Git Bash):
@@ -188,7 +189,7 @@ described() {
 # agent's, empty when it has no skill: `# audience: agent`, and `#
 # agent-when:` the skill's description on one line, its one home being
 # skills/<name>/SKILL.md's front matter. Refuses a skill whose description
-# does not begin with `Use when`.
+# does not begin with `Use when` or exceeds 150 characters.
 for_agents() {
     agent=
     skill=skills/$NAME/SKILL.md
@@ -209,6 +210,13 @@ for_agents() {
         exit 1
         ;;
     esac
+    # One leading byte per UTF-8 character. Skip continuation bytes even
+    # under the C locale, where wc -m and shell lengths can count bytes.
+    characters=$(printf '%s' "$when" | LC_ALL=C tr -d '\200-\277' | wc -c)
+    if [ "$characters" -gt 150 ]; then
+        echo "release: $skill's description is $((characters)) characters. Keep it to 150 or fewer and move details into the body (tide-cli help release)." >&2
+        exit 1
+    fi
     agent="  # audience: agent
   # agent-when: $when
 "

@@ -200,6 +200,15 @@ test "new's help names every seed it writes" {
 }
 
 ///|
+test "the skill lists when to use tide-cli and keeps design guidance in the body" {
+  let description = "Use when building or changing a command-line tool: every new one, and any repo with a tide-cli.toml (MoonBit)."
+  let skill = @rules.skill()
+  assert_true(skill.contains("\ndescription: \"\{description}\"\n---\n"))
+  assert_true(@rules.manual().manual().contains("general design skill"))
+  assert_true(@rules.manual().topic_help("release").contains("150 characters"))
+}
+
+///|
 async test "the committed skill is the manual's" {
   let skill = @rules.skill()
   if @env.get_env_var("TIDE_CLI_SKILL") == Some("write") {

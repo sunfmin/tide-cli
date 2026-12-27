@@ -248,6 +248,8 @@ impl @help.Command for Command with fn help(self) {
 let text : String =
   #|How every command-line tool (CLI) written in MoonBit is built here: read first by an AI agent, with pure packages proved by `moon prove`, a thin effect package, help as the only manual, answers in words on stdout and in JSON with `--json`, no state in the process.
   #|
+  #|Load this skill alongside any general design skill. It specifies the structure to use when designing or fixing a subcommand, its output, errors, help, `doctor`, tests, `gate.sh` or a release.
+  #|
   #|An agent knows a tool by three things: its `--help`, its stdout, its exit code. Those are the interface, and every rule in this manual exists to make them trustworthy. Each topic below is one part of the rules: run `tide-cli help <topic>` for one, or `tide-cli help all` for every one, in the order to read them, before you design or change a tool. Run `tide-cli help --help` first.
   #|
   #|`tide-cli` answers in words on stdout, to be read as they are, and with `--json` in one JSON object, for a program ([the output contract](help:output)). Each command's page gives its answer as that object, whose fields its words hold too: a line `<key>: <value>` each. A refusal is an `error:` and a `fix:` line for each fault, with `--json` `{"error": "…", "faults": […]}`, and exit 1 either way. Its help is Markdown and `next --plan` prints a ringmaster plan, even with `--json`. Its skill is this whole manual, not a few lines sending the agent here, so an agent without the tool installed still has every rule.
@@ -312,7 +314,7 @@ let front_matter : String =
   #|---
   #|# Generated from `tide-cli help all`; never edit it by hand: change the help, then run `TIDE_CLI_SKILL=write moon test --target native rules`.
   #|name: tide-cli
-  #|description: Use when a task builds, designs, changes or fixes a CLI or command-line tool written in MoonBit (a repo with a `tide-cli.toml` holds one), be it a new tool, a new or changed subcommand, or its output, errors, help, `doctor`, tests, `gate.sh` or release. How every command-line tool (CLI) written in MoonBit is built here — read first by an AI agent, with pure packages proved by `moon prove`, a thin effect package, help as the only manual, answers in words on stdout and in JSON with `--json`, no state in the process. Load it together with any general design skill, since it fixes the structure those leave open.
+  #|description: "Use when building or changing a command-line tool: every new one, and any repo with a tide-cli.toml (MoonBit)."
   #|---
   #|
 

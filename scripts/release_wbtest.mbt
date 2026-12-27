@@ -869,3 +869,26 @@ async test "the release marks the formula an agent's, with when to reach for it,
   )
   assert_true(!vague.built, msg=vague.said)
 }
+
+///|
+async test "the release accepts 150 skill characters and refuses 151 before building" {
+  for unit in ["x", "é", "海", "🌊"] {
+    // Nine characters in "Use when " plus 141, regardless of UTF-8 width.
+    let tail = unit.repeat(141)
+    let desc = "Keeps an agent's plans"
+    let exact = "---\ndescription: \"Use when \{tail}\"\n---\n"
+    guard dry(desc, skill=exact) is Some(ok) else { return }
+    assert_eq(ok.code, 0, msg=ok.said)
+    assert_true(ok.formula.contains("# agent-when: Use when \{tail}\n"))
+    let long = "---\ndescription: >-\n  Use when\n  \{tail}!\n---\n"
+    guard dry(desc, skill=long) is Some(bad) else { return }
+    assert_eq(bad.code, 1, msg=bad.said)
+    for
+      text in [
+        "skills/demo/SKILL.md", "151 characters", "150", "tide-cli help release",
+      ] {
+      assert_true(bad.said.contains(text), msg=bad.said)
+    }
+    assert_true(!bad.built, msg=bad.said)
+  }
+}
