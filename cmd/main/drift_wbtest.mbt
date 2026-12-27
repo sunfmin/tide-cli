@@ -9,12 +9,7 @@ async fn fresh(root : String, name~ : String = "plans") -> String {
     if path.rev_find("/") is Some(i) {
       @fs.mkdir(path[:i], recursive=true, allow_existing=true)
     }
-    @fs.write_text(
-      path,
-      file.1,
-      create_mode=CreateOrTruncate,
-      permission=if file.2 { 0o755 } else { 0o644 },
-    )
+    @scratch.write_fixture(path, file.1, executable=file.2)
   }
   dir
 }
@@ -28,7 +23,11 @@ async fn own(dir : String, path : String, edit : (String) -> String) -> Unit {
     Some((_, body)) => body
     None => text
   }
-  @fs.write_text("\{dir}/\{path}", edit(body), create_mode=CreateOrTruncate)
+  @scratch.write_fixture(
+    "\{dir}/\{path}",
+    edit(body),
+    executable=@skeleton.executable(path),
+  )
 }
 
 ///|

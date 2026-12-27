@@ -6,7 +6,7 @@ sendoff pushes an annotated tag and watches both workflows. The tag starts `.git
 
 What a tool's README tells its users, by platform. tide-cli writes no installer: each line below is the home of the script it runs, so a README gives the line and links there, never copying the script.
 
-- On Linux (x86_64, arm64) and macOS arm64, run `brew install sunfmin/tap/<name>`. Linux requires a formula published with the multi-platform template from skeleton 39 or later, or one updated by hand.
+- On Linux (x86_64, arm64) or macOS 14 or later on arm64, run `brew install sunfmin/tap/<name>`. Linux requires a formula published with the multi-platform template from skeleton 39 or later, or one updated by hand.
 - On Linux or Windows x64, download the archive for the platform from the tool's own GitHub release `vX.Y.Z` and check it against `SHA256SUMS`.
 - For tide-cli on Windows, run `scoop bucket add sunfmin https://github.com/sunfmin/scoop-bucket` once, then `scoop install sunfmin/tide-cli`. Windows 11 on ARM runs the x64 build through emulation. Other tools need their own Scoop manifest.
 - Without GitHub (from China): AtomGit's `sunfminag/homebrew-tap` (https://atomgit.com/sunfminag/homebrew-tap) serves two installers as assets of its `latest` release. Neither names a version: each reads the newest release that `sunfmin/homebrew-tap` mirrored to AtomGit.
@@ -31,6 +31,16 @@ What a tool's README tells its users, by platform. tide-cli writes no installer:
 
 The [gate](help:gate) runs `sendoff check` locally before `packaging/release.sh dry`. This tests the tagged build without pushing a tag or publishing anything. `tide-cli doctor` reports a missing `sendoff check` under `gate_step` and a missing release script or dry run under `release`.
 
+## The Mac build
+
+Skeleton 60 targets macOS 14 (Sonoma). Run `tide-cli upgrade`. If the tool owns `packaging/release.sh`, make these changes by hand.
+
+1. For both `build` and `dry`, `export MACOSX_DEPLOYMENT_TARGET=14.0` before compiling. Pass `--target-dir "_build/macos-$MACOSX_DEPLOYMENT_TARGET"` to `moon build`. Changing the environment alone lets moon reuse runtime objects built for macOS 26.
+2. Beside the `lipo -archs` check, require `vtool -show-build "$bin"` to report `minos 14.0`. A stale object can still import `_posix_spawn_file_actions_addchdir`. Reject that exact symbol in `nm -u "$bin"`. The `_np` variant works on Sonoma.
+3. In the formula's `on_macos` block, add `depends_on macos: :sonoma` beside `depends_on arch: :arm64`. Give the same minimum in the README and release notes.
+
+On pull requests changing the script or workflow, `macos-15` builds with the macOS 26 SDK and runs `--version`. For tide-cli it also runs `new` and checks that Git initialized the requested directory.
+
 ## The formula's desc and its agent lines
 
 Both `build` and `dry` check these rules first. A failure names the broken rule and exits 1.
@@ -47,7 +57,7 @@ Skeleton 57 adds the 150-character limit. To bring an older tool up to date, fol
 
 ## The script's modes
 
-- `release.sh build <vX.Y.Z[-pre]> <outdir>` writes the macOS arm64 binary `<name>` and formula `<name>.rb`. It checks the binary's architecture and version. The tap fills in the signed archive's URL and all three checksums.
+- `release.sh build <vX.Y.Z[-pre]> <outdir>` writes the macOS arm64 binary `<name>` and formula `<name>.rb`. It checks the binary's version, architecture, minimum macOS and imports. The tap fills in the signed archive's URL and all three checksums.
 - `release.sh dry [<outdir>]` checks the same files at the development version. Without a directory it uses a temporary one.
 - `release.sh binary <vX.Y.Z[-pre]> <outdir>` writes just the binary for the current platform (`<name>.exe` on Windows) and checks its version.
 - `release.sh publish <vX.Y.Z> <dir>` requires all three archives, writes `SHA256SUMS` and publishes them to the existing tag's GitHub release, including a draft. It uses `--verify-tag` when creating or editing the release.

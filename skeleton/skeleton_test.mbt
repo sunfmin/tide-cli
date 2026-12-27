@@ -921,11 +921,10 @@ async fn runs_model(files : Array[(String, String)]) -> Bool {
     for file in files {
       @fs.write_text("\{dir}/\{file.0}", file.1, create_mode=CreateOrTruncate)
     }
-    @fs.write_text(
+    @scratch.write_fixture(
       "\{dir}/bin/truefit",
       "#!/bin/sh\ntouch ran\n",
-      create_mode=CreateOrTruncate,
-      permission=0o755,
+      executable=true,
     )
     let script = "set -eu\nPATH=\"$PWD/bin:$PATH\"\n\{model_block()}\n"
     let ran = @process.run("sh", ["-c", script], cwd=dir, stderr=Collect, accepted_exit_code=_ => {

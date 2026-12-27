@@ -10,6 +10,8 @@ pub async fn remove(String) -> Unit
 
 pub async fn[T] with_dir(StringView, async (String) -> T) -> T
 
+pub async fn write_fixture(String, String, executable~ : Bool) -> Unit
+
 // Errors
 
 // Types and methods

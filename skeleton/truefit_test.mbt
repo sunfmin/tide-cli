@@ -25,12 +25,7 @@ async fn write(
       @fs.mkdir(full[:i].to_owned(), recursive=true, allow_existing=true)
     None => ()
   }
-  @fs.write_text(
-    full,
-    text,
-    create_mode=CreateOrTruncate,
-    permission=if executable { 0o755 } else { 0o644 },
-  )
+  @scratch.write_fixture(full, text, executable~)
 }
 
 ///|

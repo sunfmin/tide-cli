@@ -368,6 +368,8 @@ let upgrade_text : String =
   #|
   #|It writes `sendoff.toml` when missing and never replaces an existing one. If the tool owns `gate.sh`, add `scripts/require-version.sh sendoff {const:SENDOFF}` and then `sendoff check` on separate lines just before `packaging/release.sh dry` ([gate](help:gate)).
   #|
+  #|If the tool owns `packaging/release.sh`, follow [release](help:release) to add the macOS 14 deployment target, separate build directory, binary checks and Homebrew requirement by hand.
+  #|
   #|It adds `setup = ". scripts/moon-path"` to each MoonBit suite of `slimfit.toml` that lacks `setup`, with the seed's comment. It leaves other seeds and slimfit's baseline alone. Compare seeds with `tide-cli new <name> --dir <scratch>` outside the repository and adopt changes by hand.
   #|
   #|Each file is written beside itself and moved into place, with tide-cli.toml and its updated `skeleton` last. Run again after an interruption to finish. Once the tool is current, another run writes nothing.

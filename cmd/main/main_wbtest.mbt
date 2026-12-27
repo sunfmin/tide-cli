@@ -296,7 +296,11 @@ async test "upgrade from skeleton 54 and add leave an existing factorium.toml un
         old="skeleton \{@skeleton.VERSION},",
         new="skeleton 54,",
       )
-      @fs.write_text("\{dir}/\{file}", old, create_mode=CreateOrTruncate)
+      @scratch.write_fixture(
+        "\{dir}/\{file}",
+        old,
+        executable=@skeleton.executable(file),
+      )
     }
     for index, args in [["upgrade"], ["upgrade"], ["add", "db"]] {
       let (code, out, err) = tide_cli([..args, "--dir", dir])

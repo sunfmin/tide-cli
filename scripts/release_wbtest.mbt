@@ -64,7 +64,11 @@ async test "release.yml's steps write only under _build: a tool with packages na
   }
   for
     path in ["packaging/release.sh", "scripts/version.sh", "scripts/moon-path"] {
-    @fs.write_text("\{repo}/\{path}", @fs.read_text(path), permission=0o755)
+    @scratch.write_fixture(
+      "\{repo}/\{path}",
+      @fs.read_text(path),
+      executable=true,
+    )
   }
   @fs.write_text("\{repo}/moon.mod", demo_mod)
   @fs.write_text("\{repo}/README.md", "demo")
@@ -86,7 +90,17 @@ async test "release.yml's steps write only under _build: a tool with packages na
     .find_first(line => line.has_prefix("  OUT: "))
     .map(line => line.to_owned().replace(old="  OUT: ", new=""))
     .unwrap_or("")
-  let steps = run_steps(workflow)
+  // The Mac check runs only on pull requests. Only the archive jobs
+  // below it run on a tag or supply files to publish.
+  let (mac, archives) = workflow.split_once("\n  build:\n").unwrap()
+  for
+    line in [
+      "if: github.event_name == 'pull_request'", "runs-on: macos-15", "Xcode_26",
+      "packaging/release.sh build ", "new probe --dir ", "probe/.git",
+    ] {
+    assert_true(mac.contains(line), msg=line)
+  }
+  let steps = run_steps(archives.to_owned())
   for i, step in steps {
     if i == steps.length() - 1 {
       // The publish job: the archive this platform made, alone, and the
@@ -204,6 +218,9 @@ async test "publish leaves the release published, holding every archive and SHA2
     guard publish(release) is Some(done) else { return }
     assert_eq(done.code, 0, msg=done.said)
     assert_eq(done.release, "published", msg=done.said)
+    if release == "" {
+      assert_true(done.said.contains("macOS 14.0 or later"), msg=done.said)
+    }
     let want = [
       "SHA256SUMS", "demo-1.2.3-linux-arm64.tar.gz", "demo-1.2.3-linux-x86_64.tar.gz",
       "demo-1.2.3-windows-x86_64.zip",
@@ -253,9 +270,8 @@ let demo_mod : String =
   #|description = "Keeps an agent's plans between its sessions"
 
 ///|
-/// What one `release.sh dry out` left: its exit code, all it printed, the
-/// formula it wrote (empty when none), and whether it built.
-priv struct Dry {
+/// What `build` or `dry` left, including the commands the bench recorded.
+priv struct MacBuild {
   code : Int32
   said : String
   formula : String
@@ -263,12 +279,15 @@ priv struct Dry {
 }
 
 ///|
-/// Runs `packaging/release.sh dry out` for a tool `demo` whose `moon.mod`
-/// says `description`, and whose `skills/demo/SKILL.md` holds `skill` (none
-/// when empty), on stand-ins: a `moon` whose binary says a development
-/// version, and `lipo` and `ruby`. `None` on Windows, where no formula is
-/// written.
-async fn dry(description : String, skill~ : String = "") -> Dry? {
+/// Run the Mac packaging script for `demo` with a caller's deployment target
+/// and a binary whose minimum and imports the stand-ins report.
+async fn mac_build(
+  description : String,
+  skill~ : String = "",
+  command~ : String = "dry",
+  minos~ : String = "14.0",
+  chdir~ : String = "_posix_spawn_file_actions_addchdir_np",
+) -> MacBuild? {
   guard Bench::new() is Some(bench) else { return None }
   defer @async.protect_from_cancel(() => bench.remove())
   let repo = "\{bench.root}/demo"
@@ -278,9 +297,29 @@ async fn dry(description : String, skill~ : String = "") -> Dry? {
   bench.hold_moon(beside=[
     (
       "moon",
-      recorder.replace(old="\"$RELEASE_VERSION\" >", new="\"0.1.0+0.dirty\" >"),
+      recorder.replace(
+        old="\"moon build\")",
+        new=(
+          #|"moon build")
+          #|    echo "target $MACOSX_DEPLOYMENT_TARGET" >>"$LOG"
+          #|    : "${RELEASE_VERSION:=0.1.0+0.dirty}"
+        ),
+      ),
     ),
     ("lipo", "#!/bin/sh\necho arm64\n"),
+    (
+      "vtool",
+      (
+        #|#!/bin/sh
+        #|[ "$*" = "-show-build out/demo" ] || exit 2
+        #|echo " platform MACOS"
+        #|echo "    minos $MINOS"
+        #|echo "      sdk 26.0"
+      ),
+    ),
+    (
+      "nm", "#!/bin/sh\n[ \"$*\" = \"-u out/demo\" ] || exit 2\necho \"$CHDIR\"\n",
+    ),
     ("ruby", "#!/bin/sh\n"),
   ])
   for
@@ -295,10 +334,49 @@ async fn dry(description : String, skill~ : String = "") -> Dry? {
     @fs.write_text("\{repo}/skills/demo/SKILL.md", skill)
   }
   bench.clear_log()
-  let ran = bench.run("exec sh packaging/release.sh dry out 2>&1", cwd=repo)
+  let ran = bench.run(
+    "exec sh packaging/release.sh \{command} out 2>&1",
+    cwd=repo,
+    env={ "MACOSX_DEPLOYMENT_TARGET": "26.0", "MINOS": minos, "CHDIR": chdir },
+  )
   let formula = @fs.read_text("\{repo}/out/demo.rb") catch { _ => "" }
-  let built = bench.log().iter().any(line => line.has_prefix("moon build"))
-  Some({ code: ran.code, said: ran.out, formula, built, })
+  let log = bench.log()
+  let built = log.iter().any(line => line.has_prefix("moon build"))
+  Some({ code: ran.code, said: ran.out + log.join("\n"), formula, built, })
+}
+
+///|
+async test "build and dry target macOS 14.0 with their own MoonBit cache" {
+  for command in ["build v1.2.3", "dry"] {
+    guard mac_build("Keeps an agent's plans", command~) is Some(done) else {
+      return
+    }
+    assert_eq(done.code, 0, msg=done.said)
+    assert_true(done.said.contains("target 14.0"), msg=done.said)
+    assert_true(
+      done.said.contains("--target-dir _build/macos-14.0"),
+      msg=done.said,
+    )
+  }
+}
+
+///|
+async test "the Mac build refuses a different or missing minimum and a stale runtime linked at 14.0" {
+  let desc = "Keeps an agent's plans"
+  for minos in ["26.0", "13.0", ""] {
+    guard mac_build(desc, minos~) is Some(done) else { return }
+    assert_eq(done.code, 1, msg=done.said)
+    assert_true(done.said.contains("minos '\{minos}'"), msg=done.said)
+    assert_true(done.said.contains("expected 14.0"), msg=done.said)
+    assert_eq(done.formula, "")
+  }
+  let chdir = "_posix_spawn_file_actions_addchdir"
+  guard mac_build(desc, command="build v1.2.3", chdir~) is Some(stale) else {
+    return
+  }
+  assert_eq(stale.code, 1, msg=stale.said)
+  assert_true(stale.said.contains(chdir), msg=stale.said)
+  assert_eq(stale.formula, "")
 }
 
 ///|
@@ -312,7 +390,7 @@ async test "the release refuses a desc the formula cannot carry, naming the rule
       ("Parses a command line of plans", "says how the tool is made"),
       ("Keeps an agent's plans.", "ends with a period"),
     ] {
-    guard dry(bad.0) is Some(dry) else { return }
+    guard mac_build(bad.0) is Some(dry) else { return }
     assert_eq(dry.code, 1, msg=dry.said)
     assert_true(dry.said.contains(bad.1), msg=dry.said)
     assert_true(dry.said.contains("tide-cli help release"), msg=dry.said)
@@ -322,12 +400,12 @@ async test "the release refuses a desc the formula cannot carry, naming the rule
 
 ///|
 async test "the formula selects a signed Mac build or the matching tagged Linux archive" {
-  guard dry("Keeps an agent's plans") is Some(done) else { return }
+  guard mac_build("Keeps an agent's plans") is Some(done) else { return }
   assert_eq(done.code, 0, msg=done.said)
   let base = "https://github.com/sunfmin/demo/releases/download/v0.1.0+0.dirty/demo-0.1.0+0.dirty-linux"
   for
     line in [
-      "on_macos do\n    depends_on arch: :arm64\n    url \"@URL@\"\n    sha256 \"@SHA256@\"",
+      "on_macos do\n    depends_on arch: :arm64\n    depends_on macos: :sonoma\n    url \"@URL@\"\n    sha256 \"@SHA256@\"",
       "on_linux do\n    on_arm do\n      url \"\{base}-arm64.tar.gz\"\n      sha256 \"@LINUX_ARM64_SHA256@\"",
       "on_intel do\n      url \"\{base}-x86_64.tar.gz\"\n      sha256 \"@LINUX_X86_64_SHA256@\"",
     ] {
@@ -338,7 +416,7 @@ async test "the formula selects a signed Mac build or the matching tagged Linux 
 ///|
 async test "the release marks the formula an agent's, with when to reach for it, exactly when the tool has a skill" {
   let desc = "Rules and generator for MoonBit CLIs whose help is the manual agents read first"
-  guard dry(desc) is Some(plain) else { return }
+  guard mac_build(desc) is Some(plain) else { return }
   assert_eq(plain.code, 0, msg=plain.said)
   assert_true(
     plain.formula.has_prefix("class Demo < Formula\n  desc \"\{desc}\"\n"),
@@ -355,7 +433,7 @@ async test "the release marks the formula an agent's, with when to reach for it,
     #|---
     #|
     #|# demo
-  guard dry(desc, skill~) is Some(agent) else { return }
+  guard mac_build(desc, skill~) is Some(agent) else { return }
   assert_eq(agent.code, 0, msg=agent.said)
   assert_true(
     agent.formula.has_prefix(
@@ -364,7 +442,7 @@ async test "the release marks the formula an agent's, with when to reach for it,
     msg=agent.formula,
   )
   // A skill that does not say when is refused, before the build.
-  guard dry(
+  guard mac_build(
       desc,
       skill="---\nname: demo\ndescription: Plans for an agent.\n---\n",
     )
@@ -386,11 +464,11 @@ async test "the release accepts 150 skill characters and refuses 151 before buil
     let tail = unit.repeat(141)
     let desc = "Keeps an agent's plans"
     let exact = "---\ndescription: \"Use when \{tail}\"\n---\n"
-    guard dry(desc, skill=exact) is Some(ok) else { return }
+    guard mac_build(desc, skill=exact) is Some(ok) else { return }
     assert_eq(ok.code, 0, msg=ok.said)
     assert_true(ok.formula.contains("# agent-when: Use when \{tail}\n"))
     let long = "---\ndescription: >-\n  Use when\n  \{tail}!\n---\n"
-    guard dry(desc, skill=long) is Some(bad) else { return }
+    guard mac_build(desc, skill=long) is Some(bad) else { return }
     assert_eq(bad.code, 1, msg=bad.said)
     for
       text in [

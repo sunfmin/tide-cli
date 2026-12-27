@@ -13,7 +13,11 @@ async test "bound.sh ends a command past its bound, red, naming the test executa
   defer @async.protect_from_cancel(() => b.remove())
   let dir = "\{b.root}/_build/native/debug/test/jobs"
   @fs.mkdir(dir, recursive=true)
-  @fs.write_text("\{dir}/jobs.whitebox_test.exe", hung_test, permission=0o755)
+  @scratch.write_fixture(
+    "\{dir}/jobs.whitebox_test.exe",
+    hung_test,
+    executable=true,
+  )
   let started = @async.now()
   let ran = b.run(
     "exec \"$BOUND\" 2 sh -c '\"$0\" jobs_wbtest.mbt:0-6; echo after' \"\{dir}/jobs.whitebox_test.exe\"",

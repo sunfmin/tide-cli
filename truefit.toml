@@ -77,6 +77,16 @@ source = "docs/adr/0006-tide-cli-is-released-for-macos-arm64-each-other-platform
 check = ["test the binary moon builds on this Mac is arm64 only"]
 
 [[promise]]
+name = "macos-minimum"
+says = "the Mac binary requires macOS 14 or later on arm64"
+source = "docs/adr/0006-tide-cli-is-released-for-macos-arm64-each-other-platform-on-a-host-of-its-own.md:13"
+check = [
+  "test build and dry target macOS 14.0 with their own MoonBit cache",
+  "test the Mac build refuses a different or missing minimum and a stale runtime linked at 14.0",
+  "test the formula selects a signed Mac build or the matching tagged Linux archive",
+]
+
+[[promise]]
 name = "every-tool-releases-linux-and-windows"
 says = "Linux x86_64 and arm64 and Windows x86_64 are released, in tide-cli and in every tool `tide-cli new` makes"
 source = "docs/adr/0019-linux-and-windows-are-released-as-the-tool-s-own-github-release.md:5"

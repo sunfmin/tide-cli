@@ -4,7 +4,7 @@ tide-cli brings the Rust manual and generator from agent-cli (`sunfmin/agent-cli
 
 ## Install
 
-macOS (Apple silicon) or Linux: `brew install sunfmin/tap/tide-cli`. Windows, in PowerShell:
+On macOS 14 or later on arm64 (Apple silicon) or on Linux, run `brew install sunfmin/tap/tide-cli`. On Windows, run these commands in PowerShell.
 
 ```powershell
 scoop bucket add sunfmin https://github.com/sunfmin/scoop-bucket

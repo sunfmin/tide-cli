@@ -5,10 +5,10 @@ async fn scratch_tree(b : Bench, prefix : String) -> String {
   let tree = "\{b.root}/tool"
   @fs.mkdir("\{tree}/scripts", recursive=true)
   @fs.mkdir("\{tree}/scratch", recursive=true)
-  @fs.write_text(
+  @scratch.write_fixture(
     "\{tree}/scripts/scratch-left.sh",
     @fs.read_text("scripts/scratch-left.sh"),
-    permission=0o755,
+    executable=true,
   )
   @fs.write_text(
     "\{tree}/scratch/scratch.mbt",
