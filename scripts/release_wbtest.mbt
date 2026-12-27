@@ -86,7 +86,17 @@ async test "release.yml's steps write only under _build: a tool with packages na
     .find_first(line => line.has_prefix("  OUT: "))
     .map(line => line.to_owned().replace(old="  OUT: ", new=""))
     .unwrap_or("")
-  let steps = run_steps(workflow)
+  // The Mac check runs only on pull requests. Only the archive jobs
+  // below it run on a tag or supply files to publish.
+  let (mac, archives) = workflow.split_once("\n  build:\n").unwrap()
+  for
+    line in [
+      "if: github.event_name == 'pull_request'", "runs-on: macos-15", "Xcode_26",
+      "packaging/release.sh build ", "new probe --dir ", "probe/.git",
+    ] {
+    assert_true(mac.contains(line), msg=line)
+  }
+  let steps = run_steps(archives.to_owned())
   for i, step in steps {
     if i == steps.length() - 1 {
       // The publish job: the archive this platform made, alone, and the
