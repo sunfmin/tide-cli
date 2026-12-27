@@ -187,6 +187,11 @@ options(
       "command": ":embed -i $input -o $output --name v_output_moon_pkg",
     },
     {
+      "input": "../scripts/require-version.sh",
+      "output": "embedded_v_scripts_require_version_sh.mbt",
+      "command": ":embed -i $input -o $output --name v_scripts_require_version_sh",
+    },
+    {
       "input": "../scripts/version.sh",
       "output": "embedded_v_scripts_version_sh.mbt",
       "command": ":embed -i $input -o $output --name v_scripts_version_sh",

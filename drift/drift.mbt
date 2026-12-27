@@ -243,8 +243,8 @@ fn commands(script : String) -> Array[String] {
 /// `gate.sh` runs it when it runs these words, others allowed among them
 /// (`held`).
 let gate_steps : Array[String] = [
-  "moon fmt --check", "moon check --deny-warn", "moon prove", "slimfit check", "moon build --release",
-  "docfit check", "truefit check",
+  "moon fmt --check", "moon check --deny-warn", "moon prove", "slimfit check", "sendoff check",
+  "moon build --release", "docfit check", "truefit check",
 ]
 
 ///|

@@ -127,6 +127,7 @@ test "each step gate.sh lacks is a finding of its own" {
       ("moon check --deny-warn", "moon check --deny-warn --target native"),
       ("moon prove", "moon prove"),
       ("slimfit check", "slimfit check"),
+      ("sendoff check", "sendoff check"),
       ("moon build --release", "moon build --target native --release"),
       ("docfit check", "docfit check"),
       ("truefit check", "truefit check"),
@@ -141,12 +142,7 @@ test "each step gate.sh lacks is a finding of its own" {
       [
         {
           rule: GateStep,
-          // The skeleton's gate asks truefit its version before its check.
-          finding: if step.0 == "truefit check" {
-            "`gate.sh` does not run `truefit check`: it only asks `truefit --version`"
-          } else {
-            "`gate.sh` does not run `\{step.0}`"
-          },
+          finding: "`gate.sh` does not run `\{step.0}`",
           fix: "add `\{step.0}` to `gate.sh` where `tide-cli help gate` places it",
           files: ["gate.sh"],
         },
@@ -689,6 +685,12 @@ test "a gate step printed, asked its version or commented out is not run" {
         "slimfit check", "slimfit --version", ": it only asks `slimfit --version`",
       ),
       ("slimfit check", "# slimfit check", ""),
+      (
+        "truefit check", "truefit --version", ": it only asks `truefit --version`",
+      ),
+      (
+        "sendoff check", "sendoff --version", ": it only asks `sendoff --version`",
+      ),
       (
         "docfit check", "echo docfit check >&2", ": it only prints it (`echo docfit check`)",
       ),

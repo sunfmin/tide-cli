@@ -4,7 +4,7 @@ The director runs `./gate.sh` once and pushes the default branch when green ([ha
 
 1. Run `moon fmt --check`, `moon check --deny-warn --target native`, `scripts/posix-only.sh` and `moon prove`.
 2. Run the native suite under `slimfit check`. The MoonBit suite in `slimfit.toml` sources `scripts/moon-path` before each command, so it uses the gate's toolchain even outside the gate. Check the scratch directory with `scripts/scratch-left.sh` and clean up processes with `scripts/procs-left.sh`.
-3. Check the release build and formula with `packaging/release.sh dry`. The native `moon build --release` reuses the binary.
+3. Run `scripts/require-version.sh sendoff {const:SENDOFF}` and then `sendoff check` to verify the tagged build and formula locally. Run `packaging/release.sh dry` next to check the development build and restore its version stamp. The native `moon build --release` reuses that binary.
 4. Run `docfit check` and `truefit check`. The generated gate refuses a `truefit` older than {const:TRUEFIT} and names the upgrade. Whenever `truefit.toml` declares a `[[model]]`, it also runs `truefit model` to check the design and replay the committed traces. See `truefit --help` for a worked example.
 
 - A new tool has no remote yet. Once it has one, check that `slimfit check` names the default branch as its target. To set it explicitly, put `target = "origin/main"` under `[check]` in `slimfit.toml`, using the actual branch name. Remove a separate `mutants_target` so the same check holds the mutants record. If the record is missing, give the diff and `slimfit check --mutants` listing to a second agent to pick (`ringmaster start`, `slimfit help picker`).

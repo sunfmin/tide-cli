@@ -30,8 +30,7 @@ let held_moon : (String, String) = (
 /// its name and arguments to `$LOG` as a line and exits 0. It answers
 /// `moon version` and `moonc -v` as `held_moon`; `moon build` makes
 /// `$HOME/main.exe`, a binary that says the `$RELEASE_VERSION` it was built
-/// at; `--version` as `<name> 0.0.0` (truefit as 9.0.0, past the gate's
-/// oldest truefit).
+/// at. The two programs the gate checks for a minimum version say 9.0.0.
 pub let recorder : String =
   #|#!/bin/sh
   #|name=$(basename "$0")
@@ -44,7 +43,7 @@ pub let recorder : String =
   #|    chmod +x "$HOME/main.exe"
   #|    echo "built native $HOME/main.exe"
   #|    ;;
-  #|"truefit --version") echo "truefit 9.0.0" ;;
+  #|"truefit --version" | "sendoff --version") echo "$name 9.0.0" ;;
   #|*" --version") echo "$name 0.0.0" ;;
   #|esac
   #|exit 0

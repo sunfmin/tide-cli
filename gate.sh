@@ -11,9 +11,8 @@ echo "gate: $TIDE_CLI_MOON, moonc $TIDE_CLI_MOONC" >&2
 
 moon fmt --check
 moon check --deny-warn --target native
-# Each C stub as Windows' build of the release reads it, which no host
-# here builds before a cut: a POSIX-only header or call outside an
-# `#ifndef _WIN32` block fails here, named by file and line
+# Check Windows portability before release. A POSIX-only header or call
+# outside an `#ifndef _WIN32` block fails here, named by file and line
 # (scripts/posix-only.sh).
 scripts/posix-only.sh
 # Alone, before the tests: beside them it shares the cores, and its time
@@ -47,15 +46,14 @@ trap 'exit 143' TERM
 # left silent (scripts/bound.sh).
 scripts/bound.sh 300 slimfit check
 scripts/scratch-left.sh check
-# What the cut releases, built into a temporary directory (ADR 0006). First,
-# as it renews a stale version stamp: the build after it then reuses
-# cmd/main's, one release build per gate.
+# Check the tagged build before dry restores the development version.
+scripts/require-version.sh sendoff 0.1.0
+sendoff check
 packaging/release.sh dry
 moon build --target native --release
 docfit check
-# Every tie truefit judges without the real system, in one run (`truefit
-# check --help`): each promise of the ADRs checked by its test, listed by
-# scripts/test-names.sh, and any stand-in under tests/standins/ declared.
+# Check stand-ins and the promises of the ADRs.
+scripts/require-version.sh truefit 0.1.44
 truefit check
 # Check the declared models and replay their traces before the push.
 truefit model >/dev/null

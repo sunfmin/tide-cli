@@ -276,6 +276,7 @@ pub fn manual() -> @help.Help[Command] {
     .constant("MAX_NAME", @skeleton.max_name())
     .constant("SKELETON", @skeleton.VERSION)
     .constant("TRUEFIT", @skeleton.TRUEFIT)
+    .constant("SENDOFF", @skeleton.SENDOFF)
     .constant("UNCHECKED", @drift.UNCHECKED)
   for constant in @skeleton.catalogue_constants() {
     help.constant(constant.0, constant.1) |> ignore
@@ -365,7 +366,9 @@ let upgrade_text : String =
   #|
   #|Deleting the header makes a file the tool's own. Files without a header or edited under their header stay untouched. The answer lists them under `left` with a reason and a way to compare them with the current skeleton. It also leaves out a missing test of such a file (`<file>_test.mbt` or `<file>_wbtest.mbt` beside `<file>.mbt`), since it might fail to compile. An obsolete release configuration is reported under `left` for optional deletion. Files left alone do not cause a failure.
   #|
-  #|It writes `sendoff.toml` when missing and never replaces an existing one. For a tool that owns `gate.sh`, bring the sendoff version check and `sendoff check` into it before `packaging/release.sh dry` ([gate](help:gate)). It adds `setup = ". scripts/moon-path"` to each MoonBit suite of `slimfit.toml` that lacks `setup`, with the seed's comment. It leaves other seeds and slimfit's baseline alone. Compare seeds with `tide-cli new <name> --dir <scratch>` outside the repository and adopt changes by hand.
+  #|It writes `sendoff.toml` when missing and never replaces an existing one. If the tool owns `gate.sh`, add `scripts/require-version.sh sendoff {const:SENDOFF}` and then `sendoff check` on separate lines just before `packaging/release.sh dry` ([gate](help:gate)).
+  #|
+  #|It adds `setup = ". scripts/moon-path"` to each MoonBit suite of `slimfit.toml` that lacks `setup`, with the seed's comment. It leaves other seeds and slimfit's baseline alone. Compare seeds with `tide-cli new <name> --dir <scratch>` outside the repository and adopt changes by hand.
   #|
   #|Each file is written beside itself and moved into place, with tide-cli.toml and its updated `skeleton` last. Run again after an interruption to finish. Once the tool is current, another run writes nothing.
   #|

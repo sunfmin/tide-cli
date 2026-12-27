@@ -1,6 +1,6 @@
 #!/bin/sh
 # The C stubs of the tool, built for Windows by its release (ADR 0030),
-# which nothing on a Mac or a Linux host builds before a cut: each POSIX-only
+# which nothing on a Mac or a Linux host builds before release. Each POSIX-only
 # header they include, and each POSIX-only function they call, outside a
 # block Windows' build skips fails here, named with its file and line.
 #

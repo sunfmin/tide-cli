@@ -64,36 +64,33 @@ async fn check(dir : String) -> (Int32, Array[String]) {
 }
 
 ///|
-/// The skeleton's gate.sh from its version check of truefit to its
-/// `truefit check`.
-fn truefit_block() -> String raise {
-  let gate = @skeleton.files("demo")
-    .iter()
-    .find_first(f => f.0 == "gate.sh")
-    .map(f => f.1)
-    .unwrap_or("")
-  guard gate.find("truefit_said=") is Some(start) &&
-    gate.find("\ntruefit check\n") is Some(end) else {
-    fail("no truefit block:\n\{gate}")
-  }
-  gate[start:end + "\ntruefit check\n".length()].to_owned()
-}
-
-///|
-/// The block run with a stand-in truefit printing `said` for `--version`
-/// (none at all with `said` empty): its exit code and stderr, and whether
-/// it ran `truefit check`.
-async fn gate_with_truefit(said : String) -> (Int32, String, Bool) {
-  @scratch.with_dir("truefit-version", async fn(dir) {
+/// Run just the generated version check and its check command with a
+/// stand-in tool. An empty reply means the tool is absent.
+async fn gate_with(tool : String, said : String) -> (Int32, String, Bool) {
+  @scratch.with_dir("gate-version", async fn(dir) {
+    let files = @skeleton.files("demo")
+    let helper = "scripts/require-version.sh"
+    guard files.iter().find_first(f => f.0 == helper) is Some((_, body, true)) else {
+      fail("no executable \{helper}")
+    }
+    write(dir, helper, body, executable=true)
+    let gate = files.iter().find_first(f => f.0 == "gate.sh").unwrap().1
+    let last = "\n\{tool} check\n"
+    guard gate.find("\{helper} \{tool} ") is Some(start) &&
+      gate.find(last) is Some(end) else {
+      fail("no \{tool} check")
+    }
+    let steps = gate[start:end + last.length()].to_owned()
+    assert_true(@fs.read_text("gate.sh").contains(steps), msg=steps)
     if said != "" {
       write(
         dir,
-        "bin/truefit",
+        "bin/\{tool}",
         "#!/bin/sh\ncase \"$1\" in --version) echo '\{said}' ;; check) touch ran ;; esac\n",
         executable=true,
       )
     }
-    let script = "set -eu\nPATH=\"$PWD/bin:/usr/bin:/bin\"\n\{truefit_block()}"
+    let script = "set -eu\nPATH=\"$PWD/bin:/usr/bin:/bin\"\n\{steps}"
     let (code, _, err) = sh(dir, script)
     (code, err, @fs.exists("\{dir}/ran"))
   })
@@ -102,7 +99,7 @@ async fn gate_with_truefit(said : String) -> (Int32, String, Bool) {
 ///|
 async test "the gate refuses a truefit older than the first with check, naming the upgrade, and runs none in its place" {
   for said in ["truefit 0.1.43", "truefit 0.0.99 (abc)", ""] {
-    let (code, err, ran) = gate_with_truefit(said)
+    let (code, err, ran) = gate_with("truefit", said)
     assert_eq((said, code, ran), (said, 1, false), msg=err)
     assert_true(
       err.contains("needs truefit \{@skeleton.TRUEFIT} or newer, and this is: "),
@@ -112,7 +109,21 @@ async test "the gate refuses a truefit older than the first with check, naming t
   }
   for
     said in ["truefit \{@skeleton.TRUEFIT}", "truefit 0.1.100", "truefit 1.0.0"] {
-    let (code, err, ran) = gate_with_truefit(said)
+    let (code, err, ran) = gate_with("truefit", said)
+    assert_eq((said, code, ran), (said, 0, true), msg=err)
+  }
+}
+
+///|
+async test "the gate requires sendoff 0.1.0 before checking the tagged build" {
+  for said in ["", "sendoff 0.0.99", "other 1.0.0", "sendoff unknown"] {
+    let (code, err, ran) = gate_with("sendoff", said)
+    assert_eq((said, code, ran), (said, 1, false), msg=err)
+    assert_true(err.contains("needs sendoff 0.1.0 or newer"), msg=err)
+    assert_true(err.contains("brew upgrade sunfmin/tap/sendoff"), msg=err)
+  }
+  for said in ["sendoff 0.1.0", "sendoff 0.10.0 (abc)", "sendoff 1.0.0"] {
+    let (code, err, ran) = gate_with("sendoff", said)
     assert_eq((said, code, ran), (said, 0, true), msg=err)
   }
 }

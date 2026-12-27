@@ -2,7 +2,7 @@
 /// Run the generated gate on stand-ins and list each program and its arguments.
 async fn recorded(bench : @scripts.Bench, dir : String) -> Array[String] {
   bench.hold_moon()
-  for program in ["slimfit", "docfit", "truefit"] {
+  for program in ["slimfit", "docfit", "truefit", "sendoff"] {
     bench.program(program, @scripts.recorder)
   }
   // The release's own steps are tested beside it (scripts/): here it is a
@@ -28,7 +28,7 @@ async test "a new tool's gate runs each step, slimfit check among them, as tide-
   for
     step in [
       "moon fmt --check", "moon check --deny-warn --target native", "moon prove",
-      "slimfit check", "release.sh dry", "moon build --target native --release",
+      "slimfit check", "sendoff --version", "sendoff check", "release.sh dry", "moon build --target native --release",
       "docfit check", "truefit check",
     ] {
     assert_true(ran.contains(step), msg="\{step} not in \{ran.join(" | ")}")

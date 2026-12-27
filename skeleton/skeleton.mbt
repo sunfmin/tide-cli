@@ -10,6 +10,10 @@ pub const VERSION : Int32 = 59
 pub const TRUEFIT : String = "0.1.44"
 
 ///|
+/// The first sendoff with the repository check the gate runs.
+pub const SENDOFF : String = "0.1.0"
+
+///|
 /// The header's words, before the version and the hash.
 pub let mark : String = "tide-cli skeleton "
 
@@ -92,6 +96,7 @@ let files_table : Array[(String, String, Kind, String)] = [
   (".gitignore", t_gitignore, Seed, ""),
   ("gate.sh", t_gate_sh, Skeleton, ""),
   ("scripts/moon-path", v_scripts_moon_path, Skeleton, ""),
+  ("scripts/require-version.sh", v_scripts_require_version_sh, Skeleton, ""),
   ("scripts/version.sh", v_scripts_version_sh, Skeleton, ""),
   ("scripts/test-names.sh", v_scripts_test_names_sh, Skeleton, ""),
   ("scripts/scratch-left.sh", v_scripts_scratch_left_sh, Skeleton, ""),
@@ -200,6 +205,7 @@ fn filled(
       .replace_all(old="{{NAME}}", new=upper)
       .replace_all(old="{{skeleton}}", new=VERSION.to_string())
       .replace_all(old="{{truefit}}", new=TRUEFIT)
+      .replace_all(old="{{sendoff}}", new=SENDOFF)
       .replace_all(old="{{fits}}", new=fits)
       .replace_all(old="{{description}}", new=description)
       .replace_all(old="\"sunfmin/tide-cli/", new="\"\{name}/")

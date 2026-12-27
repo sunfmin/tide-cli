@@ -758,7 +758,7 @@ test "add support needs db and serve and session and operators; then written wit
 }
 
 ///|
-async test "new writes the release script and the gate runs only its dry mode" {
+async test "new writes the release script and checks the tagged build before dry restores the development version" {
   let files = @skeleton.files("my-plans")
   guard files.iter().find_first(f => f.0 == "packaging/release.sh")
     is Some((_, script, executable)) else {
@@ -779,7 +779,12 @@ async test "new writes the release script and the gate runs only its dry mode" {
   guard files.iter().find_first(f => f.0 == "gate.sh") is Some((_, gate, _)) else {
     fail("no gate.sh")
   }
-  assert_true(gate.contains("\npackaging/release.sh dry\n"), msg=gate)
+  for script in [gate, @fs.read_text("gate.sh")] {
+    assert_true(
+      script.contains("\nsendoff check\npackaging/release.sh dry\n"),
+      msg=script,
+    )
+  }
   for mode in ["cut", "prepare", "wait", "publish"] {
     assert_true(!gate.contains("release.sh \{mode}"), msg=gate)
   }

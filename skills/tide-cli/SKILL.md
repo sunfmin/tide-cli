@@ -79,7 +79,9 @@ It reads the repository at `--dir` (default `.`) and the tool's name and skeleto
 
 Deleting the header makes a file the tool's own. Files without a header or edited under their header stay untouched. The answer lists them under `left` with a reason and a way to compare them with the current skeleton. It also leaves out a missing test of such a file (`<file>_test.mbt` or `<file>_wbtest.mbt` beside `<file>.mbt`), since it might fail to compile. An obsolete release configuration is reported under `left` for optional deletion. Files left alone do not cause a failure.
 
-It writes `sendoff.toml` when missing and never replaces an existing one. For a tool that owns `gate.sh`, bring the sendoff version check and `sendoff check` into it before `packaging/release.sh dry` ([gate](help:gate)). It adds `setup = ". scripts/moon-path"` to each MoonBit suite of `slimfit.toml` that lacks `setup`, with the seed's comment. It leaves other seeds and slimfit's baseline alone. Compare seeds with `tide-cli new <name> --dir <scratch>` outside the repository and adopt changes by hand.
+It writes `sendoff.toml` when missing and never replaces an existing one. If the tool owns `gate.sh`, add `scripts/require-version.sh sendoff 0.1.0` and then `sendoff check` on separate lines just before `packaging/release.sh dry` ([gate](help:gate)).
+
+It adds `setup = ". scripts/moon-path"` to each MoonBit suite of `slimfit.toml` that lacks `setup`, with the seed's comment. It leaves other seeds and slimfit's baseline alone. Compare seeds with `tide-cli new <name> --dir <scratch>` outside the repository and adopt changes by hand.
 
 Each file is written beside itself and moved into place, with tide-cli.toml and its updated `skeleton` last. Run again after an interruption to finish. Once the tool is current, another run writes nothing.
 
@@ -1281,7 +1283,7 @@ The director runs `./gate.sh` once and pushes the default branch when green ([ha
 
 1. Run `moon fmt --check`, `moon check --deny-warn --target native`, `scripts/posix-only.sh` and `moon prove`.
 2. Run the native suite under `slimfit check`. The MoonBit suite in `slimfit.toml` sources `scripts/moon-path` before each command, so it uses the gate's toolchain even outside the gate. Check the scratch directory with `scripts/scratch-left.sh` and clean up processes with `scripts/procs-left.sh`.
-3. Check the release build and formula with `packaging/release.sh dry`. The native `moon build --release` reuses the binary.
+3. Run `scripts/require-version.sh sendoff 0.1.0` and then `sendoff check` to verify the tagged build and formula locally. Run `packaging/release.sh dry` next to check the development build and restore its version stamp. The native `moon build --release` reuses that binary.
 4. Run `docfit check` and `truefit check`. The generated gate refuses a `truefit` older than 0.1.44 and names the upgrade. Whenever `truefit.toml` declares a `[[model]]`, it also runs `truefit model` to check the design and replay the committed traces. See `truefit --help` for a worked example.
 
 - A new tool has no remote yet. Once it has one, check that `slimfit check` names the default branch as its target. To set it explicitly, put `target = "origin/main"` under `[check]` in `slimfit.toml`, using the actual branch name. Remove a separate `mutants_target` so the same check holds the mutants record. If the record is missing, give the diff and `slimfit check --mutants` listing to a second agent to pick (`ringmaster start`, `slimfit help picker`).
