@@ -1,0 +1,46 @@
+{
+  "tree": "1c4a7b7d173003078d311b14e6820320ac4fc68e+d1fba762150c532c",
+  "picker": "claude-code:19169a2d:claude-opus-5-6",
+  "author": "codex:ringmaster-71:gpt-6.3-astra",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "setup/read.mbt:41:10: replace path == @skeleton.sendoff_path || path == \"factorium.toml\" with false in read [m-51d9c9b25f4d80a7]",
+        "why": "upgrade would not see an existing sendoff.toml and would plan to write over the settings a tool owns.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "setup/setup.mbt:253:50: replace != with == in write [m-17a736d0cb915a9e]",
+        "why": "A sendoff.toml written meanwhile would be replaced, and every other managed file would fail to be.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "skeleton/upgrade.mbt:286:28: replace == with != in plan [m-7ce3690dab30fa4b]",
+        "why": "upgrade would write the wrong seed and leave the tool without sendoff settings.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "skeleton/upgrade.mbt:247:10: replace files.contains(path) with false in upgrade [m-4877d325b334e9b9]",
+        "why": "Nobody would be told that the old release file is dead.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "skeleton/upgrade.mbt:252:22: replace false with true in upgrade [m-40c59db4610c907b]",
+        "why": "upgrade would report a dead file as work to integrate by hand.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "skeleton/skeleton.mbt:59:8: replace fit == name with false in gate_fits [m-4fcd89fbfeb00abd]",
+        "why": "A fit would name itself or a later fit as a need, a circle sendoff refuses.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 55
+}
