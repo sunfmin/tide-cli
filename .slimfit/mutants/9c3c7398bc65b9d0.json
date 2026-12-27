@@ -1,0 +1,7 @@
+{
+  "tree": "82a97e7f7e91e493dd8846b8993839031947e2cf+d1fba762150c532c",
+  "picker": "claude-code:19169a2d:claude-opus-5-6",
+  "author": "codex:ringmaster-74:gpt-6.3-astra",
+  "none": "No candidate to pick. The change is in the release script, whose refusals are each driven by a stand-in test with a wrong minimum, a missing one and a stale import",
+  "added_lines": 3
+}
