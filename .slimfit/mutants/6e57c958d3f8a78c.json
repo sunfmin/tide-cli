@@ -1,0 +1,34 @@
+{
+  "tree": "c827df582df6707adb6611018fbedded0db853c1+d1fba762150c532c",
+  "picker": "claude-code:19169a2d:claude-opus-5-6",
+  "author": "codex:ringmaster-74:gpt-6.3-astra",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "scratch/fixture.mbt:10:6: replace executable with true in write_fixture [m-fb6a45b96904c8cc]",
+        "why": "A plain fixture would become executable and tests of a file's mode would pass for the wrong reason.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "scratch/fixture.mbt:10:6: replace executable with false in write_fixture [m-2439e3fd32711b09]",
+        "why": "No stand-in program could run.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "scripts/bench.mbt:84:73: replace true with false in Bench::program [m-0c3be3cafe002c2f]",
+        "why": "The bench's programs could not run, so scripts would reach the real tools.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "scripts/bench.mbt:98:73: replace true with false in Bench::hold_moon [m-db6752fa6b4ce063]",
+        "why": "The held moon could not run, so a test would use the host's own.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 19
+}
