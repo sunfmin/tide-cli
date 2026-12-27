@@ -8,9 +8,8 @@ pub(all) struct Write {
 }
 
 ///|
-/// One file of the skeleton's that `upgrade` leaves as it is, though this
-/// skeleton writes it otherwise: why, how to compare it with the
-/// skeleton's, and whether it needs integrating by hand: the skeleton's
+/// One file `upgrade` leaves as it is, why, what to do with it, and
+/// whether it needs integrating by hand: the skeleton's
 /// changes with the capabilities `add` adds, and the file lacks what they
 /// add or holds what they take away.
 #derive(Eq, Debug)
@@ -233,8 +232,8 @@ let request_path : String = "core/request.mbt"
 /// its hash holding but not what this skeleton writes, written as this
 /// skeleton writes it with the capabilities the tool chose; one whose
 /// header the tool deleted, or that was edited under its header, left, and
-/// a missing test of such a file with it (`tested`); no
-/// seed written but the `setup` a MoonBit suite of `slimfit.toml` lacks
+/// a missing test of such a file with it (`tested`). Of the seeds it supplies
+/// a missing `sendoff.toml` and the `setup` a MoonBit suite of `slimfit.toml` lacks
 /// (`sourcing`); and the record's `skeleton` raised to this skeleton's,
 /// last. Or every fault it refuses for.
 pub fn upgrade(
@@ -242,7 +241,19 @@ pub fn upgrade(
   dir~ : String,
 ) -> Result[Plan, Array[Fault]] {
   match tool(files, dir~) {
-    Ok((name, from, chosen)) => Ok(plan(files, name, from, chosen, adding=[]))
+    Ok((name, from, chosen)) => {
+      let upgrade = plan(files, name, from, chosen, adding=[])
+      let path = "factorium.toml"
+      if files.contains(path) {
+        upgrade.left.push({
+          path,
+          why: "obsolete since the move to sendoff. The old [cut] commands are gone",
+          fix: "this file may be deleted",
+          integrate: false,
+        })
+      }
+      Ok(upgrade)
+    }
     Err(faults) => Err(faults)
   }
 }
@@ -272,6 +283,8 @@ fn plan(
   for file in filled(name, chosen) {
     let (path, fresh, kind) = file
     let why = match (kind, files.get(path)) {
+      (Seed, None) if path == sendoff_path =>
+        "missing: sendoff needs the Mac architecture and gate dependencies. The tool owns this file from here"
       (Seed, None) if files_table
         .iter()
         .find_first(f => f.0 == path && marks(adding).contains(f.3))

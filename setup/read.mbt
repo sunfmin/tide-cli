@@ -36,6 +36,12 @@ pub async fn read(dir : String) -> Map[String, String] {
     let at = if rel == "" { dir } else { "\{dir}/\{rel}" }
     for name in @fs.readdir(at, include_hidden=true, sort=true) {
       let path = if rel == "" { name } else { "\{rel}/\{name}" }
+      // The plan needs only their presence. Even an empty file or a
+      // symlink belongs to the tool, so don't read or follow it.
+      if path == @skeleton.sendoff_path || path == "factorium.toml" {
+        files[path] = ""
+        continue
+      }
       match @fs.kind("\{dir}/\{path}") {
         Directory => if !unread.contains(name) { walk(path) }
         Regular =>

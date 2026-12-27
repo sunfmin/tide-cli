@@ -10,7 +10,7 @@ import {
 // Values
 pub const TRUEFIT : String = "0.1.44"
 
-pub const VERSION : Int32 = 58
+pub const VERSION : Int32 = 59
 
 pub fn add(Map[String, String], String, dir~ : String, strict? : Bool) -> Result[Plan, Array[Fault]]
 
@@ -47,6 +47,8 @@ pub fn moon_path() -> String
 pub fn name(Map[String, String]) -> String
 
 pub let record_path : String
+
+pub let sendoff_path : String
 
 pub fn statuses(Map[String, String]) -> Array[Status]
 

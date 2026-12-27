@@ -124,6 +124,28 @@ async test "tide-cli upgrade brings a tool of an older skeleton to this one" {
 }
 
 ///|
+async test "upgrade previews a missing sendoff.toml and preserves any existing file" {
+  @scratch.with_dir("new", async fn(root) {
+    let dir = fresh(root)
+    let path = "\{dir}/sendoff.toml"
+    let expected = @fs.read_text(path)
+    @fs.remove(path)
+    let preview = answered(["upgrade", "--dir", dir, "--dry-run"])
+    assert_eq(listed(preview, "written").map(w => w.0), [path])
+    assert_true(!@fs.exists(path))
+    assert_eq(answered(["upgrade", "--dir", dir]), preview)
+    assert_eq(@fs.read_text(path), expected)
+    for text in ["", "needs = [\"other\"]\n# a tool's own file\n"] {
+      @fs.write_text(path, text, create_mode=CreateOrTruncate)
+      let again = answered(["upgrade", "--dir", dir])
+      assert_eq(listed(again, "written"), [])
+      assert_eq(listed(again, "left"), [])
+      assert_eq(@fs.read_text(path), text)
+    }
+  })
+}
+
+///|
 async test "tide-cli upgrade leaves a file whose header was deleted and one edited under it" {
   @scratch.with_dir("new", async fn(root) {
     let dir = fresh(root)

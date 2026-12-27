@@ -102,6 +102,11 @@ options(
       "command": ":embed -i $input -o $output --name t_moon_mod",
     },
     {
+      "input": "templates/CLAUDE.md.tmpl",
+      "output": "embedded_t_CLAUDE_md.mbt",
+      "command": ":embed -i $input -o $output --name t_CLAUDE_md",
+    },
+    {
       "input": "templates/README.md.tmpl",
       "output": "embedded_t_README_md.mbt",
       "command": ":embed -i $input -o $output --name t_README_md",
@@ -120,6 +125,11 @@ options(
       "input": "templates/SKILL.md.tmpl",
       "output": "embedded_t_SKILL_md.mbt",
       "command": ":embed -i $input -o $output --name t_SKILL_md",
+    },
+    {
+      "input": "templates/sendoff.toml.tmpl",
+      "output": "embedded_t_sendoff_toml.mbt",
+      "command": ":embed -i $input -o $output --name t_sendoff_toml",
     },
     {
       "input": "templates/slimfit.toml.tmpl",

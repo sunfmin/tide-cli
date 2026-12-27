@@ -11,3 +11,5 @@ An agent that works with the tool is sent to its help by [the skill](skills/{{na
 ## Develop
 
 One director uses `ringmaster` in one directory on one branch, runs `./gate.sh` once and pushes the default branch when green. Track work left for later in a GitHub issue. See `tide-cli help hand-in`.
+
+Only when the owner asks for a release, run `sendoff plan {{name}}`. Review the commits, versions, order and any refusals, then run `sendoff run <plan id>`.

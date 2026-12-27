@@ -1,7 +1,7 @@
 ///|
 /// The skeleton's version: what a file's header records, so `upgrade` can
 /// tell which skeleton wrote it.
-pub const VERSION : Int32 = 58
+pub const VERSION : Int32 = 59
 
 ///|
 /// The oldest truefit whose `truefit check` the skeleton's `gate.sh` runs:
@@ -42,6 +42,24 @@ priv enum Kind {
 /// Where a tool records what `new` made it from, which `upgrade` and `add`
 /// read.
 pub let record_path : String = "tide-cli.toml"
+
+///|
+/// Seeded once, including on upgrade. Its presence alone protects it.
+pub let sendoff_path : String = "sendoff.toml"
+
+///|
+/// The fits in release order. A fit can depend on earlier fits alone.
+fn gate_fits(name : String) -> String {
+  let needs = []
+  for fit in ["docfit", "truefit", "slimfit"] {
+    if fit == name {
+      break
+    }
+    needs.push("\"\{fit}\"")
+  }
+  needs.sort()
+  needs.join(", ")
+}
 
 ///|
 /// The record of the tool `{{name}}`, at the skeleton `{{skeleton}}`.
@@ -112,9 +130,11 @@ let files_table : Array[(String, String, Kind, String)] = [
   ("output/moon.pkg", v_output_moon_pkg, Skeleton, ""),
   ("output/output.mbt", v_output_output_mbt, Skeleton, ""),
   ("output/stdout.c", v_output_stdout_c, Skeleton, ""),
+  (sendoff_path, t_sendoff_toml, Seed, ""),
   ("slimfit.toml", t_slimfit_toml, Seed, ""),
   ("truefit.toml", t_truefit_toml, Seed, ""),
   ("README.md", t_README_md, Seed, ""),
+  ("CLAUDE.md", t_CLAUDE_md, Seed, ""),
   ("skills/{{name}}/SKILL.md", t_SKILL_md, Seed, ""),
   ("core/migrations.mbt", t_core_migrations_mbt, Seed, "store"),
   ("core/conditions.mbt", t_core_conditions_mbt, Seed, "converge"),
@@ -170,6 +190,7 @@ fn filled(
     .replace_all(old="\\", new="\\\\")
     .replace_all(old="\"", new="\\\"")
   let upper = name.to_upper().replace_all(old="-", new="_")
+  let fits = gate_fits(name)
   let chosen = marks(chosen)
   files_table.filter_map(file => {
     guard file.3 == "" || chosen.contains(file.3) else { return None }
@@ -179,6 +200,7 @@ fn filled(
       .replace_all(old="{{NAME}}", new=upper)
       .replace_all(old="{{skeleton}}", new=VERSION.to_string())
       .replace_all(old="{{truefit}}", new=TRUEFIT)
+      .replace_all(old="{{fits}}", new=fits)
       .replace_all(old="{{description}}", new=description)
       .replace_all(old="\"sunfmin/tide-cli/", new="\"\{name}/")
       .replace_all(old="\"tide-cli-\"", new="\"\{name}-\"")

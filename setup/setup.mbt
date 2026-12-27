@@ -250,7 +250,7 @@ async fn write(
         create_mode=CreateOrTruncate,
         permission=if @skeleton.executable(file.path) { 0o755 } else { 0o644 },
       )
-      @fs.rename(beside, path, replace=true)
+      @fs.rename(beside, path, replace=file.path != @skeleton.sendoff_path)
     }
   }
   {

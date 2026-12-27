@@ -5,6 +5,7 @@
 ```toml
 [documents]
 "README.md" = "readme"
+"CLAUDE.md" = "agent"
 "skills/<name>/*.md" = "skill"
 "GLOSSARY.md" = "glossary"
 "docs/adr/*.md" = "adr"

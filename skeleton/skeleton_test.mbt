@@ -76,7 +76,7 @@ test "the name fills every template and seeds and the record are not headed" {
     let headed = file.1.contains(@skeleton.mark)
     let unheaded = [
       "moon.mod", ".gitignore", "slimfit.toml", "truefit.toml", "README.md", "skills/plans/SKILL.md",
-      "tide-cli.toml", "core/migrations.mbt",
+      "sendoff.toml", "CLAUDE.md", "tide-cli.toml", "core/migrations.mbt",
     ].contains(file.0)
     assert_eq((file.0, headed), (file.0, !unheaded))
     assert_eq((file.0, file.2), (file.0, file.0.has_suffix(".sh")))
@@ -111,7 +111,7 @@ async test "every template under templates/ is written" {
     }
   })
   assert_eq(missing, [])
-  assert_eq(seen, 24)
+  assert_eq(seen, 26)
 }
 
 ///|
@@ -181,6 +181,32 @@ test "new records the tool's name and this skeleton in tide-cli.toml" {
     fail("refused")
   }
   assert_eq(plan, { written: [], left: [], callers: None, })
+}
+
+///|
+async test "sendoff builds arm64 and needs the gate's fits without a dependency cycle" {
+  let all = @fs.read_text("sendoff.toml")
+  assert_eq(
+    all, "needs = [\"docfit\", \"slimfit\", \"truefit\"]\narchs = \"arm64\"\n",
+  )
+  for
+    (name, needs) in [
+      ("plans", all),
+      ("sendoff", all),
+      ("docfit", "needs = []\narchs = \"arm64\"\n"),
+      ("truefit", "needs = [\"docfit\"]\narchs = \"arm64\"\n"),
+      ("slimfit", "needs = [\"docfit\", \"truefit\"]\narchs = \"arm64\"\n"),
+    ] {
+    let files = Map([])
+    for (path, text, _) in @skeleton.files(name) {
+      files[path] = text
+    }
+    assert_eq(files.get("sendoff.toml"), Some(needs), msg=name)
+    files.remove("sendoff.toml")
+    guard @skeleton.upgrade(files, dir=name) is Ok(plan) else { fail(name) }
+    assert_eq(plan.written.map(w => w.path), ["sendoff.toml"])
+    assert_eq(written(plan, "sendoff.toml"), needs)
+  }
 }
 
 ///|
@@ -918,7 +944,15 @@ async test "gate.sh runs truefit model whenever a model is declared" {
 ///|
 test "the new tool and its help describe how work lands" {
   let files = plans()
-  for path in ["README.md", "cmd/main/main.mbt"] {
+  for path in ["README.md", "CLAUDE.md"] {
+    for
+      word in [
+        "owner asks for a release", "sendoff plan plans", "Review", "sendoff run <plan id>",
+      ] {
+      assert_true(files[path].contains(word), msg=path)
+    }
+  }
+  for path in ["README.md", "CLAUDE.md", "cmd/main/main.mbt"] {
     for word in ["ringmaster", "./gate.sh", "pushes the default branch"] {
       assert_true(files[path].contains(word), msg=path)
     }

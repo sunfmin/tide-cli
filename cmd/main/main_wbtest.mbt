@@ -277,9 +277,9 @@ async test "upgrade from skeleton 54 and add leave an existing factorium.toml un
   @scratch.with_dir("new", async fn(root) {
     let dir = fresh(root)
     let path = "\{dir}/factorium.toml"
-    let legacy = "[idle]\ntasks = \"old task\"\n[gate]\nslow = \"./slow.sh\"\n"
+    let legacy = "[idle]\ntasks = \"old task\"\n[cut]\nsteps = [\"packaging/release.sh prepare\"]\n"
     @fs.write_text(path, legacy, create_mode=CreateOrTruncate)
-    assert_true(!@setup.read(dir).contains("factorium.toml"))
+    assert_eq(@setup.read(dir).get("factorium.toml"), Some(""))
     @fs.write_text(
       "\{dir}/tide-cli.toml",
       "name = \"plans\"\nskeleton = 54\n",
@@ -301,7 +301,17 @@ async test "upgrade from skeleton 54 and add leave an existing factorium.toml un
     for index, args in [["upgrade"], ["upgrade"], ["add", "db"]] {
       let (code, out, err) = tide_cli([..args, "--dir", dir])
       assert_eq((code, err), (0, ""), msg=out)
-      assert_true(!out.contains("factorium"), msg=out)
+      if index < 2 {
+        guard object(out).get("left") is Some(Array([Object(left)])) else {
+          fail(out)
+        }
+        assert_eq(left.get("path"), Some(Json::string(path)))
+        assert_eq(left.get("integrate"), Some(Json::boolean(false)))
+        assert_true(out.contains("obsolete"), msg=out)
+        assert_true(out.contains("may be deleted"), msg=out)
+      } else {
+        assert_true(!out.contains("factorium"), msg=out)
+      }
       if index == 1 {
         assert_eq(object(out).get("written"), Some(Json::array([])), msg=out)
       }
