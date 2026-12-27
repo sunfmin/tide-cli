@@ -1,6 +1,6 @@
-Release only when the owner asks. At the commit to release, run `packaging/release.sh cut <vX.Y.Z>`. The script builds locally, pushes the tag, dispatches the `sunfmin/homebrew-tap` release workflow and waits for it.
+Only when the owner asks for a release, run `sendoff plan NAME` with the repository name, for example `sendoff plan tide-cli`. Review the commits, versions, order and any refusals. A plan can report refusals even when it exits successfully. Once the plan is right, run `sendoff run <plan id>`. Resume an interrupted release with the same id.
 
-When the tag reaches origin, `.github/workflows/release.yml` builds Linux (x86_64, arm64) and Windows (x86_64) archives for the tool's GitHub release. `sunfmin/homebrew-tap` signs and notarizes the macOS arm64 build and checks the Linux archives against that release's `SHA256SUMS` before publishing one formula for both systems.
+sendoff pushes an annotated tag and watches both workflows. The tag starts `.github/workflows/release.yml` as `release vX.Y.Z` to build the Linux and Windows archives. sendoff dispatches the `sunfmin/homebrew-tap` workflow, which signs and notarizes the macOS arm64 build and checks the Linux archives against `SHA256SUMS` before publishing one formula for both systems. sendoff handles retries, verification and cleanup.
 
 ## How a user installs a released tool
 
@@ -19,66 +19,39 @@ What a tool's README tells its users, by platform. tide-cli writes no installer:
     or every tool it knows, `irm https://atomgit.com/sunfminag/homebrew-tap/releases/download/latest/install.ps1 | iex`. It takes `sunfminag/<name>`'s newest release with a Windows archive, checks it against `SHA256SUMS`, puts `<name>.exe` in `%USERPROFILE%\.local\bin` and adds that to the user's `PATH`.
   - macOS: `curl -fsSL https://atomgit.com/sunfminag/homebrew-tap/releases/download/latest/install.sh | sh -s -- <name>`, the signed binary into `~/.local/bin`.
 
-  Each installer knows only the tools it lists by name (`wxread` and `kith-and-kin` when this was written); any other name is refused. A new tool is added to that list in AtomGit's `sunfminag/homebrew-tap`, not in tide-cli or the tool.
+  Each installer accepts only the tools listed in AtomGit's `sunfminag/homebrew-tap`. Add a new tool to that list there.
 
 ## What a tool needs
 
-- `packaging/release.sh`, which `tide-cli new` writes and `tide-cli upgrade` keeps. It is copied as it is: the tool's name is the last part of `name` in `moon.mod`. A tool with a release script of its own takes this one by deleting its own and running `tide-cli upgrade`.
-- `.github/workflows/release.yml`, which `tide-cli new` writes and `tide-cli upgrade` keeps, copied as it is too. On a tag `vX.Y.Z` it runs `release.sh binary vX.Y.Z` on `ubuntu-24.04`, `ubuntu-24.04-arm` and `windows-2025`, and publishes `<name>-X.Y.Z-linux-x86_64.tar.gz`, `…-linux-arm64.tar.gz`, `…-windows-x86_64.zip` and `SHA256SUMS` as the release `vX.Y.Z`, through `release.sh publish`. Its steps write only under `_build/archives`, so a tool may have a package of any name (from skeleton 43). A pull request that changes it or the script builds each and publishes nothing; `workflow_dispatch` with a tag publishes that tag again. `sunfmin/homebrew-tap` mirrors the release to atomgit.com.
+- A tracked `sendoff.toml` at the root. `tide-cli new` sets `archs = "arm64"` and lists the gate's tools in `needs` (docfit, slimfit and truefit). It omits the tool itself and any tool that depends on it. `tide-cli upgrade` creates this file only when missing. If the gate changes, update `needs` by hand. See `sendoff help repository`.
+- An executable `packaging/release.sh` and `.github/workflows/release.yml`. `tide-cli upgrade` keeps both current while the skeleton owns them. The workflow checks out the tag by its full ref, then passes the name to the script. It publishes `<name>-X.Y.Z-linux-x86_64.tar.gz`, `…-linux-arm64.tar.gz`, `…-windows-x86_64.zip` and `SHA256SUMS`. A pull request changing either file builds all three archives without publishing.
 - `description = "…"` in `moon.mod`: the formula's `desc`, as `tide-cli new --description` wrote it. The release checks it (below, "The formula's desc and its agent lines").
 - `skills/<name>/SKILL.md`, which `tide-cli new` writes: a tool that has it is an agent's, and its formula says so (below).
-- Its repository at `github.com/sunfmin/<name>`: the cut pushes the tag there, and both the tap's workflow and its own build from it.
+- The same name for the repository, checkout directory, command and formula. The script reads the last part of `name` in `moon.mod` and uses `github.com/sunfmin/<name>`.
 
-`tide-cli doctor` reports a missing script or a missing `packaging/release.sh dry` in the gate under `release`.
+The [gate](help:gate) runs `sendoff check` locally before `packaging/release.sh dry`. This tests the tagged build without pushing a tag or publishing anything. `tide-cli doctor` reports a missing `sendoff check` under `gate_step` and a missing release script or dry run under `release`.
 
 ## The formula's desc and its agent lines
 
-`build`, and so `dry` and `cut`, checks both before it builds anything, and refuses, exit 1, naming the rule broken.
+Both `build` and `dry` check these rules first. A failure names the broken rule and exits 1.
 
 - The desc, `moon.mod`'s `description`, is one English sentence of what the tool does for an agent. It is refused when it is empty, longer than 80 characters (Homebrew's `MAX_DESC_LENGTH`), starts with the tool's name (in any case), contains `binary` or `parses a command` (how the tool is made, not what it does), or ends with a period. `tide-cli`'s own: `Rules and generator for MoonBit CLIs whose help is the manual agents read first`.
 - A tool whose repository holds `skills/<name>/SKILL.md` is an agent's. Its formula's first lines inside the class are `# audience: agent`, then `# agent-when: <text>`, the text being the skill's front-matter `description` on one line (folded lines joined, quotes taken off): the skill is its one home, the formula a copy each release writes. The description must begin with `Use when` and fit in 150 characters after folding and unquoting. Move details into the skill body. A tool with no skill gets neither line.
 
 Skeleton 57 adds the 150-character limit. To bring an older tool up to date, follow these steps.
 
-1. `tide-cli upgrade`, which rewrites `packaging/release.sh` while it is the skeleton's (a release script the tool owns: delete it, then `tide-cli upgrade`).
+1. Run `tide-cli upgrade`. If the tool owns its release script or gate, compare it with a fresh `tide-cli new <name> --dir <scratch>` and bring over the changes.
 2. Write `moon.mod`'s `description` to the rules above: in place of the skeleton's old `(the skeleton's stock description)`, or none, say what the tool does.
 3. For a tool an agent uses, keep `skills/<name>/SKILL.md` with a short `Use when` description, as `tide-cli new` writes it.
 4. Run `packaging/release.sh dry <scratch>`, a directory outside the repository: `<scratch>/<name>.rb` carries the agent lines exactly when the skill is there. The director runs the gate before pushing the default branch.
 
 ## The script's modes
 
-- `release.sh dry [<outdir>]`: what the gate runs ([gate](help:gate)): the cut's build at the development version, its formula checked, nothing published.
-- `release.sh build <vX.Y.Z[-pre]> <outdir>` writes the binary `<name>`, checked to be arm64 and to say that version, and the formula `<name>.rb`. The tap fills in the signed macOS archive's URL and all three checksums. The local build needs no signing secret.
-- `release.sh binary <vX.Y.Z[-pre]> <outdir>`: `build`'s binary alone, on any host moon runs on: `<name>` (`<name>.exe` on Windows), checked to say that version; no arch check, no formula. What the workflow runs on each runner.
-- `release.sh prepare <vX.Y.Z>`: `build` at that version into a temporary directory, and `_build/cut/of` naming the tag and the commit, which `wait` reads. It tags and dispatches nothing.
-- `release.sh wait <vX.Y.Z>`: refused, tagging nothing, unless `prepare` ran in this tree at this commit; then the tag pushed to origin, then the release workflow of `sunfmin/homebrew-tap` run on it and waited for: that workflow signs, notarizes and publishes. It builds nothing and resolves no toolchain. A run that lacked a runner (it ended in failure with a job GitHub gave no runner, which so ran no step, and no job that ran and failed) is dispatched again on the same tag, whole, while the limit leaves time: often the macOS job alone lacks one, beside jobs green or skipped. Any other red run fails the cut at once: one with a job that ran and failed, one cancelled, one with no job or only skipped ones. Every red run's annotations are printed, the only reason there is for a job that never ran.
-  - The wait is bounded: `RELEASE_WAIT_LIMIT` seconds from `wait`'s start, 2400 unless set, every run dispatched again within it.
-  - It exits 75 (`EX_TEMPFAIL`) when the limit is up and all that was wrong is that GitHub gave no runner: the last run lacked one; or it is still going, a job of it waits for a runner and every job that had one is green; or a run before it lacked one, which took the time the run still going needed, and no job of that one has failed (the last two from skeleton 54). The run is cancelled and the tag taken away first, as on any failure. Everything else exits 1: a run with a job that ran and failed, one cancelled, one that has its runners when the limit is up and no run lost before it, one that waits for an approval, one whose jobs could not be read, the tool's own release run red, a tag that could not be taken away. What an earlier run lacked excuses none of these.
-  - A tool whose `release.sh` is its own (dockhand's) exits 75 in this case and no other, its own tries over, its run cancelled and its tag taken away: never for an upload, a signature, a notarization or a formula that is wrong, nor for a run that ran and failed or that a person cancelled.
-  - The tool's own release run, which the pushed tag starts, makes the archives the tap waits for. When that run ends other than green, the cut fails at once, printing its URL and each failed job's failed steps (from skeleton 43).
-  - What it asks GitHub, and what it undoes when it ends or is sent TERM: "How the cut reads the tap's runs", below.
-- `release.sh cut <vX.Y.Z>`: `prepare`, then `wait`, in one process, the limit counted from its start.
-- `release.sh publish <vX.Y.Z> <dir>`: what the workflow's publish job runs. It writes `SHA256SUMS` of `<dir>`'s archives, uploads them to the release `vX.Y.Z` when it is there or makes it when it is not, then publishes it. A release left a draft (its tag taken away by a cut before this one deleted the release first) is published again: an upload leaves a draft a draft, and no other repository's token sees one, so `sunfmin/homebrew-tap`'s mirror would wait for it until the next cut ran out of time. Neither step makes a tag origin lacks (`--verify-tag`).
-- `release.sh moon`: the toolchain `scripts/moon-path` names, installed where this host has none: it prints `moon version`, `moonc -v` and its `MOON_HOME`. `build`, `binary` and `dry` name the pair they built on.
-
-## How the cut reads the tap's runs
-
-Every call is `gh` on `sunfmin/homebrew-tap`, except the reads of the tool's own run (step 4), in this order:
-
-1. `gh workflow run release.yml -f repo=<name> -f tag=<tag> -f archs=arm64` dispatches a run.
-2. `gh run list --workflow release.yml --event workflow_dispatch --json databaseId,displayTitle` finds it: the newest run titled `<name> <tag>` other than the one newest before the dispatch, asked again every 5 seconds while there is none.
-3. `gh run view <run> --json status,conclusion` every 15 seconds, until `completed`.
-4. With each such read that is not green, when this cut pushed the tag, `gh run list -R sunfmin/<name> --event push --branch <tag> --json databaseId,displayTitle,status,conclusion,url` reads the tool's own run: the newest titled `release <tag>`, other than the one newest before the push, which an earlier cut on the same tag left. Completed with any conclusion but `success`, it ends the cut: `gh run view <run> -R sunfmin/<name> --json jobs` names the failed steps, and the tap's run is cancelled.
-5. On a red run of the tap, `gh api repos/sunfmin/homebrew-tap/actions/runs/<run>/jobs` reads each job's `id`, `conclusion`, `runner_id` and how many `steps` it ran. A job not `skipped`, with `runner_id` 0 (or none) and no step, was never given a runner; a run that ended `failure` with such a job, every other one `success`, `skipped` or `cancelled`, lacked a runner. The jobs are taken only from a read that succeeded: a failing `gh api` prints the error's body on stdout, so the read is tried 5 times, 5 seconds apart, and gives no jobs when none succeeds, which is not a run that lacked a runner. The same read, of a run still `queued` or `in_progress` when the limit is up, tells whether a job waits for a runner and whether one failed (`conclusion` is null while a job goes on).
-6. `gh api repos/sunfmin/homebrew-tap/check-runs/<job>/annotations` gives each job's annotations, and `gh run view <run> --log-failed` the failed steps' log, both printed on stderr.
-
-A failing `gh run list` or `gh run view` is asked again within the limit. A cut that ends early runs `gh run cancel <run>` on a run not yet completed, also one GitHub made though `gh workflow run` failed, looked for once more. A cut that fails takes away a tag it pushed (`git push origin :refs/tags/<tag>`), after deleting the tool's GitHub release that tag's push made (`gh release delete <tag> -R sunfmin/<name> --yes`, when `gh release view` finds one): left, GitHub would turn it into a draft once its tag is gone, which `sunfmin/homebrew-tap`'s mirror waits on when the next cut pushes the tag again. A successful release keeps the tag. A tag origin holds already on `HEAD` is left, and one on another commit fails the cut before any dispatch.
-
-On TERM, `wait` or `cut` leaves the tag and the run in place while the last dispatched run is still going or has succeeded. Otherwise it takes back the tag it pushed and deletes the release that push made.
-
-## Trying a cut with nothing published
-
-`cut` reads no file but the repository's and runs every program from `PATH`, which `scripts/moon-path` starts with the toolchain's `bin`. Given a pair already held (`TIDE_CLI_MOON_HOME`, `TIDE_CLI_MOON`, `TIDE_CLI_MOONC`, the home's `moon version` and `moonc -v` printing the two), it asks the channel nothing. So a cut runs with nothing published when, with `HOME` a scratch directory, `$HOME/.moon/bin` is that home and holds stand-ins for the build: `moon` (printing the pair's for `version`, its `build` writing a `main.exe` that says `<name> $RELEASE_VERSION`), `moonc` printing the pair's, `lipo` printing `arm64` and `ruby` that exits 0; outside it, on the `PATH` the cut starts with, `gh` answering the calls above, and `date` and `sleep` sharing a clock file so the wait takes no real time, since `wait` resolves no toolchain; and the repository (`packaging/release.sh`, `scripts/version.sh`, `scripts/moon-path`, `moon.mod`, one commit) has as `origin` a bare repository beside it. tide-cli's own `scripts/release_wbtest.mbt` is that harness, its `gh` stand-in playing a run green, red, never given a runner (whole, or its macOS job alone), cancelled or without jobs, and the tool's own run green or red, and sending TERM as it answers a given call; copy its stand-ins rather than write new ones.
+- `release.sh build <vX.Y.Z[-pre]> <outdir>` writes the macOS arm64 binary `<name>` and formula `<name>.rb`. It checks the binary's architecture and version. The tap fills in the signed archive's URL and all three checksums.
+- `release.sh dry [<outdir>]` checks the same files at the development version. Without a directory it uses a temporary one.
+- `release.sh binary <vX.Y.Z[-pre]> <outdir>` writes just the binary for the current platform (`<name>.exe` on Windows) and checks its version.
+- `release.sh publish <vX.Y.Z> <dir>` requires all three archives, writes `SHA256SUMS` and publishes them to the existing tag's GitHub release, including a draft. It uses `--verify-tag` when creating or editing the release.
+- `release.sh moon` prints the toolchain's `moon version`, `moonc -v` and `MOON_HOME`.
 
 ## The version
 

@@ -38,6 +38,7 @@ test "the manual explains how work lands and when to release" {
   for
     word in [
       "factorium", "lightbox", "origin/proving", "promotion", "[idle]", "[cut]",
+      "release.sh cut", "release.sh prepare", "release.sh wait",
     ] {
     assert_true(!manual.to_lower().contains(word), msg=word)
   }
@@ -51,7 +52,7 @@ test "the manual explains how work lands and when to release" {
   let release = help.topic_help("release")
   for
     word in [
-      "owner asks", "packaging/release.sh cut <vX.Y.Z>", "sunfmin/homebrew-tap",
+      "owner asks", "sendoff plan NAME", "Review", "sendoff run <plan id>", "sunfmin/homebrew-tap",
     ] {
     assert_true(release.contains(word), msg=word)
   }
@@ -295,13 +296,13 @@ test "help says which skeleton this tide-cli writes, and how to learn which one 
 }
 
 ///|
-test "release says how the cut reads a run, and how to try a cut with nothing published" {
+test "release explains the sendoff check and the archive workflow on a pushed tag" {
   let release = @rules.manual().topic_help("release")
   for
     fact in [
-      "actions/runs/<run>/jobs", "check-runs/<job>/annotations", "gh run cancel",
-      "scripts/release_wbtest.mbt", "$HOME/.moon/bin", "release.sh wait <vX.Y.Z>",
-      "the tag and the run",
+      "sendoff.toml", "archs = \"arm64\"", "needs", "sendoff check", "annotated tag",
+      "release vX.Y.Z", "release.sh build", "release.sh binary", "release.sh publish",
+      "release.sh dry", "release.sh moon", "SHA256SUMS", "--verify-tag",
     ] {
     assert_true(release.contains(fact), msg=fact)
   }

@@ -256,7 +256,7 @@ let text : String =
   #|
   #|This tide-cli writes skeleton {const:SKELETON}: what `new` makes a tool from and `upgrade` brings one to. Which skeleton a tool is on, and what lies between: [alignment](help:alignment).
   #|
-  #|The rules are agent-cli's, the same rules for a tool written in Rust: a topic is agent-cli's rules in words that name no language, then their form in MoonBit, under `In MoonBit`; where agent-cli's words hold what a MoonBit tool does otherwise, the topic is its MoonBit form alone. One director coordinates work with `ringmaster` in one directory on one branch, runs the gate once and pushes the default branch when green ([hand-in](help:hand-in)). Release only when the owner asks ([release](help:release)). Which tool left an entry in `~/.cache/<tool>-scratch`, `$TMPDIR` or `/tmp` (`tide-cli-new.…`, `x-db.…`) its name says: [gate](help:gate).
+  #|The rules are agent-cli's, the same rules for a tool written in Rust: a topic is agent-cli's rules in words that name no language, then their form in MoonBit, under `In MoonBit`; where agent-cli's words hold what a MoonBit tool does otherwise, the topic is its MoonBit form alone. One director coordinates work with `ringmaster` in one directory on one branch, runs the gate once and pushes the default branch when green ([hand-in](help:hand-in)). Only when the owner asks for a release, run `sendoff plan NAME`, review the plan, then run `sendoff run <plan id>` ([release](help:release)). Which tool left an entry in `~/.cache/<tool>-scratch`, `$TMPDIR` or `/tmp` (`tide-cli-new.…`, `x-db.…`) its name says: [gate](help:gate).
 
 ///|
 /// `tide-cli`'s manual: its own text, its commands, and every rule as a

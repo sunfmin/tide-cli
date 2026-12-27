@@ -13,7 +13,7 @@ scoop install sunfmin/tide-cli
 
 Or a Linux or Windows archive from [GitHub Releases](https://github.com/sunfmin/tide-cli/releases), checked against its `SHA256SUMS`. [The release topic](rules/topics/release.md) has the platforms. Then run `tide-cli --help`.
 
-Working on a generated tool takes Git and Bash (Git Bash on Windows); its full gate also slimfit, docfit and truefit, distributed for macOS only so far.
+Working on a generated tool takes Git and Bash (Git Bash on Windows). Its full gate also needs slimfit, docfit, truefit and sendoff 0.1.0 or newer on macOS.
 
 ## Where things are
 
@@ -35,4 +35,4 @@ Working on a generated tool takes Git and Bash (Git Bash on Windows); its full g
 - `moon run examples/plans -- --help`: the example tool's index.
 - One director coordinates work with `ringmaster` in one directory on one branch, runs `./gate.sh` and `./slow.sh` once and pushes the default branch when both pass. Record leftover work in GitHub issues.
 - To assign a tool's drift fixes, review `tide-cli next --plan` in the tool's directory, then run `tide-cli next --plan | ringmaster plan --crew 'fix drift' --plan-file -` from the director's Rex pane.
-- Release only when the owner asks. `packaging/release.sh cut <vX.Y.Z>` runs the `sunfmin/homebrew-tap` workflow.
+- Only when the owner asks for a release, run `sendoff plan tide-cli`. Review the commits, versions, order and any refusals, then run `sendoff run <plan id>`.
