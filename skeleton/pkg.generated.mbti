@@ -12,7 +12,7 @@ pub const SENDOFF : String = "0.1.0"
 
 pub const TRUEFIT : String = "0.1.44"
 
-pub const VERSION : Int32 = 59
+pub const VERSION : Int32 = 60
 
 pub fn add(Map[String, String], String, dir~ : String, strict? : Bool) -> Result[Plan, Array[Fault]]
 

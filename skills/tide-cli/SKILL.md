@@ -14,7 +14,7 @@ An agent knows a tool by three things: its `--help`, its stdout, its exit code. 
 
 `tide-cli` answers in words on stdout, to be read as they are, and with `--json` in one JSON object, for a program ([the output contract](help:output)). Each command's page gives its answer as that object, whose fields its words hold too: a line `<key>: <value>` each. A refusal is an `error:` and a `fix:` line for each fault, with `--json` `{"error": "…", "faults": […]}`, and exit 1 either way. Its help is Markdown and `next --plan` prints a ringmaster plan, even with `--json`. Its skill is this whole manual, not a few lines sending the agent here, so an agent without the tool installed still has every rule.
 
-This tide-cli writes skeleton 59: what `new` makes a tool from and `upgrade` brings one to. Which skeleton a tool is on, and what lies between: [alignment](help:alignment).
+This tide-cli writes skeleton 60: what `new` makes a tool from and `upgrade` brings one to. Which skeleton a tool is on, and what lies between: [alignment](help:alignment).
 
 The rules are agent-cli's, the same rules for a tool written in Rust: a topic is agent-cli's rules in words that name no language, then their form in MoonBit, under `In MoonBit`; where agent-cli's words hold what a MoonBit tool does otherwise, the topic is its MoonBit form alone. One director coordinates work with `ringmaster` in one directory on one branch, runs the gate once and pushes the default branch when green ([hand-in](help:hand-in)). Only when the owner asks for a release, run `sendoff plan NAME`, review the plan, then run `sendoff run <plan id>` ([release](help:release)). Which tool left an entry in `~/.cache/<tool>-scratch`, `$TMPDIR` or `/tmp` (`tide-cli-new.…`, `x-db.…`) its name says: [gate](help:gate).
 
@@ -38,7 +38,7 @@ Each command takes the arguments of `tide-cli` above too; they are not repeated 
 
 Writes a new tool's skeleton: a moon module whose `./gate.sh` is green as written.
 
-Run it once per tool, before any of its code. It reads whether `--dir` exists and what it holds, and writes there: `core`, a pure package `moon prove` checks, holding the `Request`, the `Answer`, an exit code bounded by its constructor and the refusal codes; `service`, holding `handle`; `cmd/main`, the binary, with one command, `doctor`, and a `--version` that a pre-build stamps from `moon.mod` and git, its help on tide-cli's help package, and a test of the real binary; `help`, `output`, `packaging/release.sh` and `.github/workflows/release.yml`, tide-cli's own, copied as they are; and `gate.sh`, as [gate](help:gate) says. Each of these is headed by one comment line, `tide-cli skeleton <version>, <hash>: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.`, in the file's comment (`//` or `#`): the skeleton's version and the hash of what it holds, for `upgrade` later; and tide-cli.toml, unheaded, records the tool's name and the skeleton, 59, that `upgrade` and `add` read.
+Run it once per tool, before any of its code. It reads whether `--dir` exists and what it holds, and writes there: `core`, a pure package `moon prove` checks, holding the `Request`, the `Answer`, an exit code bounded by its constructor and the refusal codes; `service`, holding `handle`; `cmd/main`, the binary, with one command, `doctor`, and a `--version` that a pre-build stamps from `moon.mod` and git, its help on tide-cli's help package, and a test of the real binary; `help`, `output`, `packaging/release.sh` and `.github/workflows/release.yml`, tide-cli's own, copied as they are; and `gate.sh`, as [gate](help:gate) says. Each of these is headed by one comment line, `tide-cli skeleton <version>, <hash>: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.`, in the file's comment (`//` or `#`): the skeleton's version and the hash of what it holds, for `upgrade` later; and tide-cli.toml, unheaded, records the tool's name and the skeleton, 60, that `upgrade` and `add` read.
 
 The tool owns the unheaded seeds from the start. `moon.mod` takes its `description` from `--description`. Without it, the description stays empty and the release check refuses it. `sendoff.toml` declares the Mac architecture and the gate's dependencies ([release](help:release)). The other seeds are `.gitignore`, `slimfit.toml`, `truefit.toml`, `README.md`, `CLAUDE.md` and `skills/<name>/SKILL.md`, which sends an agent to `<name> --help`.
 
@@ -52,7 +52,7 @@ It may refuse, naming every fault at once, writing nothing, and exiting 1 with `
 - `not_empty`: The target directory exists and holds something: `new` writes only into a directory that is missing or empty, so it never overwrites anything.
 - `not_a_directory`: The target is a file, not a directory.
 - `no_skeleton`: `upgrade` and `add` found no tide-cli.toml recording a `skeleton`: they rewrite only what `tide-cli new` wrote, and `tide-cli doctor` answers what a tool made by hand lacks.
-- `newer_skeleton`: tide-cli.toml records a skeleton newer than this tide-cli's, 59: upgrade tide-cli first.
+- `newer_skeleton`: tide-cli.toml records a skeleton newer than this tide-cli's, 60: upgrade tide-cli first.
 - `unknown_capability`: `add` names a capability tide-cli does not add yet: it adds `db`, `postgres`, `serve`, `stream`, `jobs`, `session`, `operators`, `support`, `converge`; the others come each with its own layer (ADR 0001).
 - `one_store`: A tool has one store, `db` or `postgres`: `add` refuses what would give it the other (`jobs` brings `db`) and what needs the other (`session`, `operators` and `support` need `db`); its fix names what to add, in order, in a new tool, never the other store beside the one the tool has.
 - `needs_capability`: `session` and `operators` need `db` and `serve`; `support` needs `db`, `serve`, `session` and `operators`, added first.
@@ -73,13 +73,15 @@ tide-cli new [OPTIONS] <name>
 
 #### `tide-cli upgrade`
 
-Brings a tool `tide-cli new` made to this tide-cli's skeleton, 59.
+Brings a tool `tide-cli new` made to this tide-cli's skeleton, 60.
 
 It reads the repository at `--dir` (default `.`) and the tool's name and skeleton from tide-cli.toml. It writes missing skeleton files and replaces outdated ones whose header hash still matches the body. It recognizes both `tide-cli skeleton <version>, <hash>: …` and the older `generated by tide-cli, …: skeleton <version>, <hash>` header. This includes the gate, release script and workflow.
 
 Deleting the header makes a file the tool's own. Files without a header or edited under their header stay untouched. The answer lists them under `left` with a reason and a way to compare them with the current skeleton. It also leaves out a missing test of such a file (`<file>_test.mbt` or `<file>_wbtest.mbt` beside `<file>.mbt`), since it might fail to compile. An obsolete release configuration is reported under `left` for optional deletion. Files left alone do not cause a failure.
 
 It writes `sendoff.toml` when missing and never replaces an existing one. If the tool owns `gate.sh`, add `scripts/require-version.sh sendoff 0.1.0` and then `sendoff check` on separate lines just before `packaging/release.sh dry` ([gate](help:gate)).
+
+If the tool owns `packaging/release.sh`, follow [release](help:release) to add the macOS 14 deployment target, separate build directory, binary checks and Homebrew requirement by hand.
 
 It adds `setup = ". scripts/moon-path"` to each MoonBit suite of `slimfit.toml` that lacks `setup`, with the seed's comment. It leaves other seeds and slimfit's baseline alone. Compare seeds with `tide-cli new <name> --dir <scratch>` outside the repository and adopt changes by hand.
 
@@ -1181,7 +1183,7 @@ A tool is kept aligned with these rules by its generator, the tool that writes a
 
 Use `tide-cli doctor` to find drift and `tide-cli next --all` to see one task per rule. `tide-cli next --plan` prints these tasks for a director to give to `ringmaster plan` ([hand-in](help:hand-in)). The tool file is `tide-cli.toml`, and each file of the skeleton is headed, in its comment, `tide-cli skeleton <version>, <hash>: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.` A file headed as tide-cli wrote it before, `generated by tide-cli, …`, is read the same way, and `upgrade` rewrites it with this header while its hash holds. `new` takes no `--with`: a capability is added by `tide-cli add`.
 
-- Which skeleton is current: this tide-cli's is skeleton 59, and `tide-cli --help` of any installed release (`tide-cli --version`) names the one it writes. The skeleton has a version of its own, raised when what it writes changes, so a release may leave it as it was.
+- Which skeleton is current: this tide-cli's is skeleton 60, and `tide-cli --help` of any installed release (`tide-cli --version`) names the one it writes. The skeleton has a version of its own, raised when what it writes changes, so a release may leave it as it was.
 - Which skeleton a tool is on: `skeleton` in its `tide-cli.toml`, that of the `new`, `add` or `upgrade` that last wrote there. To see what landed on the default branch, run `git -C <repo> fetch origin` and `git -C <repo> show origin/HEAD:tide-cli.toml`. A lower number alone is no drift: `tide-cli doctor --dir <repo>` answers which files are, and `tide-cli upgrade --dry-run --dir <repo>` what it would write, changing nothing.
 - `tide-cli doctor --help` lists the rules it reads. It reads neither `state` nor `changes` yet, nor a `[[departure]]`: until it does, a departure is answered by its finding.
 - Not read yet, and checked by hand meanwhile: a public function of a pure package that `moon prove` can read and has no contract; a pure package doing I/O; a write with no `undo` or `--dry-run`.
@@ -1283,7 +1285,7 @@ The director runs `./gate.sh` once and pushes the default branch when green ([ha
 
 1. Run `moon fmt --check`, `moon check --deny-warn --target native`, `scripts/posix-only.sh` and `moon prove`.
 2. Run the native suite under `slimfit check`. The MoonBit suite in `slimfit.toml` sources `scripts/moon-path` before each command, so it uses the gate's toolchain even outside the gate. Check the scratch directory with `scripts/scratch-left.sh` and clean up processes with `scripts/procs-left.sh`.
-3. Run `scripts/require-version.sh sendoff 0.1.0` and then `sendoff check` to verify the tagged build and formula locally. Run `packaging/release.sh dry` next to check the development build and restore its version stamp. The native `moon build --release` reuses that binary.
+3. Run `scripts/require-version.sh sendoff 0.1.0` and then `sendoff check` to verify the tagged build and formula locally. Run `packaging/release.sh dry` next to check the development build and restore its version stamp. The two Mac builds share a separate cache. The final `moon build --target native --release` uses moon's usual cache.
 4. Run `docfit check` and `truefit check`. The generated gate refuses a `truefit` older than 0.1.44 and names the upgrade. Whenever `truefit.toml` declares a `[[model]]`, it also runs `truefit model` to check the design and replay the committed traces. See `truefit --help` for a worked example.
 
 - A new tool has no remote yet. Once it has one, check that `slimfit check` names the default branch as its target. To set it explicitly, put `target = "origin/main"` under `[check]` in `slimfit.toml`, using the actual branch name. Remove a separate `mutants_target` so the same check holds the mutants record. If the record is missing, give the diff and `slimfit check --mutants` listing to a second agent to pick (`ringmaster start`, `slimfit help picker`).
@@ -1330,7 +1332,7 @@ sendoff pushes an annotated tag and watches both workflows. The tag starts `.git
 
 What a tool's README tells its users, by platform. tide-cli writes no installer: each line below is the home of the script it runs, so a README gives the line and links there, never copying the script.
 
-- On Linux (x86_64, arm64) and macOS arm64, run `brew install sunfmin/tap/<name>`. Linux requires a formula published with the multi-platform template from skeleton 39 or later, or one updated by hand.
+- On Linux (x86_64, arm64) or macOS 14 or later on arm64, run `brew install sunfmin/tap/<name>`. Linux requires a formula published with the multi-platform template from skeleton 39 or later, or one updated by hand.
 - On Linux or Windows x64, download the archive for the platform from the tool's own GitHub release `vX.Y.Z` and check it against `SHA256SUMS`.
 - For tide-cli on Windows, run `scoop bucket add sunfmin https://github.com/sunfmin/scoop-bucket` once, then `scoop install sunfmin/tide-cli`. Windows 11 on ARM runs the x64 build through emulation. Other tools need their own Scoop manifest.
 - Without GitHub (from China): AtomGit's `sunfminag/homebrew-tap` (https://atomgit.com/sunfminag/homebrew-tap) serves two installers as assets of its `latest` release. Neither names a version: each reads the newest release that `sunfmin/homebrew-tap` mirrored to AtomGit.
@@ -1355,6 +1357,16 @@ What a tool's README tells its users, by platform. tide-cli writes no installer:
 
 The [gate](help:gate) runs `sendoff check` locally before `packaging/release.sh dry`. This tests the tagged build without pushing a tag or publishing anything. `tide-cli doctor` reports a missing `sendoff check` under `gate_step` and a missing release script or dry run under `release`.
 
+#### The Mac build
+
+Skeleton 60 targets macOS 14 (Sonoma). Run `tide-cli upgrade`. If the tool owns `packaging/release.sh`, make these changes by hand.
+
+1. For both `build` and `dry`, `export MACOSX_DEPLOYMENT_TARGET=14.0` before compiling. Pass `--target-dir "_build/macos-$MACOSX_DEPLOYMENT_TARGET"` to `moon build`. Changing the environment alone lets moon reuse runtime objects built for macOS 26.
+2. Beside the `lipo -archs` check, require `vtool -show-build "$bin"` to report `minos 14.0`. A stale object can still import `_posix_spawn_file_actions_addchdir`. Reject that exact symbol in `nm -u "$bin"`. The `_np` variant works on Sonoma.
+3. In the formula's `on_macos` block, add `depends_on macos: :sonoma` beside `depends_on arch: :arm64`. Give the same minimum in the README and release notes.
+
+On pull requests changing the script or workflow, `macos-15` builds with the macOS 26 SDK and runs `--version`. For tide-cli it also runs `new` and checks that Git initialized the requested directory.
+
 #### The formula's desc and its agent lines
 
 Both `build` and `dry` check these rules first. A failure names the broken rule and exits 1.
@@ -1371,7 +1383,7 @@ Skeleton 57 adds the 150-character limit. To bring an older tool up to date, fol
 
 #### The script's modes
 
-- `release.sh build <vX.Y.Z[-pre]> <outdir>` writes the macOS arm64 binary `<name>` and formula `<name>.rb`. It checks the binary's architecture and version. The tap fills in the signed archive's URL and all three checksums.
+- `release.sh build <vX.Y.Z[-pre]> <outdir>` writes the macOS arm64 binary `<name>` and formula `<name>.rb`. It checks the binary's version, architecture, minimum macOS and imports. The tap fills in the signed archive's URL and all three checksums.
 - `release.sh dry [<outdir>]` checks the same files at the development version. Without a directory it uses a temporary one.
 - `release.sh binary <vX.Y.Z[-pre]> <outdir>` writes just the binary for the current platform (`<name>.exe` on Windows) and checks its version.
 - `release.sh publish <vX.Y.Z> <dir>` requires all three archives, writes `SHA256SUMS` and publishes them to the existing tag's GitHub release, including a draft. It uses `--verify-tag` when creating or editing the release.

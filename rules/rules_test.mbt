@@ -302,7 +302,9 @@ test "release explains the sendoff check and the archive workflow on a pushed ta
     fact in [
       "sendoff.toml", "archs = \"arm64\"", "needs", "sendoff check", "annotated tag",
       "release vX.Y.Z", "release.sh build", "release.sh binary", "release.sh publish",
-      "release.sh dry", "release.sh moon", "SHA256SUMS", "--verify-tag",
+      "release.sh dry", "release.sh moon", "SHA256SUMS", "--verify-tag", "macOS 14 or later on arm64",
+      "MACOSX_DEPLOYMENT_TARGET=14.0", "--target-dir", "vtool -show-build", "nm -u",
+      "depends_on macos: :sonoma", "macos-15",
     ] {
     assert_true(release.contains(fact), msg=fact)
   }
