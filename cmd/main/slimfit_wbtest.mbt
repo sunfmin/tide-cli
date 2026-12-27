@@ -5,13 +5,11 @@ async fn recorded(bench : @scripts.Bench, dir : String) -> Array[String] {
   for program in ["slimfit", "docfit", "truefit", "sendoff"] {
     bench.program(program, @scripts.recorder)
   }
-  // The release's own steps are tested beside it (scripts/): here it is a
-  // step. Removed first: a file rewritten keeps its mode.
-  @fs.remove("\{dir}/packaging/release.sh")
-  @fs.write_text(
+  // The release's own steps are tested beside it (scripts/).
+  @scratch.write_fixture(
     "\{dir}/packaging/release.sh",
     @scripts.recorder,
-    permission=0o755,
+    executable=true,
   )
   bench.clear_log()
   let ran = bench.run("sh gate.sh", cwd=dir)
@@ -304,7 +302,7 @@ async test "a lost slimfit.toml or baseline is a task, taken back from git, neve
     assert_true(accepted(other, "slimfit", baseline_files))
     let (code, _) = strict_next(dir)
     assert_eq(code, @drift.UNCHECKED)
-    @fs.write_text("\{dir}/gate.sh", gate, create_mode=CreateOrTruncate)
+    @scratch.write_fixture("\{dir}/gate.sh", gate, executable=true)
     // slimfit.toml deleted and the deletion committed: taken back from
     // before that commit.
     ignore(git(dir, ["rm", "--quiet", "slimfit.toml"]))
@@ -342,10 +340,10 @@ async test "a new tool whose slimfit init failed is named so, and so is its scan
       )
       .stdout_text()
       .trim()
-    @fs.write_text(
+    @scratch.write_fixture(
       "\{stubs}/slimfit",
       "#!/bin/sh\n[ \"$1\" = init ] && exit 127\nexec \{real} \"$@\"\n",
-      permission=0o755,
+      executable=true,
     )
     let path = @env.get_env_var("PATH").unwrap_or("")
     let env = { "PATH": "\{stubs}:\{path}" }

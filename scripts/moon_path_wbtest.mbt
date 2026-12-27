@@ -179,10 +179,10 @@ async fn windows() -> Channel? {
     c.bench.program(program.0, "#!/bin/sh\n\{program.1}\n")
   }
   @fs.mkdir("\{c.bench.root}/win/System32", recursive=true)
-  @fs.write_text(
+  @scratch.write_fixture(
     "\{c.bench.root}/win/System32/tar.exe",
     "#!/bin/sh\nexec /usr/bin/tar \"$@\"\n",
-    permission=0o755,
+    executable=true,
   )
   Some(c)
 }

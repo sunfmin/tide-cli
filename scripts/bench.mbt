@@ -81,12 +81,7 @@ pub async fn Bench::program(
   name : String,
   script : String,
 ) -> Unit {
-  let path = "\{self.root}/bin/\{name}"
-  // Removed first: a file rewritten keeps its mode.
-  @fs.remove(path) catch {
-    _ => ()
-  }
-  @fs.write_text(path, script, permission=0o755)
+  @scratch.write_fixture("\{self.root}/bin/\{name}", script, executable=true)
 }
 
 ///|
@@ -100,7 +95,7 @@ pub async fn Bench::hold_moon(
   let bin = "\{self.root}/home/.moon/bin"
   @fs.mkdir(bin, recursive=true, allow_existing=true)
   for program in [("moon", recorder), ("moonc", recorder), ..beside] {
-    @fs.write_text("\{bin}/\{program.0}", program.1, permission=0o755)
+    @scratch.write_fixture("\{bin}/\{program.0}", program.1, executable=true)
   }
   self.held = true
 }

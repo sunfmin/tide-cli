@@ -64,7 +64,11 @@ async test "release.yml's steps write only under _build: a tool with packages na
   }
   for
     path in ["packaging/release.sh", "scripts/version.sh", "scripts/moon-path"] {
-    @fs.write_text("\{repo}/\{path}", @fs.read_text(path), permission=0o755)
+    @scratch.write_fixture(
+      "\{repo}/\{path}",
+      @fs.read_text(path),
+      executable=true,
+    )
   }
   @fs.write_text("\{repo}/moon.mod", demo_mod)
   @fs.write_text("\{repo}/README.md", "demo")

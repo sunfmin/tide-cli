@@ -40,11 +40,10 @@ let gate_sh_before_slimfit : String =
 /// (skeleton 17), `scripts/test-names.sh` (skeleton 22) and
 /// `scripts/require-version.sh` (skeleton 59) missing.
 async fn older(dir : String) -> Unit {
-  @fs.write_text(
+  @scratch.write_fixture(
     "\{dir}/gate.sh",
     @skeleton.headed("gate.sh", gate_sh_before_slimfit),
-    create_mode=CreateOrTruncate,
-    permission=0o755,
+    executable=true,
   )
   @fs.remove("\{dir}/service/service.mbt")
   @fs.remove("\{dir}/packaging/release.sh")

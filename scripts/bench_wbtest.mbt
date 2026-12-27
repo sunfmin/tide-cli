@@ -1,0 +1,26 @@
+///|
+async test "tests leave executable writes to @scratch.write_fixture" {
+  let ran = @process.run(
+    "git",
+    [
+      "grep", "--untracked", "-nE", "permission.*0o7[0-7]{2}", "--", "*_test.mbt",
+      "*_wbtest.mbt", "scripts/*.mbt", "scratch/*.mbt",
+    ],
+    stdout=Collect,
+    accepted_exit_code=code => code == 0 || code == 1,
+  )
+  assert_eq(ran.stdout_text(), "")
+}
+
+///|
+async test "a bench replaces a program and runs the new script exactly as written" {
+  guard Bench::new() is Some(b) else { return }
+  defer @async.protect_from_cancel(() => b.remove())
+  let name = "a 'quoted' program"
+  b.program(name, "#!/bin/sh\nexit 1\n")
+  let script = "#!/bin/sh\nprintf '%s' \"$1\""
+  b.program(name, script)
+  assert_eq(@fs.read_text("\{b.root}/bin/\{name}"), script)
+  let ran = b.run("exec \"$PROGRAM\" ok", cwd=b.root, env={ "PROGRAM": name })
+  assert_eq((ran.code, ran.out), (0, "ok"), msg=ran.err)
+}
