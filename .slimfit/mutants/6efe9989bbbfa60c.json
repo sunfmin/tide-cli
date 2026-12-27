@@ -1,0 +1,28 @@
+{
+  "tree": "6147e4891a215cfce34507f2f00ff07df2808551+1571945f4517871f",
+  "picker": "claude-code:acef131fab47ba5fe:claude-opus-5-6",
+  "author": "codex:ringmaster-12:gpt-6.3-astra",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "cmd/main/main.mbt:108:6: replace text != \"\" with true in plan [m-9ca52db483ed5851]",
+        "why": "Empty stdout with no tasks is the promise a piped ringmaster relies on; one end-to-end assertion holds it, and only if `@output.words(\"\")` prints something is the guard needed at all.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "drift/drift.mbt:684:8: replace !files.is_empty() with true in plan [m-63dccf972872ab95]",
+        "why": "No test has a task whose every path is unlistable (comma, newline, outer space), so an empty `files: ` header would go unseen.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "drift/drift.mbt:693:10: replace !files.contains(path) with true in plan [m-294aeb24bf758258]",
+        "why": "Tests assert the unlistable paths appear in the text, never that a path already in `files:` gets no redundant `Inspect` line.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 124
+}

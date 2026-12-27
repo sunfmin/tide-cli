@@ -776,12 +776,23 @@ test "a plan keeps paths and findings from adding headers or tasks" {
     ),
     msg=plan,
   )
+  assert_true(!plan.contains("Inspect `gate.sh`"), msg=plan)
   assert_true(!plan.contains("\n=== ") && !plan.contains("\r"), msg=plan)
   assert_true(
     plan.contains("a,b") && plan.contains("bad\\n=== other"),
     msg=plan,
   )
   assert_true(plan.contains("first\\n=== last"), msg=plan)
+  // With no path that fits the header, every path belongs in the body.
+  let unlisted = { ..finding, files: ["a,b", "bad\n=== other", " padded "], }
+  let body_only = @drift.plan({ findings: [unlisted], unchecked: [], })
+  assert_true(
+    body_only.has_prefix("=== drift-gate-step\nkind: drift-gate_step\n\n"),
+    msg=body_only,
+  )
+  for path in ["a,b", "bad\\n=== other", " padded "] {
+    assert_true(body_only.contains("Inspect `\{path}`."), msg=body_only)
+  }
   assert_eq(@drift.plan({ findings: [], unchecked: [], }), "")
 }
 
