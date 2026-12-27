@@ -2,7 +2,7 @@
 
 ADR 0006 left each platform beside macOS arm64 to "a host of its own with moon installed there". The repository is public, so GitHub's hosted runners are such hosts at no cost. `.github/workflows/platforms.yml`, run on `workflow_dispatch` and on pushes to `main`, builds tide-cli on `ubuntu-24.04`, `ubuntu-24.04-arm` and `windows-2025`. It publishes nothing: since 2026-12-11 these platforms are released, by a workflow of their own (ADR 0019).
 
-Each runner installs the pinned moon with `packaging/release.sh moon`, puts `postgresql` on `PATH`, runs `moon test --target native`, the release build, the binary's `--version`, `tide-cli new` and that tool's tests, and keeps the binary 7 days.
+ADR 0021 supersedes the pinned toolchain. Each runner sources `scripts/moon-path`, puts `postgresql` on `PATH`, runs `moon test --target native`, the release build, the binary's `--version`, `tide-cli new` and that tool's tests, and keeps the binary 7 days.
 
 - **Linux**: the first `main` run, 47686022170, failed 19 of 138 tests: `initdb` off `PATH`, the fits (macOS only) and `lipo`. With postgresql on `PATH` and those tests stopping short where the fits do not run, Linux passes, in 47694747484 too.
 - **Windows x86_64**: 58 of 142 failed in the first run, 47687944582, fewer in each run after, the causes below; the last 2, in 47706580548, were `with_cluster` removing its root while the server, past `pg_ctl stop -w`, still held `data`. 47712464280, the first `main` run to retry that removal for up to 30 s, builds and passes all 142 tests and the new tool's 9. 47709036599, before the retry, passed too: that failure was intermittent.
@@ -13,7 +13,7 @@ On Windows `@process.run` adds `.exe` and lets `CreateProcess` search `PATH`, re
 
 Intel macOS has no moon: cli.moonbitlang.com answers 403 for `moonbit-darwin-x86_64.tar.gz` at the pinned moonc, `latest` and `nightly`, and its installer refuses every Darwin but arm64.
 
-Not yet, as agent-cli has (`agent-cli help release`): a `.tar.gz` per Linux in the Homebrew formula, which loses `depends_on arch: :arm64` and `:macos`, and a `.zip` for Windows through `sunfmin/scoop-bucket`.
+ADR 0029 covers installing these archives through Homebrew and Scoop. ADR 0033 describes how sendoff starts the release.
 
 ## Considered Options
 

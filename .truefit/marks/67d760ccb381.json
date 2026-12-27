@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Only when the owner asks for a release, run `sendoff plan tide-cli` here or `sendoff plan NAME` for a generated tool.",
+  "source": "docs/adr/0033-sendoff-coordinates-releases.md:5",
+  "why": "The owner authorizes releases. This instructs the operator and cannot be decided by tide-cli."
+}

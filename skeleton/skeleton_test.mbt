@@ -747,7 +747,9 @@ async test "new writes the release script and the gate runs only its dry mode" {
   assert_true(body.contains("\nNAME=${NAME##*/}\n"), msg=body)
   assert_true(!body.contains("NAME=tide-cli"), msg=body)
   assert_eq(body, @fs.read_text("packaging/release.sh"))
-  assert_true(body.contains("sunfmin/homebrew-tap"))
+  for action in ["git push", "gh workflow run", "gh run ", "gh release delete"] {
+    assert_true(!body.contains(action), msg=action)
+  }
   guard files.iter().find_first(f => f.0 == "gate.sh") is Some((_, gate, _)) else {
     fail("no gate.sh")
   }
@@ -769,8 +771,14 @@ async test "new writes the release workflow: tide-cli's own, which reads the too
     is Some((_, body)) else {
     fail("not headed")
   }
-  // Byte for byte tide-cli's, the one workflow both run (ADR 0018).
+  // sendoff finds the run by title. Check out the tag by ref, whether
+  // annotated or lightweight, and pass its name to the publisher.
   assert_eq(body, @fs.read_text(".github/workflows/release.yml"))
+  assert_true(
+    body.contains("format('release {0}', inputs.tag || github.ref_name)"),
+  )
+  assert_true(body.contains("format('refs/tags/{0}', env.TAG)"))
+  assert_true(body.contains("packaging/release.sh publish \"$TAG\""))
   assert_true(body.contains("\n          name=${name##*/}\n"), msg=body)
   assert_true(body.contains("packaging/release.sh binary "), msg=body)
   assert_true(!body.contains("tide-cli-"), msg=body)
