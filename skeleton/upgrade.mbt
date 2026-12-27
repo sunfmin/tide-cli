@@ -429,8 +429,7 @@ let slimfit_path : String = "slimfit.toml"
 /// remark above it as the seed has it, after the last line of each
 /// `[[suite]]` whose `preset` is `moonbit` and that sets no `setup`: so each
 /// of its commands sources `scripts/moon-path` first, wherever slimfit is
-/// started. A seed the skeleton wrote before it comes out as the skeleton
-/// writes it now.
+/// started. Keep the tool's own check settings.
 fn sourcing(slimfit : String) -> String {
   let seed = t_slimfit_toml.split("\n").collect()
   guard seed.search_by(line => entry(line, "setup") is Some(_)) is Some(at) else {

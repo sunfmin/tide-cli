@@ -5,10 +5,5 @@ preset = "moonbit"
 root = "."
 # Each command slimfit runs for this suite (the build, the tests, every
 # mutant's run) first sources scripts/moon-path, as gate.sh does: started
-# anywhere else, it builds on the toolchain
-# the gate names, not the first moon on PATH (`tide-cli help gate`).
+# anywhere else, it builds on the toolchain the gate names (`tide-cli help gate`).
 setup = ". scripts/moon-path"
-
-[check]
-# Compare mutations against the base branch.
-mutants_target = "origin/main"

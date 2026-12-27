@@ -915,6 +915,9 @@ test "the new tool and its help describe how work lands" {
       assert_true(files[path].contains(word), msg=path)
     }
   }
+  // Before the first push there is no remote. When it exists the same
+  // target must hold the change and the record of its mutants.
+  assert_true(!files["slimfit.toml"].contains("target ="))
   for path, text in files {
     assert_true(!text.to_lower().contains("factorium"), msg=path)
   }
@@ -937,8 +940,7 @@ test "upgrade gives a skeleton-32 tool's slimfit.toml the setup that sources scr
     #|root = "."
     #|
     #|[check]
-    #|# Compare mutations against the base branch.
-    #|mutants_target = "origin/main"
+    #|target = "origin/stable"
     #|
   files["slimfit.toml"] = old
   files[@skeleton.record_path] = "name = \"plans\"\nskeleton = 32\n"
@@ -948,7 +950,10 @@ test "upgrade gives a skeleton-32 tool's slimfit.toml the setup that sources scr
   assert_eq(plan.written.map(w => w.path), [
     "slimfit.toml", @skeleton.record_path,
   ])
-  assert_eq(written(plan, "slimfit.toml"), fresh)
+  assert_eq(
+    written(plan, "slimfit.toml"),
+    fresh + "\n[check]\ntarget = \"origin/stable\"\n",
+  )
   guard @skeleton.upgrade(applied(files, plan), dir="plans") is Ok(again) else {
     fail("refused")
   }

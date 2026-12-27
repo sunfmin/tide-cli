@@ -16,5 +16,5 @@ setup = ". scripts/moon-path"
 coverage_slack = 1
 growth_allowance = 50
 
-# Compare mutations against the base branch.
-mutants_target = "origin/main"
+# Check the change and its mutants record against the branch we push.
+target = "origin/main"
